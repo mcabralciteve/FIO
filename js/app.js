@@ -10402,7 +10402,7 @@ const App = {
         </td>`,
         inicio: `<td><input type="date" value="${t.inicio}" data-campo="inicio" ${(filhos || !podeEditar) ? 'disabled' : ''}></td>`,
         fim: `<td><input type="date" value="${t.fim}" data-campo="fim" ${(filhos || !podeEditar) ? 'disabled' : ''} style="${atrasada ? 'color:#dc2626;font-weight:600' : ''}"></td>`,
-        dias: `<td><input type="number" min="1" value="${duracao}" data-campo="duracao" ${(filhos || !podeEditar) ? 'disabled' : ''} style="width:40px"></td>`,
+        dias: `<td><input type="number" min="1" value="${duracao}" data-campo="duracao" ${(filhos || !podeEditar) ? 'disabled' : ''} style="width:62px"></td>`,
         prog: `<td class="col-prog-cell"><input type="number" min="0" max="100" value="${t.progresso}" data-campo="progresso" ${(filhos || !podeEditar) ? 'disabled' : ''} style="width:44px">${(filhos || !podeEditar) ? '' : `<button type="button" class="prog-modo${t.progAuto ? ' ativo' : ''}" data-acao="progmodo" aria-pressed="${t.progAuto ? 'true' : 'false'}" title="${t.progAuto ? 'Automático: horas reais ÷ previstas (máx. 99%). Clica para passar a manual.' : 'Manual. Clica para calcular pelas horas reais ÷ previstas.'}">A</button>`}</td>`,
         horasReais: `<td title="Soma dos registos de horas ligados a esta tarefa">${horasReais > 0 ? horasReais.toLocaleString('pt-PT', { maximumFractionDigits: 2 }) + 'h' : '<span style="color:var(--cinza-500)">—</span>'}</td>`,
         recursos: `<td class="rec-cell" data-acao="recursos">${nomesRec || '<span style="color:var(--cinza-500)">+ associar</span>'}</td>`,
