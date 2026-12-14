@@ -126,11 +126,14 @@ const App = {
   acompanhamentoGestorId: '',
   acompanhamentoProjetoId: '',
   filtrosProjetos: { gestorId: '', cliente: '', estado: '', estadoOrc: '' },
+  // Segmento Serviços / I&D, comum aos ecrãs de projetos do Planeamento ('' = todos). Vale só para esta sessão.
+  segmentoPlaneamento: '',
   // Definição das colunas da tabela de Projetos, para o painel "⚙ Colunas" — a ordem aqui é só a
   // do painel de checkboxes, não afeta a ordem real das colunas na tabela (essa é fixa no HTML).
   COLUNAS_PROJETOS: [
     { key: 'cliente', label: 'Cliente' },
     { key: 'nome', label: 'Nome' },
+    { key: 'tipo', label: 'Tipo (Serviços / I&D)' },
     { key: 'idInterno', label: 'ID interno' },
     { key: 'gestor', label: 'Gestor' },
     { key: 'dataInicio', label: 'Início' },
@@ -1821,6 +1824,7 @@ const App = {
     this.state.projetoAtivoId = id;
     const alvo = this.state.projetos[id]; // um filtro de cliente que escondesse o projeto pedido é retirado
     if (this.filtroClienteGantt && alvo && CrmLogica.chaveCliente(alvo.cliente) !== this.filtroClienteGantt) this.filtroClienteGantt = '';
+    if (alvo && !this.noSegmento(alvo)) { this.segmentoPlaneamento = ''; this.renderSegmento('segGantt', this.projetosQuePossoVer()); }
     this.selecionadaId = null;
     this.selecionadasIds = new Set();
     this.persist();
@@ -4447,16 +4451,19 @@ const App = {
   renderPortefolio() {
     const e = this.els;
     if (!e.gridPortefolio) return;
-    const projetos = this.meusProjetosEnvolvidos();
-    if (!projetos.length) {
+    const todosPort = this.meusProjetosEnvolvidos();
+    this.renderSegmento('segPortefolio', todosPort);
+    if (!todosPort.length) {
       e.statsPortefolio.innerHTML = '';
       e.gridPortefolio.innerHTML = '<p style="color:var(--cinza-500)">Sem projetos carregados.</p>';
       return;
     }
+    const projetos = todosPort.filter(p => this.noSegmento(p));
     const contagemPrazo = { verde: 0, amarelo: 0, vermelho: 0, neutro: 0 };
     const contagemOrc = { verde: 0, amarelo: 0, vermelho: 0, neutro: 0 };
 
-    const cartoes = projetos.map(p => {
+    const cartaoDe = new Map();
+    projetos.forEach(p => {
       const prazo = this.avaliarPrazoProjeto(p);
       const orc = this.avaliarOrcamentoProjeto(p);
       contagemPrazo[prazo.nivel]++;
@@ -4465,12 +4472,12 @@ const App = {
         (prazo.diasRestantes >= 0 ? `${prazo.diasRestantes} dia(s) até ao fim previsto` : `${Math.abs(prazo.diasRestantes)} dia(s) de atraso face ao previsto`);
       const orcTexto = orc.pctConsumido === null ? 'Sem horas vendidas definidas'
         : `${orc.totalReal.toFixed(0)}h reais de ${p.horasVendidas}h vendidas (${Math.round(orc.pctConsumido * 100)}%) · Reprevisão: ${orc.eac.toFixed(0)}h`;
-      return `
+      cartaoDe.set(p.id, `
         <div class="card-portfolio">
           <div class="port-head">
             <div>
               <div class="port-titulo">${escapeHtml(p.idInterno || '—')} — ${escapeHtml(p.nome)}${p.ativo === false ? '<span class="badge-suspenso">Suspenso</span>' : ''}</div>
-              <div class="port-sub">${escapeHtml(p.cliente || 'Sem cliente')} · ${escapeHtml(p.estado)}</div>
+              <div class="port-sub">${this.seloTipoProjeto(p)} ${escapeHtml(p.cliente || 'Sem cliente')} · ${escapeHtml(p.estado)}</div>
             </div>
             <div class="port-badges">
               <span class="rag-dot rag-${prazo.nivel}" title="Prazo: ${escapeAttr(prazo.motivo)}"></span>
@@ -4482,8 +4489,17 @@ const App = {
           <div class="port-linha">Prazo: <span class="rag-texto rag-${prazo.nivel}">${escapeHtml(prazo.motivo)}</span></div>
           <div class="port-linha">Orçamento: <span class="rag-texto rag-${orc.nivel}">${escapeHtml(orc.motivo)}</span><br><span style="color:var(--cinza-500);font-size:11px;">${escapeHtml(orcTexto)}</span></div>
           <div class="port-acoes"><button class="btn btn-sm" data-abrir-portefolio="${p.id}">Abrir no Gantt</button></div>
-        </div>`;
-    }).join('');
+        </div>`);
+    });
+    // A ver "Todos", os cartões vêm agrupados (Serviços, depois I&D), cada grupo com o seu total de horas vendidas.
+    const grupos = ['servicos', 'id', 'sem'].map(s => ({ s, lista: projetos.filter(p => PrevisaoLogica.segmentoDoProjeto(p) === s) })).filter(g => g.lista.length);
+    const cartoes = this.segmentoPlaneamento || grupos.length < 2
+      ? projetos.map(p => cartaoDe.get(p.id)).join('')
+      : grupos.map(g => {
+        const horas = g.lista.reduce((t, p) => t + (p.horasVendidas || 0), 0);
+        return `<h3 class="port-grupo">${g.s === 'sem' ? 'Por classificar' : PrevisaoLogica.TIPOS_PROJETO[g.s]} <small>${g.lista.length} projeto(s) · ${horas.toLocaleString('pt-PT')}h vendidas</small></h3>` +
+          g.lista.map(p => cartaoDe.get(p.id)).join('');
+      }).join('');
 
     e.statsPortefolio.innerHTML = `
       <span><b>${projetos.length}</b> projeto(s)</span>
@@ -4517,7 +4533,7 @@ const App = {
       if (!this.ordemPortGantt.includes(p.id)) this.ordemPortGantt.push(p.id);
     });
 
-    const projetos = projetosBrutos.slice().sort((a, b) => this.ordemPortGantt.indexOf(a.id) - this.ordemPortGantt.indexOf(b.id));
+    const projetos = projetosBrutos.filter(p => this.noSegmento(p)).sort((a, b) => this.ordemPortGantt.indexOf(a.id) - this.ordemPortGantt.indexOf(b.id));
 
     e.chipsProjetosPortGantt.innerHTML = projetos.map(p => `
       <button type="button" class="chip-projeto ${this.selecaoPortGantt.has(p.id) ? 'ativo' : ''}" data-chip-projeto="${p.id}">${escapeHtml(p.idInterno || p.nome)}</button>
@@ -4583,7 +4599,8 @@ const App = {
   moverProjetoPortGantt(id, direcao) {
     if (!this.ordemPortGantt) return;
     const idx = this.ordemPortGantt.indexOf(id);
-    const novoIdx = idx + direcao;
+    let novoIdx = idx + direcao; // troca com o vizinho que está à vista (o segmento pode esconder outros pelo meio)
+    while (this.ordemPortGantt[novoIdx] && !this.noSegmento(this.state.projetos[this.ordemPortGantt[novoIdx]])) novoIdx += direcao;
     if (idx === -1 || novoIdx < 0 || novoIdx >= this.ordemPortGantt.length) return;
     const tmp = this.ordemPortGantt[idx];
     this.ordemPortGantt[idx] = this.ordemPortGantt[novoIdx];
@@ -4711,7 +4728,35 @@ const App = {
     });
     if (mudou) { this.persist(); this.renderProjetoSelect(); this.renderInfoProjeto(); }
   },
+  // ---------- Planeamento: segmentar Serviços / I&D ----------
+  noSegmento(p) { return PrevisaoLogica.noSegmento(p, this.segmentoPlaneamento); },
+  seloTipoProjeto(p) {
+    const s = PrevisaoLogica.segmentoDoProjeto(p);
+    return `<span class="selo-tipo selo-tipo-${s}">${s === 'sem' ? 'Por classificar' : PrevisaoLogica.TIPOS_PROJETO[s]}</span>`;
+  },
+  // Botões "Todos · Serviços · I&D" (com o número de projetos de cada um) num dos ecrãs; "lista" são os projetos desse ecrã.
+  renderSegmento(idContentor, lista) {
+    const el = document.getElementById(idContentor);
+    if (!el) return;
+    const c = PrevisaoLogica.contarSegmentos(lista), atual = this.segmentoPlaneamento;
+    const opcoes = [['', 'Todos', c.total], ['servicos', 'Serviços', c.servicos], ['id', 'I&D', c.id]];
+    if (c.sem || atual === 'sem') opcoes.push(['sem', 'Por classificar', c.sem]);
+    el.innerHTML = opcoes.map(([v, rotulo, n]) => `<button type="button" class="seg-btn${v === atual ? ' ativo' : ''}" data-segmento="${v}" aria-pressed="${v === atual}"${!n && v && v !== atual ? ' disabled' : ''}>${escapeHtml(rotulo)} <small>${n}</small></button>`).join('');
+  },
+  escolherSegmento(valor) {
+    this.segmentoPlaneamento = valor;
+    const acomp = this.state.projetos[this.acompanhamentoProjetoId];
+    if (acomp && !this.noSegmento(acomp)) this.acompanhamentoProjetoId = '';
+    // Nos Next Steps, um projeto marcado que o segmento esconda deixa de estar marcado (não fica um filtro invisível).
+    this.filtrosNextSteps.projetos = this.filtrosNextSteps.projetos.filter(id => this.state.projetos[id] && this.noSegmento(this.state.projetos[id]));
+    ['projetos', 'portefolio', 'acompanhamento'].forEach(a => this._abasSujas.add(a));
+    // O Gantt só muda de projeto quando está à vista (ou quando se abre: ver irParaAba).
+    this._ganttSegmentoPendente = this.abaAtiva !== 'gantt';
+    if (this.abaAtiva === 'gantt') this.renderProjetoSelect(); else this.refazerAbaSuja(this.abaAtiva);
+  },
+
   limparFiltrosProjetoGantt() {
+    this.segmentoPlaneamento = '';
     if (this.els.selGestorFiltroGantt) this.els.selGestorFiltroGantt.value = '';
     this.filtroGestorGantt = ''; this.filtroClienteGantt = '';
   },
@@ -4720,6 +4765,12 @@ const App = {
     const sel = this.els.selProjeto;
     const selGestor = this.els.selGestorFiltroGantt;
     let projetos = this.projetosQuePossoVer().slice().sort((a, b) => this.compararProjetos(a, b));
+    const todosGantt = projetos;
+    if (this.segmentoPlaneamento) {
+      const doSegmento = projetos.filter(p => this.noSegmento(p));
+      if (doSegmento.length) projetos = doSegmento; else this.segmentoPlaneamento = '';
+    }
+    this.renderSegmento('segGantt', todosGantt);
     if (this.souAdmin() && selGestor) {
       // Esta função é ao mesmo tempo o render E o "handler" do próprio <select> (não há um
       // aplicarFiltroGestorGantt à parte) — por isso um simples "||" com this.filtroGestorGantt
@@ -5860,8 +5911,10 @@ const App = {
     e.fProjCliente.value = valorFiltroCliente;
 
     const f = this.filtrosProjetos;
+    this.renderSegmento('segProjetos', this.meusProjetosEnvolvidos());
     let linhas = this.meusProjetosEnvolvidos().map(p => ({ p, orc: this.avaliarOrcamentoProjeto(p) }));
     linhas = linhas.filter(({ p, orc }) => {
+      if (!this.noSegmento(p)) return false;
       if (f.gestorId && !this.ehGestorDoProjeto(p, f.gestorId)) return false;
       if (f.cliente && p.cliente !== f.cliente) return false;
       if (f.estado && p.estado !== f.estado) return false;
@@ -5873,6 +5926,7 @@ const App = {
       const { p, orc } = l;
       switch (campo) {
         case 'nome': return p.nome.toLowerCase();
+        case 'tipo': return `${PrevisaoLogica.segmentoDoProjeto(p)}|${p.nome.toLowerCase()}`;
         // Cliente, depois projeto, depois código (os sem cliente, no fim).
         case 'cliente': return `${(p.cliente || '').trim() ? '0' : '1'}|${(p.cliente || '').toLowerCase()}|${p.nome.toLowerCase()}|${(p.idInterno || '').toLowerCase()}`;
         case 'gestor': return this.nomesGestoresProjeto(p, '').toLowerCase();
@@ -5902,6 +5956,7 @@ const App = {
         <td>${comContas ? `<select data-campo="conta" class="sel-conta${p.contaId ? '' : ' sem-conta'}" ${dis}>${this.opcoesContas(p.contaId, this.rotuloSemConta(p))}</select>`
           : `<input type="text" value="${escapeAttr(p.cliente || '')}" data-campo="cliente" ${Sync.temContaId !== false ? 'readonly' : dis}>`}</td>
         <td><input type="text" value="${escapeAttr(p.nome)}" data-campo="nome" ${dis}></td>
+        <td>${this.seloTipoProjeto(p)}</td>
         <td style="white-space:nowrap;"><input type="text" value="${escapeAttr(p.idInterno || '')}" data-campo="idInterno" autocomplete="new-password" spellcheck="false" readonly ${p.tipoReferencia === 'interno' ? 'disabled' : dis} style="width:${p.tipoReferencia === 'interno' ? '78' : '100'}%;">${p.tipoReferencia === 'interno' ? ' <span class="badge-interno" title="Projeto interno — sem referência GIAF">INT</span>' : ''}</td>
         <td>${escapeHtml(this.nomesGestoresProjeto(p))}${admin ? ' <button type="button" class="btn-icon" data-acao="gestores" title="Alterar os gestores deste projeto">✎</button>' : ''}</td>
         <td><input type="date" value="${p.dataInicio}" data-campo="dataInicio" ${dis}></td>
@@ -9984,7 +10039,13 @@ const App = {
     // projetos deles (ver possoEditarProjeto mais abaixo).
     const meuRecursoId = this.perfilAtual()?.recursoId;
     if (!admin) this.acompanhamentoGestorId = meuRecursoId || '';
-    const idsGestores = new Set(Object.values(this.state.projetos).flatMap(p => this.gestoresDoProjeto(p)));
+    // Um projeto aberto aqui a partir de outro sítio nunca fica escondido pelo segmento.
+    const escolhido = this.state.projetos[this.acompanhamentoProjetoId];
+    if (escolhido && !this.noSegmento(escolhido)) this.segmentoPlaneamento = '';
+    const doAcomp = Object.values(this.state.projetos).filter(p => admin ? this.gestoresDoProjeto(p).length : this.ehGestorDoProjeto(p, meuRecursoId));
+    this.renderSegmento('segAcomp', doAcomp);
+    const idsGestores = new Set(Object.values(this.state.projetos).filter(p => this.noSegmento(p)).flatMap(p => this.gestoresDoProjeto(p)));
+    if (admin && this.acompanhamentoGestorId && !idsGestores.has(this.acompanhamentoGestorId)) this.acompanhamentoGestorId = '';
     const gestoresDisponiveis = admin
       ? this.state.recursos.filter(r => idsGestores.has(r.id)).sort((a, b) => a.nome.localeCompare(b.nome))
       : this.state.recursos.filter(r => r.id === meuRecursoId);
@@ -9993,7 +10054,7 @@ const App = {
     e.acompGestor.disabled = !admin;
 
     const projetosDoGestor = this.acompanhamentoGestorId
-      ? Object.values(this.state.projetos).filter(p => this.ehGestorDoProjeto(p, this.acompanhamentoGestorId))
+      ? Object.values(this.state.projetos).filter(p => this.ehGestorDoProjeto(p, this.acompanhamentoGestorId) && this.noSegmento(p))
       : [];
     e.acompProjeto.innerHTML = '<option value="">Escolhe…</option>' + projetosDoGestor.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
     e.acompProjeto.value = this.acompanhamentoProjetoId;
@@ -10100,7 +10161,7 @@ const App = {
     if (!e.corpoNextStepsGlobal) return;
     const admin = this.souAdmin();
     const f = this.filtrosNextSteps;
-    const permitidos = this.projetosAcompanhamentoPermitidos();
+    const permitidos = this.projetosAcompanhamentoPermitidos().filter(p => this.noSegmento(p));
 
     const linhaFiltro = (marcado, rotulo, ehTodos) => `
       <label style="display:flex;gap:8px;align-items:center;padding:6px 12px;font-size:12.5px;cursor:pointer;white-space:nowrap;${ehTodos ? 'border-bottom:1px solid var(--cinza-200);margin-bottom:2px;font-weight:600;' : ''}">
@@ -11610,6 +11671,7 @@ const App = {
     this.refazerAbaSuja(nome); // o que mudou enquanto este separador estava escondido (ver renderTudo)
     if (nome === 'dashboard') this.renderDashboard();
     if (nome === 'definicoes') this.verEstadoBackup();
+    if (nome === 'gantt' && this._ganttSegmentoPendente) { this._ganttSegmentoPendente = false; this.renderProjetoSelect(); }
     if (nome === 'gantt') this.renderGanttAtual();
     if (nome === 'dia') { this.renderRegistoDia(); this.renderCalendarioRegisto(); this.centrarHojeCalendario(); }
     if (nome === 'alocacoes') { this.renderCalendarioAlocacoes(); this.centrarHojeCalendario(); }
@@ -12727,6 +12789,10 @@ const App = {
 
     e.selProjeto.addEventListener('change', () => this.selecionarProjeto(e.selProjeto.value));
     if (e.selGestorFiltroGantt) e.selGestorFiltroGantt.addEventListener('change', () => this.renderProjetoSelect());
+    document.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.seg-planeamento [data-segmento]');
+      if (b && !b.disabled) this.escolherSegmento(b.dataset.segmento);
+    });
     if (e.selClienteFiltroGantt) e.selClienteFiltroGantt.addEventListener('change', () => { this.filtroClienteGantt = e.selClienteFiltroGantt.value; this.renderProjetoSelect(); });
     if (e.projConta) e.projConta.addEventListener('change', () => this.definirContaProjeto(this.projetoAtivo(), e.projConta.value));
     if (e.selConsultorFiltroGantt) e.selConsultorFiltroGantt.addEventListener('change', () => {

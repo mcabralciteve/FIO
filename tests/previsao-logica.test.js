@@ -329,3 +329,12 @@ test('por equipa: o distribuído pelo prazo fica na equipa do projeto e a soma �
   const todas = P.recDasPartes(rec, Object.values(r), meses);
   meses.forEach(m => { assert.equal(arred(todas.porMes[m]), arred(rec.porMes[m])); assert.equal(arred(todas.porMesSemHoras[m]), arred(rec.porMesSemHoras[m])); });
 });
+
+test('segmento do Planeamento: Serviços, I&D e por classificar', () => {
+  const ps = [{ tipoProjeto: 'servicos' }, { tipoProjeto: 'id' }, { tipoProjeto: 'id' }, { tipoProjeto: '' }, {}];
+  assert.deepEqual(P.contarSegmentos(ps), { total: 5, servicos: 1, id: 2, sem: 2 });
+  assert.equal(ps.filter(p => P.noSegmento(p, '')).length, 5);
+  assert.equal(ps.filter(p => P.noSegmento(p, 'id')).length, 2);
+  assert.equal(ps.filter(p => P.noSegmento(p, 'servicos')).length, 1);
+  assert.equal(ps.filter(p => P.noSegmento(p, 'sem')).length, 2);
+});

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261211b">
+<link rel="stylesheet" href="css/style.css?v=20261214a">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -169,6 +169,7 @@
 <!-- ===================== TAB: GANTT ===================== -->
 <section class="tab-panel" id="tab-gantt">
   <div class="gantt-topbar">
+    <div class="seg-planeamento" id="segGantt" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <select id="selGestorFiltroGantt" title="Filtrar a lista de projetos por gestor" style="display:none;">
       <option value="">Todos os gestores</option>
     </select>
@@ -420,6 +421,7 @@
       </div>
     </div>
     <p class="pagina-sub">Projetos partilhados por toda a equipa, guardados na base de dados. "Abrir" para editar o Gantt.</p>
+    <div class="seg-planeamento" id="segProjetos" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
       <label class="zoom-label">Referência <select id="fProjTipoRef"><option value="">Todas</option><option value="giaf">GIAF</option><option value="interno">Interno</option></select></label>
       <label class="zoom-label">Gestor <select id="fProjGestor"><option value="">Todos</option></select></label>
@@ -452,6 +454,7 @@
           <tr>
             <th data-col="cliente" data-sort="cliente">Cliente<span class="col-resizer"></span></th>
             <th data-col="nome" data-sort="nome">Nome<span class="col-resizer"></span></th>
+            <th data-col="tipo" data-sort="tipo">Tipo<span class="col-resizer"></span></th>
             <th data-col="idInterno" data-sort="idInterno">ID interno<span class="col-resizer"></span></th>
             <th data-col="gestor" data-sort="gestor">Gestor<span class="col-resizer"></span></th>
             <th data-col="dataInicio" data-sort="dataInicio">Início<span class="col-resizer"></span></th>
@@ -482,6 +485,7 @@
       <h2>Portefólio de Projetos</h2>
     </div>
     <p class="pagina-sub">Visão integrada de todos os projetos carregados. <b>Prazo</b> compara % concluído com % do calendário já decorrido. <b>Orçamento</b> compara horas vendidas com horas planeadas no Gantt (ou horas reais registadas, quando existirem).</p>
+    <div class="seg-planeamento" id="segPortefolio" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <div class="legend-row" id="statsPortefolio"></div>
     <div class="grid-portfolio" id="gridPortefolio"></div>
 
@@ -517,6 +521,7 @@
       <button id="btnAddPontoSituacao" class="btn btn-sm">+ Ponto de Situação</button>
     </div>
     <p class="pagina-sub">Escolhe o Gestor e o projeto; os Next Steps em baixo passam a ser os dessa seleção. O Ponto de Situação só é criado quando clicas em "+ Ponto de Situação" (com a data e o feedback preenchidos aqui).</p>
+    <div class="seg-planeamento" id="segAcomp" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <div class="card" style="margin-bottom:16px;">
       <div class="row-2">
         <label>Gestor <select id="acompGestor"><option value="">Escolhe…</option></select></label>
@@ -1593,7 +1598,7 @@
 <script src="js/sugestao-gantt.js?v=20261204a"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261106a"></script>
-<script src="js/previsao-logica.js?v=20261130b"></script>
+<script src="js/previsao-logica.js?v=20261214a"></script>
 <script src="js/previsao.js?v=20261207d"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261023a"></script>
@@ -1608,6 +1613,6 @@
 <script src="js/reunioes.js?v=20261203b"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261211b"></script>
+<script src="js/app.js?v=20261214a"></script>
 </body>
 </html>

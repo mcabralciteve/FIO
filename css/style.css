@@ -1017,6 +1017,23 @@ td.occ-total,tr.cap-total th{background:var(--cinza-100);color:var(--cinza-900);
 
 /* ---------- Portefólio ---------- */
 .grid-portfolio{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:14px;}
+.port-grupo{grid-column:1/-1;margin:6px 0 -4px;font-size:14px;color:var(--cinza-900);}
+.port-grupo small{font-weight:400;font-size:12px;color:var(--cinza-500);margin-left:6px;}
+/* Planeamento: segmentar Serviços / I&D */
+.seg-planeamento{display:inline-flex;flex:0 0 auto;align-self:flex-start;border:1px solid var(--cinza-300);border-radius:8px;overflow:hidden;}
+.seg-planeamento:empty{display:none;}
+.pagina > .seg-planeamento{margin:2px 0 12px;}
+.seg-btn{border:0;background:var(--branco);padding:6px 12px;font:inherit;font-size:12.5px;color:var(--cinza-700);cursor:pointer;white-space:nowrap;}
+.seg-btn + .seg-btn{border-left:1px solid var(--cinza-300);}
+.seg-btn small{opacity:.7;margin-left:2px;}
+.seg-btn:hover:not(:disabled):not(.ativo){background:var(--cinza-100);}
+.seg-btn.ativo{background:var(--azul);color:#fff;font-weight:600;}
+.seg-btn:disabled{opacity:.4;cursor:default;}
+.selo-tipo{display:inline-block;padding:1px 8px;border-radius:var(--radius-pill);font-size:10.5px;font-weight:700;white-space:nowrap;background:var(--cinza-200);color:var(--cinza-700);}
+.selo-tipo-servicos{background:#e3edf7;color:#1d4f80;}
+.selo-tipo-id{background:#efe6f8;color:#5b2f86;}
+:root[data-tema="escuro"] .selo-tipo-servicos{background:#22384f;color:#cfe3f7;}
+:root[data-tema="escuro"] .selo-tipo-id{background:#3a2a4d;color:#e3d3f5;}
 .card-portfolio{border:1px solid var(--cinza-200);border-radius:var(--radius);background:var(--branco);padding:16px;box-shadow:var(--shadow);}
 .port-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px;}
 .port-titulo{font-family:var(--display);font-weight:700;color:var(--cinza-900);}

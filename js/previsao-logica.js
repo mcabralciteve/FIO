@@ -13,6 +13,15 @@ const PrevisaoLogica = {
   r2(n) { return Math.round(n * 100) / 100; },
 
   TIPOS_PROJETO: { servicos: 'Serviços', id: 'I&D' },
+  // Segmento do Planeamento (Gantt, Projetos, Portefólio, Acompanhamento): '' = todos; 'servicos' | 'id'; 'sem' = por classificar.
+  // Só conta o tipo definido no próprio projeto (o mesmo critério da Capacidade).
+  segmentoDoProjeto(p) { const t = (p && p.tipoProjeto) || ''; return t === 'servicos' || t === 'id' ? t : 'sem'; },
+  noSegmento(p, segmento) { return !segmento || this.segmentoDoProjeto(p) === segmento; },
+  contarSegmentos(lista) {
+    const c = { total: lista.length, servicos: 0, id: 0, sem: 0 };
+    lista.forEach(p => { c[this.segmentoDoProjeto(p)]++; });
+    return c;
+  },
   // Tipo efetivo de um projeto: o que está definido no próprio projeto; senão o do tipo da oportunidade ligada no CRM (pelo
   // nome: "…I&D…" → I&D, "…Serviços…" → Serviços); senão "Sem tipo". "origem" diz de onde veio (para pedir a classificação).
   tipoDeProjeto({ tipoProjeto, tipoCrmNome }) {
