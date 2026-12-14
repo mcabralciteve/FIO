@@ -5641,6 +5641,9 @@ const App = {
       e.projHorasSaldo.textContent = '—';
       e.projEstadoOrc.textContent = '—';
       this.renderTopicosProjeto(null);
+      this.renderHorasArea(null);
+      const semAreas = document.getElementById('projHorasDasAreas');
+      if (semAreas) semAreas.style.display = 'none';
       return;
     }
     const podeEditar = this.possoEditarProjeto(p.id);
@@ -5677,8 +5680,13 @@ const App = {
     e.projInicio.value = p.dataInicio;
     e.projFim.value = p.dataFim;
     e.projHorasVendidas.value = p.horasVendidas || 0;
-    // Com orçamento, as horas são as dele (supabase/projeto_horas_orcamento.sql): não se escrevem à mão.
-    e.projHorasVendidas.readOnly = !!p.orcamentoHoras;
+    // Com orçamento, as horas são as dele (supabase/projeto_horas_orcamento.sql): não se escrevem à mão. Sem orçamento e com a
+    // tabela "Horas por área" preenchida (I&D), são a soma dela.
+    const dasAreas = this.horasVemDasAreas(p);
+    e.projHorasVendidas.readOnly = !!p.orcamentoHoras || dasAreas;
+    const avisoAreas = document.getElementById('projHorasDasAreas');
+    if (avisoAreas) avisoAreas.style.display = dasAreas ? '' : 'none';
+    this.renderHorasArea(p, podeEditar);
     const origemHoras = document.getElementById('projHorasOrigem');
     if (origemHoras) origemHoras.style.display = p.orcamentoHoras ? '' : 'none';
     e.projValorVendido.value = p.valorVendido || 0;
@@ -5704,6 +5712,79 @@ const App = {
     e.projEstadoOrc.textContent = orc.motivo;
     e.projEstadoOrc.style.color = corNivel[orc.nivel] || '';
     this.renderTopicosProjeto(p, orc, podeEditar);
+  },
+  // ---------- Horas por área (orçamento de horas por área, projetos de I&D) ----------
+  somaHorasArea(p) { return (p.horasArea || []).reduce((s, l) => s + (l.equipaId ? Number(l.horas) || 0 : 0), 0); },
+  horasVemDasAreas(p) { return p.tipoProjeto === 'id' && !p.orcamentoHoras && this.somaHorasArea(p) > 0; },
+  // O que cada equipa já registou e ainda tem por fazer no Gantt (a mesma conta da Previsão).
+  horasPorAreaDoProjeto(p) {
+    const feitas = {}, porFazer = {};
+    this.state.registos.filter(r => this.registoPertenceAoProjeto(r, p)).forEach(r => {
+      const pessoa = this.state.recursos.find(x => x.nome === r.pessoa);
+      const eq = (pessoa && this.orgDoRecursoEm(pessoa.id, r.data).equipaId) || p.equipaId || '';
+      feitas[eq] = (feitas[eq] || 0) + (parseFloat(r.horas) || 0);
+    });
+    if (p.estado !== 'Concluído' && p.estado !== 'Cancelado') {
+      (p.tarefas || []).filter(t => !this.temFilhos(p, t.id) && (t.progresso || 0) < 100).forEach(t => (t.recursoIds || []).forEach(rid => {
+        const h = Math.max(0, this.horasAlocadas(t, rid) - this.horasJaRegistadasTarefa(p, t, rid));
+        const rec = this.state.recursos.find(r => r.id === rid);
+        const eq = (rec && rec.equipaId) || p.equipaId || '';
+        if (h > 0) porFazer[eq] = (porFazer[eq] || 0) + h;
+      }));
+    }
+    return { feitas, porFazer };
+  },
+  renderHorasArea(p, podeEditar) {
+    const wrap = document.getElementById('projHorasArea');
+    if (!wrap) return;
+    const mostrar = !!p && p.tipoProjeto === 'id' && Sync.temHorasArea !== false;
+    wrap.style.display = mostrar ? '' : 'none';
+    if (!mostrar) { wrap.innerHTML = ''; return; }
+    const foco = wrap.contains(document.activeElement) ? document.activeElement.getAttribute('data-ha') : null;
+    const linhas = p.horasArea || [];
+    const { feitas, porFazer } = this.horasPorAreaDoProjeto(p);
+    const h = v => (v || 0).toLocaleString('pt-PT', { maximumFractionDigits: 1 });
+    const nome = id => (this.state.equipas.find(e => e.id === id) || {}).nome || 'Sem área';
+    const usadas = new Set(linhas.map(l => l.equipaId).filter(Boolean));
+    const dis = podeEditar ? '' : 'disabled';
+    const celulas = (eq, orcado) => {
+      const gasto = (feitas[eq] || 0) + (porFazer[eq] || 0), passa = orcado !== null && gasto > orcado + 0.05;
+      const dica = orcado === null ? '' : (passa ? `Passa o orçamento da área em ${h(gasto - orcado)} h` : `Por planear: ${h(orcado - gasto)} h`);
+      return `<td class="num${passa ? ' ha-passa' : ''}" title="${dica}">${h(feitas[eq])}</td><td class="num${passa ? ' ha-passa' : ''}" title="${dica}">${h(porFazer[eq])}</td>`;
+    };
+    const doOrcamento = linhas.map((l, i) => `<tr>
+        <td><select data-ha="eq${i}" data-ha-i="${i}" data-ha-campo="equipaId" ${dis}><option value="">Escolher área…</option>${this.state.equipas
+          .filter(e => e.id === l.equipaId || !usadas.has(e.id)).map(e => `<option value="${e.id}"${e.id === l.equipaId ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></td>
+        <td><input type="number" min="0" data-ha="h${i}" data-ha-i="${i}" data-ha-campo="horas" value="${l.horas || ''}" placeholder="0" ${dis}></td>
+        ${l.equipaId ? celulas(l.equipaId, Number(l.horas) || 0) : '<td></td><td></td>'}
+        <td>${podeEditar ? `<button type="button" class="btn-icon" data-ha="x${i}" data-ha-tirar="${i}" title="Retirar esta área">✕</button>` : ''}</td>
+      </tr>`).join('');
+    // Áreas com horas no projeto mas sem orçamento (só interessa quando já há orçamento por área).
+    const fora = usadas.size ? [...new Set([...Object.keys(feitas), ...Object.keys(porFazer)])].filter(eq => !usadas.has(eq) && (feitas[eq] || porFazer[eq]))
+      .map(eq => `<tr class="ha-fora"><td>${escapeHtml(nome(eq))}</td><td class="num" title="Sem horas no orçamento">—</td>${celulas(eq, null)}<td></td></tr>`).join('') : '';
+    const soma = this.somaHorasArea(p);
+    let nota = 'Orçamento de horas de cada área. A soma passa a ser o total de horas vendidas; o que ainda não está planeado no Gantt conta para a área que tem horas por gastar, e a faturação reparte-se pela mesma proporção.';
+    if (p.orcamentoHoras && soma > 0) {
+      const dif = (p.horasVendidas || 0) - soma;
+      nota = dif > 0.05 ? `Faltam distribuir ${h(dif)} h das ${h(p.horasVendidas)} h do orçamento: contam para a área do projeto.`
+        : (dif < -0.05 ? `As áreas somam mais ${h(-dif)} h do que o orçamento (${h(p.horasVendidas)} h): a repartição é proporcional.` : 'Horas do orçamento totalmente distribuídas pelas áreas.');
+    }
+    wrap.innerHTML = `<div class="dp-sub">Horas por área</div>
+      ${doOrcamento || fora ? `<table class="ha-tabela"><thead><tr><th>Área</th><th>Orçado</th><th>Feitas</th><th title="Horas planeadas nas tarefas do Gantt ainda por fazer">Por fazer</th><th></th></tr></thead>
+        <tbody>${doOrcamento}${fora}</tbody>${soma > 0 ? `<tfoot><tr><td>Total</td><td class="num">${h(soma)}</td><td class="num">${h(Object.values(feitas).reduce((s, v) => s + v, 0))}</td><td class="num">${h(Object.values(porFazer).reduce((s, v) => s + v, 0))}</td><td></td></tr></tfoot>` : ''}</table>` : ''}
+      ${podeEditar ? '<button type="button" class="btn btn-sm" data-ha="mais" data-ha-mais="1">+ Área</button>' : ''}
+      <p class="hint" style="margin:4px 0;">${nota}</p>`;
+    if (foco) { const el = wrap.querySelector(`[data-ha="${foco}"]`); if (el) el.focus(); }
+  },
+  // Grava uma alteração na tabela. O redesenho fica para depois do evento, para o Tab seguir para o campo seguinte.
+  alterarHorasArea(mudar) {
+    const p = this.projetoAtivo();
+    if (!p || !this.possoEditarProjeto(p.id)) return;
+    p.horasArea = (p.horasArea || []).map(l => Object.assign({}, l));
+    mudar(p.horasArea);
+    if (this.horasVemDasAreas(p)) p.horasVendidas = Math.round(this.somaHorasArea(p) * 100) / 100;
+    this.persist();
+    setTimeout(() => { this.renderInfoProjeto(); this.renderTabelaProjetos(); }, 0);
   },
   // Num projeto concluído, a data real de conclusão por baixo do estado (ou o aviso de que falta), com o botão para a indicar.
   renderConclusaoProjeto(p, podeEditar) {
@@ -5961,7 +6042,7 @@ const App = {
         <td>${escapeHtml(this.nomesGestoresProjeto(p))}${admin ? ' <button type="button" class="btn-icon" data-acao="gestores" title="Alterar os gestores deste projeto">✎</button>' : ''}</td>
         <td><input type="date" value="${p.dataInicio}" data-campo="dataInicio" ${dis}></td>
         <td><input type="date" value="${p.dataFim}" data-campo="dataFim" ${dis}></td>
-        <td><input type="number" min="0" value="${p.horasVendidas || 0}" data-campo="horasVendidas" style="width:70px" ${dis} ${p.orcamentoHoras ? 'readonly title="Vêm do orçamento do projeto: para as mudar, altera o orçamento no Comercial."' : ''}></td>
+        <td><input type="number" min="0" value="${p.horasVendidas || 0}" data-campo="horasVendidas" style="width:70px" ${dis} ${p.orcamentoHoras ? 'readonly title="Vêm do orçamento do projeto: para as mudar, altera o orçamento no Comercial."' : (this.horasVemDasAreas(p) ? 'readonly title="São a soma da tabela Horas por área (Dados do Projeto, no Gantt)."' : '')}></td>
         <td><input type="number" min="0" value="${p.valorVendido || 0}" data-campo="valorVendido" style="width:90px" ${dis}></td>
         <td>${this.formatarValorHoraMedio(p)}</td>
         <td>
@@ -11474,7 +11555,8 @@ const App = {
       dataPrevista: f.dataPrevista, valor: this.valorFatura(f, p), emitida: !!f.emitida, dataEmissao: f.dataEmissao || ''
     }));
     const dataConclusao = p.estado === 'Concluído' ? (p.dataConclusao || '') : '';
-    return AnaliseFinanceira.curvaProjeto({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaIdProjeto: p.equipaId || null, horas, faturas, meses, dataConclusao });
+    return AnaliseFinanceira.curvaProjeto({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaIdProjeto: p.equipaId || null, horas, faturas, meses, dataConclusao,
+      quotas: PrevisaoLogica.quotas(PrevisaoLogica.orcamentoPorArea(p)) });
   },
   // Agrega a curva de todos os projetos elegíveis (com orçamento de horas, e dentro do filtro de
   // Projeto) mês a mês, filtrando e agrupando pela mesma repartição por equipa que já vem de
@@ -12829,8 +12911,23 @@ const App = {
       const p = this.projetoAtivo();
       if (!p || !this.souAdmin()) return;
       p.tipoProjeto = e.projTipoProjeto.value || '';
-      this.persist(); this.renderTabelaProjetos();
+      this.persist(); this.renderTabelaProjetos(); this.renderInfoProjeto();
     });
+    const horasArea = document.getElementById('projHorasArea');
+    if (horasArea) {
+      horasArea.addEventListener('change', ev => {
+        const campo = ev.target.dataset.haCampo;
+        if (!campo) return;
+        const i = +ev.target.dataset.haI, valor = campo === 'horas' ? Math.max(0, parseFloat(ev.target.value) || 0) : ev.target.value;
+        this.alterarHorasArea(linhas => { if (linhas[i]) linhas[i][campo] = valor; });
+      });
+      horasArea.addEventListener('click', ev => {
+        const b = ev.target.closest('button');
+        if (!b) return;
+        if (b.dataset.haMais) this.alterarHorasArea(linhas => linhas.push({ equipaId: '', horas: 0 }));
+        else if (b.dataset.haTirar !== undefined) this.alterarHorasArea(linhas => linhas.splice(+b.dataset.haTirar, 1));
+      });
+    }
     if (e.projSemFaturacao) e.projSemFaturacao.addEventListener('change', () => {
       const p = this.projetoAtivo();
       if (!p || !this.souAdmin()) return;

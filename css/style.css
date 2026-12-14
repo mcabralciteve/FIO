@@ -1478,3 +1478,20 @@ td .reu-estado[class*="lic-estado"]{white-space:nowrap;}
 .call-do-int{margin:10px 0;padding:8px 10px;border:1px dashed rgba(127,127,127,.35);border-radius:var(--radius);}
 .call-do-int-linha{padding:4px 0;cursor:pointer;}
 .call-do-int-linha:hover b{text-decoration:underline;}
+
+/* Horas por área (Dados do Projeto, I&D): cabe no painel estreito */
+.ha-tabela{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;margin-bottom:6px;}
+.ha-tabela th{font-size:10px;font-weight:700;color:var(--cinza-500);text-align:right;padding:2px 3px;overflow:hidden;text-overflow:ellipsis;}
+.ha-tabela th:first-child{text-align:left;}
+.ha-tabela th:nth-child(2){width:58px;}
+.ha-tabela th:nth-child(3){width:40px;}
+.ha-tabela th:nth-child(4){width:54px;}
+.ha-tabela th:last-child{width:22px;}
+.ha-tabela td{padding:2px 3px;border-top:1px solid var(--cinza-200);overflow:hidden;}
+.ha-tabela td.num{text-align:right;}
+.ha-tabela select,.ha-tabela input{width:100%;min-width:0;font-size:12px;padding:3px 4px;margin:0;}
+.ha-tabela input{text-align:right;-moz-appearance:textfield;appearance:textfield;}
+.ha-tabela input::-webkit-outer-spin-button,.ha-tabela input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.ha-tabela tfoot td{font-weight:700;}
+.ha-tabela .ha-passa{color:var(--vermelho);font-weight:700;}
+.ha-tabela .ha-fora td{color:var(--cinza-500);}

@@ -61,7 +61,8 @@ const AnaliseFinanceira = {
   //   meses: ['AAAA-MM', ...] por ordem cronológica (ver mesesEntre)
   //   dataConclusao: data real de conclusão — só para projetos concluídos ('' nos outros, cancelados incluídos)
   // Devolve: { porMes: { 'AAAA-MM': { horasTotal, reconhecido, planeado, faturado, porEquipa: { equipaId: { horas, share, reconhecido, planeado, faturado } } } } }
-  curvaProjeto({ valorVendido, horasVendidas, equipaIdProjeto, horas, faturas, meses, dataConclusao }) {
+  //   quotas: { equipaId: fração } do orçamento de horas por área (I&D); substitui a equipa do projeto enquanto não há horas
+  curvaProjeto({ valorVendido, horasVendidas, equipaIdProjeto, horas, faturas, meses, dataConclusao, quotas }) {
     if (!horasVendidas) return null;
     valorVendido = valorVendido || 0;
     horas = horas || [];
@@ -90,8 +91,9 @@ const AnaliseFinanceira = {
         // Ainda sem nenhuma hora lançada, mas já há faturas planeadas/emitidas (ex.: adiantamento
         // no arranque) ou o projeto foi concluído sem horas — atribui-se à equipa própria do projeto,
         // a única pista que existe nesse caso.
-        const chave = equipaIdProjeto || this.SEM_EQUIPA;
-        porEquipa[chave] = { horas: 0, share: 1, reconhecido, planeado, faturado };
+        Object.entries(quotas || { [equipaIdProjeto || '']: 1 }).forEach(([eq, share]) => {
+          porEquipa[eq || this.SEM_EQUIPA] = { horas: 0, share, reconhecido: reconhecido * share, planeado: planeado * share, faturado: faturado * share };
+        });
       }
       porMes[mesChave] = { horasTotal, reconhecido, planeado, faturado, porEquipa };
     });

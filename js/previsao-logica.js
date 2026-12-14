@@ -53,6 +53,52 @@ const PrevisaoLogica = {
     return Array.from({ length: atual + (aFrente === undefined ? 2 : aFrente) - primeiro + 1 }, (_, i) => primeiro + i);
   },
 
+  // ---------- Orçamento de horas por área (projetos de I&D) ----------
+  // p.horasArea: [{ equipaId, horas }]. Só conta nos projetos de I&D. Devolve { equipaId: horas } ou null (sem orçamento por área).
+  // O que as áreas não cobrem do total de horas vendidas (quando o total vem do orçamento do Comercial) fica na área do projeto.
+  orcamentoPorArea(p) {
+    if (!p || p.tipoProjeto !== 'id') return null;
+    const out = {};
+    let soma = 0;
+    (p.horasArea || []).forEach(l => {
+      if (!l || !l.equipaId || !(l.horas > 0)) return;
+      out[l.equipaId] = (out[l.equipaId] || 0) + l.horas;
+      soma += l.horas;
+    });
+    if (!(soma > 0)) return null;
+    const resto = (p.horasVendidas || 0) - soma;
+    if (resto > 0.005) out[p.equipaId || ''] = (out[p.equipaId || ''] || 0) + resto;
+    return out;
+  },
+
+  // Fração de cada área no orçamento por área (somam 1). null sem orçamento por área.
+  quotas(porArea) {
+    const total = Object.values(porArea || {}).reduce((s, h) => s + h, 0);
+    if (!(total > 0)) return null;
+    return Object.fromEntries(Object.entries(porArea).map(([eq, h]) => [eq, h / total]));
+  },
+
+  // Por que áreas se reparte o que falta reconhecer e ainda não tem horas no Gantt: o que cada uma ainda tem por planear
+  // (orçamento − registadas − por fazer no Gantt). Se nenhuma tem saldo, pelas quotas do orçamento.
+  //   registadas: { equipaId: horas }; tarefas: [{ horasPorEquipa: { equipaId: horas por fazer } }]
+  pesosPorPrever({ porArea, registadas, tarefas }) {
+    if (!porArea) return null;
+    const usadas = Object.assign({}, registadas);
+    (tarefas || []).forEach(t => Object.entries(t.horasPorEquipa || {}).forEach(([eq, h]) => { usadas[eq] = (usadas[eq] || 0) + h; }));
+    const saldo = {};
+    Object.entries(porArea).forEach(([eq, h]) => { const s = h - (usadas[eq] || 0); if (s > 0.005) saldo[eq] = s; });
+    return this.quotas(saldo) || this.quotas(porArea);
+  },
+
+  // A parte "k" (0 a 1) de um resultado de faturacaoContratada.
+  escalarFaturas(fat, k) {
+    return {
+      porMes: Object.fromEntries(Object.entries(fat.porMes).map(([m, v]) => [m, v * k])),
+      emAtraso: fat.emAtraso * k, nEmAtraso: k > 0 ? fat.nEmAtraso : 0, foraDoHorizonte: fat.foraDoHorizonte * k,
+      depois: fat.depois * k, semData: fat.semData * k, total: fat.total * k
+    };
+  },
+
   // ---------- Realizado (meses já passados e o que já aconteceu no mês atual) ----------
   // De UM projeto, em cada um dos "meses" até ao atual: o reconhecido pelas horas registadas — o mesmo método do Acompanhamento
   // Financeiro, com o fecho no mês da data de conclusão — e as faturas emitidas (pelo mês de emissão). No mês atual conta tudo o que
@@ -60,7 +106,8 @@ const PrevisaoLogica = {
   //   horas: [{ data, equipaId, valor }]; faturas: [{ emitida, dataEmissao, valor }]; dataConclusao: só nos concluídos.
   // Devolve { rec, fat, recPorEquipa: { equipaId: { mês: € } } }. A parte de cada equipa num mês é a sua quota das horas desse mês
   // (num mês sem horas — o do fecho —, a das horas acumuladas; sem horas nenhumas, fica na equipa do projeto).
-  realizadoDoProjeto({ valorVendido, horasVendidas, equipaProjeto, horas, faturas, dataConclusao, hojeISO, meses }) {
+  // "quotas" (orçamento por área): onde fica o que se reconhece sem horas nenhumas, em vez da equipa do projeto.
+  realizadoDoProjeto({ valorVendido, horasVendidas, equipaProjeto, horas, faturas, dataConclusao, hojeISO, meses, quotas }) {
     const mesHoje = hojeISO.slice(0, 7);
     const rec = this.vazio(meses), fat = this.vazio(meses), recPorEquipa = {};
     const mesDe = iso => { const m = String(iso || '').slice(0, 7); return m > mesHoje ? mesHoje : m; };
@@ -88,7 +135,7 @@ const PrevisaoLogica = {
       anterior = total;
       if (!(m in rec) || Math.abs(doValor) < 0.005) return;
       rec[m] = doValor;
-      const base = soma(doMes) > 0 ? doMes : (acum > 0 ? acumEq : { [equipaProjeto || '']: 1 });
+      const base = soma(doMes) > 0 ? doMes : (acum > 0 ? acumEq : (quotas || { [equipaProjeto || '']: 1 }));
       const t = soma(base);
       Object.entries(base).forEach(([eq, h]) => { const parte = recPorEquipa[eq] || (recPorEquipa[eq] = this.vazio(meses)); parte[m] += doValor * h / t; });
     });
@@ -159,8 +206,9 @@ const PrevisaoLogica = {
   // { equipaId: horasPorFazer } }]. Em cada mês, o valor reconhecido reparte-se pelas horas por fazer de cada equipa nesse mês; a parte
   // do backlog com horas previstas reparte-se pelo total de horas por fazer de cada equipa; o que NÃO tem horas previstas (sem
   // consultor) fica na equipa do projeto, nos meses por onde foi distribuído (porMesSemHoras). Consultor sem equipa conta como da equipa do projeto (quem chama já o resolve em horasPorEquipa).
+  // Com "pesosSemHoras" (orçamento de horas por área, ver pesosPorPrever), o que não tem horas previstas reparte-se por essas áreas.
   // A soma das partes é sempre igual ao projeto inteiro. Devolve { equipaId: { porMes, dentroDoHorizonte, calendarizado, naoCalendarizado, porReconhecer } }.
-  repartirPorEquipa({ rec, tarefas, equipaProjeto, hojeISO, meses }) {
+  repartirPorEquipa({ rec, tarefas, equipaProjeto, hojeISO, meses, pesosSemHoras }) {
     if (!rec) return {};
     const eqP = equipaProjeto || '';
     const horasEq = {};                                   // equipa → { mês → horas }, em TODOS os meses (também fora do horizonte)
@@ -176,7 +224,7 @@ const PrevisaoLogica = {
     }));
     const out = {};
     const parte = eq => out[eq] || (out[eq] = { porMes: this.vazio(meses), porMesSemHoras: this.vazio(meses), dentroDoHorizonte: 0, calendarizado: 0, naoCalendarizado: 0, porReconhecer: 0 });
-    if (!(totalH > 0)) {                                  // nenhuma hora prevista por consultor: tudo na equipa do projeto
+    if (!(totalH > 0) && !pesosSemHoras) {                // nenhuma hora prevista por consultor: tudo na equipa do projeto
       Object.assign(parte(eqP), { porMes: Object.assign({}, rec.porMes), porMesSemHoras: Object.assign({}, rec.porMesSemHoras), dentroDoHorizonte: rec.dentroDoHorizonte, calendarizado: rec.calendarizado, naoCalendarizado: rec.naoCalendarizado, porReconhecer: rec.porReconhecer });
       return out;
     }
@@ -189,11 +237,13 @@ const PrevisaoLogica = {
       });
       p.calendarizado = rec.calendarizado * totalEq[eq] / totalH;
     });
-    const doProjeto = parte(eqP);
-    doProjeto.naoCalendarizado = rec.naoCalendarizado;
-    meses.forEach(m => {
-      const v = rec.porMesSemHoras[m];
-      doProjeto.porMesSemHoras[m] = v; doProjeto.porMes[m] += v; doProjeto.dentroDoHorizonte += v;
+    Object.entries(pesosSemHoras || { [eqP]: 1 }).forEach(([eq, k]) => {
+      const p = parte(eq);
+      p.naoCalendarizado = rec.naoCalendarizado * k;
+      meses.forEach(m => {
+        const v = rec.porMesSemHoras[m] * k;
+        p.porMesSemHoras[m] = v; p.porMes[m] += v; p.dentroDoHorizonte += v;
+      });
     });
     Object.keys(out).forEach(eq => {
       out[eq].porReconhecer = out[eq].calendarizado + out[eq].naoCalendarizado;

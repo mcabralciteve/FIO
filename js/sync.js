@@ -201,6 +201,8 @@ const Sync = {
       linhaProjeto.gestor_ids = gestores;
       linhaProjeto.gestor_id = gestores[0] || null;
     }
+    // Orçamento de horas por área (supabase/projeto_horas_area.sql) — só se a coluna já existir.
+    if (this.temHorasArea) linhaProjeto.horas_area = (projeto.horasArea || []).filter(l => l.equipaId).map(l => ({ equipaId: l.equipaId, horas: Number(l.horas) || 0 }));
     if (this.temTipoProjeto) { linhaProjeto.tipo_projeto = projeto.tipoProjeto || ''; linhaProjeto.sem_faturacao = !!projeto.semFaturacao; }
     // Data real de conclusão (supabase/projeto_conclusao.sql): anda com o estado; só se a coluna já existir.
     if (this.temDataConclusao) linhaProjeto.data_conclusao = projeto.dataConclusao || null;
@@ -391,6 +393,7 @@ const Sync = {
     this.temOrcamentoBase = proj.data.length === 0 || 'orcamento_base' in proj.data[0];
     // Horas copiadas do orçamento (supabase/projeto_horas_orcamento.sql): só a base de dados as escreve, a app nunca as envia.
     this.temOrcamentoHoras = proj.data.length === 0 || 'orcamento_horas' in proj.data[0];
+    this.temHorasArea = proj.data.length === 0 || 'horas_area' in proj.data[0];
     this.temOrcprevProjetos = proj.data.length === 0 || 'orcprev_ref' in proj.data[0];
     this.temGestorIds = proj.data.length === 0 || 'gestor_ids' in proj.data[0];
     const projetos = {};
@@ -402,7 +405,7 @@ const Sync = {
         valorVendido: Number(p.valor_vendido) || 0, estado: p.estado, gestorId: p.gestor_id, equipaId: p.equipa_id || null, ativo: p.ativo !== false,
         dataConclusao: p.data_conclusao || '',
         gestorIds: PessoasLogica.gestoresDoProjeto({ gestorId: p.gestor_id, gestorIds: Array.isArray(p.gestor_ids) ? p.gestor_ids : [] }),
-        orcamentoBase: p.orcamento_base || null, orcamentoHoras: p.orcamento_horas || null, orcprevRef: p.orcprev_ref || '',
+        orcamentoBase: p.orcamento_base || null, orcamentoHoras: p.orcamento_horas || null, horasArea: Array.isArray(p.horas_area) ? p.horas_area : [], orcprevRef: p.orcprev_ref || '',
         tipoProjeto: p.tipo_projeto || '', semFaturacao: !!p.sem_faturacao, propostaLink: p.proposta_link || '', contaId: p.conta_id || null,
         versao: p.atualizado_em || new Date().toISOString(), tarefas: [], faturas: [],
         pontosSituacao: [], proximosPassos: []

@@ -99,6 +99,11 @@ const Previsao = {
         });
         return { inicio: t.inicio, fim: t.fim, horasPorFazer: Object.values(horasPorEquipa).reduce((s, h) => s + h, 0), horasPorEquipa };
       });
+      // I&D com orçamento de horas por área: a faturação reparte-se pela quota de cada área, e o que não tem horas no Gantt
+      // vai para as áreas que ainda têm horas por planear (em vez de tudo para a área do projeto).
+      const porArea = L.orcamentoPorArea(p), quotaArea = L.quotas(porArea);
+      const registadasEq = {};
+      horasReais.forEach(h => { registadasEq[h.equipaId] = (registadasEq[h.equipaId] || 0) + h.valor; });
       const prazo = { inicio: p.dataInicio, fim: p.dataFim };
       const rec = concluido || cancelado ? null : PrevisaoLogica.reconhecimentoBacklog({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, horasRegistadas, tarefas, prazo, hojeISO, meses });
       // Projeto sem faturação ao cliente: conta para o reconhecimento, não para a faturação.
@@ -110,7 +115,7 @@ const Previsao = {
       if (mensal) fat.depois = 0;   // não há faturas para ver no separador Faturação: o aviso "previstas depois do ano" não se aplica
       const real = L.realizadoDoProjeto({
         valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaProjeto: p.equipaId || '', horas: horasReais, faturas,
-        dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses
+        dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses, quotas: quotaArea
       });
       const temReal = L.total(real.rec, meses) > 0.5 || L.total(real.fat, meses) > 0.5;
       const comReceita = p.valorVendido > 0 && p.horasVendidas > 0;
@@ -120,11 +125,13 @@ const Previsao = {
         id: p.id, nome: App.rotuloProjeto(p), tipo: tipoEf.rotulo, tipoOrigem: tipoEf.origem, semFaturacao: !!p.semFaturacao && !mensal,
         faturacaoMensal: mensal ? mensal.valorMensal : 0, mesesFaturacao: mensal ? mensal.meses : 0, equipaId: p.equipaId || '', equipa: equipa ? equipa.nome : 'Por atribuir',
         deptId: dept ? dept.id : '', dept: dept ? dept.nome : '', suspenso: p.ativo === false, estado: p.estado, valorVendido: p.valorVendido || 0,
-        dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: []
+        dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: [], quotaArea
       };
-      // O reconhecimento reparte-se pelas equipas dos consultores (a faturação fica toda na equipa do projeto: a fatura é do projeto).
+      // O reconhecimento reparte-se pelas equipas dos consultores (a faturação fica toda na equipa do projeto: a fatura é do projeto —
+      // salvo nos de I&D com orçamento por área, ver quotaArea em filtrar).
       if (rec) {
-        const porEq = PrevisaoLogica.repartirPorEquipa({ rec, tarefas, equipaProjeto: p.equipaId || '', hojeISO, meses });
+        const pesosSemHoras = L.pesosPorPrever({ porArea, registadas: registadasEq, tarefas });
+        const porEq = PrevisaoLogica.repartirPorEquipa({ rec, tarefas, equipaProjeto: p.equipaId || '', hojeISO, meses, pesosSemHoras });
         base.partes = Object.entries(porEq).map(([eid, r]) => {
           const eq = eid ? S.equipas.find(e => e.id === eid) : null, d = eq && eq.departamentoId ? S.departamentos.find(x => x.id === eq.departamentoId) : null;
           return { equipaId: eid, equipa: eq ? eq.nome : 'Por atribuir', deptId: d ? d.id : '', rec: r };
@@ -310,16 +317,19 @@ const Previsao = {
       const eqReais = Object.keys((l.real && l.real.recPorEquipa) || {});
       const minhas = eqReais.filter(eq => casa(eq, deptDe(eq)));
       const faturouNoAno = !!l.real && PrevisaoLogica.total(l.real.fat, meses) > 0;
-      if (!partes.length && !minhas.length && !(doProjeto && (l.fat.total > 0 || faturouNoAno))) return;
-      if (partes.length === l.partes.length && minhas.length === eqReais.length && doProjeto) { out.push(l); return; }   // o projeto inteiro cabe no filtro
-      const equipas = partes.length ? partes.map(p => p.equipa) : minhas.map(nomeDe);
+      // Fatia das faturas que cabe no filtro: a quota das áreas escolhidas (orçamento por área) ou tudo/nada pela área do projeto.
+      const doFiltro = Object.entries(l.quotaArea || {}).filter(([eq]) => casa(eq, deptDe(eq)));
+      const fatia = l.quotaArea ? doFiltro.reduce((s, [, q]) => s + q, 0) : (doProjeto ? 1 : 0);
+      if (!partes.length && !minhas.length && !(fatia > 0 && (l.fat.total > 0 || faturouNoAno))) return;
+      if (partes.length === l.partes.length && minhas.length === eqReais.length && fatia > 0.999) { out.push(l); return; }   // o projeto inteiro cabe no filtro
+      const equipas = partes.length ? partes.map(p => p.equipa) : (minhas.length ? minhas : doFiltro.map(([eq]) => eq)).map(nomeDe);
       out.push(Object.assign({}, l, {
         rec: l.rec ? PrevisaoLogica.recDasPartes(l.rec, partes.map(p => p.rec), meses) : l.rec,
-        fat: doProjeto ? l.fat : this.semFaturas(meses),
-        real: l.real ? { rec: PrevisaoLogica.somar(minhas.map(eq => l.real.recPorEquipa[eq]), meses), fat: doProjeto ? l.real.fat : PrevisaoLogica.vazio(meses), recPorEquipa: l.real.recPorEquipa } : l.real,
+        fat: PrevisaoLogica.escalarFaturas(l.fat, fatia),
+        real: l.real ? { rec: PrevisaoLogica.somar(minhas.map(eq => l.real.recPorEquipa[eq]), meses), fat: Object.fromEntries(meses.map(m => [m, l.real.fat[m] * fatia])), recPorEquipa: l.real.recPorEquipa } : l.real,
         equipa: equipas.length ? equipas.join(' + ') : l.equipa, partes: ambito ? partes : l.partes,
         // Projeto de uma área que a pessoa não vê: mostra-se só a parte das suas pessoas, sem os totais do projeto.
-        parcial: { doProjeto, equipas, semTotais: !!ambito && !this.noAmbito(l.equipaId, ambito) }
+        parcial: { doProjeto, fatia, equipas, semTotais: !!ambito && !this.noAmbito(l.equipaId, ambito) }
       }));
     });
     return out;
@@ -608,11 +618,15 @@ const Previsao = {
         // Reconhecimento repartido pelas equipas dos consultores (quando há mais do que uma).
         const tot = l.partes ? l.partes.reduce((s, x) => s + x.rec.porReconhecer, 0) : 0;
         const reparto = l.partes && l.partes.length > 1 && tot > 0
-          ? ` · <b>por equipa</b> (horas por fazer de cada consultor; o que não tem horas previstas fica na equipa do projeto): ${l.partes.map(x => `${escapeHtml(x.equipa)} ${Math.round(x.rec.porReconhecer / tot * 100)}%`).join(' · ')}${l.parcial ? ` — a mostrar só ${l.parcial.equipas.map(escapeHtml).join(' + ') || 'as faturas'}${l.parcial.doProjeto ? '' : ' (as faturas ficam na equipa do projeto)'}` : ''}`
+          ? ` · <b>por equipa</b> (horas por fazer de cada consultor; o que não tem horas previstas ${l.quotaArea ? 'vai para as áreas com horas do orçamento por planear' : 'fica na equipa do projeto'}): ${l.partes.map(x => `${escapeHtml(x.equipa)} ${Math.round(x.rec.porReconhecer / tot * 100)}%`).join(' · ')}${l.parcial ? ` — a mostrar só ${l.parcial.equipas.map(escapeHtml).join(' + ') || 'as faturas'}${l.parcial.doProjeto || l.quotaArea ? '' : ' (as faturas ficam na equipa do projeto)'}` : ''}`
+          : '';
+        const nomeEq = id => (App.state.equipas.find(e => e.id === id) || {}).nome || 'Por atribuir';
+        const porQuota = l.quotaArea
+          ? ` · <b>faturação por área</b> (quota do orçamento de horas): ${Object.entries(l.quotaArea).map(([eq, q]) => `${escapeHtml(nomeEq(eq))} ${Math.round(q * 100)}%`).join(' · ')}`
           : '';
         pressup = (l.rec
           ? `Vendido ${this.eur(l.valorVendido)} · reconhecido até hoje ${this.eur(l.rec.reconhecidoHoje)} (${l.horasRegistadas.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} h registadas) · por reconhecer ${this.eur(l.rec.porReconhecer)} · €/h do projeto ${l.rec.euroHora.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} · o plano do Gantt cobre ${cob}% do backlog (${this.eur(l.rec.naoCalendarizado)} sem horas previstas${this.destinoSemHoras(l.rec)}) · ${mensal ? `${mensal} · por considerar ${this.eur(l.fat.total)}` : (l.semFaturacao ? 'sem faturação ao cliente (financiado)' : `faturas por emitir ${this.eur(l.fat.total)}${l.fat.nEmAtraso ? `, ${l.fat.nEmAtraso} em atraso` : ''}`)}`
-          : `${l.estado === 'Concluído' ? `Projeto concluído${l.dataConclusao ? ' em ' + l.dataConclusao.split('-').reverse().join('/') : ''} — já não há valor a prever` : (l.estado === 'Cancelado' ? 'Projeto cancelado — fica só o realizado' : 'Sem valor ou horas vendidas — o reconhecimento não se calcula')} · ${mensal || `faturas por emitir ${this.eur(l.fat.total)}`}.`) + (l.rec ? reparto + '.' : '');
+          : `${l.estado === 'Concluído' ? `Projeto concluído${l.dataConclusao ? ' em ' + l.dataConclusao.split('-').reverse().join('/') : ''} — já não há valor a prever` : (l.estado === 'Cancelado' ? 'Projeto cancelado — fica só o realizado' : 'Sem valor ou horas vendidas — o reconhecimento não se calcula')} · ${mensal || `faturas por emitir ${this.eur(l.fat.total)}`}.`) + (l.rec ? reparto + porQuota + '.' : porQuota);
       }
     return feito + pressup;
   },
