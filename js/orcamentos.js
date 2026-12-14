@@ -87,7 +87,7 @@ const Orc = {
     raiz.innerHTML = `${lista.length ? `<div class="crm-lista">${lista.map(o => `<div class="crm-item crm-item-linha">
         <span class="crm-item-texto"><b>v${o.versao}</b>${o.titulo ? ' · ' + escapeHtml(o.titulo) : ''} <span class="crm-estado orc-estado-${o.estado}">${OrcLogica.ESTADOS[o.estado]}</span></span>
         <span class="hint">${OrcLogica.euro(o.total)}</span><button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
-      : Crm.vazioHtml('Ainda não há orçamentos nesta proposta.')}
+      : Crm.vazioHtml(`Ainda não há orçamentos nesta ${Crm.nomeProposta(proposta.oportunidade_id)}.`)}
       ${validado ? `<p class="hint">✔ O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado — serve de base à faturação.</p>` : ''}
       <button type="button" class="btn btn-sm" data-sec-acao="novo">+ Novo orçamento</button>`;
     Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), novo: () => this.novo(proposta) });
@@ -211,7 +211,7 @@ const Orc = {
     const ctx = { souAdmin: Crm.souAdmin(), outroValidado };
     const btnEstado = (para, rotulo, cls) => E.podeTransitar(o.estado, para, ctx) ? `<button type="button" class="btn ${cls || ''}" data-orc-acao="estado|${para}">${rotulo}</button>` : '';
     el.innerHTML = `
-      <p class="hint" style="margin:0 0 6px;">${escapeHtml(conta.nome || '—')} · ${escapeHtml(op.titulo || '—')} · proposta ${escapeHtml(this.proposta.referencia_giaf || 'v' + this.proposta.versao)}</p>
+      <p class="hint" style="margin:0 0 6px;">${escapeHtml(conta.nome || '—')} · ${escapeHtml(op.titulo || '—')} · ${Crm.nomeProposta(this.proposta.oportunidade_id)} ${escapeHtml(this.proposta.referencia_giaf || 'v' + this.proposta.versao)}</p>
       <div class="row-2">
         <label>Título / descrição da versão <input type="text" data-orc="cab|titulo" value="${escapeAttr(o.titulo || '')}" placeholder="Ex.: Opção A — 3 sessões"${editavel ? '' : ' disabled'}></label>
         <label>Validade da proposta (dias) <input type="number" min="1" data-orc="cab|validade_dias" value="${escapeAttr(o.validade_dias)}"${editavel ? '' : ' disabled'}></label>
@@ -242,7 +242,7 @@ const Orc = {
         <button type="button" class="btn" data-orc-acao="excel" title="Só a parte para o cliente: sem margem, custos específicos nem valores/hora. Fica na pasta da proposta (se a pasta CLIENTES estiver ligada neste computador); senão, nas Transferências.">⬇ Proposta cliente (Excel)</button>
         ${PastaLocal.suportado() ? '<button type="button" class="btn" data-orc-acao="pasta-clientes" title="Escolhe, uma vez neste computador, a pasta CLIENTES sincronizada do SharePoint/OneDrive, para o Excel ser guardado na pasta de cada proposta">📁 Pasta CLIENTES…</button>' : ''}
         <button type="button" class="btn" data-orc-acao="word" title="Preenche a capa e os honorários do modelo de proposta DG015 (Word)">📄 Proposta Word (DG015)</button>
-        <button type="button" class="btn" data-orc-acao="voltar">← Voltar à proposta</button>
+        <button type="button" class="btn" data-orc-acao="voltar">← Voltar à ${Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
         ${editavel && !o._novo ? '<button type="button" class="btn btn-danger" data-orc-acao="eliminar">Eliminar</button>' : ''}
       </div>`;
   },

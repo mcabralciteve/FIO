@@ -4,10 +4,10 @@ const CrmSoVer = {
   // Controlos que gravam (ou enviam) alguma coisa: saem do ecrã.
   ESCONDER: [
     // barras dos separadores
-    ...['nova-op', 'nova-conta', 'novo-contacto', 'nova-proposta', 'nova-tarefa', 'rascunho-tarefa', 'rever-fechos',
+    ...['nova-op', 'nova-conta', 'novo-contacto', 'nova-proposta', 'criar-orcamento', 'nova-tarefa', 'rascunho-tarefa', 'rever-fechos',
       'importar-contas', 'importar-contactos', 'importar-oportunidades', 'contas-projetos', 'duplicados'].map(a => `[data-crm-acao="${a}"]`),
     // secções dentro das fichas
-    ...['nova', 'novo', 'nova-proposta', 'rascunho', 'usar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),
+    ...['nova', 'novo', 'nova-proposta', 'criar-orc', 'rascunho', 'usar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),
     // formulários
     '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta',
     '#opNovoContacto', '#opPlanoAdd', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj', '#ctGuardar', '#ctEliminar', '[data-ficha="editar"]',

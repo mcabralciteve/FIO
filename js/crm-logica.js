@@ -735,6 +735,18 @@ const CrmLogica = {
     const base = this.baseRefProposta(refGiaf);
     return base ? `${base}-${String(Math.max(1, Math.round(Number(n)) || 1)).padStart(2, '0')}` : '';
   },
+  // Nos projetos de I&D não há proposta mas sim candidatura, com referência atribuída pelo sistema (não a do GIAF):
+  // CAND-AAAA-NNN na oportunidade, mais o nº da versão em cada candidatura. Quem a atribui é a base de dados
+  // (supabase/crm_referencia_candidatura.sql); aqui só se lê e se compõe.
+  ehTipoID(nomeDoTipo) { return /i\s*&\s*d|investiga/i.test(String(nomeDoTipo || '')); },
+  baseRefCandidatura(s) {
+    const m = String(s || '').trim().match(/^(CAND-\d{4}-\d+)(?:-\d+)?$/);
+    return m ? m[1] : '';
+  },
+  referenciaCandidatura(base, n) {
+    const b = this.baseRefCandidatura(base);
+    return b ? `${b}-${String(Math.max(1, Math.round(Number(n)) || 1)).padStart(2, '0')}` : '';
+  },
   // A referência de uma proposta vem SEMPRE da sua oportunidade (nunca do projeto nem escrita à mão): sem referência na
   // oportunidade, a proposta fica sem referência. Devolve as propostas dessa oportunidade que têm de mudar: [{ proposta, de, para }].
   referenciasAAcertar(propostas, oportunidadeId, refGiafOp) {

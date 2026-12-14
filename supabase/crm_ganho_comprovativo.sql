@@ -68,6 +68,9 @@ declare
 begin
   -- Sem sessão de pessoa (SQL de manutenção, restauro): não intervém.
   if auth.uid() is null then return new; end if;
+  -- A aplicação grava com "upsert": o BEFORE INSERT também corre para linhas que já existem. Essas avaliam-se só no
+  -- UPDATE que vem a seguir — senão uma ganha antiga (sem comprovativo) não se conseguia gravar.
+  if tg_op = 'INSERT' and exists (select 1 from public.crm_oportunidades o where o.id = new.id) then return new; end if;
 
   select categoria into cat_nova from public.crm_etapas where id = new.etapa_id;
   if tg_op = 'UPDATE' then select categoria into cat_antiga from public.crm_etapas where id = old.etapa_id; end if;
