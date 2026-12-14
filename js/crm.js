@@ -1212,6 +1212,15 @@ const Crm = {
 
   // ---------- Ficha da oportunidade ----------
   // pre (só ao criar): { titulo, descricao, origem, tipo_id, call_id, aoCriar(op) } — usado ao confirmar uma empresa numa call (js/calls.js).
+  // Só de leitura: não se editam (o servidor escreve-os na criação e ignora qualquer alteração — supabase/crm_criado_por.sql).
+  htmlAutoriaOp(op) {
+    const a = CrmLogica.autoriaOp(op);
+    return `<div class="row-2">
+        <label>Criada em <input type="text" value="${escapeAttr(a.quando)}" disabled></label>
+        <label>Criada por <input type="text" value="${escapeAttr(a.quem)}" disabled></label>
+      </div>`;
+  },
+
   abrirOportunidade(id, contaPre, pre) {
     const tipos = this.tiposAtivos();
     if (!tipos.length) { App.toast('Define primeiro os tipos de oportunidade em Configurações → Funil CRM.'); return; }
@@ -1270,6 +1279,7 @@ const Crm = {
       ${this.htmlPrevisaoOp(o)}
       ${projNome ? `<p class="hint" style="margin:6px 0;">🔗 Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
       ${o.call_id && typeof Calls !== 'undefined' ? Calls.htmlLigacaoOp(o.call_id) : ''}
+      ${op ? this.htmlAutoriaOp(op) : ''}
       <div class="crm-acoes-form barra-guardar">
         <span id="opMsg" class="calc-line barra-msg" style="color:var(--vermelho);"></span>
         <button class="btn btn-primary" id="opGuardar" data-guardar>${op ? 'Guardar' : 'Criar oportunidade'}</button>

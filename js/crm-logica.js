@@ -940,6 +940,14 @@ const CrmLogica = {
     return !!assumo && n(titulo) !== '' && n(titulo) === n(escrito);
   },
   // null = não está ganha; 'ok' = tem comprovativo; 'excecao' = ganha sem documento; 'anterior' = ganha antes desta regra.
+  // Quando e por quem uma oportunidade foi criada (campos só de leitura, escritos pelo servidor). As anteriores ao registo do
+  // autor não o têm: mostra-se "Não registado" em vez de se adivinhar.
+  autoriaOp(op) {
+    const d = op && op.criado_em ? new Date(op.criado_em) : null;
+    const p2 = n => String(n).padStart(2, '0');
+    const quando = d && !isNaN(d.getTime()) ? `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}` : '';
+    return { quando: quando || 'Não registado', quem: String((op && op.criado_por_nome) || '').trim() || 'Não registado' };
+  },
   estadoProvaGanho(op, etapaPorId) {
     if (this.categoriaDe(op, etapaPorId) !== 'ganha') return null;
     if (['adjudicacao', 'contrato', 'fatura'].includes(op.ganho_prova_tipo)) return 'ok';
