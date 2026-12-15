@@ -145,6 +145,7 @@ const Crm = {
     // — recarrega tudo para a memória não ficar desatualizada; as restantes saem só da memória.
     if (['contas', 'oportunidades', 'contactos'].includes(chave)) { await this.carregar(true); return; }
     this.d[chave] = this.d[chave].filter(x => x.id !== id);
+    if (chave === 'propostas') this.d.oportunidadeFaturas = this.d.oportunidadeFaturas.filter(f => f.proposta_id !== id);
     this.reindexar();
     if (chave === 'tarefas') this.recalcularFollowups();
   },
@@ -1037,13 +1038,21 @@ const Crm = {
       ${campo('fatura com', 'prev_fat_atraso_meses', 0, 24, temAtraso ? Number(t.prev_fat_atraso_meses) || 0 : 1, !temAtraso, temAtraso ? 'Sem plano de faturação, a faturação acompanha o trabalho com este atraso.' : 'Corre supabase/previsao_fase_c.sql.')} mês(es) de atraso (sem plano de faturação)
       ${temAtraso ? '' : '<span class="hint">— corre supabase/previsao_fase_c.sql para editar o atraso.</span>'}</div>`;
   },
-  // Plano de faturação da oportunidade, já com a data de cada fatura — a escrita à mão ou a calculada pelo marco (ver
-  // PrevisaoLogica.dataDoMarco): [{ marco, execPct, pct, dataFixa, data, mes }].
+  // Plano de faturação: define-se na proposta (ou candidatura). Vale para a oportunidade o da proposta vigente; as linhas sem
+  // proposta_id (planos de antes) valem enquanto a vigente não tiver plano próprio. Cada fatura vem já com a data — a escrita à
+  // mão ou a calculada pelo marco (ver PrevisaoLogica.dataDoMarco): [{ marco, execPct, pct, dataFixa, data, mes }].
+  resolverLinhasPlano(linhas, op) {
+    return PrevisaoLogica.resolverPlano(linhas.map(f => ({ marco: f.marco || null, execPct: f.execucao_pct === null || f.execucao_pct === undefined ? null : Number(f.execucao_pct), mes: String(f.mes).slice(0, 7), pct: Number(f.percentagem) || 0, dataFixa: f.data_faturacao ? String(f.data_faturacao).slice(0, 10) : null })), this.contextoPlano(op));
+  },
   planoFaturasDaOp(opId) {
-    const op = this.idx.op.get(opId);
-    const linhas = (this.d.oportunidadeFaturas || []).filter(f => f.oportunidade_id === opId)
-      .map(f => ({ marco: f.marco || null, execPct: f.execucao_pct === null || f.execucao_pct === undefined ? null : Number(f.execucao_pct), mes: String(f.mes).slice(0, 7), pct: Number(f.percentagem) || 0, dataFixa: f.data_faturacao ? String(f.data_faturacao).slice(0, 10) : null }));
-    return PrevisaoLogica.resolverPlano(linhas, this.contextoPlano(op));
+    const v = CrmLogica.propostaVigente(this.d.propostas, opId);
+    return this.resolverLinhasPlano(CrmLogica.planoDaOportunidade(this.d.oportunidadeFaturas, opId, v && v.id), this.idx.op.get(opId));
+  },
+  // O que se mostra ao abrir o plano de uma proposta. Uma proposta nova parte do plano que está a valer.
+  planoFaturasDaProposta(p) {
+    if (!p.id) return this.planoFaturasDaOp(p.oportunidade_id);
+    const v = CrmLogica.propostaVigente(this.d.propostas, p.oportunidade_id);
+    return this.resolverLinhasPlano(CrmLogica.planoDaProposta(this.d.oportunidadeFaturas, p.oportunidade_id, p.id, !!v && v.id === p.id), this.idx.op.get(p.oportunidade_id));
   },
   // O que os marcos precisam da oportunidade: data de fecho (adjudicação), início e duração (execução e final). Os valores podem vir do
   // formulário aberto (ainda por guardar) em vez da oportunidade gravada.
@@ -1094,34 +1103,79 @@ const Crm = {
       </div>
       <p class="hint" id="opDefeitoPrev" style="margin:0 0 6px;">Em branco, o trabalho começa ${def.apos} mês(es) depois da data prevista de fecho e dura ${def.duracao} meses.</p>
       <label>Área responsável <select id="opEquipaPrev"><option value="">Por atribuir</option>${equipas.map(e => `<option value="${escapeAttr(e.id)}"${o.equipa_id === e.id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></label>
-      <div id="opPlanoFat" style="margin-top:6px;"></div>`;
+      <div data-plano-op="${escapeAttr(o.id || '')}" style="margin-top:6px;">${this.planoFicaNaOp(o) ? '' : `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(o))}</p>`}</div>`;
   },
-  // Editor do plano de faturação: cada fatura liga-se a um marco do projeto (Adjudicação, X% de execução, Final do projeto) e a data
-  // calcula-se a partir do fecho, início e duração da oportunidade — mudar esses campos reajusta as datas. A data pode também ser
-  // escrita à mão (fica fixa até se carregar em ↺ ou mudar o marco); "Outra data" não tem marco. Sem plano, a Previsão fatura ao
-  // ritmo do trabalho, com 1 mês de atraso.
+  // Só se edita o plano na oportunidade se já lá houver um guardado e ainda não houver proposta onde o pôr.
+  planoFicaNaOp(o) {
+    return !!o.id && !this.d.propostas.some(p => p.oportunidade_id === o.id) && this.d.oportunidadeFaturas.some(f => f.oportunidade_id === o.id && !f.proposta_id);
+  },
+  textoPlanoDaOp(o) {
+    const v = o.id ? CrmLogica.propostaVigente(this.d.propostas, o.id) : null;
+    if (!v) return 'O plano de faturação define-se na proposta (candidatura, nos projetos de I&D). Até lá, a Previsão fatura ao ritmo do trabalho.';
+    const n = this.planoFaturasDaOp(o.id).length, nome = this.nomeProposta(o.id);
+    return n ? `Plano de faturação: ${n} fatura${n === 1 ? '' : 's'}, na ${nome} v${v.versao}.` : `Sem plano de faturação: define-o na ${nome}. Até lá, a Previsão fatura ao ritmo do trabalho.`;
+  },
+  // Depois de mexer nas propostas, a ficha aberta deixa de mostrar o que já não vale (sem deitar fora o que está por guardar).
+  atualizarPlanoNaFicha(opId) {
+    const m = this.corpo(), alvo = m.querySelector('[data-plano-op]'), op = this.idx.op.get(opId);
+    if (!alvo || !op || alvo.dataset.planoOp !== opId || this.planoFicaNaOp(op)) return;
+    if (m._planoOp && JSON.stringify(this.planoDoEditor(m._planoOp)) !== JSON.stringify(m._planoOp.inicial)) return;
+    m._planoOp = null;
+    alvo.innerHTML = `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(op))}</p>`;
+  },
   ligarPrevisaoOp(m, o, op) {
+    m._planoOp = null;   // o corpo da janela é sempre o mesmo: não pode sobrar o plano de outra ficha
     const ver = m.querySelector('#opVerFaturacao');
     if (ver) ver.addEventListener('click', () => { App.fecharModal(); App.irParaFaturacaoDoProjeto(o.projeto_id); });
-    const raiz = m.querySelector('#opPlanoFat');
-    if (!raiz || this.temPrevisao === false) return;
-    const L = PrevisaoLogica;
-    const inicial = this.normalizarPlano(op ? this.planoFaturasDaOp(op.id) : []);
-    const plano = inicial.map(p => Object.assign({}, p));
+    const alvo = m.querySelector('[data-plano-op]');
+    if (!alvo || this.temPrevisao === false) return;
     const valorForm = id => { const el = m.querySelector(id); return el ? el.value : ''; };
-    const ctx = () => this.contextoPlano(op || {}, { tipoId: valorForm('#opTipo') || (op && op.tipo_id), fecho: valorForm('#opFecho'), inicio: valorForm('#opInicioPrev'), duracao: valorForm('#opDuracaoPrev') });
-    const dataISO = p => { try { return L.dataDoMarco(p, ctx()) || ''; } catch (e) { return ''; } };
+    if (this.planoFicaNaOp(o)) {
+      m._planoOp = this.montarEditorPlano(alvo, {
+        inicial: this.planoFaturasDaOp(o.id), cand: this.ehCandidatura(o), atraso: this.defeitosDoTipo(o.tipo_id).atrasoFat,
+        ctx: () => this.contextoPlano(op || {}, { tipoId: valorForm('#opTipo') || (op && op.tipo_id), fecho: valorForm('#opFecho'), inicio: valorForm('#opInicioPrev'), duracao: valorForm('#opDuracaoPrev') })
+      });
+    }
+    const atualizarDatas = () => { if (m._planoOp) m._planoOp.atualizarDatas(); };
+    // As datas acompanham o fecho, o início, a duração e o tipo do formulário.
+    ['#opFecho', '#opInicioPrev', '#opDuracaoPrev'].forEach(id => { const el = m.querySelector(id); if (el) el.addEventListener('input', atualizarDatas); });
+    const selTipo = m.querySelector('#opTipo'), dica = m.querySelector('#opDefeitoPrev');
+    if (selTipo) selTipo.addEventListener('change', () => {
+      atualizarDatas();
+      if (dica) { const d = this.defeitosDoTipo(selTipo.value); dica.textContent = `Em branco, o trabalho começa ${d.apos} mês(es) depois da data prevista de fecho e dura ${d.duracao} meses.`; }
+    });
+  },
+  // Editor do plano de faturação: cada fatura liga-se a um marco do projeto (Adjudicação — ou Aprovação, numa candidatura —, X% de
+  // execução, Final do projeto) e a data calcula-se a partir do fecho, início e duração da oportunidade. A data pode também ser
+  // escrita à mão (fica fixa até se carregar em ↺ ou mudar o marco); "Outra data" não tem marco.
+  // opts: { inicial, ctx(), cand, atraso }. Devolve { ler, inicial, atualizarDatas }.
+  montarEditorPlano(raiz, opts) {
+    const L = PrevisaoLogica, cand = !!opts.cand;
+    const marcos = cand ? { adjudicacao: 'Aprovação (adiantamento)', execucao: 'Pagamento intermédio (X%)', final: 'Saldo (final do projeto)' }
+      : { adjudicacao: 'Adjudicação', execucao: 'Execução (X%)', final: 'Final do projeto' };
+    const inicial = this.normalizarPlano(opts.inicial || []);
+    const plano = inicial.map(p => Object.assign({}, p));
+    const dataISO = p => { try { return L.dataDoMarco(p, opts.ctx()) || ''; } catch (e) { return ''; } };
     const editaData = this.temDataFatura !== false;   // sem a coluna (SQL por correr) as datas só se mostram
+    // Acrescentar, remover e ↺ também contam como alteração por guardar.
+    const marcar = () => {
+      for (let n = raiz; n && n !== document.body; n = n.parentElement) {
+        const barra = n.querySelector(':scope > .barra-guardar');
+        if (barra) { barra.classList.add('form-alterado'); break; }
+      }
+      App._modalSujo = true;
+    };
     const celulaData = (p, i) => {
       if (!editaData) return `<span data-pf-data="${i}">${escapeHtml(dataISO(p) ? this.data(dataISO(p)) : '—')}</span>`;
       return `<input type="date" data-pf="data" data-pf-data="${i}" data-i="${i}" value="${escapeAttr(dataISO(p))}" aria-label="Data de faturação" title="Data de faturação — podes escrever outra">
         <button type="button" class="btn btn-sm" data-pf-auto="${i}" title="Voltar à data calculada pelo marco"${p.marco && p.dataFixa ? '' : ' style="display:none;"'}>↺</button>`;
     };
     const somaPct = () => plano.reduce((s, p) => s + (Number(p.pct) || 0), 0);
+    const atraso = opts.atraso === undefined ? 1 : opts.atraso;
     const atualizarNota = () => {
-      const s = somaPct(), nota = raiz.querySelector('#opPlanoNota');
+      const s = somaPct(), nota = raiz.querySelector('[data-pf-nota]');
       if (!nota) return;
-      nota.textContent = !plano.length ? 'Sem plano: a faturação acompanha o trabalho, com 1 mês de atraso.' : (s === 100 ? 'Soma 100% ✓' : `A soma é ${s}% (devia dar 100%).`);
+      nota.textContent = !plano.length ? `Sem plano: a faturação acompanha o trabalho, com ${atraso} mês(es) de atraso.` : (s === 100 ? 'Soma 100% ✓' : `A soma é ${s}% (devia dar 100%).`);
       nota.style.color = s > 100 ? 'var(--vermelho)' : '';
     };
     // Só as datas calculadas acompanham o formulário; as escritas à mão ficam como estão.
@@ -1130,10 +1184,12 @@ const Crm = {
       if (el.tagName === 'INPUT') { if (!p.dataFixa) el.value = dataISO(p); }
       else el.textContent = dataISO(p) ? this.data(dataISO(p)) : '—';
     });
-    const opcoesMarco = p => Object.keys(L.MARCOS).concat(editaData || !p.marco ? ['outra'] : []).map(k => {
+    const opcoesMarco = p => Object.keys(marcos).concat(editaData || !p.marco ? ['outra'] : []).map(k => {
       const sel = (p.marco || 'outra') === k;
-      return `<option value="${k}"${sel ? ' selected' : ''}>${k === 'outra' ? 'Outra data' : (k === 'execucao' ? 'Execução (X%)' : L.MARCOS[k])}</option>`;
+      return `<option value="${k}"${sel ? ' selected' : ''}>${k === 'outra' ? 'Outra data' : marcos[k]}</option>`;
     }).join('');
+    const ajuda = cand ? 'Aprovação: na data prevista de fecho · Pagamento intermédio: início + X% da duração · Saldo: último dia do trabalho.'
+      : 'Adjudicação: na data prevista de fecho · X% de execução: início + X% da duração (50% de um projeto de 60 dias = dia 30) · Final: último dia do trabalho.';
     const desenhar = () => {
       raiz.innerHTML = `<div style="font-weight:600;margin-bottom:4px;">Plano de faturação <span class="hint" style="font-weight:400;">(opcional — cada fatura fica ligada a um marco do projeto)</span></div>
         ${plano.length ? `<table class="crm-plano"><thead><tr><th>Marco</th><th>Data de faturação</th><th>% do valor</th><th></th></tr></thead><tbody>${plano.map((p, i) =>
@@ -1142,9 +1198,9 @@ const Crm = {
           <td class="crm-plano-data">${celulaData(p, i)}</td>
           <td><input type="number" data-pf="pct" data-i="${i}" min="0" max="100" step="1" value="${p.pct}" style="width:80px"></td>
           <td><button type="button" class="btn btn-sm" data-pf-del="${i}" title="Remover">✕</button></td></tr>`).join('')}</tbody></table>` : ''}
-        <button type="button" class="btn btn-sm" id="opPlanoAdd">+ Fatura</button>
-        <span class="hint" id="opPlanoNota" style="margin-left:8px;"></span>
-        <p class="hint" style="margin:6px 0 0;">Adjudicação: na data prevista de fecho · X% de execução: início + X% da duração (50% de um projeto de 60 dias = dia 30) · Final: último dia do trabalho.${editaData ? ' Podes escrever outra data; ↺ volta à calculada.' : ''}</p>`;
+        <button type="button" class="btn btn-sm" data-pf-add>+ Fatura</button>
+        <span class="hint" data-pf-nota style="margin-left:8px;"></span>
+        <p class="hint" style="margin:6px 0 0;">${ajuda}${editaData ? ' Podes escrever outra data; ↺ volta à calculada.' : ''}</p>`;
       atualizarNota();
       raiz.querySelectorAll('[data-pf]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
         const p = plano[Number(el.dataset.i)], campo = el.dataset.pf;
@@ -1172,37 +1228,63 @@ const Crm = {
       }));
       // Uma data apagada volta, ao sair do campo, à que vale (a calculada).
       raiz.querySelectorAll('input[data-pf="data"]').forEach(el => el.addEventListener('blur', () => { if (!el.value) el.value = dataISO(plano[Number(el.dataset.i)]); }));
-      raiz.querySelectorAll('[data-pf-auto]').forEach(b => b.addEventListener('click', () => { plano[Number(b.dataset.pfAuto)].dataFixa = null; desenhar(); }));
-      raiz.querySelectorAll('[data-pf-del]').forEach(b => b.addEventListener('click', () => { plano.splice(Number(b.dataset.pfDel), 1); desenhar(); }));
-      raiz.querySelector('#opPlanoAdd').addEventListener('click', () => {
+      raiz.querySelectorAll('[data-pf-auto]').forEach(b => b.addEventListener('click', () => { plano[Number(b.dataset.pfAuto)].dataFixa = null; marcar(); desenhar(); }));
+      raiz.querySelectorAll('[data-pf-del]').forEach(b => b.addEventListener('click', () => { plano.splice(Number(b.dataset.pfDel), 1); marcar(); desenhar(); }));
+      raiz.querySelector('[data-pf-add]').addEventListener('click', () => {
         // Sugere o próximo marco por usar: Adjudicação, 50% de execução, Final do projeto.
         const proximo = ['adjudicacao', 'execucao', 'final'].find(k => !plano.some(p => p.marco === k)) || 'execucao';
-        plano.push({ marco: proximo, execPct: proximo === 'execucao' ? 50 : null, pct: Math.max(0, 100 - somaPct()), mes: '' }); desenhar();
+        plano.push({ marco: proximo, execPct: proximo === 'execucao' ? 50 : null, pct: Math.max(0, 100 - somaPct()), mes: '' }); marcar(); desenhar();
       });
     };
     desenhar();
-    // As datas acompanham o fecho, o início, a duração e o tipo do formulário.
-    ['#opFecho', '#opInicioPrev', '#opDuracaoPrev'].forEach(id => { const el = m.querySelector(id); if (el) el.addEventListener('input', atualizarDatas); });
-    m._planoOp = { ler: () => plano, inicial };
-    const selTipo = m.querySelector('#opTipo'), dica = m.querySelector('#opDefeitoPrev');
-    if (selTipo) selTipo.addEventListener('change', () => {
-      atualizarDatas();
-      if (dica) { const d = this.defeitosDoTipo(selTipo.value); dica.textContent = `Em branco, o trabalho começa ${d.apos} mês(es) depois da data prevista de fecho e dura ${d.duracao} meses.`; }
+    return { ler: () => plano, inicial, atualizarDatas };
+  },
+  planoDoEditor(ed) { return this.normalizarPlano(ed.ler().filter(p => p.marco || p.mes)); },
+  erroDoPlano(plano) {
+    const soma = plano.reduce((s, p) => s + (Number(p.pct) || 0), 0);
+    if (soma > 100.0001) return `O plano de faturação soma ${soma}% — não pode passar de 100%.`;
+    if (plano.some(p => p.marco === 'execucao' && !(p.execPct >= 0 && p.execPct <= 100))) return 'No plano de faturação, a % de execução tem de estar entre 0 e 100.';
+    // Um ano escrito a meio ("0026") passa pelo campo de data: só se aceitam anos plausíveis.
+    if (plano.some(p => p.dataFixa && !/^20\d\d-\d\d-\d\d$/.test(p.dataFixa))) return 'No plano de faturação há uma data de faturação inválida.';
+    return '';
+  },
+  // O editor do plano dentro do formulário da proposta/candidatura.
+  montarPlanoProposta(raiz, p, opId) {
+    const alvo = raiz.querySelector('[data-plano-proposta]');
+    raiz._planoProp = null;
+    if (!alvo || this.temPrevisao === false) return;
+    const op = this.idx.op.get(opId);
+    if (!op) { alvo.innerHTML = '<p class="hint">Escolhe a oportunidade para definir o plano de faturação.</p>'; return; }
+    if (this.projetoDaOpGanha(op)) { alvo.innerHTML = '<p class="hint">O projeto já existe: o plano de faturação que conta é o do projeto.</p>'; return; }
+    raiz._planoProp = this.montarEditorPlano(alvo, {
+      inicial: this.planoFaturasDaProposta(Object.assign({}, p, { oportunidade_id: opId })),
+      ctx: () => this.contextoPlano(this.idx.op.get(opId)), cand: this.ehCandidatura(op), atraso: this.defeitosDoTipo(op.tipo_id).atrasoFat
     });
+  },
+  // Depois de gravar a proposta: grava o plano se mudou (numa proposta nova, se traz algum).
+  async gravarPlanoDaProposta(ed, gravada, nova) {
+    if (!ed) return;
+    const plano = this.planoDoEditor(ed);
+    if (JSON.stringify(plano) === JSON.stringify(ed.inicial) && !(nova && plano.length)) return;
+    const v = CrmLogica.propostaVigente(this.d.propostas, gravada.oportunidade_id);
+    // Esvaziar o plano da proposta vigente tira também o que estava na oportunidade, senão voltava a aparecer.
+    try { await this.gravarPlanoFaturas(this.idx.op.get(gravada.oportunidade_id), plano, gravada.id, !plano.length && !!v && v.id === gravada.id); }
+    catch (err) { this.avisoErro(err); }
   },
   // Forma estável das linhas do plano (para o editor e para saber se mudou): só o que é gravado.
   normalizarPlano(linhas) {
     return linhas.map(p => ({ marco: p.marco || null, execPct: p.marco === 'execucao' ? (Number(p.execPct) || 0) : null, pct: Number(p.pct) || 0, mes: p.marco ? '' : String(p.mes || '').slice(0, 7), dataFixa: p.dataFixa || null }));
   },
-  // Substitui o plano de faturação da oportunidade (apaga e volta a inserir; são poucas linhas). "mes" guarda o mês da fatura na
-  // altura da gravação (a app recalcula sempre: data escrita à mão, em data_faturacao, ou o marco). op = a oportunidade já gravada.
-  async gravarPlanoFaturasOp(op, plano) {
-    const { error: e1 } = await supabaseClient.from(this.TABELA_FATURAS_OP).delete().eq('oportunidade_id', op.id);
-    if (e1) throw e1;
+  // Substitui um plano de faturação: o de uma proposta (propostaId) ou o guardado na oportunidade (sem proposta). Insere primeiro
+  // e só depois tira as linhas antigas, para uma falha a meio não deixar tudo sem plano. "mes" guarda o mês da fatura na altura
+  // da gravação (a app recalcula sempre: data escrita à mão, em data_faturacao, ou o marco). op = a oportunidade já gravada.
+  async gravarPlanoFaturas(op, plano, propostaId, limparDaOp) {
+    this.exigirEdicao();
     const ctx = this.contextoPlano(op);
     const linhas = plano.map(p => {
       const mes = PrevisaoLogica.dataDoMarco(p, ctx).slice(0, 7) + '-01';
       const l = { oportunidade_id: op.id, mes, percentagem: Number(p.pct) || 0 };
+      if (propostaId) l.proposta_id = propostaId;
       if (this.temMarcos !== false) { l.marco = p.marco || null; l.execucao_pct = p.marco === 'execucao' ? (Number(p.execPct) || 0) : null; }
       if (this.temDataFatura !== false) l.data_faturacao = p.dataFixa || null;
       return l;
@@ -1213,7 +1295,18 @@ const Crm = {
       if (error) throw error;
       novas = data || [];
     }
-    this.d.oportunidadeFaturas = (this.d.oportunidadeFaturas || []).filter(f => f.oportunidade_id !== op.id).concat(novas);
+    const daOp = () => supabaseClient.from(this.TABELA_FATURAS_OP).delete().eq('oportunidade_id', op.id).is('proposta_id', null);
+    let apagar = propostaId ? supabaseClient.from(this.TABELA_FATURAS_OP).delete().eq('proposta_id', propostaId) : daOp();
+    if (novas.length) apagar = apagar.not('id', 'in', `(${novas.map(l => l.id).join(',')})`);
+    const { error: e1 } = await apagar;
+    if (e1) throw e1;
+    if (propostaId && limparDaOp) {
+      const { error: e2 } = await daOp();
+      if (e2) throw e2;
+    }
+    const semDono = f => f.oportunidade_id === op.id && !f.proposta_id;
+    this.d.oportunidadeFaturas = this.d.oportunidadeFaturas
+      .filter(f => !(propostaId ? f.proposta_id === propostaId || (limparDaOp && semDono(f)) : semDono(f))).concat(novas);
   },
 
   // ---------- Ficha da oportunidade ----------
@@ -1407,12 +1500,9 @@ const Crm = {
       novo.duracao_meses = dur ? Math.max(1, Math.min(120, Math.round(Number(dur)))) : null;
       novo.equipa_id = m.querySelector('#opEquipaPrev').value || null;
       if (m._planoOp) {
-        planoNovo = this.normalizarPlano(m._planoOp.ler().filter(p => p.marco || p.mes));
-        const soma = planoNovo.reduce((s, p) => s + (Number(p.pct) || 0), 0);
-        if (soma > 100.0001) { msg.textContent = `O plano de faturação soma ${soma}% — não pode passar de 100%.`; return; }
-        if (planoNovo.some(p => p.marco === 'execucao' && !(p.execPct >= 0 && p.execPct <= 100))) { msg.textContent = 'No plano de faturação, a % de execução tem de estar entre 0 e 100.'; return; }
-        // Um ano escrito a meio ("0026") passa pelo campo de data: só se aceitam anos plausíveis.
-        if (planoNovo.some(p => p.dataFixa && !/^20\d\d-\d\d-\d\d$/.test(p.dataFixa))) { msg.textContent = 'No plano de faturação há uma data de faturação inválida.'; return; }
+        planoNovo = this.planoDoEditor(m._planoOp);
+        const erro = this.erroDoPlano(planoNovo);
+        if (erro) { msg.textContent = erro; return; }
       }
     }
     const v = CrmLogica.validarMudancaEtapa(novo, etapaGravar, novo.motivo_perda_id, CrmLogica.motivosDoTipo(this.d.motivos, tipoId, false).map(x => x.id));
@@ -1428,12 +1518,13 @@ const Crm = {
       msg.textContent = 'Nada foi gravado.';
       return;
     }
+    const planoInicial = planoNovo ? JSON.stringify(m._planoOp.inicial) : '';
     // Para não se perder o que se escreva enquanto a gravação vai a caminho (a ficha volta a ser desenhada a seguir).
     const campos = () => Array.from(m.querySelectorAll('input[id^="op"],textarea[id^="op"],select[id^="op"]')).map(c => [c.id, c.value]);
     const enviados = new Map(campos());
     try {
       const gravada = await this.gravar('oportunidades', novo);
-      if (planoNovo && JSON.stringify(planoNovo) !== JSON.stringify(m._planoOp.inicial)) await this.gravarPlanoFaturasOp(gravada, planoNovo);
+      if (planoNovo && JSON.stringify(planoNovo) !== planoInicial) await this.gravarPlanoFaturas(gravada, planoNovo);
       const acertadas = await this.acertarReferenciasPropostas(gravada);
       this.renderAtual();
       if (op) {
@@ -1485,7 +1576,7 @@ const Crm = {
   },
   // Liga guardar/cancelar/eliminar de um formulário. "guardar" devolve a linha a gravar (ou uma
   // string de erro); depois de gravar chama aoFim(linhaGravada).
-  ligarForm(raiz, { chave, existente, montar, aoFim, aoCancelar, confirmarEliminar }) {
+  ligarForm(raiz, { chave, existente, montar, depois, aoFim, aoCancelar, confirmarEliminar }) {
     const msg = raiz.querySelector('[data-msg]');
     const botao = n => raiz.querySelector(`[data-acao-form="${n}"]`);
     const bGuardar = botao('guardar');
@@ -1495,6 +1586,7 @@ const Crm = {
       bGuardar.disabled = true;   // um duplo clique não grava duas vezes
       try {
         const gravada = await this.gravar(chave, r);
+        if (depois) await depois(gravada);
         if (aoFim) aoFim(gravada);   // pode redesenhar o formulário: por isso o botão se guarda antes
       } catch (err) { this.avisoErro(err); }
       finally { bGuardar.disabled = false; }
@@ -1532,7 +1624,8 @@ const Crm = {
         <label>Validade <input type="date" data-f="data_validade" value="${escapeAttr(p.data_validade || '')}"></label>
       </div>
       <label>Documento (OneDrive / SharePoint) <input type="text" data-f="caminho_documento" value="${escapeAttr(p.caminho_documento || '')}" placeholder="Ligação https://… ou caminho da pasta/ficheiro"></label>
-      <label>Notas <textarea data-f="notas" rows="2">${escapeHtml(p.notas || '')}</textarea></label>`;
+      <label>Notas <textarea data-f="notas" rows="2">${escapeHtml(p.notas || '')}</textarea></label>
+      <div data-plano-proposta style="margin-top:6px;"></div>`;
   },
   // O valor de uma proposta é o reflexo dos seus orçamentos (ver OrcLogica.valorDaProposta): sem orçamento, não tem valor.
   // Se a Orçamentação ainda não estiver instalada na base de dados, mostra o valor que lá estava guardado.
@@ -1631,10 +1724,12 @@ const Crm = {
         aviso.textContent = `A oportunidade ainda não tem referência GIAF: preenche-a primeiro na ficha da oportunidade${doProjeto ? ` (o projeto ligado é o ${doProjeto})` : ''}. Até lá, a proposta fica sem referência.`;
       };
       mostrar();
-      selOp.addEventListener('change', () => { if (!p.id) inpV.value = CrmLogica.proximaVersao(this.d.propostas, selOp.value); mostrar(); });
+      selOp.addEventListener('change', () => { if (!p.id) inpV.value = CrmLogica.proximaVersao(this.d.propostas, selOp.value); mostrar(); this.montarPlanoProposta(raiz, p, selOp.value); });
       inpV.addEventListener('input', mostrar);
     }
+    this.montarPlanoProposta(raiz, p, selOp ? selOp.value : p.oportunidade_id);
     this.ligarForm(raiz, {
+      depois: g => this.gravarPlanoDaProposta(raiz._planoProp, g, !p.id),
       chave: 'propostas', existente: p, aoFim: g => { if (g) this.aposGuardarProposta(g); else this.renderAtual(); aoFim(g); }, aoCancelar,
       confirmarEliminar: `Eliminar esta ${this.nomeProposta(p.oportunidade_id)}? (O documento no OneDrive/SharePoint não é afetado.)`,
       montar: v => {
@@ -1645,6 +1740,8 @@ const Crm = {
         // A versão é o nº sequencial da referência: não se pode repetir na mesma oportunidade.
         if (this.d.propostas.some(x => x.id !== p.id && x.oportunidade_id === nova.oportunidade_id && Number(x.versao) === Number(nova.versao))) erros.push(`Já existe uma ${this.nomeProposta(nova.oportunidade_id)} com a versão ${nova.versao} nesta oportunidade.`);
         nova.referencia_giaf = this.refDaProposta(nova.oportunidade_id, nova.versao);
+        const erroPlano = raiz._planoProp ? this.erroDoPlano(this.planoDoEditor(raiz._planoProp)) : '';
+        if (erroPlano) erros.push(erroPlano);
         return erros.length ? erros.join(' ') : nova;
       }
     });
@@ -1713,6 +1810,7 @@ const Crm = {
   },
   // Secção "Propostas" dentro da ficha da oportunidade.
   secPropostas(raiz, opId) {
+    this.atualizarPlanoNaFicha(opId);
     const lista = this.d.propostas.filter(p => p.oportunidade_id === opId).sort((a, b) => b.versao - a.versao);
     const nome = this.nomeProposta(opId), Nome = nome === 'candidatura' ? 'Candidatura' : 'Proposta';
     raiz.innerHTML = `${this.htmlTabelaPropostas(lista, false) || this.vazioHtml(`Ainda sem ${nome}s.`)}

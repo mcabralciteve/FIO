@@ -747,6 +747,15 @@ const CrmLogica = {
     const b = this.baseRefCandidatura(base);
     return b ? `${b}-${String(Math.max(1, Math.round(Number(n)) || 1)).padStart(2, '0')}` : '';
   },
+  // Plano de faturação: o da proposta vigente; sem plano próprio, o guardado na oportunidade (linhas sem proposta_id).
+  planoDaOportunidade(linhas, opId, vigenteId) {
+    const proprio = vigenteId ? (linhas || []).filter(f => f.proposta_id === vigenteId) : [];
+    return proprio.length ? proprio : (linhas || []).filter(f => f.oportunidade_id === opId && !f.proposta_id);
+  },
+  // O de uma proposta em concreto: o seu; só a vigente herda o da oportunidade.
+  planoDaProposta(linhas, opId, propostaId, eVigente) {
+    return eVigente ? this.planoDaOportunidade(linhas, opId, propostaId) : (linhas || []).filter(f => f.proposta_id === propostaId);
+  },
   // A referência de uma proposta vem SEMPRE da sua oportunidade (nunca do projeto nem escrita à mão): sem referência na
   // oportunidade, a proposta fica sem referência. Devolve as propostas dessa oportunidade que têm de mudar: [{ proposta, de, para }].
   referenciasAAcertar(propostas, oportunidadeId, refGiafOp) {

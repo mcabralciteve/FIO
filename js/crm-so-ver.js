@@ -10,12 +10,12 @@ const CrmSoVer = {
     ...['nova', 'novo', 'nova-proposta', 'criar-orc', 'rascunho', 'usar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),
     // formulários
     '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta',
-    '#opNovoContacto', '#opPlanoAdd', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj', '#ctGuardar', '#ctEliminar', '[data-ficha="editar"]',
+    '#opNovoContacto', '[data-pf-add]', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj', '#ctGuardar', '#ctEliminar', '[data-ficha="editar"]',
     // orçamentos
     '[data-orc-acao="enviar"]', '[data-orc-acao^="estado|"]', '[data-orc-acao="nova-versao"]', '[data-orc-acao="pasta-clientes"]'
   ].join(','),
   // Campos que ficam à vista, mas parados.
-  PARADOS: ['[data-op-ed]', '[data-crm-acao="concluir-tarefa"]', '[data-sec-acao="concluir"]', '[data-f]',
+  PARADOS: ['[data-op-ed]', '[data-crm-acao="concluir-tarefa"]', '[data-sec-acao="concluir"]', '[data-f]', '[data-pf]',
     '[data-crm-campos] input', '[data-crm-campos] select', '[data-crm-campos] textarea'].join(','),
   // As reuniões têm permissões próprias: a secção delas dentro das fichas fica como está.
   FORA: '#opSecReu, #ctSecReu',
