@@ -38,8 +38,8 @@ const CrmLogica = {
     return (Number(op.valor_estimado) || 0) * this.probabilidadeDe(op, etapaPorId) / 100;
   },
 
-  // "Abandonada" é uma etapa de categoria 'perdida' (fecha a oportunidade, com motivo) com "abandon" no nome. Não é uma
-  // derrota: nos totais conta à parte e não entra na taxa de conversão.
+  // "Abandonada" é uma etapa de categoria 'perdida' (fecha a oportunidade, com motivo) com "abandon" no nome. Nos totais e
+  // nos gráficos de perdas conta à parte; na taxa de conversão entra como as perdidas.
   ehAbandonada(etapa) { return !!etapa && etapa.categoria === 'perdida' && /abandon/i.test(etapa.nome || ''); },
   // Como categoriaDe, mas separa as abandonadas: 'aberta' | 'ganha' | 'perdida' | 'abandonada'. Só para contar.
   resultadoDe(op, etapaPorId) {
@@ -59,10 +59,10 @@ const CrmLogica = {
     });
     return r;
   },
-  // Ganhas / (ganhas + perdidas), sem as abandonadas; null quando ainda não há nenhuma ganha nem perdida.
+  // Ganhas / todas as fechadas (ganhas, perdidas e abandonadas); null quando ainda não há nenhuma fechada.
   taxaConversao(ops, etapaPorId) {
-    const { ganhas, perdidas } = this.resumoFunil(ops, etapaPorId);
-    const fechadas = ganhas.n + perdidas.n;
+    const { ganhas, perdidas, abandonadas } = this.resumoFunil(ops, etapaPorId);
+    const fechadas = ganhas.n + perdidas.n + abandonadas.n;
     return fechadas ? ganhas.n / fechadas : null;
   },
 
@@ -271,7 +271,7 @@ const CrmLogica = {
       const alvo = r[cat + 's'];
       alvo.n++; alvo.valor += Number(op.valor_estimado) || 0;
     });
-    const f = r.ganhas.n + r.perdidas.n;
+    const f = r.ganhas.n + r.perdidas.n + r.abandonadas.n;
     r.conversao = f ? r.ganhas.n / f : null;
     return r;
   },

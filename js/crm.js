@@ -515,7 +515,7 @@ const Crm = {
       <div class="crm-kpi"><b>${this.euro(r.abertas.ponderado)}</b><span>valor ponderado</span></div>
       <div class="crm-kpi"><b>${r.ganhas.n}</b><span>ganhas · ${this.euro(r.ganhas.valor)}</span></div>
       <div class="crm-kpi"><b>${r.perdidas.n}</b><span>perdidas</span></div>
-      ${r.abandonadas.n ? `<div class="crm-kpi" title="Não contam para a taxa de conversão"><b>${r.abandonadas.n}</b><span>abandonadas</span></div>` : ''}
+      ${r.abandonadas.n ? `<div class="crm-kpi"><b>${r.abandonadas.n}</b><span>abandonadas</span></div>` : ''}
       <div class="crm-kpi"><b>${conv === null ? '—' : Math.round(conv * 100) + '%'}</b><span>conversão</span></div>
     </div>`;
   },
@@ -2451,7 +2451,7 @@ const Crm = {
     if (!this.souAdmin()) { el.innerHTML = this.vazioHtml('Só o Administrador altera os parâmetros do funil.'); return; }
     const tipos = this.d.tipos.slice().sort(CrmLogica._porOrdem);
     const usos = (chave, campo, id) => this.d[chave].filter(x => x[campo] === id).length;
-    el.innerHTML = `<p class="pagina-sub" style="margin-top:0;">Define, para cada tipo de oportunidade, as etapas do funil (com a probabilidade de fecho de cada uma) e os motivos de perda. As alterações gravam-se logo. A <b>categoria</b> é o que a app usa: "em curso", "ganha" (permite criar o projeto) ou "perdida" (exige motivo) — por isso podes renomear e reordenar etapas à vontade. Exceção: uma etapa "perdida" com <b>Abandon</b> no nome (ex.: "Abandonada") conta como abandonada, à parte das perdidas e fora da taxa de conversão.</p>
+    el.innerHTML = `<p class="pagina-sub" style="margin-top:0;">Define, para cada tipo de oportunidade, as etapas do funil (com a probabilidade de fecho de cada uma) e os motivos de perda. As alterações gravam-se logo. A <b>categoria</b> é o que a app usa: "em curso", "ganha" (permite criar o projeto) ou "perdida" (exige motivo) — por isso podes renomear e reordenar etapas à vontade. Exceção: uma etapa "perdida" com <b>Abandon</b> no nome (ex.: "Abandonada") conta como abandonada, à parte das perdidas (na taxa de conversão entra como elas).</p>
       ${tipos.map(t => {
         const etapas = CrmLogica.etapasDoTipo(this.d.etapas, t.id, false), motivos = CrmLogica.motivosDoTipo(this.d.motivos, t.id, false);
         const semMotivo = etapas.some(e => e.categoria === 'perdida' && e.ativo !== false) && !motivos.some(m => m.ativo !== false);

@@ -1,4 +1,4 @@
-// Abandonadas não são perdidas (CRM) — correr com: node --test tests/crm-abandonadas.test.js
+// Abandonadas contam à parte das perdidas, mas entram na conversão (CRM) — correr com: node --test tests/crm-abandonadas.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../js/crm-logica.js');
@@ -19,10 +19,10 @@ test('o funil conta as abandonadas à parte das perdidas', () => {
   assert.equal(r.abertas.n, 1);
 });
 
-test('a conversão é ganhas sobre ganhas + perdidas, sem as abandonadas', () => {
-  assert.equal(C.taxaConversao(ops, etapaPorId), 2 / 3);
-  assert.equal(C.resumoFechadas(ops, etapaPorId, '2026-01-01', '2026-12-31').conversao, 2 / 3);
-  assert.equal(C.taxaConversao([op('x')], etapaPorId), null);
+test('a conversão é ganhas sobre todas as fechadas, abandonadas incluídas', () => {
+  assert.equal(C.taxaConversao(ops, etapaPorId), 2 / 5);
+  assert.equal(C.resumoFechadas(ops, etapaPorId, '2026-01-01', '2026-12-31').conversao, 2 / 5);
+  assert.equal(C.taxaConversao([op('x')], etapaPorId), 0);
 });
 
 test('os gráficos de perdas não incluem abandonadas', () => {
