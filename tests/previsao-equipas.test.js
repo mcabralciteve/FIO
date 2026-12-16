@@ -23,7 +23,7 @@ function montar() {
     }
   };
   const App = {
-    state: S, souAdmin: () => true,
+    state: S, souAdmin: () => true, recursosAtivos: () => S.recursos,
     temFilhos: () => false, horasAlocadas: (t, rid) => t.horas[rid] || 0, horasJaRegistadasTarefa: () => 0,
     registoPertenceAoProjeto: () => false, rotuloProjeto: p => p.nome, valorFatura: f => f.valor
   };

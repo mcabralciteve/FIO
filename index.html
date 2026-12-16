@@ -1379,7 +1379,7 @@
       <div class="card" style="margin-bottom:14px;">
         <h3 style="margin-top:0;">Mapa mensal (k€) <span class="prev-sub">· meses passados a cinzento; o mês atual está assinalado</span></h3>
         <div class="table-scroll"><table class="prev-mapa" id="prevMapa"></table></div>
-        <p class="prev-sub" style="margin:8px 0 0;"><b>Realizado</b> = reconhecimento pelas horas registadas (valor vendido × horas ÷ horas vendidas; no mês da data de conclusão, o que faltar), como no Acompanhamento Financeiro, e faturas emitidas pelo mês de emissão. Os projetos de <b>I&amp;D</b> não têm faturação: o valor reconhece-se pela execução. Num I&amp;D com <b>ocupação prevista</b> abaixo de 100%, cada hora registada conta como 1 ÷ ocupação, do que falta fazer só custa a percentagem que se espera gastar, e o resto aparece como capacidade libertada para serviços. <b>Previsto</b> = valor por reconhecer repartido pelas horas que faltam no Gantt (€/h = valor vendido ÷ horas vendidas), nunca acima do que falta; o que não tem horas no Gantt reparte-se pelos dias úteis até ao fim do projeto (prazo ultrapassado: mês atual; sem data de fim: fica de fora); faturas por emitir, com as atrasadas no mês atual. Os projetos concluídos ou cancelados não têm reconhecimento previsto.<br>Custo da equipa = dias úteis (sem feriados) × 8 h × preço de custo atual de cada pessoa, férias incluídas, em meses inteiros. Margem dos projetos = receita das horas (registadas ou planeadas) − o custo dessas horas. Só custos com pessoas (sem subcontratação, materiais ou custos indiretos).</p>
+        <p class="prev-sub" style="margin:8px 0 0;"><b>Realizado</b> = reconhecimento pelas horas registadas (valor vendido × horas ÷ horas vendidas; no mês da data de conclusão, o que faltar), como no Acompanhamento Financeiro, e faturas emitidas pelo mês de emissão. Os projetos de <b>I&amp;D</b> não têm faturação: o valor reconhece-se pela execução, e a parte de cada área segue o <b>custo</b> das suas horas (horas × custo/hora), não o número de horas. Num I&amp;D com <b>ocupação prevista</b> abaixo de 100%, cada hora registada conta como 1 ÷ ocupação, do que falta fazer só custa a percentagem que se espera gastar, e o resto aparece como capacidade libertada para serviços. <b>Previsto</b> = valor por reconhecer repartido pelas horas que faltam no Gantt (€/h = valor vendido ÷ horas vendidas), nunca acima do que falta; o que não tem horas no Gantt reparte-se pelos dias úteis até ao fim do projeto (prazo ultrapassado: mês atual; sem data de fim: fica de fora); faturas por emitir, com as atrasadas no mês atual. Os projetos concluídos ou cancelados não têm reconhecimento previsto.<br>Custo da equipa = dias úteis (sem feriados) × 8 h × preço de custo atual de cada pessoa, férias incluídas, em meses inteiros. Margem dos projetos = receita das horas (registadas ou planeadas) − o custo dessas horas. Só custos com pessoas (sem subcontratação, materiais ou custos indiretos).</p>
       </div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1611,8 +1611,8 @@
 <script src="js/sugestao-gantt.js?v=20261204a"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261106a"></script>
-<script src="js/previsao-logica.js?v=20261216d"></script>
-<script src="js/previsao.js?v=20261216d"></script>
+<script src="js/previsao-logica.js?v=20261216i"></script>
+<script src="js/previsao.js?v=20261216i"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261023a"></script>
 <script src="js/navegacao.js?v=20261112a"></script>

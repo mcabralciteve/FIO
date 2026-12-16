@@ -67,6 +67,8 @@ const Previsao = {
       const dept = equipa && equipa.departamentoId ? S.departamentos.find(d => d.id === equipa.departamentoId) : null;
       const registos = S.registos.filter(r => App.registoPertenceAoProjeto(r, p));
       const horasRegistadas = registos.reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
+      // Nos I&D a parte de cada área segue o custo das horas, não as horas (ver PrevisaoLogica.pesoDaHora).
+      const peso = L.pesoDaHora(p, App.recursosAtivos());
       // Horas já feitas, com a equipa que a pessoa tinha nesse dia (como no Acompanhamento Financeiro) e o custo delas por mês.
       const custoRealEq = {};
       const horasReais = registos.map(r => {
@@ -79,7 +81,7 @@ const Previsao = {
           const alvo = custoRealEq[equipaId] || (custoRealEq[equipaId] = L.vazio(meses));
           alvo[m] += valor * pessoa.precoCusto;
         }
-        return { data: r.data, equipaId, valor };
+        return peso ? { data: r.data, equipaId, valor, peso: valor * peso(equipaId, pessoa) } : { data: r.data, equipaId, valor };
       });
       // Horas por fazer de cada tarefa, também por EQUIPA do consultor (consultor sem equipa, ou que já não existe, conta na equipa do projeto).
       // Ao mesmo tempo, o custo dessas horas por mês e por equipa (custo/hora de cada consultor) — para a rentabilidade.
@@ -91,20 +93,21 @@ const Previsao = {
       // espera gastar a percentagem prevista.
       const ocup = L.ocupacao(p);
       const tarefas = (concluido || cancelado ? [] : p.tarefas || []).filter(t => !App.temFilhos(p, t.id) && (t.progresso || 0) < 100).map(t => {
-        const horasPorEquipa = {};
+        const horasPorEquipa = {}, pesoPorEquipa = {};
         (t.recursoIds || []).forEach(rid => {
           const h = Math.max(0, App.horasAlocadas(t, rid) - L.horasEquivalentes(p, App.horasJaRegistadasTarefa(p, t, rid)));
           if (!(h > 0)) return;
           const rec = S.recursos.find(r => r.id === rid);
           const eq = (rec && rec.equipaId) || p.equipaId || '';
           horasPorEquipa[eq] = (horasPorEquipa[eq] || 0) + h;
+          if (peso) pesoPorEquipa[eq] = (pesoPorEquipa[eq] || 0) + h * peso(eq, rec);
           if (rec && rec.precoCusto > 0) PrevisaoLogica.acumularCusto(custoEq[eq] || (custoEq[eq] = PrevisaoLogica.vazio(meses)), t.inicio, t.fim, h * ocup, rec.precoCusto, hojeISO);
         });
-        return { inicio: t.inicio, fim: t.fim, horasPorFazer: Object.values(horasPorEquipa).reduce((s, h) => s + h, 0), horasPorEquipa };
+        return { inicio: t.inicio, fim: t.fim, horasPorFazer: Object.values(horasPorEquipa).reduce((s, h) => s + h, 0), horasPorEquipa, pesoPorEquipa };
       });
       // I&D com orçamento de horas por área: a faturação reparte-se pela quota de cada área, e o que não tem horas no Gantt
       // vai para as áreas que ainda têm horas por planear (em vez de tudo para a área do projeto).
-      const porArea = L.orcamentoPorArea(p), quotaArea = L.quotas(porArea);
+      const porArea = L.orcamentoPorArea(p), quotaArea = L.quotas(L.ponderar(porArea, peso));
       const registadasEq = {};
       horasReais.forEach(h => { registadasEq[h.equipaId] = (registadasEq[h.equipaId] || 0) + L.horasEquivalentes(p, h.valor); });
       const prazo = { inicio: p.dataInicio, fim: p.dataFim };
@@ -125,13 +128,15 @@ const Previsao = {
         id: p.id, nome: App.rotuloProjeto(p), tipo: tipoEf.rotulo, tipoOrigem: tipoEf.origem, semFaturacao: semFat,
         equipaId: p.equipaId || '', equipa: equipa ? equipa.nome : 'Por atribuir',
         deptId: dept ? dept.id : '', dept: dept ? dept.nome : '', suspenso: p.ativo === false, estado: p.estado, valorVendido: p.valorVendido || 0,
-        dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: [], quotaArea, ocupacao: ocup
+        dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: [], quotaArea, ocupacao: ocup, porCusto: !!peso
       };
       // O reconhecimento reparte-se pelas equipas dos consultores (a faturação fica toda na equipa do projeto: a fatura é do projeto —
       // salvo nos de I&D com orçamento por área, ver quotaArea em filtrar).
       if (rec) {
-        const pesosSemHoras = L.pesosPorPrever({ porArea, registadas: registadasEq, tarefas });
-        const porEq = PrevisaoLogica.repartirPorEquipa({ rec, tarefas, equipaProjeto: p.equipaId || '', hojeISO, meses, pesosSemHoras });
+        const saldo = L.pesosPorPrever({ porArea, registadas: registadasEq, tarefas });
+        const pesosSemHoras = peso && saldo ? L.quotas(L.ponderar(saldo, peso)) : saldo;
+        const porPeso = peso ? tarefas.map(t => ({ inicio: t.inicio, fim: t.fim, horasPorEquipa: t.pesoPorEquipa })) : tarefas;
+        const porEq = PrevisaoLogica.repartirPorEquipa({ rec, tarefas: porPeso, equipaProjeto: p.equipaId || '', hojeISO, meses, pesosSemHoras });
         base.partes = Object.entries(porEq).map(([eid, r]) => {
           const eq = eid ? S.equipas.find(e => e.id === eid) : null, d = eq && eq.departamentoId ? S.departamentos.find(x => x.id === eq.departamentoId) : null;
           return { equipaId: eid, equipa: eq ? eq.nome : 'Por atribuir', deptId: d ? d.id : '', rec: r };
@@ -652,7 +657,7 @@ const Previsao = {
         // Reconhecimento repartido pelas equipas dos consultores (quando há mais do que uma).
         const tot = l.partes ? l.partes.reduce((s, x) => s + x.rec.porReconhecer, 0) : 0;
         const reparto = l.partes && l.partes.length > 1 && tot > 0
-          ? ` · <b>por equipa</b> (horas por fazer de cada consultor; o que não tem horas previstas ${l.quotaArea ? 'vai para as áreas com horas do orçamento por planear' : 'fica na equipa do projeto'}): ${l.partes.map(x => `${escapeHtml(x.equipa)} ${Math.round(x.rec.porReconhecer / tot * 100)}%`).join(' · ')}${l.parcial ? ` — a mostrar só ${l.parcial.equipas.map(escapeHtml).join(' + ') || 'as faturas'}${l.parcial.doProjeto || l.quotaArea ? '' : ' (as faturas ficam na equipa do projeto)'}` : ''}`
+          ? ` · <b>por equipa</b> (${l.porCusto ? 'pelo custo das horas por fazer de cada consultor' : 'horas por fazer de cada consultor'}; o que não tem horas previstas ${l.quotaArea ? 'vai para as áreas com horas do orçamento por planear' : 'fica na equipa do projeto'}): ${l.partes.map(x => `${escapeHtml(x.equipa)} ${Math.round(x.rec.porReconhecer / tot * 100)}%`).join(' · ')}${l.parcial ? ` — a mostrar só ${l.parcial.equipas.map(escapeHtml).join(' + ') || 'as faturas'}${l.parcial.doProjeto || l.quotaArea ? '' : ' (as faturas ficam na equipa do projeto)'}` : ''}`
           : '';
         const nomeEq = id => (App.state.equipas.find(e => e.id === id) || {}).nome || 'Por atribuir';
         const porQuota = l.quotaArea

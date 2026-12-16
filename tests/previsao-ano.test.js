@@ -85,7 +85,7 @@ function montar() {
       fechado: projeto('fechado', 'Concluído', { dataConclusao: '2026-08-20' })
     }
   };
-  const App = { state: S, souAdmin: () => true, temFilhos: () => false, horasAlocadas: (t, rid) => t.horas[rid] || 0, horasJaRegistadasTarefa: () => 0,
+  const App = { state: S, recursosAtivos: () => S.recursos, souAdmin: () => true, temFilhos: () => false, horasAlocadas: (t, rid) => t.horas[rid] || 0, horasJaRegistadasTarefa: () => 0,
     registoPertenceAoProjeto: (r, p) => r.projetoId === p.id, rotuloProjeto: p => p.nome, valorFatura: f => f.valor,
     orgDoRecursoEm: id => ({ equipaId: (S.recursos.find(r => r.id === id) || {}).equipaId || '' }) };
   const esc = s => String(s);

@@ -90,6 +90,30 @@ const PrevisaoLogica = {
     return this.quotas(saldo) || this.quotas(porArea);
   },
 
+  // ---------- I&D: a receita reparte-se pelas áreas segundo o CUSTO ----------
+  // O financiamento é sobre os custos com pessoal, por isso a parte de cada área num I&D é a do seu custo (horas × custo/hora),
+  // e não a das suas horas. Devolve (equipaId, pessoa?) → peso de UMA hora: o custo/hora da pessoa; sem pessoa (ou sem custo na
+  // ficha), o custo médio da equipa e, na falta dele, o de todos. null nos outros projetos (ou sem custos): contam as horas.
+  //   ativos: recursos { equipaId, precoCusto } que fazem as médias.
+  pesoDaHora(p, ativos) {
+    if (!p || p.tipoProjeto !== 'id') return null;
+    const soma = {}, n = {};
+    let total = 0, k = 0;
+    (ativos || []).forEach(r => {
+      if (!(r.precoCusto > 0)) return;
+      const eq = r.equipaId || '';
+      soma[eq] = (soma[eq] || 0) + r.precoCusto; n[eq] = (n[eq] || 0) + 1;
+      total += r.precoCusto; k++;
+    });
+    if (!k) return null;
+    return (equipaId, pessoa) => (pessoa && pessoa.precoCusto > 0 ? pessoa.precoCusto : (n[equipaId] ? soma[equipaId] / n[equipaId] : total / k));
+  },
+  // { equipaId: horas } → o mesmo pesado pelo custo de cada equipa. Sem peso (não é I&D) ou sem horas, fica como está.
+  ponderar(porEquipa, peso) {
+    if (!porEquipa || !peso) return porEquipa;
+    return Object.fromEntries(Object.entries(porEquipa).map(([eq, h]) => [eq, h * peso(eq)]));
+  },
+
   // A parte "k" (0 a 1) de um resultado de faturacaoContratada.
   escalarFaturas(fat, k) {
     return {
@@ -103,7 +127,9 @@ const PrevisaoLogica = {
   // De UM projeto, em cada um dos "meses" até ao atual: o reconhecido pelas horas registadas — o mesmo método do Acompanhamento
   // Financeiro, com o fecho no mês da data de conclusão — e as faturas emitidas (pelo mês de emissão). No mês atual conta tudo o que
   // está registado, mesmo com data mais à frente, para que realizado + previsto dê o valor do projeto. Os meses futuros ficam a zero.
-  //   horas: [{ data, equipaId, valor }]; faturas: [{ emitida, dataEmissao, valor }]; dataConclusao: só nos concluídos.
+  //   horas: [{ data, equipaId, valor, peso? }]; faturas: [{ emitida, dataEmissao, valor }]; dataConclusao: só nos concluídos.
+  //   Com "peso" (I&D: horas × custo/hora, ver pesoDaHora), o valor de cada mês reparte-se pelas equipas pelo peso; quanto se
+  //   reconhece continua a vir das horas.
   //   ocupacao (0 a 1, I&D): cada hora registada conta como 1/ocupacao horas do orçamento.
   // Devolve { rec, fat, recPorEquipa: { equipaId: { mês: € } } }. A parte de cada equipa num mês é a sua quota das horas desse mês
   // (num mês sem horas — o do fecho —, a das horas acumuladas; sem horas nenhumas, fica na equipa do projeto).
@@ -118,19 +144,21 @@ const PrevisaoLogica = {
       if (m in fat) fat[m] += f.valor;
     });
     if (!(valorVendido > 0) || !(horasVendidas > 0)) return { rec, fat, recPorEquipa };
-    const porMes = {};                                      // mês → { equipa → horas }
+    const porMes = {}, pesoMes = {};                        // mês → { equipa → horas } e o mesmo com o peso de cada uma
     (horas || []).forEach(h => {
       const m = mesDe(h.data), eq = h.equipaId || equipaProjeto || '';
-      const alvo = porMes[m] || (porMes[m] = {});
+      const alvo = porMes[m] || (porMes[m] = {}), pesos = pesoMes[m] || (pesoMes[m] = {});
       alvo[eq] = (alvo[eq] || 0) + (h.valor || 0);
+      pesos[eq] = (pesos[eq] || 0) + (h.peso !== undefined ? h.peso : (h.valor || 0));
     });
     const fecho = dataConclusao ? mesDe(dataConclusao) : '';
     const soma = o => Object.values(o).reduce((t, v) => t + v, 0);
     const acumEq = {};
     let acum = 0, anterior = 0;
     [...new Set([...Object.keys(porMes), ...(fecho ? [fecho] : []), ...meses])].filter(m => m <= mesHoje).sort().forEach(m => {
-      const doMes = porMes[m] || {};
-      Object.entries(doMes).forEach(([eq, h]) => { acumEq[eq] = (acumEq[eq] || 0) + h; acum += h; });
+      const doMes = pesoMes[m] || {};
+      Object.entries(porMes[m] || {}).forEach(([, h]) => { acum += h; });
+      Object.entries(doMes).forEach(([eq, w]) => { acumEq[eq] = (acumEq[eq] || 0) + w; });
       const total = fecho && fecho <= m ? valorVendido : valorVendido * Math.min(1, acum / (ocupacao > 0 ? ocupacao : 1) / horasVendidas);
       const doValor = total - anterior;
       anterior = total;

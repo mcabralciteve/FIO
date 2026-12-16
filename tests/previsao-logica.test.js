@@ -347,3 +347,23 @@ test('oportunidade sem faturação (I&D): só reconhecimento, mesmo com plano gu
   assert.equal(r.fatFora, 0);
   assert.ok(P.total(r.rec, ms) > 11999);
 });
+
+test('I&D: o peso de uma hora é o custo/hora da pessoa; sem pessoa, a média da equipa; nos serviços contam as horas', () => {
+  const ativos = [{ equipaId: 'rpa', precoCusto: 20 }, { equipaId: 'rpa', precoCusto: 30 }, { equipaId: 'dsa', precoCusto: 16 }];
+  const peso = P.pesoDaHora({ tipoProjeto: 'id' }, ativos);
+  assert.equal(peso('rpa', { precoCusto: 35 }), 35);
+  assert.equal(peso('rpa'), 25);
+  assert.equal(peso('outra'), 22);
+  assert.equal(P.pesoDaHora({ tipoProjeto: 'servicos' }, ativos), null);
+  assert.equal(P.pesoDaHora({ tipoProjeto: 'id' }, []), null);
+  assert.deepEqual(P.ponderar({ rpa: 10, dsa: 10 }, peso), { rpa: 250, dsa: 160 });
+});
+
+test('I&D: no realizado, o peso reparte o valor pelas equipas sem mudar quanto se reconhece', () => {
+  const base = { valorVendido: 1000, horasVendidas: 100, equipaProjeto: 'rpa', faturas: [], hojeISO: '2027-02-15', meses: ['2027-01', '2027-02'] };
+  const horas = [{ data: '2027-01-10', equipaId: 'rpa', valor: 10, peso: 300 }, { data: '2027-01-11', equipaId: 'dsa', valor: 10, peso: 100 }];
+  const r = P.realizadoDoProjeto(Object.assign({ horas }, base));
+  assert.equal(r.rec['2027-01'], 200);
+  assert.equal(r.recPorEquipa.rpa['2027-01'], 150);
+  assert.equal(r.recPorEquipa.dsa['2027-01'], 50);
+});
