@@ -134,12 +134,27 @@ const OrcLogica = {
       consumivel: { valor: 0 }, produto: { quantidade: 1, preco_custo: 0, preco_venda: 0, desconto: 0 }
     }[seccao] || {};
   },
-  aplicarConsultor(linha, recurso) {
+  // aoCusto (candidaturas de I&D): a linha vale o custo, porque o financiamento é sobre os custos com pessoal.
+  aplicarConsultor(linha, recurso, aoCusto) {
     linha.recurso_id = recurso ? recurso.id : null;
+    if (linha.dados) delete linha.dados.perfil;
     if (['consultoria', 'formacao', 'deslocacao'].includes(linha.seccao)) {
-      linha.dados.valor_hora = recurso ? this.n(recurso.precoVenda) : 0;
+      linha.dados.valor_hora = recurso ? this.n(aoCusto ? recurso.precoCusto : recurso.precoVenda) : 0;
       linha.dados.custo_hora = recurso ? this.n(recurso.precoCusto) : 0;
     }
+    return linha;
+  },
+
+  // Perfil genérico de uma equipa, para quando ainda não se sabe quem vai fazer: média do preço de venda e do custo por hora
+  // das pessoas dadas (as ativas da equipa). Quem não tem o valor preenchido não entra na respetiva média.
+  perfilMedio(pessoas) {
+    const media = k => { const v = (pessoas || []).map(r => this.n(r[k])).filter(x => x > 0); return v.length ? this.arred(v.reduce((s, x) => s + x, 0) / v.length) : 0; };
+    return { n: (pessoas || []).length, precoVenda: media('precoVenda'), precoCusto: media('precoCusto') };
+  },
+  // A linha fica sem consultor, marcada com a equipa (dados.perfil) e com a média COPIADA.
+  aplicarPerfil(linha, equipaId, perfil, aoCusto) {
+    this.aplicarConsultor(linha, { id: null, precoVenda: perfil.precoVenda, precoCusto: perfil.precoCusto }, aoCusto);
+    linha.dados.perfil = equipaId;
     return linha;
   },
 
@@ -201,11 +216,20 @@ const OrcLogica = {
     }));
     return h;
   },
+  // Horas de cada área (equipa) do orçamento: [{ equipaId, horas }].
+  horasPorArea(orc) {
+    const m = new Map();
+    (orc.areas || []).forEach(a => {
+      const h = a.equipa_id ? this.horasOrcamento({ areas: [a] }) : 0;
+      if (h > 0) m.set(a.equipa_id, this.arred((m.get(a.equipa_id) || 0) + h));
+    });
+    return [...m].map(([equipaId, horas]) => ({ equipaId, horas }));
+  },
   // Cópia do orçamento que fica no projeto: total e valor de cada rubrica (os da vista do cliente, que somam o total).
   baseDoOrcamento(orc) {
     const pc = this.propostaCliente(orc);
     return {
-      orcamentoId: orc.id, versao: orc.versao, total: pc.total, horas: this.arred(this.horasOrcamento(orc)),
+      orcamentoId: orc.id, versao: orc.versao, total: pc.total, horas: this.arred(this.horasOrcamento(orc)), porArea: this.horasPorArea(orc),
       rubricas: this.RUBRICAS.map(r => ({ k: r.k, rotulo: r.rotulo, valor: pc.investimento[r.k] }))
     };
   },

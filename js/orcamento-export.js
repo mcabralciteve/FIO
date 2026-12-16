@@ -86,7 +86,9 @@ const OrcExport = {
       O.SECCOES.forEach(sec => {
         const ls = (area.linhas || []).filter(l => l.seccao === sec.k);
         if (!ls.length) return;
-        const consultor = l => (l.recurso_id ? (typeof App !== 'undefined' && App.state.recursos.find(r => r.id === l.recurso_id) || {}).nome : '') || '';
+        const equipaDoPerfil = id => (typeof App !== 'undefined' && App.state.equipas.find(e => e.id === id) || {}).nome || 'equipa';
+        const consultor = l => (l.recurso_id ? (typeof App !== 'undefined' && App.state.recursos.find(r => r.id === l.recurso_id) || {}).nome
+          : ((l.dados || {}).perfil ? `Perfil médio — ${equipaDoPerfil(l.dados.perfil)}` : '')) || '';
         linhas.push([sec.rotulo.toUpperCase()]);
         if (sec.k === 'consultoria') { linhas.push(['Descrição', 'Consultor', 'Horas', 'Valor/hora', 'Custo/hora', 'Subtotal', 'Margem']); ls.forEach(l => { const c = O.calcLinha(l, par); linhas.push([l.descricao, consultor(l), O.n(l.dados.horas), O.n(l.dados.valor_hora), O.n(l.dados.custo_hora), r2(c.valor), r2(c.margem)]); }); }
         else if (sec.k === 'formacao') { linhas.push(['Ação', 'Consultor', 'Horas sessão', 'Horas preparação', 'Valor/hora base', 'Custo/hora', 'Valor/hora efetivo', 'A faturar', 'Margem']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, consultor(l), O.n(d.horas_sessao), O.n(d.horas_prep), O.n(d.valor_hora), O.n(d.custo_hora), r2(c.vhEfetivo), r2(c.valor), r2(c.margem)]); }); }

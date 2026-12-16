@@ -111,3 +111,32 @@ test('versões, verificação e duplicação', () => {
   copia.areas[0].linhas[0].dados.horas = 1;                                    // não altera o original
   assert.equal(O.calcOrcamento(orcamento()).total, 2271);
 });
+
+test('perfil médio da equipa: média de venda e custo, sem contar quem não os tem preenchidos', () => {
+  const p = O.perfilMedio([{ precoVenda: 60, precoCusto: 30 }, { precoVenda: 40, precoCusto: 20 }, { precoVenda: 0, precoCusto: null }]);
+  assert.deepEqual(p, { n: 3, precoVenda: 50, precoCusto: 25 });
+  assert.deepEqual(O.perfilMedio([]), { n: 0, precoVenda: 0, precoCusto: 0 });
+});
+
+test('linha com perfil médio: sem consultor, ao preço de venda; numa candidatura de I&D ao custo; escolher alguém tira o perfil', () => {
+  const perfil = { n: 2, precoVenda: 50, precoCusto: 25 };
+  const l = { seccao: 'consultoria', recurso_id: 'R1', dados: O.dadosNovos('consultoria') };
+  O.aplicarPerfil(l, 'E1', perfil, false);
+  assert.equal(l.recurso_id, null); assert.equal(l.dados.perfil, 'E1'); assert.equal(l.dados.valor_hora, 50); assert.equal(l.dados.custo_hora, 25);
+  O.aplicarPerfil(l, 'E1', perfil, true);
+  assert.equal(l.dados.valor_hora, 25); assert.equal(O.calcLinha({ ...l, dados: { ...l.dados, horas: 10 } }).margem, 0);
+  O.aplicarConsultor(l, { id: 'R2', precoVenda: 70, precoCusto: 35 });
+  assert.equal(l.recurso_id, 'R2'); assert.equal('perfil' in l.dados, false);
+});
+
+test('horas por área do orçamento (vão para "Horas por área" do projeto de I&D)', () => {
+  const area = (equipa_id, horas) => ({ equipa_id, linhas: [{ seccao: 'consultoria', dados: { horas } }, { seccao: 'consumivel', dados: { valor: 9 } }] });
+  const orc = { areas: [area('E1', 100), area('E2', 40), area(null, 7), area('E3', 0)] };
+  assert.deepEqual(O.horasPorArea(orc), [{ equipaId: 'E1', horas: 100 }, { equipaId: 'E2', horas: 40 }]);
+  assert.deepEqual(O.baseDoOrcamento(orc).porArea, O.horasPorArea(orc));
+});
+
+test('numa candidatura de I&D o consultor escolhido pelo nome também entra ao custo', () => {
+  const l = O.aplicarConsultor({ seccao: 'consultoria', dados: O.dadosNovos('consultoria') }, { id: 'R1', precoVenda: 55, precoCusto: 40 }, true);
+  assert.equal(l.dados.valor_hora, 40); assert.equal(l.dados.custo_hora, 40);
+});

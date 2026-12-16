@@ -152,10 +152,28 @@ const Orc = {
     const daEquipa = todos.filter(r => area.equipa_id && r.equipaId === area.equipa_id), outros = todos.filter(r => !daEquipa.includes(r));
     return { daEquipa, outros };
   },
-  optConsultores(area, atualId) {
+  // Perfil médio de uma equipa (pessoas ativas). null sem equipa ou sem pessoas.
+  perfilDaEquipa(equipaId) {
+    const pessoas = equipaId ? App.recursosAtivos().filter(r => r.equipaId === equipaId) : [];
+    return pessoas.length ? OrcLogica.perfilMedio(pessoas) : null;
+  },
+  ehCandidatura() { return Crm.ehCandidatura(this.contexto().op); },
+  optPerfil(area, linha) {
+    const atual = linha && !linha.recurso_id ? (linha.dados || {}).perfil : null;
+    const ids = [...new Set([area.equipa_id, atual].filter(Boolean))];
+    return ids.map(id => {
+      const p = this.perfilDaEquipa(id), eq = App.state.equipas.find(e => e.id === id);
+      if (!p && id !== atual) return '';
+      const valor = p ? ` (${this.ehCandidatura() ? p.precoCusto : p.precoVenda} €/h)` : '';
+      return `<option value="perfil:${escapeAttr(id)}"${id === atual ? ' selected' : ''}>Perfil médio — ${escapeHtml(eq ? eq.nome : 'equipa')}${valor}</option>`;
+    }).join('');
+  },
+  optConsultores(area, linha) {
+    const atualId = linha.recurso_id;
     const { daEquipa, outros } = this.consultoresDe(area);
-    const opt = r => `<option value="${escapeAttr(r.id)}"${r.id === atualId ? ' selected' : ''}>${escapeHtml(r.nome)} (${OrcLogica.n(r.precoVenda)} €/h)</option>`;
-    return `<option value="">—</option>${daEquipa.length ? `<optgroup label="${escapeAttr(area.nome || 'Equipa')}">${daEquipa.map(opt).join('')}</optgroup>` : ''}${outros.length ? `<optgroup label="Outras equipas">${outros.map(opt).join('')}</optgroup>` : ''}`;
+    const cand = this.ehCandidatura();
+    const opt = r => `<option value="${escapeAttr(r.id)}"${r.id === atualId ? ' selected' : ''}>${escapeHtml(r.nome)} (${OrcLogica.n(cand ? r.precoCusto : r.precoVenda)} €/h)</option>`;
+    return `<option value="">—</option>${this.optPerfil(area, linha)}${daEquipa.length ? `<optgroup label="${escapeAttr(area.nome || 'Equipa')}">${daEquipa.map(opt).join('')}</optgroup>` : ''}${outros.length ? `<optgroup label="Outras equipas">${outros.map(opt).join('')}</optgroup>` : ''}`;
   },
   // Campo numérico de uma linha: data-orc="linha|<areaId>|<linhaId>|<campo>"
   inp(area, linha, campo, valor, larg, extra) {
@@ -166,18 +184,18 @@ const Orc = {
     const E = OrcLogica, d = l => l.dados, linhas = area.linhas.filter(l => l.seccao === secao.k);
     const dis = editavel ? '' : ' disabled';
     const txt = (l, ph) => `<input type="text" class="orc-txt" data-orc="linha|${area.id}|${l.id}|descricao" value="${escapeAttr(l.descricao || '')}" placeholder="${ph}"${dis}>`;
-    const cons = l => `<select data-orc="consultor|${area.id}|${l.id}"${dis}>${this.optConsultores(area, l.recurso_id)}</select>`;
+    const cons = l => `<select data-orc="consultor|${area.id}|${l.id}"${dis}>${this.optConsultores(area, l)}</select>`;
     const rm = l => editavel ? `<td><button type="button" class="btn-icon" title="Remover linha" data-orc-acao="rm-linha|${area.id}|${l.id}">🗑</button></td>` : '<td></td>';
     const par = { aluguer_saida: orc.aluguer_saida, custo_km: orc.custo_km };
     const f = (k, cabecalhos, corpo) => `<div class="table-scroll"><table class="tabela-crud orc-tab"><thead><tr>${cabecalhos.map(c => `<th>${c}</th>`).join('')}<th></th></tr></thead><tbody>${linhas.map(l => { const c = E.calcLinha(l, par); return `<tr>${corpo(l, c)}${rm(l)}</tr>`; }).join('') || `<tr><td colspan="${cabecalhos.length + 1}" class="hint">Sem linhas.</td></tr>`}</tbody></table></div>`;
     const m = v => E.euro(v);
     let corpo = '';
-    if (secao.k === 'consultoria') corpo = f(secao.k, ['Tarefa / descrição', 'Consultor', 'Nº horas', 'Valor/hora (€)', 'Subtotal', 'Margem'], (l, c) =>
-      `<td>${txt(l, 'Ex.: Diagnóstico inicial')}</td><td>${cons(l)}</td><td>${this.inp(area, l, 'horas', d(l).horas, 60, dis)}</td><td>${this.inp(area, l, 'valor_hora', d(l).valor_hora, 70, dis)}</td><td>${this.calc(area, l, 'valor', m(c.valor))}</td><td>${this.calc(area, l, 'margem', m(c.margem))}</td>`);
-    else if (secao.k === 'formacao') corpo = f(secao.k, ['Ação de formação', 'Consultor', 'Horas sessão', 'Horas preparação', 'Valor/hora base (€)', 'Valor/hora efetivo', 'A faturar', 'Margem'], (l, c) =>
-      `<td>${txt(l, 'Ex.: Formação em IA')}</td><td>${cons(l)}</td><td>${this.inp(area, l, 'horas_sessao', d(l).horas_sessao, 60, dis)}</td><td>${this.inp(area, l, 'horas_prep', d(l).horas_prep, 60, dis)}</td><td>${this.inp(area, l, 'valor_hora', d(l).valor_hora, 70, dis)}</td><td>${this.calc(area, l, 'vhEfetivo', m(c.vhEfetivo))}</td><td>${this.calc(area, l, 'valor', m(c.valor))}</td><td>${this.calc(area, l, 'margem', m(c.margem))}</td>`);
-    else if (secao.k === 'deslocacao') corpo = f(secao.k, ['Motivo', 'Saídas (viatura)', 'Km', 'Portagens €', 'Refeições €', 'Estadias €', 'Outros €', 'Horas desloc.', 'Consultor', 'Valor/hora (€)', 'Despesas', 'Custo horas'], (l, c) =>
-      `<td>${txt(l, 'Ex.: Visita ao cliente')}</td>${['saidas', 'km', 'portagens', 'refeicoes', 'estadias', 'outros', 'horas'].map(k => `<td>${this.inp(area, l, k, d(l)[k], 46, dis)}</td>`).join('')}<td>${cons(l)}</td><td>${this.inp(area, l, 'valor_hora', d(l).valor_hora, 56, dis)}</td><td>${this.calc(area, l, 'despesas', m(c.despesas))}</td><td>${this.calc(area, l, 'valorHoras', m(c.valorHoras))}</td>`);
+    if (secao.k === 'consultoria') corpo = f(secao.k, ['Tarefa / descrição', 'Consultor', 'Nº horas', 'Custo/hora (€)', 'Valor/hora (€)', 'Subtotal', 'Margem'], (l, c) =>
+      `<td>${txt(l, 'Ex.: Diagnóstico inicial')}</td><td>${cons(l)}</td><td>${this.inp(area, l, 'horas', d(l).horas, 60, dis)}</td><td>${this.inp(area, l, 'custo_hora', d(l).custo_hora, 70, dis)}</td><td>${this.inp(area, l, 'valor_hora', d(l).valor_hora, 70, dis)}</td><td>${this.calc(area, l, 'valor', m(c.valor))}</td><td>${this.calc(area, l, 'margem', m(c.margem))}</td>`);
+    else if (secao.k === 'formacao') corpo = f(secao.k, ['Ação de formação', 'Consultor', 'Horas sessão', 'Horas preparação', 'Custo/hora (€)', 'Valor/hora base (€)', 'Valor/hora efetivo', 'A faturar', 'Margem'], (l, c) =>
+      `<td>${txt(l, 'Ex.: Formação em IA')}</td><td>${cons(l)}</td><td>${this.inp(area, l, 'horas_sessao', d(l).horas_sessao, 60, dis)}</td><td>${this.inp(area, l, 'horas_prep', d(l).horas_prep, 60, dis)}</td><td>${this.inp(area, l, 'custo_hora', d(l).custo_hora, 70, dis)}</td><td>${this.inp(area, l, 'valor_hora', d(l).valor_hora, 70, dis)}</td><td>${this.calc(area, l, 'vhEfetivo', m(c.vhEfetivo))}</td><td>${this.calc(area, l, 'valor', m(c.valor))}</td><td>${this.calc(area, l, 'margem', m(c.margem))}</td>`);
+    else if (secao.k === 'deslocacao') corpo = f(secao.k, ['Motivo', 'Saídas (viatura)', 'Km', 'Portagens €', 'Refeições €', 'Estadias €', 'Outros €', 'Horas desloc.', 'Consultor', 'Custo/hora (€)', 'Valor/hora (€)', 'Despesas', 'Valor das horas'], (l, c) =>
+      `<td>${txt(l, 'Ex.: Visita ao cliente')}</td>${['saidas', 'km', 'portagens', 'refeicoes', 'estadias', 'outros', 'horas'].map(k => `<td>${this.inp(area, l, k, d(l)[k], 46, dis)}</td>`).join('')}<td>${cons(l)}</td><td>${this.inp(area, l, 'custo_hora', d(l).custo_hora, 56, dis)}</td><td>${this.inp(area, l, 'valor_hora', d(l).valor_hora, 56, dis)}</td><td>${this.calc(area, l, 'despesas', m(c.despesas))}</td><td>${this.calc(area, l, 'valorHoras', m(c.valorHoras))}</td>`);
     else if (secao.k === 'consumivel') corpo = f(secao.k, ['Descrição', 'Valor (€)'], l => `<td>${txt(l, 'Ex.: Materiais')}</td><td>${this.inp(area, l, 'valor', d(l).valor, 90, dis)}</td>`);
     else corpo = f(secao.k, ['Produto / descrição', 'Quantidade', 'Preço custo (€)', 'Preço venda (€)', 'Desconto %', 'Venda final unit.', 'Subtotal venda', 'Margem €', 'Margem %'], (l, c) =>
       `<td>${txt(l, 'Ex.: Sensor')}</td><td>${this.inp(area, l, 'quantidade', d(l).quantidade, 60, dis)}</td><td>${this.inp(area, l, 'preco_custo', d(l).preco_custo, 76, dis)}</td><td>${this.inp(area, l, 'preco_venda', d(l).preco_venda, 76, dis)}</td><td>${this.inp(area, l, 'desconto', d(l).desconto, 56, dis)}</td><td>${this.calc(area, l, 'pvFinal', m(c.pvFinal))}</td><td>${this.calc(area, l, 'valor', m(c.valor))}</td><td>${this.calc(area, l, 'margem', m(c.margem))}</td><td>${this.calc(area, l, 'margemPct', E.pct(c.margemPct))}</td>`);
@@ -223,6 +241,7 @@ const Orc = {
       <div class="orc-corpo">
         <div class="orc-principal">${area ? `
           ${editavel ? `<button type="button" class="btn btn-sm btn-danger" data-orc-acao="rm-area|${area.id}" style="float:right;">Remover esta área</button>` : ''}
+          ${editavel && this.ehCandidatura() ? '<p class="hint">Candidatura de I&amp;D: os consultores e o «Perfil médio» entram ao custo, porque o financiamento é sobre os custos com pessoal. Se mudares o custo/hora, o valor/hora acompanha; com um financiamento abaixo de 100%, escreve o valor/hora.</p>' : ''}
           ${E.SECCOES.map(s => this.htmlSeccao(area, s, editavel, o)).join('')}
           <label style="margin-top:10px;"><span class="rotulo-campo">Custos específicos do departamento (€) <span class="nota">(repartidos pelas rubricas na vista do cliente)</span></span>
             <input type="number" step="any" min="0" class="orc-num" data-orc="area|${area.id}|custos_especificos" value="${escapeAttr(area.custos_especificos || '')}" placeholder="0"${editavel ? '' : ' disabled'} style="width:120px"></label>`
@@ -238,7 +257,7 @@ const Orc = {
         ${btnEstado('enviado', o.estado === 'rascunho' ? 'Marcar como enviado (sem email)' : 'Reabrir como enviado')}
         ${btnEstado('validado', '✔ Validar (adjudicado)', 'btn-primary')}${btnEstado('rejeitado', 'Rejeitar')}
         ${!editavel ? '<button type="button" class="btn" data-orc-acao="nova-versao">Nova versão a partir deste</button>' : ''}
-        ${editavel ? '<button type="button" class="btn" data-orc-acao="atualizar-tarifas" title="Volta a copiar o valor/hora de cada consultor das Pessoas">Atualizar valores/hora</button>' : ''}
+        ${editavel ? '<button type="button" class="btn" data-orc-acao="atualizar-tarifas" title="Volta a copiar o valor/hora de cada consultor, ou perfil médio, das Pessoas">Atualizar valores/hora</button>' : ''}
         <button type="button" class="btn" data-orc-acao="excel" title="Só a parte para o cliente: sem margem, custos específicos nem valores/hora. Fica na pasta da proposta (se a pasta CLIENTES estiver ligada neste computador); senão, nas Transferências.">⬇ Proposta cliente (Excel)</button>
         ${PastaLocal.suportado() ? '<button type="button" class="btn" data-orc-acao="pasta-clientes" title="Escolhe, uma vez neste computador, a pasta CLIENTES sincronizada do SharePoint/OneDrive, para o Excel ser guardado na pasta de cada proposta">📁 Pasta CLIENTES…</button>' : ''}
         <button type="button" class="btn" data-orc-acao="word" title="Preenche a capa e os honorários do modelo de proposta DG015 (Word)">📄 Proposta Word (DG015)</button>
@@ -278,7 +297,21 @@ const Orc = {
       else if (tipo === 'linha') {
         const ln = (o.areas.find(x => x.id === a) || { linhas: [] }).linhas.find(x => x.id === l);
         if (!ln) return;
-        if (campo === 'descricao') ln.descricao = c.value; else ln.dados[campo] = c.value === '' ? 0 : Number(c.value);
+        if (campo === 'descricao') ln.descricao = c.value;
+        else {
+          const v = c.value === '' ? 0 : Number(c.value);
+          // Candidatura de I&D: o valor/hora acompanha o custo que se escreve, se antes eram iguais (decide-se ao começar a
+          // escrever). Um valor diferente, posto à mão (financiamento abaixo de 100%), não se mexe.
+          if (campo === 'custo_hora' && this.ehCandidatura()) {
+            if (!c.dataset.acompanha) c.dataset.acompanha = OrcLogica.n(ln.dados.valor_hora) === OrcLogica.n(ln.dados.custo_hora) ? 'sim' : 'nao';
+            if (c.dataset.acompanha === 'sim') {
+              ln.dados.valor_hora = v;
+              const campoValor = corpo.querySelector(`[data-orc="linha|${a}|${l}|valor_hora"]`);
+              if (campoValor) campoValor.value = c.value;
+            }
+          }
+          ln.dados[campo] = v;
+        }
       } else return;
       this.marcarSujo();
       if (!(tipo === 'cab' && a !== 'validade_dias')) this.atualizarCalculos();
@@ -288,9 +321,13 @@ const Orc = {
       if (!c || !this.atual || !OrcLogica.editavel(this.atual)) return;
       const [tipo, a, l] = c.dataset.orc.split('|');
       const o = this.atual;
+      delete c.dataset.acompanha;
       if (tipo === 'consultor') {
         const ln = o.areas.find(x => x.id === a).linhas.find(x => x.id === l);
-        OrcLogica.aplicarConsultor(ln, App.state.recursos.find(r => r.id === c.value) || null);
+        if (c.value.startsWith('perfil:')) {
+          const equipaId = c.value.slice(7), perfil = this.perfilDaEquipa(equipaId);
+          if (perfil) OrcLogica.aplicarPerfil(ln, equipaId, perfil, this.ehCandidatura());
+        } else OrcLogica.aplicarConsultor(ln, App.state.recursos.find(r => r.id === c.value) || null, this.ehCandidatura());
         this.marcarSujo(); this.render();
       } else if (tipo === 'nova-area' && c.value) {
         const eq = App.state.equipas.find(e => e.id === c.value);
@@ -338,9 +375,13 @@ const Orc = {
   atualizarTarifas() {
     const o = this.atual;
     let n = 0;
-    o.areas.forEach(a => a.linhas.forEach(l => { const r = App.state.recursos.find(x => x.id === l.recurso_id); if (r) { OrcLogica.aplicarConsultor(l, r); n++; } }));
+    o.areas.forEach(a => a.linhas.forEach(l => {
+      const r = App.state.recursos.find(x => x.id === l.recurso_id), equipaId = !l.recurso_id && (l.dados || {}).perfil;
+      const perfil = equipaId ? this.perfilDaEquipa(equipaId) : null;
+      if (r) { OrcLogica.aplicarConsultor(l, r, this.ehCandidatura()); n++; } else if (perfil) { OrcLogica.aplicarPerfil(l, equipaId, perfil, this.ehCandidatura()); n++; }
+    }));
     this.marcarSujo(); this.render();
-    App.toast(n ? `Valores/hora atualizados em ${n} linha(s) — guarda para os manter.` : 'Nenhuma linha tem consultor escolhido.');
+    App.toast(n ? `Valores/hora atualizados em ${n} linha(s) — guarda para os manter.` : 'Nenhuma linha tem consultor ou perfil escolhido.');
   },
   async mudarEstado(para) {
     const o = this.atual, E = OrcLogica;

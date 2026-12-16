@@ -990,7 +990,7 @@ const Crm = {
       gestorRecursoId: op.responsavel_id || null,
       onCriado: async (projeto) => {
         try {
-          if (base) { projeto.orcamentoBase = base; App.persist(); }
+          if (base) { projeto.orcamentoBase = base; this.preencherHorasArea(projeto, base); App.persist(); }
           // O link da proposta chega ao projeto pela base de dados (gatilho de supabase/projeto_proposta.sql); aqui só se mostra já.
           if (vigente && String(vigente.caminho_documento || '').trim() && !projeto.propostaLink) { projeto.propostaLink = String(vigente.caminho_documento).trim(); App.renderInfoProjeto(); }
           // O projeto grava-se em segundo plano; a chave estrangeira só aceita a ligação depois.
@@ -1001,6 +1001,12 @@ const Crm = {
         } catch (err) { this.avisoErro(err); }
       }
     });
+  },
+  // Nos I&D, as horas de cada área do orçamento passam para "Horas por área" do projeto (se ainda estiver por preencher),
+  // para contarem para essas equipas mesmo antes de se saber quem as faz.
+  preencherHorasArea(p, base) {
+    if (p.tipoProjeto !== 'id' || (p.horasArea || []).length || !(base.porArea || []).length) return;
+    p.horasArea = base.porArea.map(l => Object.assign({}, l));
   },
   // O que a oportunidade já sabe sobre a execução, para o projeto que dela nasce: início/fim (do início previsto e duração, ou
   // dos defeitos do tipo), área e plano de faturação. null se não houver nada que copiar (SQL por correr, ou sem datas).
@@ -2857,6 +2863,7 @@ Valor vendido: ${f(p.valorVendido)} € → ${f(base.total)} €
 Horas vendidas: ${f(p.horasVendidas)} h → ${f(base.horas)} h
 A previsão de faturas "por rubricas" passa a usar este orçamento.`)) return;
             p.valorVendido = base.total; p.horasVendidas = base.horas; p.orcamentoBase = base;
+            this.preencherHorasArea(p, base);
             App.persist(); App.renderTudo();
             App.toast('Projeto atualizado com o orçamento validado.');
             this.secProjetoDaOp(raiz, opId);
