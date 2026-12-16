@@ -73,7 +73,7 @@ const OrcExport = {
     const r2 = v => O.arred(v);
     const fin = O.porFinanciamento(orc);
     const quadro = fin ? [
-      ['Taxa de financiamento (%)', O.n(orc.taxa_financiamento)], ['Taxa de alocação prevista (%)', O.taxaAlocacao(orc)], [],
+      ['Taxa de financiamento (%)', O.n(orc.taxa_financiamento)], ['Taxa de ocupação prevista (%)', O.taxaAlocacao(orc)], [],
       ['Área', 'Custo orçamentado', 'Receita prevista', 'Custo real previsto', 'Margem (€)', 'Margem (%)'],
       ...calc.areas.map(a => [a.area.nome, r2(a.custo), r2(a.precoFinal), r2(a.custoReal), r2(a.margem), r2(a.margemPct * 100)]),
       ['TOTAL', r2(calc.custo), r2(calc.total), r2(calc.custoReal), r2(calc.margem), r2(calc.margemPct * 100)]

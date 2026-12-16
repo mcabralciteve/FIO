@@ -67,10 +67,10 @@ const OrcLogica = {
     }
   },
 
-  // ---------- I&D: taxa de financiamento e de alocação prevista ----------
+  // ---------- I&D: taxa de financiamento e de ocupação prevista (coluna taxa_alocacao) ----------
   // Um orçamento com taxa de financiamento (candidaturas de I&D) lê-se assim: custo orçamentado (horas × custo/hora, mais
   // despesas, materiais e custos específicos); receita prevista = custo × financiamento; custo real previsto = custo das
-  // HORAS × taxa de alocação prevista + o resto (não depende do tempo gasto); margem = receita − custo real.
+  // HORAS × taxa de ocupação prevista + o resto (não depende do tempo gasto); margem = receita − custo real.
   porFinanciamento(orc) { return this.n(orc && orc.taxa_financiamento) > 0; },
   taxaAlocacao(orc) { const t = this.n(orc && orc.taxa_alocacao); return t > 0 && t <= 100 ? t : 100; },
   custoLinha(linha, params) {

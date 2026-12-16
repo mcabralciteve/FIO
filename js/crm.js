@@ -1010,6 +1010,21 @@ const Crm = {
     if ((p.horasArea || []).length || !(base.porArea || []).length) return;
     p.horasArea = base.porArea.map(l => Object.assign({}, l));
   },
+  // A taxa de ocupação prevista define-se no CRM (orçamento de I&D) e passa para o projeto ligado. Pergunta antes, porque
+  // mexe nas previsões financeiras e o gestor pode tê-la ajustado no projeto.
+  passarOcupacaoAoProjeto(opId, taxa) {
+    const op = this.idx.op.get(opId), p = op && op.projeto_id && App.state.projetos[op.projeto_id];
+    if (!p || p.tipoProjeto !== 'id' || !(taxa > 0 && taxa <= 100)) return;
+    const novo = taxa < 100 ? taxa : null, atual = p.ocupacaoPrevista || null;
+    const pct = v => `${(v || 100).toLocaleString('pt-PT')}%`;
+    if (!App.possoEditarProjeto(p.id)) {
+      if (novo !== atual) App.toast(`O projeto mantém a ocupação prevista de ${pct(atual)}: só quem gere o projeto ou o Administrador a podem mudar.`);
+      return;
+    }
+    if (p.orcamentoBase) p.orcamentoBase = Object.assign({}, p.orcamentoBase, { taxaAlocacao: taxa });   // o projeto mostra o que o CRM define
+    if (novo !== atual && confirm(`Passar a ocupação prevista para o projeto ${App.rotuloProjeto(p)}?\n${pct(atual)} → ${pct(novo)}\nMuda as previsões financeiras (Previsão, Acompanhamento Financeiro e Capacidade).`)) p.ocupacaoPrevista = novo;
+    App.persist(); App.renderTudo();
+  },
   // O que a oportunidade já sabe sobre a execução, para o projeto que dela nasce: início/fim (do início previsto e duração, ou
   // dos defeitos do tipo), área e plano de faturação. null se não houver nada que copiar (SQL por correr, ou sem datas).
   previsaoParaProjeto(op) {
@@ -2860,10 +2875,12 @@ const Crm = {
           try {
             const base = await Orc.carregarBase(validado.id);
             const f = v => (Number(v) || 0).toLocaleString('pt-PT', { maximumFractionDigits: 1 });
+            const ocupNova = p.tipoProjeto === 'id' && base.taxaAlocacao > 0 && base.taxaAlocacao < 100 && base.taxaAlocacao !== p.ocupacaoPrevista ? base.taxaAlocacao : null;
             if (!confirm(`Usar o orçamento v${base.versao} no projeto?
 Valor vendido: ${f(p.valorVendido)} € → ${f(base.total)} €
 Horas vendidas: ${f(p.horasVendidas)} h → ${f(base.horas)} h
-A previsão de faturas "por rubricas" passa a usar este orçamento.`)) return;
+A previsão de faturas "por rubricas" passa a usar este orçamento.${ocupNova ? `\nOcupação prevista: ${p.ocupacaoPrevista || 100}% → ${ocupNova}% (muda as previsões financeiras).` : ''}`)) return;
+            if (ocupNova) p.ocupacaoPrevista = ocupNova;
             p.valorVendido = base.total; p.horasVendidas = base.horas; p.orcamentoBase = base;
             this.preencherHorasArea(p, base);
             App.persist(); App.renderTudo();

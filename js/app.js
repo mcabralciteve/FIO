@@ -5697,6 +5697,12 @@ const App = {
     const origemHoras = document.getElementById('projHorasOrigem');
     if (origemHoras) origemHoras.style.display = p.orcamentoHoras ? '' : 'none';
     e.projValorVendido.value = p.valorVendido || 0;
+    e.projValorVendido.readOnly = this.valorVemDoCrm(p);
+    const origemValor = document.getElementById('projValorOrigem');
+    if (origemValor) {
+      origemValor.style.display = this.valorVemDoCrm(p) ? '' : 'none';
+      origemValor.textContent = this.textoValorDoCrm(p);
+    }
     e.projValorHoraMedio.textContent = this.formatarValorHoraMedio(p);
     e.projVersao.textContent = DateUtil.formatDateTime(p.versao);
     const totalFaturado = this.totalFaturadoProjeto(p);
@@ -5721,6 +5727,15 @@ const App = {
     e.projEstadoOrc.style.color = corNivel[orc.nivel] || '';
     this.renderTopicosProjeto(p, orc, podeEditar);
   },
+  // ---------- Valor dos I&D: vem do CRM ----------
+  // O valor é o custo orçamentado × a taxa de financiamento, ambos definidos no orçamento do CRM: no projeto não se mexe.
+  valorVemDoCrm(p) { return !!p && p.tipoProjeto === 'id' && !!p.orcamentoBase; },
+  textoValorDoCrm(p) {
+    if (!this.valorVemDoCrm(p)) return '';
+    const t = Number(p.orcamentoBase.taxaFinanciamento);
+    return `O valor vem do orçamento no CRM${t > 0 ? ` (custo × taxa de financiamento de ${t.toLocaleString('pt-PT')}%)` : ''}: para o mudar, altera o orçamento no Comercial.`;
+  },
+
   // ---------- Ocupação prevista (projetos de I&D, ver PrevisaoLogica.ocupacao) ----------
   renderOcupacao(p, podeEditar) {
     const linha = document.getElementById('projOcupacaoLinha'), campo = this.els.projOcupacao;
@@ -5731,9 +5746,10 @@ const App = {
     campo.disabled = !podeEditar;
     campo.value = p.ocupacaoPrevista || '';
     const oc = PrevisaoLogica.ocupacao(p), n = v => v.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
-    document.getElementById('projOcupacaoNota').textContent = oc < 1
+    const doCrm = p.orcamentoBase && p.orcamentoBase.taxaAlocacao;
+    document.getElementById('projOcupacaoNota').textContent = (oc < 1
       ? `Cada hora registada conta como ${n(1 / oc)} h no reconhecimento. O resto do tempo (${n((1 - oc) * 100)}%) fica livre para serviços.`
-      : 'A 100%: cada hora registada conta como 1 h.';
+      : 'A 100%: cada hora registada conta como 1 h.') + (doCrm ? ` No CRM: ${n(doCrm)}%.` : '') + (podeEditar ? ' ⚠ Alterar este valor muda as previsões financeiras.' : '');
   },
   // Vazio ou 100 = sem ajuste (guarda-se vazio).
   alterarOcupacao(texto) {
@@ -5741,8 +5757,13 @@ const App = {
     if (!p || !this.possoEditarProjeto(p.id)) return;
     const vazio = String(texto).trim() === '', v = Number(texto);
     if (!vazio && !(v >= 1 && v <= 100)) { this.toast('A ocupação prevista é uma percentagem entre 1 e 100.'); this.renderInfoProjeto(); return; }
-    p.ocupacaoPrevista = vazio || v === 100 ? null : v;
-    this.persist(); this.renderInfoProjeto();
+    const novo = vazio || v === 100 ? null : v, atual = p.ocupacaoPrevista || null;
+    const doCrm = p.orcamentoBase && p.orcamentoBase.taxaAlocacao;
+    if (novo !== atual && confirm(`Alterar a ocupação prevista de ${atual || 100}% para ${novo || 100}%?\n\nEsta alteração muda as previsões financeiras do projeto: reconhecimento, custo previsto e capacidade livre para serviços (Previsão, Acompanhamento Financeiro e Capacidade).${doCrm ? `\n\nNo CRM está definida ${doCrm}%.` : ''}`)) {
+      p.ocupacaoPrevista = novo;
+      this.persist();
+    }
+    this.renderInfoProjeto();
   },
 
   // ---------- Horas por área (orçamento de horas por área, projetos de I&D) ----------
@@ -6075,7 +6096,7 @@ const App = {
         <td><input type="date" value="${p.dataInicio}" data-campo="dataInicio" ${dis}></td>
         <td><input type="date" value="${p.dataFim}" data-campo="dataFim" ${dis}></td>
         <td><input type="number" min="0" value="${p.horasVendidas || 0}" data-campo="horasVendidas" style="width:70px" ${dis} ${p.orcamentoHoras ? 'readonly title="Vêm do orçamento do projeto: para as mudar, altera o orçamento no Comercial."' : (this.horasVemDasAreas(p) ? 'readonly title="São a soma da tabela Horas por área (Dados do Projeto, no Gantt)."' : '')}></td>
-        <td><input type="number" min="0" value="${p.valorVendido || 0}" data-campo="valorVendido" style="width:90px" ${dis}></td>
+        <td><input type="number" min="0" value="${p.valorVendido || 0}" data-campo="valorVendido" style="width:90px" ${dis} ${this.valorVemDoCrm(p) ? `readonly title="${escapeAttr(this.textoValorDoCrm(p))}"` : ''}></td>
         <td>${this.formatarValorHoraMedio(p)}</td>
         <td>
           <select data-campo="estado" ${dis}>

@@ -223,7 +223,7 @@ const Orc = {
     if (E.porFinanciamento(o)) {
       const fin = E.n(o.taxa_financiamento), aloc = E.taxaAlocacao(o), pct = v => `${v.toLocaleString('pt-PT')}%`;
       const quadro = x => `${l('Custo orçamentado', E.euro(x.custo))}${l(`Receita prevista (financiamento ${pct(fin)})`, E.euro(x.precoFinal !== undefined ? x.precoFinal : x.total), 'orc-res-total')}
-        ${l(`Custo real previsto (alocação ${pct(aloc)})`, E.euro(x.custoReal))}${l('Margem prevista (€ / %)', `${E.euro(x.margem)} · ${E.pct(x.margemPct)}`, 'orc-res-sub')}`;
+        ${l(`Custo real previsto (ocupação ${pct(aloc)})`, E.euro(x.custoReal))}${l('Margem prevista (€ / %)', `${E.euro(x.margem)} · ${E.pct(x.margemPct)}`, 'orc-res-sub')}`;
       return `${a ? `<div class="orc-res"><h4 class="crm-h" style="margin-top:0;">${escapeHtml(a.area.nome || 'Área')}</h4>${quadro(a)}</div>` : ''}
         <div class="orc-res orc-res-geral"><h4 class="crm-h" style="margin-top:0;">Previsão do I&amp;D (${c.areas.length} área${c.areas.length === 1 ? '' : 's'})</h4>${quadro(c)}</div>`;
     }
@@ -260,8 +260,9 @@ const Orc = {
       </div>
       ${this.ehCandidatura() || E.porFinanciamento(o) ? `<div class="row-2">
         <label>Taxa de financiamento (%) <input type="number" min="1" max="200" step="any" data-orc="cab|taxa_financiamento" value="${escapeAttr(o.taxa_financiamento || '')}" placeholder="Ex.: 85"${editavel ? '' : ' disabled'}></label>
-        <label>Taxa de alocação prevista (%) <input type="number" min="1" max="100" step="any" data-orc="cab|taxa_alocacao" value="${escapeAttr(o.taxa_alocacao || '')}" placeholder="100"${editavel ? '' : ' disabled'}></label>
-      </div>` : ''}
+        <label>Taxa de ocupação prevista (%) <input type="number" min="1" max="100" step="any" data-orc="cab|taxa_alocacao" value="${escapeAttr(o.taxa_alocacao || '')}" placeholder="100"${editavel || this.podeMudarOcupacao(o) ? '' : ' disabled'}></label>
+      </div>
+      ${this.podeMudarOcupacao(o) ? '<p class="hint" style="margin:0 0 4px;">Orçamento adjudicado: a taxa de ocupação prevista ainda se pode mudar (não altera o preço) e passa para o projeto.</p>' : ''}` : ''}
       <p style="margin:6px 0;"><span class="crm-estado orc-estado-${o.estado}">${E.ESTADOS[o.estado]}</span>
         ${editavel || !Crm.podeEditar() ? '' : '<span class="hint">Registo fechado — para alterar, cria uma nova versão.</span>'}</p>
       <div class="orc-abas">${o.areas.map(a => `<button type="button" class="chip-projeto${a.id === this.areaAtiva ? ' ativo' : ''}" data-orc-acao="aba|${a.id}">${escapeHtml(a.nome || 'Área')}</button>`).join('')}
@@ -270,7 +271,7 @@ const Orc = {
         <div class="orc-principal">${area ? `
           ${editavel ? `<button type="button" class="btn btn-sm btn-danger" data-orc-acao="rm-area|${area.id}" style="float:right;">Remover esta área</button>` : ''}
           ${editavel && this.ehCandidatura() ? (E.porFinanciamento(o)
-            ? '<p class="hint">Candidatura de I&amp;D: orçamentas as horas ao custo. A receita é o custo × taxa de financiamento; o custo real previsto aplica a taxa de alocação às horas.</p>'
+            ? '<p class="hint">Candidatura de I&amp;D: orçamentas as horas ao custo. A receita é o custo × taxa de financiamento; o custo real previsto aplica a taxa de ocupação prevista às horas. Ao validar, a taxa passa para o projeto.</p>'
             : '<p class="hint">Candidatura de I&amp;D: preenche a taxa de financiamento para o orçamento passar a mostrar a receita, o custo real previsto e a margem.</p>') : ''}
           ${E.SECCOES.map(s => this.htmlSeccao(area, s, editavel, o)).join('')}
           <label style="margin-top:10px;"><span class="rotulo-campo">Custos específicos do departamento (€) <span class="nota">(repartidos pelas rubricas na vista do cliente)</span></span>
@@ -349,7 +350,9 @@ const Orc = {
     });
     corpo.addEventListener('change', ev => {
       const c = ev.target.closest('[data-orc]');
-      if (!c || !this.atual || !OrcLogica.editavel(this.atual)) return;
+      if (!c || !this.atual) return;
+      if (c.dataset.orc === 'cab|taxa_alocacao' && this.podeMudarOcupacao(this.atual)) { this.mudarOcupacaoAdjudicada(c); return; }
+      if (!OrcLogica.editavel(this.atual)) return;
       const [tipo, a, l] = c.dataset.orc.split('|');
       const o = this.atual;
       delete c.dataset.acompanha;
@@ -438,11 +441,31 @@ const Orc = {
       if (para === 'validado') await this.aposValidar(o, total);
     } catch (err) { App.toast(this.msgErro(err)); }
   },
+  // Num orçamento adjudicado só a taxa de ocupação prevista se muda: é um pressuposto da previsão, não altera o preço.
+  podeMudarOcupacao(o) { return o.estado === 'validado' && OrcLogica.porFinanciamento(o) && Crm.podeEditar(); },
+  async mudarOcupacaoAdjudicada(campo) {
+    const o = this.atual, antes = o.taxa_alocacao, era = OrcLogica.taxaAlocacao(o), v = campo.value === '' ? 100 : Number(campo.value);
+    const repor = () => { campo.value = antes || ''; };
+    if (!(v >= 1 && v <= 100)) { App.toast('A taxa de ocupação prevista é uma percentagem entre 1 e 100.'); repor(); return; }
+    if (v === era) return;
+    if (!confirm(`Mudar a taxa de ocupação prevista de ${era}% para ${v}%?\nO preço do orçamento não muda; a margem prevista muda.`)) { repor(); return; }
+    o.taxa_alocacao = v;
+    const margem = OrcLogica.arred(OrcLogica.calcOrcamento(o).margem);
+    try {
+      const { error } = await supabaseClient.from('crm_orcamentos').update({ taxa_alocacao: v, margem, atualizado_em: new Date().toISOString() }).eq('id', o.id);
+      if (error) throw error;
+    } catch (err) { o.taxa_alocacao = antes; repor(); App.toast(this.msgErro(err)); return; }
+    const r = this.d.resumos.find(x => x.id === o.id); if (r) r.margem = margem;
+    const sitio = App.guardarSitio(App.els.modalCorpo); this.render(); sitio();
+    App.toast('Taxa de ocupação prevista atualizada.');
+    Crm.passarOcupacaoAoProjeto(this.proposta.oportunidade_id, v);
+  },
   // Adjudicado: o valor da proposta passa a ser o do orçamento validado e oferece-se marcar a proposta como aceite
   // (o que, por sua vez, oferece marcar a oportunidade como ganha — fluxo que já existe).
   async aposValidar(o, total) {
     const p = Crm.idx.proposta.get(o.proposta_id);
     if (!p) return;
+    if (OrcLogica.porFinanciamento(o) && OrcLogica.taxaAlocacao(o) < 100) Crm.passarOcupacaoAoProjeto(p.oportunidade_id, OrcLogica.taxaAlocacao(o));
     try {
       const nova = await Crm.gravar('propostas', Object.assign({}, p, { valor: total, estado: p.estado === 'aceite' ? p.estado : 'aceite' }));
       this.proposta = nova;
