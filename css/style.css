@@ -480,6 +480,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--cinz
 #tab-gantt .toolbar .zoom-label{position:relative;gap:4px;}
 #tab-gantt .toolbar .zoom-label .ico{color:var(--cinza-700);}
 #tab-gantt .toolbar .zoom-slider{width:90px;}
+#capOcupacaoLinha[hidden]{display:none;}
 .zoom-label{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--cinza-700);}
 .zoom-label #zoomLabel,.zoom-label #zoomLabelPortGantt{min-width:52px;color:var(--cinza-900);font-weight:600;}
 .zoom-slider{width:140px;accent-color:var(--azul);cursor:pointer;}

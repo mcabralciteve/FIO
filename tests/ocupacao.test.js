@@ -50,3 +50,17 @@ test('capacidade libertada: horas do orçamento do mês × (1 − ocupação)', 
   assert.equal(h['2027-02'], 0);
   assert.equal(L.total(L.horasLibertadas({ '2027-01': 8500 }, 85, 1, meses), meses), 0);
 });
+
+test('Capacidade: com ocupação prevista, do que falta só conta o que se espera gastar; fora disso mostra o plano', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const App = { horasAlocadas: () => 100, horasJaRegistadasTarefa: () => 24 };
+  const fonte = fs.readFileSync(path.join(__dirname, '../js/capacidade.js'), 'utf8');
+  const C = new Function('App', 'PrevisaoLogica', `${fonte}\nreturn Capacidade;`)(App, L);
+  const tarefa = { progresso: 0 };
+  assert.equal(C.horasRestantesTarefa(ID(60), tarefa, 'r'), 76);
+  assert.equal(C.comOcupacao(true, () => C.horasRestantesTarefa(ID(60), tarefa, 'r')), 36);
+  assert.equal(C.comOcupacao(true, () => C.horasRestantesTarefa({ tipoProjeto: 'servicos' }, tarefa, 'r')), 76);
+  assert.equal(C.comOcupacao(true, () => C.comOcupacao(false, () => C.horasRestantesTarefa(ID(60), tarefa, 'r'))), 76);
+  assert.throws(() => C.comOcupacao(true, () => { throw new Error('x'); }));
+  assert.equal(C.horasRestantesTarefa(ID(60), tarefa, 'r'), 76);
+});

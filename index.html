@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261216a">
+<link rel="stylesheet" href="css/style.css?v=20261216e">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -775,6 +775,9 @@
             <option value="id">I&amp;D</option>
             <option value="servicos+id">Serviços + I&amp;D</option>
           </select>
+        </label>
+        <label class="zoom-label" id="capOcupacaoLinha" hidden title="Nos I&amp;D com ocupação prevista abaixo de 100% (Projeto → Valores), conta só as horas que se espera gastar. Desligado, mostra o plano do Gantt.">
+          <input type="checkbox" id="chkCapOcupacao" checked> Com ocupação prevista (I&amp;D)
         </label>
         <label class="zoom-label">Mostrar:
           <select id="selVistaCap">
@@ -1579,7 +1582,7 @@
 <script src="js/reunioes-ata.js?v=20261111a"></script>
 <script src="js/sync.js?v=20261216d"></script>
 <script src="js/gantt.js?v=20261103a"></script>
-<script src="js/capacidade.js?v=20261124a"></script>
+<script src="js/capacidade.js?v=20261216e"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
 <script src="js/reserva-viatura.js?v=20261130a"></script>
 <script src="js/reserva-clientes.js?v=20261204b"></script>
@@ -1623,6 +1626,6 @@
 <script src="js/reunioes.js?v=20261203b"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261216d"></script>
+<script src="js/app.js?v=20261216e"></script>
 </body>
 </html>

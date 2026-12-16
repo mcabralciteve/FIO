@@ -12,6 +12,14 @@ const Capacidade = {
   limparCaches() {
     this._cacheDiasDisponiveis.clear();
   },
+  // "Com ocupação prevista": nos I&D com ocupação abaixo de 100% (PrevisaoLogica.ocupacao), do que falta fazer só conta a parte
+  // que se espera gastar. Ligam-no só o ecrã Capacidade e o seu Excel; o resto da app continua a mostrar o plano.
+  _comOcupacao: false,
+  comOcupacao(ligado, fn) {
+    const antes = this._comOcupacao;
+    this._comOcupacao = !!ligado;
+    try { return fn(); } finally { this._comOcupacao = antes; }
+  },
   // Quantos dias úteis, quantos desses estão realmente disponíveis (capacidadeDiaria > 0) e qual a
   // soma da capacidade real (em horas, já descontando o que o recurso tenha registado nesses dias
   // em atividades sem projeto — ver capacidadeDiaria) numa janela [inicioISO, fimISO] — horasNoDia
@@ -155,7 +163,7 @@ const Capacidade = {
   // (nunca negativo) — ver App.horasJaRegistadasTarefa.
   horasRestantesTarefa(projeto, tarefa, recursoId) {
     if ((tarefa.progresso || 0) >= 100) return 0;
-    const previstas = App.horasAlocadas(tarefa, recursoId);
+    const previstas = App.horasAlocadas(tarefa, recursoId) * (this._comOcupacao ? PrevisaoLogica.ocupacao(projeto) : 1);
     const feitas = App.horasJaRegistadasTarefa(projeto, tarefa, recursoId);
     return Math.max(0, previstas - feitas);
   },

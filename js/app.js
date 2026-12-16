@@ -7180,7 +7180,15 @@ const App = {
       <span><span class="legend-swatch" style="background:#f1cfc9;"></span> Sobre-alocado (&gt;${critico}%)</span>
       <span><span class="legend-swatch" style="background:#f4f5f7;"></span> Sem capacidade/alocação</span>`;
   },
+  // Há algum I&D ativo com ocupação prevista abaixo de 100%? Só então a Capacidade oferece (e usa) essa leitura.
+  haOcupacaoPrevista() { return Object.values(this.state.projetos).some(p => p.ativo !== false && PrevisaoLogica.ocupacao(p) < 1); },
   renderCapacidade() {
+    const ha = this.haOcupacaoPrevista(), linha = document.getElementById('capOcupacaoLinha'), chk = document.getElementById('chkCapOcupacao');
+    if (linha) linha.hidden = !ha;
+    const ligado = ha && !!chk && chk.checked;
+    return Capacidade.comOcupacao(ligado, () => this._renderCapacidade(ligado));
+  },
+  _renderCapacidade(comOcupacao) {
     const e = this.els;
     if (!e.gridCapacidade) return;
     this.renderLegendaOcupacao('legendaCapacidade');
@@ -7252,6 +7260,8 @@ const App = {
     }
     const totaisMes = meses.map(() => ({ alocado: 0, capacidade: 0 }));
     const linhasCap = [];
+    const libertadasMes = meses.map(() => 0);   // horas que os I&D com ocupação prevista deixam livres (só para serviços)
+    const comLibertadas = p => PrevisaoLogica.ocupacao(p) < 1 && (!filtroProjeto || filtroProjeto(p));
 
     if (this.state.recursos.length === 0) {
       e.gridCapacidade.innerHTML = '<p style="color:var(--cinza-500)">Sem consultores definidos. Adiciona no separador "Pessoas".</p>';
@@ -7268,6 +7278,13 @@ const App = {
       const intervalosCriticos = Capacidade.intervalosCriticos(r);
       const resumos = meses.map(m => Object.assign({ label: m.label }, Capacidade.resumoMes(r, m.ano, m.mes, intervalosCriticos, filtroProjeto)));
       resumos.forEach((res, i) => { totaisMes[i].alocado += res.alocado; totaisMes[i].capacidade += res.capacidade; });
+      // Libertadas = o que o plano pedia menos o que se espera gastar, nos projetos com ocupação prevista.
+      const libertadas = meses.map(m => {
+        if (!comOcupacao) return 0;
+        const horas = () => Capacidade.resumoMes(r, m.ano, m.mes, [], comLibertadas).alocado;
+        return Math.max(0, Capacidade.comOcupacao(false, horas) - horas());
+      });
+      libertadas.forEach((h, i) => { libertadasMes[i] += h; });
       linhasCap.push({ recurso: r, nome: r.nome, equipa: (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '', resumos });
 
       const tr = document.createElement('tr');
@@ -7293,7 +7310,9 @@ const App = {
       // projetos que o Gestor não gere — ver abrirModalAlocacoesRecurso).
       const admin = this.souAdmin();
       const vejoValoresDesteRecurso = admin || this.souDiretorDe(equipa ? equipa.departamentoId : null);
-      const revenueTotal = vejoValoresDesteRecurso ? resumos.reduce((s, res) => s + res.alocado, 0) * (r.precoVenda || 0) : 0;
+      // A receita não baixa por se gastarem menos horas num I&D: conta o plano (gastas + libertadas).
+      const revenueTotal = vejoValoresDesteRecurso ? resumos.reduce((s, res, i) => s + res.alocado + libertadas[i], 0) * (r.precoVenda || 0) : 0;
+      const libMesAtual = libertadas[resumos.indexOf(mesAtual)] || 0;
       const projetos = Capacidade.projetosDoRecurso(r.id).filter(pr => !filtroProjeto || filtroProjeto(pr.projeto));
       const datasConflito = resumos.reduce((acc, res) => acc.concat(res.datasConflitoDisponibilidade), []);
       const clsMesAtual = classe(mesAtual);
@@ -7306,6 +7325,7 @@ const App = {
         </div>
         <div class="cap-bar"><div class="cap-bar-fill cap-${clsMesAtual}" style="width:${Math.min(isFinite(mesAtual.pct) ? mesAtual.pct * 100 : 100, 100)}%"></div></div>
         <div class="cap-meta">${escapeHtml(mesAtual.label)}: ${mesAtual.alocado.toFixed(0)}h alocadas / ${mesAtual.capacidade.toFixed(0)}h disponíveis</div>
+        ${libMesAtual > 0.5 ? `<div class="cap-meta">${fmtH(libMesAtual)} libertadas pelos I&amp;D, só para serviços</div>` : ''}
         <div class="cap-meses">
           ${resumos.map(res => `<div class="cap-mes-barra" title="${escapeHtml(res.label)}: ${isFinite(res.pct) ? Math.round(res.pct * 100) : 0}%"><div class="cap-mes-fill cap-${classe(res)}" style="height:${Math.max(Math.min(res.pct * 100, 100), res.alocado > 0 ? 6 : 0)}%"></div></div>`).join('')}
         </div>
@@ -7332,8 +7352,15 @@ const App = {
     trCapacidade.innerHTML = '<th title="Capacidade total da equipa em cada mês: soma, por consultor, dos dias úteis × 8h, a descontar feriados, ausências e horas registadas fora de projetos.">Capacidade da equipa</th>' + totaisRes.map((res, i) =>
       `<td class="occ-capacidade" title="${escapeAttr(`${meses[i].label}: ${res.capacidade.toFixed(0)}h de capacidade (${recursosFiltrados.length} consultor${recursosFiltrados.length === 1 ? '' : 'es'})`)}">${fmtH(res.capacidade)}</td>`).join('');
     e.heatmapCapBody.appendChild(trCapacidade);
+    if (libertadasMes.some(h => h > 0.5)) {
+      const tr = document.createElement('tr');
+      tr.className = 'cap-capacidade cap-libertadas';
+      tr.innerHTML = '<th title="Horas que o plano dos I&amp;D pede mas que, com a ocupação prevista, não se espera gastar. Já não estão no alocado: ficam livres, só para serviços.">Libertadas pelos I&amp;D (só serviços)</th>' +
+        libertadasMes.map((h, i) => `<td class="occ-capacidade" title="${escapeAttr(`${meses[i].label}: ${Math.round(h)}h libertadas`)}">${h > 0.5 ? fmtH(h) : '—'}</td>`).join('');
+      e.heatmapCapBody.appendChild(tr);
+    }
     this.renderProjecaoComercialCap({ meses, totaisRes, recursosFiltrados, recursosBase, parcial, textoCelula });
-    this._dadosCap = { meses, linhas: linhasCap, totais: totaisRes, tipo: this.tipoCap, equipasIds: Array.from(this.filtroEquipasCap), projecao: this._projecaoCap };
+    this._dadosCap = { meses, linhas: linhasCap, totais: totaisRes, tipo: this.tipoCap, equipasIds: Array.from(this.filtroEquipasCap), projecao: this._projecaoCap, comOcupacao, libertadas: libertadasMes };
   },
   // Linhas de projeção da Capacidade (todas "projeção, sujeita a erros", só para filtros que incluam Serviços):
   //  - "Oportunidades de Serviços (projeção)": as horas que as oportunidades de Serviços ainda sem projeto vão pedir, ponderadas pela
@@ -7501,11 +7528,11 @@ const App = {
       const nColunas = 2 + d.meses.length * 5;
       // As linhas de dados (consultores, total e projeções) vêm de js/capacidade-excel.js, já com fórmulas do Excel nas contas.
       const proj = d.projecao;
-      const modeloExcel = CapacidadeExcel.construir({
+      const modeloExcel = Capacidade.comOcupacao(d.comOcupacao, () => CapacidadeExcel.construir({
         consultores: d.linhas.map(l => ({ nome: l.nome, equipa: l.equipa, meses: d.meses.map(m => calc(l.recurso, m)) })),
         nMeses: d.meses.length,
         projecao: proj ? { op: proj.op, folga: proj.folga, desde: proj.harm ? proj.harm.desde : null } : null
-      }, { primeiraLinha: 6, COR, classe: (pct) => Capacidade.classeResumo({ pct, diasSobreAlocado: 0, diasConflitoDisponibilidade: 0 }) });
+      }, { primeiraLinha: 6, COR, classe: (pct) => Capacidade.classeResumo({ pct, diasSobreAlocado: 0, diasConflitoDisponibilidade: 0 }) }));
       const nomesEq = this.state.equipas.filter(eq => d.equipasIds.includes(String(eq.id))).map(eq => eq.nome);
       const periodo = `${maiuscula(d.meses[0].label)} a ${maiuscula(d.meses[d.meses.length - 1].label)}`;
       const nota = (texto) => ({ celulas: [{ v: texto, e: { italico: true, tam: 9, cor: '6B7280' }, colspan: nColunas }] });
@@ -7519,7 +7546,7 @@ const App = {
           { v: 'Equipa', e: { negrito: true, cor: AZ, fundo: 'D3E3F3', borda: 'fina' } }
         ].concat(d.meses.reduce((acc, m, mi) => acc.concat(['Serviços (h)', 'I&D (h)', 'Total (h)', 'Capacidade (h)', 'Ocupação'].map(t =>
           ({ v: t, e: { negrito: true, cor: AZ, fundo: mi % 2 ? 'E3EEF8' : 'D3E3F3', alinha: 'center', quebra: true, borda: 'fina' } }))), [])) }
-      ].concat(modeloExcel.linhas, [{ altura: 8, celulas: [] },
+      ].concat(modeloExcel.linhas, (d.libertadas || []).some(h => h > 0.5) ? [{ celulas: [{ v: 'Libertadas pelos I&D, só serviços (h)', e: { italico: true }, colspan: 2 }].concat(d.libertadas.map(h => ({ v: r1(h), e: { italico: true, alinha: 'center' }, colspan: 5 }))) }] : [], d.comOcupacao ? [nota('Nos I&D com ocupação prevista contam só as horas que se espera gastar.')] : [], [{ altura: 8, celulas: [] },
         nota('Total = todas as horas alocadas ao consultor no mês (inclui projetos sem tipo e outras atividades), por isso não é a soma de Serviços + I&D.'),
         nota('Ocupação = Total ÷ Capacidade. Cores: verde confortável · amarelo subutilizado · laranja perto do limite · vermelho sobre-alocado (limiares das Definições).'),
         nota('Capacidade = dias úteis × 8h, a descontar feriados, ausências e horas registadas fora de projetos.')], modeloExcel.notas.map(t => nota(t)));
@@ -13116,6 +13143,8 @@ const App = {
     });
     e.selTipoCap.addEventListener('change', () => this.renderCapacidade());
     e.selVistaCap.addEventListener('change', () => this.renderCapacidade());
+    const chkOc = document.getElementById('chkCapOcupacao');
+    if (chkOc) chkOc.addEventListener('change', () => this.renderCapacidade());
     e.btnCapExportar.addEventListener('click', () => this.exportarCapacidadeExcel());
     e.selMesInicioCap.addEventListener('change', () => this.renderCapacidade());
     e.selAnoCap.addEventListener('change', () => this.renderCapacidade());
