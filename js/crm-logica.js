@@ -38,19 +38,28 @@ const CrmLogica = {
     return (Number(op.valor_estimado) || 0) * this.probabilidadeDe(op, etapaPorId) / 100;
   },
 
-  // Totais do funil: em curso (com valor ponderado), ganhas e perdidas.
+  // "Abandonada" é uma etapa de categoria 'perdida' (fecha a oportunidade, com motivo) com "abandon" no nome. Não é uma
+  // derrota: nos totais conta à parte e não entra na taxa de conversão.
+  ehAbandonada(etapa) { return !!etapa && etapa.categoria === 'perdida' && /abandon/i.test(etapa.nome || ''); },
+  // Como categoriaDe, mas separa as abandonadas: 'aberta' | 'ganha' | 'perdida' | 'abandonada'. Só para contar.
+  resultadoDe(op, etapaPorId) {
+    return this.ehAbandonada(etapaPorId.get(op.etapa_id)) ? 'abandonada' : this.categoriaDe(op, etapaPorId);
+  },
+
+  // Totais do funil: em curso (com valor ponderado), ganhas, perdidas e abandonadas.
   resumoFunil(ops, etapaPorId) {
-    const r = { abertas: { n: 0, valor: 0, ponderado: 0 }, ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 } };
+    const r = { abertas: { n: 0, valor: 0, ponderado: 0 }, ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 }, abandonadas: { n: 0, valor: 0 } };
     ops.forEach(op => {
       const v = Number(op.valor_estimado) || 0;
-      const cat = this.categoriaDe(op, etapaPorId);
+      const cat = this.resultadoDe(op, etapaPorId);
       if (cat === 'ganha') { r.ganhas.n++; r.ganhas.valor += v; }
       else if (cat === 'perdida') { r.perdidas.n++; r.perdidas.valor += v; }
+      else if (cat === 'abandonada') { r.abandonadas.n++; r.abandonadas.valor += v; }
       else { r.abertas.n++; r.abertas.valor += v; r.abertas.ponderado += this.valorPonderado(op, etapaPorId); }
     });
     return r;
   },
-  // Ganhas / (ganhas + perdidas); null quando ainda não há nenhuma fechada.
+  // Ganhas / (ganhas + perdidas), sem as abandonadas; null quando ainda não há nenhuma ganha nem perdida.
   taxaConversao(ops, etapaPorId) {
     const { ganhas, perdidas } = this.resumoFunil(ops, etapaPorId);
     const fechadas = ganhas.n + perdidas.n;
@@ -255,11 +264,11 @@ const CrmLogica = {
   },
   // Ganhas/perdidas fechadas no período (pela data de fecho).
   resumoFechadas(ops, etapaPorId, de, ate) {
-    const r = { ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 } };
+    const r = { ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 }, abandonadas: { n: 0, valor: 0 } };
     ops.forEach(op => {
-      const cat = this.categoriaDe(op, etapaPorId);
+      const cat = this.resultadoDe(op, etapaPorId);
       if (cat === 'aberta' || !this._dentro(op.data_fecho, de, ate)) return;
-      const alvo = cat === 'ganha' ? r.ganhas : r.perdidas;
+      const alvo = r[cat + 's'];
       alvo.n++; alvo.valor += Number(op.valor_estimado) || 0;
     });
     const f = r.ganhas.n + r.perdidas.n;
@@ -293,8 +302,8 @@ const CrmLogica = {
   fechadasPorMes(ops, etapaPorId, de, ate) {
     const meses = new Map();
     ops.forEach(op => {
-      const cat = this.categoriaDe(op, etapaPorId);
-      if (cat === 'aberta' || !this._dentro(op.data_fecho, de, ate)) return;
+      const cat = this.resultadoDe(op, etapaPorId);
+      if (cat === 'aberta' || cat === 'abandonada' || !this._dentro(op.data_fecho, de, ate)) return;
       const k = op.data_fecho.slice(0, 7);
       if (!meses.has(k)) meses.set(k, { mes: k, ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 } });
       const alvo = cat === 'ganha' ? meses.get(k).ganhas : meses.get(k).perdidas;
@@ -306,7 +315,7 @@ const CrmLogica = {
   motivosDePerda(ops, motivoPorId, etapaPorId, de, ate) {
     const g = new Map();
     ops.forEach(op => {
-      if (this.categoriaDe(op, etapaPorId) !== 'perdida' || !this._dentro(op.data_fecho, de, ate)) return;
+      if (this.resultadoDe(op, etapaPorId) !== 'perdida' || !this._dentro(op.data_fecho, de, ate)) return;
       const k = op.motivo_perda_id || '';
       if (!g.has(k)) g.set(k, { nome: k && motivoPorId.get(k) ? motivoPorId.get(k).nome : 'Sem motivo registado', n: 0, valor: 0 });
       g.get(k).n++; g.get(k).valor += Number(op.valor_estimado) || 0;
