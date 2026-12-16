@@ -104,10 +104,11 @@ const PrevisaoLogica = {
   // Financeiro, com o fecho no mês da data de conclusão — e as faturas emitidas (pelo mês de emissão). No mês atual conta tudo o que
   // está registado, mesmo com data mais à frente, para que realizado + previsto dê o valor do projeto. Os meses futuros ficam a zero.
   //   horas: [{ data, equipaId, valor }]; faturas: [{ emitida, dataEmissao, valor }]; dataConclusao: só nos concluídos.
+  //   ocupacao (0 a 1, I&D): cada hora registada conta como 1/ocupacao horas do orçamento.
   // Devolve { rec, fat, recPorEquipa: { equipaId: { mês: € } } }. A parte de cada equipa num mês é a sua quota das horas desse mês
   // (num mês sem horas — o do fecho —, a das horas acumuladas; sem horas nenhumas, fica na equipa do projeto).
   // "quotas" (orçamento por área): onde fica o que se reconhece sem horas nenhumas, em vez da equipa do projeto.
-  realizadoDoProjeto({ valorVendido, horasVendidas, equipaProjeto, horas, faturas, dataConclusao, hojeISO, meses, quotas }) {
+  realizadoDoProjeto({ valorVendido, horasVendidas, equipaProjeto, horas, faturas, dataConclusao, hojeISO, meses, quotas, ocupacao }) {
     const mesHoje = hojeISO.slice(0, 7);
     const rec = this.vazio(meses), fat = this.vazio(meses), recPorEquipa = {};
     const mesDe = iso => { const m = String(iso || '').slice(0, 7); return m > mesHoje ? mesHoje : m; };
@@ -130,7 +131,7 @@ const PrevisaoLogica = {
     [...new Set([...Object.keys(porMes), ...(fecho ? [fecho] : []), ...meses])].filter(m => m <= mesHoje).sort().forEach(m => {
       const doMes = porMes[m] || {};
       Object.entries(doMes).forEach(([eq, h]) => { acumEq[eq] = (acumEq[eq] || 0) + h; acum += h; });
-      const total = fecho && fecho <= m ? valorVendido : valorVendido * Math.min(1, acum / horasVendidas);
+      const total = fecho && fecho <= m ? valorVendido : valorVendido * Math.min(1, acum / (ocupacao > 0 ? ocupacao : 1) / horasVendidas);
       const doValor = total - anterior;
       anterior = total;
       if (!(m in rec) || Math.abs(doValor) < 0.005) return;
@@ -267,6 +268,24 @@ const PrevisaoLogica = {
   // Os projetos de I&D não têm faturação: apresentam-se as despesas e o ponto de situação, e o valor reconhece-se pela execução.
   // "Sem faturação" = é de I&D, ou está marcado assim no projeto.
   semFaturacao(p) { return !!p && (p.tipoProjeto === 'id' || !!p.semFaturacao); },
+
+  // ---------- Ocupação prevista (projetos de I&D) ----------
+  // O financiamento paga o orçamento de horas mesmo que a equipa o faça em menos tempo. "ocupacaoPrevista" (%) diz quanto do
+  // tempo orçamentado se espera gastar: a 60%, cada hora registada vale 1/0,6 h do orçamento (no reconhecimento) e das horas do
+  // orçamento só 60% custam tempo — o resto fica livre para serviços. Sem percentagem, ou fora do I&D, vale 100%.
+  ocupacao(p) {
+    const v = p && p.tipoProjeto === 'id' ? Number(p.ocupacaoPrevista) : 0;
+    return v > 0 && v < 100 ? v / 100 : 1;
+  },
+  // Horas do orçamento que as horas registadas representam.
+  horasEquivalentes(p, horas) { return (horas || 0) / this.ocupacao(p); },
+  // Capacidade libertada em cada mês por UMA parte do reconhecimento previsto: horas do orçamento desse mês × (1 − ocupação).
+  horasLibertadas(porMes, euroHora, ocupacao, meses) {
+    const out = this.vazio(meses);
+    if (!(euroHora > 0) || !(ocupacao > 0 && ocupacao < 1)) return out;
+    meses.forEach(m => { out[m] = ((porMes && porMes[m]) || 0) / euroHora * (1 - ocupacao); });
+    return out;
+  },
 
   // Faturas por emitir de UM projeto, por mês. faturas: [{ dataPrevista, valor, emitida }]. As com data anterior ao mês atual
   // ficam no mês atual ("em atraso"); as que caem fora dos "meses" ficam de fora ("foraDoHorizonte"; "depois" = as posteriores ao

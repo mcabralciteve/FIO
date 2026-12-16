@@ -87,15 +87,18 @@ const Previsao = {
       // Um projeto concluído está fechado: não há mais trabalho, custo nem valor a reconhecer — só as faturas por emitir. (O valor
       // que as horas não cobriram reconhece-se na data real de conclusão, no Acompanhamento Financeiro.)
       const concluido = p.estado === 'Concluído';
+      // I&D com ocupação prevista: as horas registadas valem mais no orçamento (e no reconhecimento), e do que falta só se
+      // espera gastar a percentagem prevista.
+      const ocup = L.ocupacao(p);
       const tarefas = (concluido || cancelado ? [] : p.tarefas || []).filter(t => !App.temFilhos(p, t.id) && (t.progresso || 0) < 100).map(t => {
         const horasPorEquipa = {};
         (t.recursoIds || []).forEach(rid => {
-          const h = Math.max(0, App.horasAlocadas(t, rid) - App.horasJaRegistadasTarefa(p, t, rid));
+          const h = Math.max(0, App.horasAlocadas(t, rid) - L.horasEquivalentes(p, App.horasJaRegistadasTarefa(p, t, rid)));
           if (!(h > 0)) return;
           const rec = S.recursos.find(r => r.id === rid);
           const eq = (rec && rec.equipaId) || p.equipaId || '';
           horasPorEquipa[eq] = (horasPorEquipa[eq] || 0) + h;
-          if (rec && rec.precoCusto > 0) PrevisaoLogica.acumularCusto(custoEq[eq] || (custoEq[eq] = PrevisaoLogica.vazio(meses)), t.inicio, t.fim, h, rec.precoCusto, hojeISO);
+          if (rec && rec.precoCusto > 0) PrevisaoLogica.acumularCusto(custoEq[eq] || (custoEq[eq] = PrevisaoLogica.vazio(meses)), t.inicio, t.fim, h * ocup, rec.precoCusto, hojeISO);
         });
         return { inicio: t.inicio, fim: t.fim, horasPorFazer: Object.values(horasPorEquipa).reduce((s, h) => s + h, 0), horasPorEquipa };
       });
@@ -103,16 +106,16 @@ const Previsao = {
       // vai para as áreas que ainda têm horas por planear (em vez de tudo para a área do projeto).
       const porArea = L.orcamentoPorArea(p), quotaArea = L.quotas(porArea);
       const registadasEq = {};
-      horasReais.forEach(h => { registadasEq[h.equipaId] = (registadasEq[h.equipaId] || 0) + h.valor; });
+      horasReais.forEach(h => { registadasEq[h.equipaId] = (registadasEq[h.equipaId] || 0) + L.horasEquivalentes(p, h.valor); });
       const prazo = { inicio: p.dataInicio, fim: p.dataFim };
-      const rec = concluido || cancelado ? null : PrevisaoLogica.reconhecimentoBacklog({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, horasRegistadas, tarefas, prazo, hojeISO, meses });
+      const rec = concluido || cancelado ? null : PrevisaoLogica.reconhecimentoBacklog({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, horasRegistadas: L.horasEquivalentes(p, horasRegistadas), tarefas, prazo, hojeISO, meses });
       // Sem faturação (I&D, ou marcado no projeto): conta para o reconhecimento, não para a faturação.
       const semFat = L.semFaturacao(p);
       const faturas = p.tipoProjeto === 'id' ? [] : (p.faturas || []).map(f => ({ dataPrevista: f.dataPrevista, dataEmissao: f.dataEmissao || '', valor: App.valorFatura(f, p), emitida: !!f.emitida }));
       const fat = semFat || cancelado ? this.semFaturas(meses) : L.faturacaoContratada({ faturas, hojeISO, meses });
       const real = L.realizadoDoProjeto({
         valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaProjeto: p.equipaId || '', horas: horasReais, faturas,
-        dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses, quotas: quotaArea
+        dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses, quotas: quotaArea, ocupacao: ocup
       });
       const temReal = L.total(real.rec, meses) > 0.5 || L.total(real.fat, meses) > 0.5;
       const comReceita = p.valorVendido > 0 && p.horasVendidas > 0;
@@ -122,7 +125,7 @@ const Previsao = {
         id: p.id, nome: App.rotuloProjeto(p), tipo: tipoEf.rotulo, tipoOrigem: tipoEf.origem, semFaturacao: semFat,
         equipaId: p.equipaId || '', equipa: equipa ? equipa.nome : 'Por atribuir',
         deptId: dept ? dept.id : '', dept: dept ? dept.nome : '', suspenso: p.ativo === false, estado: p.estado, valorVendido: p.valorVendido || 0,
-        dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: [], quotaArea
+        dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: [], quotaArea, ocupacao: ocup
       };
       // O reconhecimento reparte-se pelas equipas dos consultores (a faturação fica toda na equipa do projeto: a fatura é do projeto —
       // salvo nos de I&D com orçamento por área, ver quotaArea em filtrar).
@@ -196,6 +199,33 @@ const Previsao = {
       semTrabalho: equipa ? L.diferenca(equipa.porMes, L.somar([planCom, planSem], meses), meses) : null
     };
   },
+  // Capacidade libertada pelos I&D com ocupação prevista abaixo de 100%: horas por mês e o que valeriam vendidas em serviços
+  // (ao preço de venda médio de cada área). Só de hoje em diante, e só as áreas que passam nos filtros. Não soma à receita.
+  capacidadeLibertada(linhasC, meses) {
+    const L = PrevisaoLogica, horas = L.vazio(meses), valor = L.vazio(meses), precos = new Map();
+    const preco = eq => {
+      if (!precos.has(eq)) {
+        const daArea = App.state.recursos.filter(r => r.ativo !== false && (r.equipaId || '') === eq);
+        precos.set(eq, CapacidadeComercial.valorHoraMedio(daArea).valor || CapacidadeComercial.valorHoraMedio(App.state.recursos).valor);
+      }
+      return precos.get(eq);
+    };
+    linhasC.forEach(l => {
+      if (!l.rec || !(l.ocupacao < 1)) return;
+      (l.partes || []).filter(p => this.casaEquipa(p.equipaId)).forEach(p => {
+        const h = L.horasLibertadas(p.rec.porMes, l.rec.euroHora, l.ocupacao, meses);
+        meses.forEach(m => { horas[m] += h[m]; valor[m] += h[m] * preco(p.equipaId); });
+      });
+    });
+    return { horas, valor, totalHoras: L.total(horas, meses), totalValor: L.total(valor, meses) };
+  },
+  htmlMapaLibertada(C, meses) {
+    if (!(C.totalHoras >= 0.5)) return '';
+    const cls = m => this.classeMes(m), h = v => v < 0.5 ? '–' : Math.round(v).toLocaleString('pt-PT');
+    return `<tr class="secao"><td colspan="${meses.length + 2}">CAPACIDADE LIBERTADA NOS I&amp;D (disponível só para serviços)</td></tr>
+      <tr><td title="Nos I&amp;D com ocupação prevista abaixo de 100%: horas do orçamento de cada mês × (1 − ocupação)">Horas libertadas</td>${meses.map(m => `<td class="${cls(m)}">${h(C.horas[m])}</td>`).join('')}<td><b>${h(C.totalHoras)}</b></td></tr>
+      <tr class="acum"><td title="Horas libertadas × preço de venda médio da área, em k€. É o que se pode vender em serviços com esse tempo: não está somado à receita">Valor potencial em serviços (k€)</td>${meses.map(m => `<td class="${cls(m)}">${this.k(C.valor[m])}</td>`).join('')}<td>${this.k(C.totalValor)}</td></tr>`;
+  },
   pctTexto(margem, receita) {
     const p = PrevisaoLogica.margemPct(margem, receita);
     return p === null ? '–' : (p < -100 ? '< −100%' : Math.round(p) + '%');
@@ -245,7 +275,7 @@ const Previsao = {
       const cel = meses.map(m => { const v = x.m[m]; const a = (0.08 + Math.abs(v) / max * 0.34).toFixed(2); return `<td class="${this.classeMes(m)}${v < -49 ? 'neg' : ''}"${Math.abs(v) > 49 ? ` style="background:rgba(${v < 0 ? '214,69,69' : '58,157,107'},${a})"` : ''}>${this.k(v)}</td>`; }).join('');
       const marca = (x.suspenso ? ' <span class="prev-tag">suspenso</span>' : '') + (x.comReceita ? '' : ' <span class="prev-tag">sem receita</span>');
       return `<tr class="item" data-prev-linha="${escapeAttr(x.id)}"><td>${escapeHtml(x.nome)}${marca}</td><td>${escapeHtml(x.tipo)}</td><td>${escapeHtml(x.equipa)}</td><td>${this.k(r)}</td><td>${this.k(c)}</td><td class="${mg < -49 ? 'neg' : ''}">${this.pctTexto(mg, r)}</td>${cel}<td class="${mg < -49 ? 'neg' : ''}"><b>${this.k(mg)}</b></td></tr>
-        <tr class="nota"${ab ? '' : ' hidden'}><td colspan="${meses.length + 7}">No ano: receita das horas ${this.eur(r)} · custo das horas ${this.eur(c)} · margem ${this.eur(mg)}. Meses passados: horas registadas; seguintes: horas por fazer no Gantt (as atrasadas contam no mês atual), ao custo/hora de cada consultor.${x.comReceita ? '' : ' Projeto sem valor ou horas vendidas: não tem receita.'}</td></tr>`;
+        <tr class="nota"${ab ? '' : ' hidden'}><td colspan="${meses.length + 7}">No ano: receita das horas ${this.eur(r)} · custo das horas ${this.eur(c)} · margem ${this.eur(mg)}. Meses passados: horas registadas; seguintes: horas por fazer no Gantt (as atrasadas contam no mês atual), ao custo/hora de cada consultor. Nos I&amp;D com ocupação prevista, das horas por fazer só conta a percentagem que se espera gastar.${x.comReceita ? '' : ' Projeto sem valor ou horas vendidas: não tem receita.'}</td></tr>`;
     }).join('');
     return cab + `<tbody>${corpo || `<tr><td colspan="${meses.length + 7}">Sem projetos com receita ou horas neste ano e filtro.</td></tr>`}</tbody>`;
   },
@@ -410,6 +440,7 @@ const Previsao = {
     document.querySelectorAll('#prevCenario [data-prev-cenario]').forEach(b => b.setAttribute('aria-pressed', b.dataset.prevCenario === cen ? 'true' : 'false'));
     const rotuloOps = cen === 'total' ? '100%' : 'ponderado';
     const R = this.rentabilidade(hoje, meses, custos, recCT, recT, semHoras);
+    const libertada = this.capacidadeLibertada(linhasC, meses);
 
     // KPIs
     const kpi = (valor, rot, sub) => `<div class="an-kpi"><b>${valor}</b><span>${rot}</span>${sub ? `<small class="prev-sub">${sub}</small>` : ''}</div>`;
@@ -422,7 +453,8 @@ const Previsao = {
       kpi(this.kk(semCal), 'Backlog sem horas no Gantt', 'distribuído até ao fim de cada projeto') +
       kpi(R.equipa ? this.kk(tot(R.equipa.porMes)) : '–', `Custo da equipa ${ano}`, R.equipa ? `${R.equipa.nPessoas} pessoas · ano inteiro` : 'não se separa por tipo') +
       kpi(R.equipa ? this.kk(tot(R.margemEquipa)) : '–', `Margem da equipa ${ano}`, R.equipa ? `${this.pctTexto(tot(R.margemEquipa), tot(recT))} do reconhecimento` : 'não se separa por tipo') +
-      kpi(this.kk(tot(R.margemProj)), `Margem dos projetos ${ano}`, `horas registadas e planeadas · ${this.pctTexto(tot(R.margemProj), tot(R.recProj))}`);
+      kpi(this.kk(tot(R.margemProj)), `Margem dos projetos ${ano}`, `horas registadas e planeadas · ${this.pctTexto(tot(R.margemProj), tot(R.recProj))}`) +
+      (libertada.totalHoras >= 0.5 ? kpi(`${Math.round(libertada.totalHoras).toLocaleString('pt-PT')} h`, `Capacidade libertada ${ano}`, `dos I&amp;D, para serviços · vale ${this.kk(libertada.totalValor)}`) : '');
 
     // avisos
     const avisos = [];
@@ -500,7 +532,7 @@ const Previsao = {
       ${comOps && temFuturo ? linhaSerie(`Oportunidades <span class="prev-tag p">${rotuloOps}</span>`, fatP, '224,123,57', true) : ''}
       ${linhaTotal('Total faturação', fatT)}
       ${linhaAcum(acFat)}
-      <tr class="delta"><td title="Faturação acumulada menos reconhecimento acumulado, desde janeiro: positivo = faturado à frente do trabalho; negativo = trabalho feito por faturar. Não conta os projetos sem faturação (ex.: I&amp;D)">Faturação − reconhecimento (acum.)</td>${meses.map(m => { const v = acFat[m] - acRecFat[m]; return `<td class="${this.classeMes(m)}${v < -49 ? 'neg' : (v > 49 ? 'pos' : '')}">${Math.abs(v) < 50 ? '–' : (v > 0 ? '+' : '') + this.k(v)}</td>`; }).join('')}<td></td></tr>${this.htmlMapaRentabilidade(R, meses, recT)}</tbody>`;
+      <tr class="delta"><td title="Faturação acumulada menos reconhecimento acumulado, desde janeiro: positivo = faturado à frente do trabalho; negativo = trabalho feito por faturar. Não conta os projetos sem faturação (ex.: I&amp;D)">Faturação − reconhecimento (acum.)</td>${meses.map(m => { const v = acFat[m] - acRecFat[m]; return `<td class="${this.classeMes(m)}${v < -49 ? 'neg' : (v > 49 ? 'pos' : '')}">${Math.abs(v) < 50 ? '–' : (v > 0 ? '+' : '') + this.k(v)}</td>`; }).join('')}<td></td></tr>${this.htmlMapaRentabilidade(R, meses, recT)}${this.htmlMapaLibertada(libertada, meses)}</tbody>`;
 
     // detalhe (contratados e, se ligado, oportunidades)
     const rec = this.filtros.serie === 'rec';
@@ -529,7 +561,7 @@ const Previsao = {
       const pressup = this.pressupostos(l, cob);
       const valorCol = op ? l.valorPonderado : (rec ? (l.rec ? l.rec.porReconhecer : 0) : l.fat.total);
       const marca = op ? (!l.duracaoDefinida || l.inicioOrigem === 'sem-fecho' ? ' <span class="prev-tag p">defeito</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '')
-        : (l.estado === 'Concluído' || l.estado === 'Cancelado' ? ` <span class="prev-tag">${l.estado.toLowerCase()}</span>` : '') + (l.suspenso ? ' <span class="prev-tag">suspenso</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '');
+        : (l.estado === 'Concluído' || l.estado === 'Cancelado' ? ` <span class="prev-tag">${l.estado.toLowerCase()}</span>` : '') + (l.suspenso ? ' <span class="prev-tag">suspenso</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '') + (l.ocupacao < 1 ? ` <span class="prev-tag">ocupação ${Math.round(l.ocupacao * 100)}%</span>` : '');
       return `<tr class="item" data-prev-linha="${escapeAttr(l.id)}"><td>${op ? '🎯 ' : '🔒 '}${escapeHtml(l.nome)}${marca}</td><td>${escapeHtml(l.tipo)}</td><td>${escapeHtml(l.equipa)}</td>
         ${comOps ? `<td>${op ? Math.round(l.peso * 100) + '%' : '100%'}</td>` : ''}<td>${this.k(valorCol)}</td>${rec ? `<td class="${cob !== null && cob < 80 ? 'neg' : ''}">${cob === null ? '–' : cob + '%'}</td>` : ''}${cel}<td><b>${this.k(L.total(s, meses))}</b></td></tr>
         <tr class="nota"${ab ? '' : ' hidden'}><td colspan="${nm + 5 + (comOps ? 1 : 0) + (rec ? 1 : 0)}">${pressup}</td></tr>`;
@@ -627,7 +659,7 @@ const Previsao = {
           ? ` · <b>faturação por área</b> (quota do orçamento de horas): ${Object.entries(l.quotaArea).map(([eq, q]) => `${escapeHtml(nomeEq(eq))} ${Math.round(q * 100)}%`).join(' · ')}`
           : '';
         pressup = (l.rec
-          ? `Vendido ${this.eur(l.valorVendido)} · reconhecido até hoje ${this.eur(l.rec.reconhecidoHoje)} (${l.horasRegistadas.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} h registadas) · por reconhecer ${this.eur(l.rec.porReconhecer)} · €/h do projeto ${l.rec.euroHora.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} · o plano do Gantt cobre ${cob}% do backlog (${this.eur(l.rec.naoCalendarizado)} sem horas previstas${this.destinoSemHoras(l.rec)}) · ${l.semFaturacao ? 'sem faturação (o valor reconhece-se pela execução)' : `faturas por emitir ${this.eur(l.fat.total)}${l.fat.nEmAtraso ? `, ${l.fat.nEmAtraso} em atraso` : ''}`}`
+          ? `Vendido ${this.eur(l.valorVendido)} · reconhecido até hoje ${this.eur(l.rec.reconhecidoHoje)} (${l.horasRegistadas.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} h registadas${l.ocupacao < 1 ? `, que com ocupação de ${Math.round(l.ocupacao * 100)}% contam como ${(l.horasRegistadas / l.ocupacao).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} h` : ''}) · por reconhecer ${this.eur(l.rec.porReconhecer)} · €/h do projeto ${l.rec.euroHora.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} · o plano do Gantt cobre ${cob}% do backlog (${this.eur(l.rec.naoCalendarizado)} sem horas previstas${this.destinoSemHoras(l.rec)}) · ${l.semFaturacao ? 'sem faturação (o valor reconhece-se pela execução)' : `faturas por emitir ${this.eur(l.fat.total)}${l.fat.nEmAtraso ? `, ${l.fat.nEmAtraso} em atraso` : ''}`}`
           : `${l.estado === 'Concluído' ? `Projeto concluído${l.dataConclusao ? ' em ' + l.dataConclusao.split('-').reverse().join('/') : ''} — já não há valor a prever` : (l.estado === 'Cancelado' ? 'Projeto cancelado — fica só o realizado' : 'Sem valor ou horas vendidas — o reconhecimento não se calcula')} · ${l.semFaturacao ? 'sem faturação' : `faturas por emitir ${this.eur(l.fat.total)}`}.`) + (l.rec ? reparto + porQuota + '.' : porQuota);
       }
     return feito + pressup;
@@ -679,6 +711,8 @@ const Previsao = {
         ...(R.equipa ? [linhaSerie('Receita (reconhecimento)', recT), linhaSerie('Custo da equipa', R.equipa.porMes), linhaSerie('Margem da equipa', R.margemEquipa)] : [['Custo da equipa: não se separa por tipo de projeto (filtro Tipo ligado)']]),
         linhaSerie('Receita das horas (registadas e planeadas)', R.recProj), linhaSerie('Custo das horas (registadas e planeadas)', R.planCom), linhaSerie('Margem dos projetos', R.margemProj),
         linhaSerie('Custo de horas em projetos sem receita', R.planSem), ...(R.semTrabalho ? [linhaSerie('Custo sem horas em projetos', R.semTrabalho)] : []));
+      const C = this.capacidadeLibertada(linhasC, meses);
+      if (C.totalHoras >= 0.5) mapa.push([], ['CAPACIDADE LIBERTADA NOS I&D (disponível só para serviços; não somada à receita)'], linhaSerie('Horas libertadas', C.horas), linhaSerie('Valor potencial em serviços', C.valor));
       const recPorId = new Map(linhasC.map(l => [l.id, l]));
       const custoPorId = new Map(R.planeado.map(c => [c.id, c]));
       const margemItens = [['Projeto', 'Indicador', ...meses.map(rot), 'Total'],

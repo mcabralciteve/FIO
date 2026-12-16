@@ -224,6 +224,7 @@ const App = {
       projInicio: document.getElementById('projInicio'),
       projFim: document.getElementById('projFim'),
       projHorasVendidas: document.getElementById('projHorasVendidas'),
+      projOcupacao: document.getElementById('projOcupacao'),
       projValorVendido: document.getElementById('projValorVendido'),
       projValorHoraMedio: document.getElementById('projValorHoraMedio'),
       projVersao: document.getElementById('projVersao'),
@@ -802,6 +803,7 @@ const App = {
       if (p.tipoReferencia !== 'interno') p.tipoReferencia = 'giaf';
       if (p.tipoProjeto === undefined) p.tipoProjeto = '';
       if (p.semFaturacao === undefined) p.semFaturacao = false;
+      if (p.ocupacaoPrevista === undefined) p.ocupacaoPrevista = null;
       if (p.propostaLink === undefined) p.propostaLink = '';
       if (p.ativo === undefined) p.ativo = true;
       if (p.orcprevRef === undefined) p.orcprevRef = '';
@@ -1076,7 +1078,7 @@ const App = {
   concluidosSemData() {
     return Object.values(this.state.projetos)
       .filter(p => p.estado === 'Concluído' && !p.dataConclusao)
-      .map(p => ({ p, falta: AnaliseFinanceira.porReconhecerPelasHoras(p.valorVendido, p.horasVendidas, this.horasRegistadasProjeto(p)) }))
+      .map(p => ({ p, falta: AnaliseFinanceira.porReconhecerPelasHoras(p.valorVendido, p.horasVendidas, PrevisaoLogica.horasEquivalentes(p, this.horasRegistadasProjeto(p))) }))
       .filter(x => x.falta > 0.5)
       .sort((a, b) => b.falta - a.falta);
   },
@@ -1086,7 +1088,7 @@ const App = {
     if (!p || !this.possoEditarProjeto(p.id)) return;
     if (Sync.temDataConclusao === false) { this.toast('Para guardar a data de conclusão, corre primeiro supabase/projeto_conclusao.sql no Supabase.'); return; }
     const hoje = DateUtil.todayISO(), jaConcluido = p.estado === 'Concluído';
-    const falta = AnaliseFinanceira.porReconhecerPelasHoras(p.valorVendido, p.horasVendidas, this.horasRegistadasProjeto(p));
+    const falta = AnaliseFinanceira.porReconhecerPelasHoras(p.valorVendido, p.horasVendidas, PrevisaoLogica.horasEquivalentes(p, this.horasRegistadasProjeto(p)));
     this.abrirModal(`${jaConcluido ? 'Data de conclusão' : 'Concluir projeto'} — ${p.nome}`, `
       <label><span class="rotulo-campo"><span class="obrig">*</span> Data real de conclusão</span>
         <input type="date" id="concData" max="${hoje}" value="${escapeAttr(jaConcluido ? p.dataConclusao || '' : '')}"></label>
@@ -5645,6 +5647,7 @@ const App = {
       e.projEstadoOrc.textContent = '—';
       this.renderTopicosProjeto(null);
       this.renderHorasArea(null);
+      this.renderOcupacao(null);
       const semAreas = document.getElementById('projHorasDasAreas');
       if (semAreas) semAreas.style.display = 'none';
       return;
@@ -5690,6 +5693,7 @@ const App = {
     const avisoAreas = document.getElementById('projHorasDasAreas');
     if (avisoAreas) avisoAreas.style.display = dasAreas ? '' : 'none';
     this.renderHorasArea(p, podeEditar);
+    this.renderOcupacao(p, podeEditar);
     const origemHoras = document.getElementById('projHorasOrigem');
     if (origemHoras) origemHoras.style.display = p.orcamentoHoras ? '' : 'none';
     e.projValorVendido.value = p.valorVendido || 0;
@@ -5717,6 +5721,30 @@ const App = {
     e.projEstadoOrc.style.color = corNivel[orc.nivel] || '';
     this.renderTopicosProjeto(p, orc, podeEditar);
   },
+  // ---------- Ocupação prevista (projetos de I&D, ver PrevisaoLogica.ocupacao) ----------
+  renderOcupacao(p, podeEditar) {
+    const linha = document.getElementById('projOcupacaoLinha'), campo = this.els.projOcupacao;
+    if (!linha || !campo) return;
+    const mostrar = !!p && p.tipoProjeto === 'id' && Sync.temOcupacao !== false;
+    linha.style.display = mostrar ? '' : 'none';
+    if (!mostrar) { campo.value = ''; return; }
+    campo.disabled = !podeEditar;
+    campo.value = p.ocupacaoPrevista || '';
+    const oc = PrevisaoLogica.ocupacao(p), n = v => v.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
+    document.getElementById('projOcupacaoNota').textContent = oc < 1
+      ? `Cada hora registada conta como ${n(1 / oc)} h no reconhecimento. O resto do tempo (${n((1 - oc) * 100)}%) fica livre para serviços.`
+      : 'A 100%: cada hora registada conta como 1 h.';
+  },
+  // Vazio ou 100 = sem ajuste (guarda-se vazio).
+  alterarOcupacao(texto) {
+    const p = this.projetoAtivo();
+    if (!p || !this.possoEditarProjeto(p.id)) return;
+    const vazio = String(texto).trim() === '', v = Number(texto);
+    if (!vazio && !(v >= 1 && v <= 100)) { this.toast('A ocupação prevista é uma percentagem entre 1 e 100.'); this.renderInfoProjeto(); return; }
+    p.ocupacaoPrevista = vazio || v === 100 ? null : v;
+    this.persist(); this.renderInfoProjeto();
+  },
+
   // ---------- Horas por área (orçamento de horas por área, projetos de I&D) ----------
   somaHorasArea(p) { return (p.horasArea || []).reduce((s, l) => s + (l.equipaId ? Number(l.horas) || 0 : 0), 0); },
   horasVemDasAreas(p) { return p.tipoProjeto === 'id' && !p.orcamentoHoras && this.somaHorasArea(p) > 0; },
@@ -11596,7 +11624,7 @@ const App = {
     }));
     const dataConclusao = p.estado === 'Concluído' ? (p.dataConclusao || '') : '';
     return AnaliseFinanceira.curvaProjeto({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaIdProjeto: p.equipaId || null, horas, faturas, meses, dataConclusao,
-      quotas: PrevisaoLogica.quotas(PrevisaoLogica.orcamentoPorArea(p)) });
+      quotas: PrevisaoLogica.quotas(PrevisaoLogica.orcamentoPorArea(p)), ocupacao: PrevisaoLogica.ocupacao(p) });
   },
   // Agrega a curva de todos os projetos elegíveis (com orçamento de horas, e dentro do filtro de
   // Projeto) mês a mês, filtrando e agrupando pela mesma repartição por equipa que já vem de
@@ -12997,6 +13025,7 @@ const App = {
     e.projInicio.addEventListener('change', () => { if (!this.projetoAtivo() || !this.anoDataPlausivel(e.projInicio.value)) return; this.projetoAtivo().dataInicio = e.projInicio.value; this.persist(); this.renderGanttAtual(); this.renderTabelaProjetos(); });
     e.projFim.addEventListener('change', () => { if (!this.projetoAtivo() || !this.anoDataPlausivel(e.projFim.value)) return; this.projetoAtivo().dataFim = e.projFim.value; this.persist(); this.renderGanttAtual(); this.renderTabelaProjetos(); });
     e.projHorasVendidas.addEventListener('change', () => { if (!this.projetoAtivo()) return; this.projetoAtivo().horasVendidas = parseFloat(e.projHorasVendidas.value) || 0; this.persist(); this.renderInfoProjeto(); this.renderTabelaProjetos(); });
+    if (e.projOcupacao) e.projOcupacao.addEventListener('change', () => this.alterarOcupacao(e.projOcupacao.value));
     e.projValorVendido.addEventListener('change', () => { if (!this.projetoAtivo()) return; this.projetoAtivo().valorVendido = parseFloat(e.projValorVendido.value) || 0; this.persist(); this.renderInfoProjeto(); this.renderTabelaProjetos(); });
     e.btnProjGestores.addEventListener('click', () => { if (this.projetoAtivo() && this.souAdmin()) this.abrirModalGestoresProjeto(this.projetoAtivo().id); });
     if (e.projEquipaId) e.projEquipaId.addEventListener('change', () => { if (!this.projetoAtivo() || !this.souAdmin()) return; this.projetoAtivo().equipaId = e.projEquipaId.value || null; this.persist(); this.renderTudo(); });

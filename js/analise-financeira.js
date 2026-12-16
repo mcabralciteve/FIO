@@ -60,9 +60,10 @@ const AnaliseFinanceira = {
   //   faturas: [{ dataPrevista, valor, emitida, dataEmissao }]
   //   meses: ['AAAA-MM', ...] por ordem cronológica (ver mesesEntre)
   //   dataConclusao: data real de conclusão — só para projetos concluídos ('' nos outros, cancelados incluídos)
+  //   ocupacao: ocupação prevista de um I&D (0 a 1): cada hora registada conta como 1/ocupacao horas do orçamento
   // Devolve: { porMes: { 'AAAA-MM': { horasTotal, reconhecido, planeado, faturado, porEquipa: { equipaId: { horas, share, reconhecido, planeado, faturado } } } } }
   //   quotas: { equipaId: fração } do orçamento de horas por área (I&D); substitui a equipa do projeto enquanto não há horas
-  curvaProjeto({ valorVendido, horasVendidas, equipaIdProjeto, horas, faturas, meses, dataConclusao, quotas }) {
+  curvaProjeto({ valorVendido, horasVendidas, equipaIdProjeto, horas, faturas, meses, dataConclusao, quotas, ocupacao }) {
     if (!horasVendidas) return null;
     valorVendido = valorVendido || 0;
     horas = horas || [];
@@ -73,7 +74,7 @@ const AnaliseFinanceira = {
       const horasAteM = horas.filter(h => h.data <= fimM);
       const horasTotal = horasAteM.reduce((s, h) => s + (h.valor || 0), 0);
       const fechado = !!dataConclusao && dataConclusao <= fimM;
-      const reconhecido = fechado ? valorVendido : valorVendido * Math.min(1, horasTotal / horasVendidas);
+      const reconhecido = fechado ? valorVendido : valorVendido * Math.min(1, horasTotal / (ocupacao > 0 ? ocupacao : 1) / horasVendidas);
       const planeado = faturas.filter(f => f.dataPrevista && f.dataPrevista <= fimM).reduce((s, f) => s + (f.valor || 0), 0);
       const faturado = faturas.filter(f => f.emitida && f.dataEmissao && f.dataEmissao <= fimM).reduce((s, f) => s + (f.valor || 0), 0);
       const porEquipa = {};

@@ -203,6 +203,8 @@ const Sync = {
     }
     // Orçamento de horas por área (supabase/projeto_horas_area.sql) — só se a coluna já existir.
     if (this.temHorasArea) linhaProjeto.horas_area = (projeto.horasArea || []).filter(l => l.equipaId).map(l => ({ equipaId: l.equipaId, horas: Number(l.horas) || 0 }));
+    // Ocupação prevista dos I&D (supabase/projeto_ocupacao.sql): só se a coluna já existir.
+    if (this.temOcupacao) linhaProjeto.ocupacao_prevista = projeto.ocupacaoPrevista || null;
     if (this.temTipoProjeto) { linhaProjeto.tipo_projeto = projeto.tipoProjeto || ''; linhaProjeto.sem_faturacao = !!projeto.semFaturacao; }
     // Data real de conclusão (supabase/projeto_conclusao.sql): anda com o estado; só se a coluna já existir.
     if (this.temDataConclusao) linhaProjeto.data_conclusao = projeto.dataConclusao || null;
@@ -394,6 +396,7 @@ const Sync = {
     // Horas copiadas do orçamento (supabase/projeto_horas_orcamento.sql): só a base de dados as escreve, a app nunca as envia.
     this.temOrcamentoHoras = proj.data.length === 0 || 'orcamento_horas' in proj.data[0];
     this.temHorasArea = proj.data.length === 0 || 'horas_area' in proj.data[0];
+    this.temOcupacao = proj.data.length === 0 || 'ocupacao_prevista' in proj.data[0];
     this.temOrcprevProjetos = proj.data.length === 0 || 'orcprev_ref' in proj.data[0];
     this.temGestorIds = proj.data.length === 0 || 'gestor_ids' in proj.data[0];
     const projetos = {};
@@ -406,6 +409,7 @@ const Sync = {
         dataConclusao: p.data_conclusao || '',
         gestorIds: PessoasLogica.gestoresDoProjeto({ gestorId: p.gestor_id, gestorIds: Array.isArray(p.gestor_ids) ? p.gestor_ids : [] }),
         orcamentoBase: p.orcamento_base || null, orcamentoHoras: p.orcamento_horas || null, horasArea: Array.isArray(p.horas_area) ? p.horas_area : [], orcprevRef: p.orcprev_ref || '',
+        ocupacaoPrevista: Number(p.ocupacao_prevista) || null,
         tipoProjeto: p.tipo_projeto || '', semFaturacao: !!p.sem_faturacao, propostaLink: p.proposta_link || '', contaId: p.conta_id || null,
         versao: p.atualizado_em || new Date().toISOString(), tarefas: [], faturas: [],
         pontosSituacao: [], proximosPassos: []

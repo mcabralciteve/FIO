@@ -263,6 +263,12 @@
                 <input type="number" min="0" id="projValorVendido" placeholder="0">
               </label>
             </div>
+            <div id="projOcupacaoLinha" style="display:none;">
+              <label><span class="rotulo-campo">Ocupação prevista (%) <span class="nota">(parte das horas do orçamento que se espera gastar)</span></span>
+                <input type="number" min="1" max="100" step="1" id="projOcupacao" placeholder="100">
+              </label>
+              <p class="hint" id="projOcupacaoNota" style="margin:0 0 4px;"></p>
+            </div>
             <p class="hint" id="projHorasOrigem" style="display:none;margin:0 0 4px;">As horas vêm do orçamento: para as mudar, altera o orçamento no Comercial.</p>
             <p class="hint" id="projHorasDasAreas" style="display:none;margin:0 0 4px;">As horas vendidas são a soma da tabela "Horas por área".</p>
             <div id="projHorasArea" style="display:none;"></div>
@@ -1309,7 +1315,7 @@
     <div class="pagina-head">
       <h2>📈 Acompanhamento Financeiro</h2>
     </div>
-    <p class="pagina-sub">Evolução do proveito — Planeado (faturas previstas), Reconhecido (proveito pelo trabalho já feito, horas reais ÷ horas vendidas; no mês da data real de conclusão, o valor vendido inteiro) e Faturado (faturas emitidas). Nos projetos de I&amp;D sem faturas registadas, Planeado e Faturado usam uma faturação mensal estimada (valor do projeto ÷ meses). Só leitura, só Administrador. Um projeto só entra aqui se tiver Valor Vendido e Horas Vendidas definidos.</p>
+    <p class="pagina-sub">Evolução do proveito — Planeado (faturas previstas), Reconhecido (proveito pelo trabalho já feito, horas reais ÷ horas vendidas; no mês da data real de conclusão, o valor vendido inteiro) e Faturado (faturas emitidas). Os projetos de I&amp;D não têm faturação: só entram no Reconhecido. Num I&amp;D com ocupação prevista, cada hora real conta como 1 ÷ ocupação. Só leitura, só Administrador. Um projeto só entra aqui se tiver Valor Vendido e Horas Vendidas definidos.</p>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:6px;">
       <label class="zoom-label">Período <select id="finPeriodo">
         <option value="6m">Últimos 6 meses</option><option value="12m">Últimos 12 meses</option>
@@ -1370,7 +1376,7 @@
       <div class="card" style="margin-bottom:14px;">
         <h3 style="margin-top:0;">Mapa mensal (k€) <span class="prev-sub">· meses passados a cinzento; o mês atual está assinalado</span></h3>
         <div class="table-scroll"><table class="prev-mapa" id="prevMapa"></table></div>
-        <p class="prev-sub" style="margin:8px 0 0;"><b>Realizado</b> = reconhecimento pelas horas registadas (valor vendido × horas ÷ horas vendidas; no mês da data de conclusão, o que faltar), como no Acompanhamento Financeiro, e faturas emitidas pelo mês de emissão. Nos projetos de <b>I&amp;D</b> sem faturas registadas considera-se uma faturação mensal (valor do projeto ÷ meses): os meses passados contam como faturados. <b>Previsto</b> = valor por reconhecer repartido pelas horas que faltam no Gantt (€/h = valor vendido ÷ horas vendidas), nunca acima do que falta; o que não tem horas no Gantt reparte-se pelos dias úteis até ao fim do projeto (prazo ultrapassado: mês atual; sem data de fim: fica de fora); faturas por emitir, com as atrasadas no mês atual. Os projetos concluídos ou cancelados não têm reconhecimento previsto.<br>Custo da equipa = dias úteis (sem feriados) × 8 h × preço de custo atual de cada pessoa, férias incluídas, em meses inteiros. Margem dos projetos = receita das horas (registadas ou planeadas) − o custo dessas horas. Só custos com pessoas (sem subcontratação, materiais ou custos indiretos).</p>
+        <p class="prev-sub" style="margin:8px 0 0;"><b>Realizado</b> = reconhecimento pelas horas registadas (valor vendido × horas ÷ horas vendidas; no mês da data de conclusão, o que faltar), como no Acompanhamento Financeiro, e faturas emitidas pelo mês de emissão. Os projetos de <b>I&amp;D</b> não têm faturação: o valor reconhece-se pela execução. Num I&amp;D com <b>ocupação prevista</b> abaixo de 100%, cada hora registada conta como 1 ÷ ocupação, do que falta fazer só custa a percentagem que se espera gastar, e o resto aparece como capacidade libertada para serviços. <b>Previsto</b> = valor por reconhecer repartido pelas horas que faltam no Gantt (€/h = valor vendido ÷ horas vendidas), nunca acima do que falta; o que não tem horas no Gantt reparte-se pelos dias úteis até ao fim do projeto (prazo ultrapassado: mês atual; sem data de fim: fica de fora); faturas por emitir, com as atrasadas no mês atual. Os projetos concluídos ou cancelados não têm reconhecimento previsto.<br>Custo da equipa = dias úteis (sem feriados) × 8 h × preço de custo atual de cada pessoa, férias incluídas, em meses inteiros. Margem dos projetos = receita das horas (registadas ou planeadas) − o custo dessas horas. Só custos com pessoas (sem subcontratação, materiais ou custos indiretos).</p>
       </div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1571,7 +1577,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/reunioes-logica.js?v=20261126a"></script>
 <script src="js/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261214c"></script>
+<script src="js/sync.js?v=20261216d"></script>
 <script src="js/gantt.js?v=20261103a"></script>
 <script src="js/capacidade.js?v=20261124a"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
@@ -1581,7 +1587,7 @@
 <script src="js/reserva-historico.js?v=20261207a"></script>
 <script src="js/backup.js?v=20261204a"></script>
 <script src="js/analise-horas.js?v=20261211b"></script>
-<script src="js/analise-financeira.js?v=20261214c"></script>
+<script src="js/analise-financeira.js?v=20261216d"></script>
 <script src="js/crm-logica.js?v=20261216b"></script>
 <script src="js/crm-so-ver.js?v=20261214f"></script>
 <script src="js/crm.js?v=20261216c"></script>
@@ -1602,8 +1608,8 @@
 <script src="js/sugestao-gantt.js?v=20261204a"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261106a"></script>
-<script src="js/previsao-logica.js?v=20261216b"></script>
-<script src="js/previsao.js?v=20261216b"></script>
+<script src="js/previsao-logica.js?v=20261216d"></script>
+<script src="js/previsao.js?v=20261216d"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261023a"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
@@ -1617,6 +1623,6 @@
 <script src="js/reunioes.js?v=20261203b"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261216b"></script>
+<script src="js/app.js?v=20261216d"></script>
 </body>
 </html>
