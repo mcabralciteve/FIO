@@ -50,6 +50,22 @@ const AusenciasCal = {
     return s;
   },
 
+  // ---------- Filtro "o que mostrar" (tipo e estado de aprovação) ----------
+  // filtro: { tipo: '' | uma de TIPOS, estado: '' | 'aprovada' | 'pendente' | 'rejeitada' }. Sem estado escolhido, as rejeitadas
+  // ficam de fora (como sempre no calendário).
+  estadoDe(estado) { return estado === 'pendente' || estado === 'rejeitada' ? estado : 'aprovada'; },
+  passaFiltro(tipo, estado, filtro) {
+    const f = filtro || {}, e = this.estadoDe(estado);
+    return (!f.tipo || this.categoria(tipo) === f.tipo) && (f.estado ? e === f.estado : e !== 'rejeitada');
+  },
+  // Dias dos pedidos rejeitados, só para os mostrar quando se filtra por eles: dia → { tipo, motivo }.
+  mapaRejeitadas(ausencias) {
+    const m = new Map();
+    (ausencias || []).filter(a => a && a.estado === 'rejeitada').sort((a, b) => String(a.dataInicio).localeCompare(String(b.dataInicio)))
+      .forEach(a => this.diasDe(a).forEach(d => m.set(d, { tipo: a.tipo || 'Outro', motivo: a.motivoRejeicao || '' })));
+    return m;
+  },
+
   // Agrupa dias (Map dia → tipo) em períodos contínuos do mesmo tipo. Um dia bloqueado (fim de semana/feriado) no meio não
   // parte o período nem o estende: os períodos começam e acabam sempre em dias úteis. Um dia útil sem marca, ou de outro
   // tipo, parte o período.
@@ -91,17 +107,20 @@ const AusenciasCal = {
 
   // Resumo de um ano, em DIAS ÚTEIS, do que está gravado: por categoria, quantos dias aprovados e quantos em aprovação.
   // Devolve { linhas: [{ categoria, aprovados, pendentes }] (pela ordem de TIPOS; Férias aparece sempre), periodos: [...] }.
-  resumo(ausencias, ano, bloqueado) {
+  // Com filtro (ver passaFiltro): só conta o que passa; com um tipo escolhido sai só essa categoria; a filtrar por rejeitadas
+  // cada linha traz também "rejeitados".
+  resumo(ausencias, ano, bloqueado, filtro) {
+    const f = filtro || {}, rejeitadas = f.estado === 'rejeitada';
     const prefixo = String(ano) + '-';
     const conta = {};
-    this.TIPOS.forEach(t => { conta[t] = { categoria: t, aprovados: 0, pendentes: 0 }; });
-    this.mapaDias(ausencias).forEach((v, d) => {
-      if (!d.startsWith(prefixo) || bloqueado(d)) return;
+    this.TIPOS.forEach(t => { conta[t] = Object.assign({ categoria: t, aprovados: 0, pendentes: 0 }, rejeitadas ? { rejeitados: 0 } : {}); });
+    (rejeitadas ? this.mapaRejeitadas(ausencias) : this.mapaDias(ausencias)).forEach((v, d) => {
+      if (!d.startsWith(prefixo) || bloqueado(d) || !this.passaFiltro(v.tipo, rejeitadas ? 'rejeitada' : v.estado, f)) return;
       const c = conta[this.categoria(v.tipo)];
-      if (v.estado === 'pendente') c.pendentes++; else c.aprovados++;
+      if (rejeitadas) c.rejeitados++; else if (v.estado === 'pendente') c.pendentes++; else c.aprovados++;
     });
-    const linhas = this.TIPOS.map(t => conta[t]).filter(c => c.categoria === 'Férias' || c.aprovados || c.pendentes);
-    const periodos = this.validas(ausencias)
+    const linhas = this.TIPOS.map(t => conta[t]).filter(c => f.tipo ? c.categoria === f.tipo : (c.categoria === 'Férias' || c.aprovados || c.pendentes || c.rejeitados));
+    const periodos = (ausencias || []).filter(a => a && this.passaFiltro(a.tipo || 'Outro', a.estado, f))
       .filter(a => String(a.dataInicio).slice(0, 4) === String(ano) || String(a.dataFim).slice(0, 4) === String(ano))
       .sort((a, b) => String(a.dataInicio).localeCompare(String(b.dataInicio)))
       .map(a => ({ tipo: a.tipo || 'Outro', dataInicio: a.dataInicio, dataFim: a.dataFim, estado: a.estado }));

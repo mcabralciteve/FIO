@@ -423,6 +423,8 @@ const App = {
       selPessoaCalFerias: document.getElementById('selPessoaCalFerias'),
       fCalAusDept: document.getElementById('fCalAusDept'),
       fCalAusEquipa: document.getElementById('fCalAusEquipa'),
+      fCalAusTipo: document.getElementById('fCalAusTipo'),
+      fCalAusEstado: document.getElementById('fCalAusEstado'),
       calFeriasAnoLabel: document.getElementById('calFeriasAnoLabel'),
       calendarioFerias: document.getElementById('calendarioFerias'),
       resumoDiasFerias: document.getElementById('resumoDiasFerias'),
@@ -6487,6 +6489,7 @@ const App = {
     if (!this.calFeriasAno) this.calFeriasAno = new Date().getFullYear();
     if (!AusenciasCal.TIPOS.includes(this.calAusTipo)) this.calAusTipo = 'Férias';
     if (!this.filtrosCalAus) this.filtrosCalAus = { dept: '', equipa: '' };
+    if (!this.filtroVerAus) this.filtroVerAus = { tipo: '', estado: '' };   // o que mostrar: tipo e estado de aprovação
     if (this.calFeriasRecursoId === null) {
       const meuRecursoId = this.perfilAtual()?.recursoId;
       const escopo = this.escopoAusenciasPermitido();
@@ -6564,12 +6567,33 @@ const App = {
     this.calFeriasAno += delta;
     this.renderCalendarioFerias();
   },
+  mudarFiltroVerAus() {
+    this.garantirCalendarioFerias();
+    this.filtroVerAus = { tipo: this.els.fCalAusTipo.value, estado: this.els.fCalAusEstado.value };
+    this.renderCalendarioFerias();
+  },
+  // Um dia com uma ausência gravada que o filtro esconde: { tipo, estado }, senão null. O que está por submeter (marcações e
+  // decisões) nunca se esconde.
+  diaForaDoFiltro(iso, recursoId, gravado) {
+    const f = this.filtroVerAus;
+    if (!f.tipo && !f.estado) return null;
+    const pendente = this.registoPendenteNoDia(iso, recursoId);
+    if (pendente && this.podeDecidirAusencia(pendente)) {
+      return !this.decisoesFerias.has(pendente.id) && !AusenciasCal.passaFiltro(pendente.tipo, 'pendente', f) ? { tipo: pendente.tipo, estado: 'pendente' } : null;
+    }
+    const g = gravado.get(iso);
+    if (!g || g.tipo !== this.calFeriasSelecao.get(iso) || this.motivoDiaBloqueadoFerias(iso)) return null;
+    return AusenciasCal.passaFiltro(g.tipo, g.estado, f) ? null : { tipo: g.tipo, estado: g.estado };
+  },
   // Um dia que já tem um pedido pendente, visto por quem o pode decidir (nunca a própria pessoa — ver podeDecidirAusencia),
   // entra num ciclo de decisão em vez de marcar/desmarcar: cada clique passa o registo INTEIRO (um pedido é sempre um
   // intervalo com um único estado) por: por decidir → aprovar → rejeitar → por decidir. Fora disso: um dia livre fica com o
   // tipo escolhido em "Marcar como"; um dia já marcado (de qualquer tipo) fica livre.
   alternarDiaFerias(iso) {
     const recursoId = this.calFeriasRecursoId;
+    // Um dia escondido pelo filtro não se mexe às cegas.
+    const escondido = this.diaForaDoFiltro(iso, recursoId, AusenciasCal.mapaDias(this.ausenciasDoCalendario(recursoId)));
+    if (escondido) { this.toast(`Este dia tem ${escondido.tipo} (${escondido.estado === 'pendente' ? 'em aprovação' : 'aprovada'}), fora do filtro. Muda o filtro para a alterar.`); return; }
     const pendente = this.registoPendenteNoDia(iso, recursoId);
     if (pendente && this.podeDecidirAusencia(pendente)) {
       const atual = this.decisoesFerias.get(pendente.id);
@@ -6584,7 +6608,7 @@ const App = {
   },
   // Um mês compacto (7×6 células, cabeçalho com o nome) — cada dia é só um número clicável (ver .dia-ferias em css/style.css).
   // "gravado" = AusenciasCal.mapaDias da pessoa (o que está na base de dados), para distinguir aprovado / em aprovação / por submeter.
-  construirMesFerias(ano, mes, recursoId, hojeISO, gravado) {
+  construirMesFerias(ano, mes, recursoId, hojeISO, gravado, rejeitadas) {
     const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
     const primeiroDiaMes = new Date(ano, mes, 1);
     const inicioGrelha = new Date(primeiroDiaMes);
@@ -6601,7 +6625,11 @@ const App = {
         const emDecisao = pendente && this.podeDecidirAusencia(pendente);
         const classes = ['dia-ferias'];
         let titulo;
-        if (emDecisao) {
+        const escondido = this.diaForaDoFiltro(iso, recursoId, gravado);
+        if (escondido) {
+          classes.push('fora-filtro');
+          titulo = `${escondido.tipo} — ${escondido.estado === 'pendente' ? 'em aprovação' : 'aprovada'} (fora do filtro)`;
+        } else if (emDecisao) {
           const decisao = this.decisoesFerias.get(pendente.id);
           classes.push(decisao === 'aprovar' ? 'decisao-aprovar' : decisao === 'rejeitar' ? 'decisao-rejeitar' : 'decisao-pendente');
           titulo = `${pendente.tipo} — ` + (decisao === 'aprovar' ? 'marcado para aprovar — clica para rejeitar' : decisao === 'rejeitar' ? 'marcado para rejeitar — clica para limpar' : 'pedido pendente — clica para aprovar');
@@ -6617,8 +6645,11 @@ const App = {
             if (!igual) classes.push('por-submeter');
             titulo = `${tipo} — ${igual ? (g.estado === 'pendente' ? 'em aprovação' : 'aprovada') : 'por submeter'} — clica para desmarcar`;
           } else {
+            const rej = rejeitadas && rejeitadas.get(iso);
+            if (rej && !gravado.has(iso)) classes.push('rejeitado');
             if (gravado.has(iso)) classes.push('por-submeter');
             titulo = gravado.has(iso) ? `Desmarcado (era ${gravado.get(iso).tipo}) — por submeter; clica para marcar ${this.calAusTipo}` : `Clica para marcar ${this.calAusTipo}`;
+            if (rej && !gravado.has(iso)) titulo = `${rej.tipo} — rejeitada${rej.motivo ? ': ' + rej.motivo : ''} — clica para marcar ${this.calAusTipo}`;
           }
         }
         if (iso === hojeISO) classes.push('hoje');
@@ -6658,6 +6689,8 @@ const App = {
     }
     if (e.calFeriasAnoLabel) e.calFeriasAnoLabel.textContent = this.calFeriasAno;
     document.querySelectorAll('#calAusTipos [data-cal-aus-tipo]').forEach(b => b.classList.toggle('ativo', b.dataset.calAusTipo === this.calAusTipo));
+    if (e.fCalAusTipo) e.fCalAusTipo.value = this.filtroVerAus.tipo;
+    if (e.fCalAusEstado) e.fCalAusEstado.value = this.filtroVerAus.estado;
     const recurso = this.state.recursos.find(r => r.id === this.calFeriasRecursoId);
     if (!recurso) {
       e.calendarioFerias.innerHTML = '<p class="hint">Sem colaborador disponível.</p>';
@@ -6669,8 +6702,10 @@ const App = {
     const hojeISO = DateUtil.todayISO();
     const ausencias = this.ausenciasDoCalendario(recurso.id);
     const gravado = AusenciasCal.mapaDias(ausencias);
+    const rejeitadas = this.filtroVerAus.estado === 'rejeitada'
+      ? AusenciasCal.mapaRejeitadas(ausencias.filter(a => AusenciasCal.passaFiltro(a.tipo, a.estado, this.filtroVerAus))) : null;
     let html = '';
-    for (let mes = 0; mes < 12; mes++) html += this.construirMesFerias(this.calFeriasAno, mes, recurso.id, hojeISO, gravado);
+    for (let mes = 0; mes < 12; mes++) html += this.construirMesFerias(this.calFeriasAno, mes, recurso.id, hojeISO, gravado, rejeitadas);
     e.calendarioFerias.innerHTML = html;
     e.calendarioFerias.querySelectorAll('[data-dia-ferias]').forEach(el => {
       el.addEventListener('click', () => this.alternarDiaFerias(el.dataset.diaFerias));
@@ -6698,22 +6733,26 @@ const App = {
   // Resumo do ano da pessoa em vista, pelo que está GRAVADO (o que ainda não foi submetido não entra): dias úteis de férias
   // aprovados e em aprovação, o mesmo para as outras ausências, e a lista dos períodos.
   htmlResumoCalAus(recurso, ausencias) {
-    const ano = this.calFeriasAno;
-    const r = AusenciasCal.resumo(ausencias, ano, iso => !!this.motivoDiaBloqueadoFerias(iso));
+    const ano = this.calFeriasAno, f = this.filtroVerAus, filtrado = !!(f.tipo || f.estado);
+    const r = AusenciasCal.resumo(ausencias, ano, iso => !!this.motivoDiaBloqueadoFerias(iso), f);
     const dias = n => `${n} dia${n === 1 ? '' : 's'}`;
+    const aprovados = l => `<span><b>${l.aprovados}</b> aprovado${l.aprovados === 1 ? '' : 's'}</span>`;
+    const pendentes = l => `<span class="${l.pendentes ? 'cal-aus-pend' : 'hint'}"><b>${l.pendentes}</b> em aprovação</span>`;
+    const contagens = l => f.estado === 'aprovada' ? aprovados(l) : f.estado === 'pendente' ? pendentes(l)
+      : f.estado === 'rejeitada' ? `<span><b>${l.rejeitados}</b> rejeitado${l.rejeitados === 1 ? '' : 's'}</span>`
+        : `${aprovados(l)}${pendentes(l)}<span class="hint">total ${dias(l.aprovados + l.pendentes)}</span>`;
     const cartoes = r.linhas.map(l => `<div class="cal-aus-cartao">
         <span class="cal-aus-cartao-tit"><span class="legend-swatch t-${AusenciasCal.classe(l.categoria)}"></span> ${escapeHtml(l.categoria)}</span>
-        <span><b>${l.aprovados}</b> aprovado${l.aprovados === 1 ? '' : 's'}</span>
-        <span class="${l.pendentes ? 'cal-aus-pend' : 'hint'}"><b>${l.pendentes}</b> em aprovação</span>
-        <span class="hint">total ${dias(l.aprovados + l.pendentes)}</span>
+        ${contagens(l)}
       </div>`).join('');
-    const semOutras = r.linhas.length === 1 ? `<span class="hint" style="align-self:center;">Sem outras ausências em ${ano}.</span>` : '';
+    const semOutras = !filtrado && r.linhas.length === 1 ? `<span class="hint" style="align-self:center;">Sem outras ausências em ${ano}.</span>` : '';
     const fmt = p => p.dataInicio === p.dataFim ? DateUtil.formatShort(DateUtil.parseISO(p.dataInicio))
       : `${DateUtil.formatShort(DateUtil.parseISO(p.dataInicio))} a ${DateUtil.formatShort(DateUtil.parseISO(p.dataFim))}`;
+    const marca = p => p.estado === 'pendente' ? ' 🟡' : p.estado === 'rejeitada' ? ' ❌' : '';
     const periodos = r.periodos.length
-      ? `<p class="hint" style="margin:6px 0 0;">Períodos em ${ano}: ${r.periodos.map(p => `${escapeHtml(p.tipo)} ${fmt(p)}${p.estado === 'pendente' ? ' 🟡' : ''}`).join(' · ')}${r.periodos.some(p => p.estado === 'pendente') ? ' <span title="Em aprovação">(🟡 = em aprovação)</span>' : ''}</p>`
-      : '';
-    return `<div class="cal-aus-resumo-tit">${escapeHtml(recurso.nome)} — ${ano} <span class="hint">(dias úteis)</span></div>
+      ? `<p class="hint" style="margin:6px 0 0;">Períodos em ${ano}: ${r.periodos.map(p => `${escapeHtml(p.tipo)} ${fmt(p)}${marca(p)}`).join(' · ')}${r.periodos.some(p => p.estado === 'pendente') ? ' <span title="Em aprovação">(🟡 = em aprovação)</span>' : ''}</p>`
+      : (filtrado ? `<p class="hint" style="margin:6px 0 0;">Nenhum período em ${ano} com este filtro.</p>` : '');
+    return `<div class="cal-aus-resumo-tit">${escapeHtml(recurso.nome)} — ${ano} <span class="hint">(dias úteis${filtrado ? ' · filtrado: o resto aparece esbatido' : ''})</span></div>
       <div class="cal-aus-resumo">${cartoes}${semOutras}</div>${periodos}`;
   },
   // Compara a seleção atual do ecrã com o que já está gravado e devolve só a diferença: "aCriar" (períodos novos, com o
@@ -13019,6 +13058,8 @@ const App = {
     if (e.selPessoaCalFerias) e.selPessoaCalFerias.addEventListener('change', () => this.selecionarPessoaCalFerias(e.selPessoaCalFerias.value));
     if (e.fCalAusDept) e.fCalAusDept.addEventListener('change', () => this.mudarFiltroCalAus());
     if (e.fCalAusEquipa) e.fCalAusEquipa.addEventListener('change', () => this.mudarFiltroCalAus());
+    if (e.fCalAusTipo) e.fCalAusTipo.addEventListener('change', () => this.mudarFiltroVerAus());
+    if (e.fCalAusEstado) e.fCalAusEstado.addEventListener('change', () => this.mudarFiltroVerAus());
     const calAusTipos = document.getElementById('calAusTipos');
     if (calAusTipos) calAusTipos.addEventListener('click', (ev) => { const b = ev.target.closest('[data-cal-aus-tipo]'); if (b) this.escolherTipoCalAus(b.dataset.calAusTipo); });
     const btnAnoFeriasAnt = document.getElementById('btnAnoFeriasAnterior');

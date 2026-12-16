@@ -1148,6 +1148,9 @@ td.occ-total,tr.cap-total th{background:var(--cinza-100);color:var(--cinza-900);
 .dia-ferias.por-aprovar{outline:2px dashed #fde68a;outline-offset:-3px;}
 .dia-ferias.por-submeter{position:relative;}
 .dia-ferias.por-submeter::after{content:'';position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 1px #fff;}
+/* Filtro "o que mostrar": o que fica de fora aparece esbatido; os pedidos rejeitados só se veem a filtrar por eles. */
+.dia-ferias.fora-filtro{background:var(--cinza-100);color:var(--cinza-400);outline:1px solid var(--cinza-300);outline-offset:-2px;cursor:not-allowed;}
+.dia-ferias.rejeitado{color:var(--vermelho);font-weight:700;text-decoration:line-through;outline:2px dashed var(--vermelho);outline-offset:-3px;}
 .cal-aus-leg-pend{background:var(--azul);outline:2px dashed #fde68a;outline-offset:-3px;}
 .cal-aus-leg-sub{background:var(--cinza-100);position:relative;}
 .cal-aus-leg-sub::after{content:'';position:absolute;top:1px;right:1px;width:5px;height:5px;border-radius:50%;background:#f59e0b;}

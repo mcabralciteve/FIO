@@ -92,3 +92,22 @@ test('resumo: dias úteis do ano por categoria, aprovados e em aprovação; reje
   // sem ausências: a linha das Férias aparece na mesma, a zeros
   assert.deepEqual(C.resumo([], 2026, bloqueado).linhas, [{ categoria: 'Férias', aprovados: 0, pendentes: 0 }]);
 });
+
+test('filtro por tipo e estado; as rejeitadas só aparecem quando se pedem', () => {
+  const C = require('../js/ausencias-calendario.js');
+  const lista = [
+    { id: 1, tipo: 'Férias', estado: 'aprovada', dataInicio: '2026-03-02', dataFim: '2026-03-03' },
+    { id: 2, tipo: 'Férias', estado: 'pendente', dataInicio: '2026-03-09', dataFim: '2026-03-09' },
+    { id: 3, tipo: 'Baixa Médica', estado: 'aprovada', dataInicio: '2026-04-06', dataFim: '2026-04-06' },
+    { id: 4, tipo: 'Férias', estado: 'rejeitada', dataInicio: '2026-05-04', dataFim: '2026-05-05' }
+  ];
+  const util = () => false;
+  assert.ok(C.passaFiltro('Baixa Médica', 'aprovada', { tipo: 'Baixa', estado: '' }));
+  assert.ok(!C.passaFiltro('Férias', 'rejeitada', { tipo: '', estado: '' }));
+  assert.deepStrictEqual(C.resumo(lista, 2026, util, { tipo: '', estado: 'pendente' }).periodos.map(p => p.dataInicio), ['2026-03-09']);
+  assert.deepStrictEqual(C.resumo(lista, 2026, util, { tipo: 'Baixa', estado: '' }).linhas, [{ categoria: 'Baixa', aprovados: 1, pendentes: 0 }]);
+  const rej = C.resumo(lista, 2026, util, { tipo: '', estado: 'rejeitada' });
+  assert.strictEqual(rej.linhas[0].rejeitados, 2);
+  assert.deepStrictEqual(rej.periodos.map(p => p.dataInicio), ['2026-05-04']);
+  assert.strictEqual(C.resumo(lista, 2026, util).periodos.length, 3);
+});
