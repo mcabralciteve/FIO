@@ -338,3 +338,12 @@ test('segmento do Planeamento: Serviços, I&D e por classificar', () => {
   assert.equal(ps.filter(p => P.noSegmento(p, 'servicos')).length, 1);
   assert.equal(ps.filter(p => P.noSegmento(p, 'sem')).length, 2);
 });
+
+test('oportunidade sem faturação (I&D): só reconhecimento, mesmo com plano guardado', () => {
+  const ms = P.mesesDoAno(2027);
+  const r = P.oportunidadeNoMapa({ valor: 12000, peso: 1, inicioMes: '2027-01', duracao: 12, plano: [{ mes: '2027-03', pct: 100 }], atrasoFat: 1, hojeISO: '2026-12-16', meses: ms, semFaturacao: true });
+  assert.equal(P.total(r.fat, ms), 0);
+  assert.equal(r.temPlano, false);
+  assert.equal(r.fatFora, 0);
+  assert.ok(P.total(r.rec, ms) > 11999);
+});

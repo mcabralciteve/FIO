@@ -106,13 +106,10 @@ const Previsao = {
       horasReais.forEach(h => { registadasEq[h.equipaId] = (registadasEq[h.equipaId] || 0) + h.valor; });
       const prazo = { inicio: p.dataInicio, fim: p.dataFim };
       const rec = concluido || cancelado ? null : PrevisaoLogica.reconhecimentoBacklog({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, horasRegistadas, tarefas, prazo, hojeISO, meses });
-      // Projeto sem faturação ao cliente: conta para o reconhecimento, não para a faturação.
-      // I&D sem faturas registadas: faturação mensal estimada (valor ÷ meses), mesmo que o projeto esteja marcado "sem faturação".
-      const mensal = L.faturacaoMensalID(p, hojeISO);
-      const faturas = mensal ? mensal.faturas
-        : (p.faturas || []).map(f => ({ dataPrevista: f.dataPrevista, dataEmissao: f.dataEmissao || '', valor: App.valorFatura(f, p), emitida: !!f.emitida }));
-      const fat = (p.semFaturacao && !mensal) || cancelado ? this.semFaturas(meses) : L.faturacaoContratada({ faturas, hojeISO, meses });
-      if (mensal) fat.depois = 0;   // não há faturas para ver no separador Faturação: o aviso "previstas depois do ano" não se aplica
+      // Sem faturação (I&D, ou marcado no projeto): conta para o reconhecimento, não para a faturação.
+      const semFat = L.semFaturacao(p);
+      const faturas = p.tipoProjeto === 'id' ? [] : (p.faturas || []).map(f => ({ dataPrevista: f.dataPrevista, dataEmissao: f.dataEmissao || '', valor: App.valorFatura(f, p), emitida: !!f.emitida }));
+      const fat = semFat || cancelado ? this.semFaturas(meses) : L.faturacaoContratada({ faturas, hojeISO, meses });
       const real = L.realizadoDoProjeto({
         valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaProjeto: p.equipaId || '', horas: horasReais, faturas,
         dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses, quotas: quotaArea
@@ -122,8 +119,8 @@ const Previsao = {
       const tipoEf = this.tipoDoProjeto(p);
       if (Object.keys(custoEq).length || Object.keys(custoRealEq).length) custos.push({ id: p.id, nome: App.rotuloProjeto(p), tipo: tipoEf.rotulo, comReceita, suspenso: p.ativo === false, custoEq, custoRealEq });
       const base = {
-        id: p.id, nome: App.rotuloProjeto(p), tipo: tipoEf.rotulo, tipoOrigem: tipoEf.origem, semFaturacao: !!p.semFaturacao && !mensal,
-        faturacaoMensal: mensal ? mensal.valorMensal : 0, mesesFaturacao: mensal ? mensal.meses : 0, equipaId: p.equipaId || '', equipa: equipa ? equipa.nome : 'Por atribuir',
+        id: p.id, nome: App.rotuloProjeto(p), tipo: tipoEf.rotulo, tipoOrigem: tipoEf.origem, semFaturacao: semFat,
+        equipaId: p.equipaId || '', equipa: equipa ? equipa.nome : 'Por atribuir',
         deptId: dept ? dept.id : '', dept: dept ? dept.nome : '', suspenso: p.ativo === false, estado: p.estado, valorVendido: p.valorVendido || 0,
         dataConclusao: p.dataConclusao || '', horasRegistadas, rec, fat, real, partes: [], quotaArea
       };
@@ -150,6 +147,11 @@ const Previsao = {
     return { linhas, semDados, porClassificar: [...porClassificar.values()], custos };
   },
 
+  // Reconhecimento dos itens que se faturam (para comparar com a faturação): contratados e oportunidades sem os "sem faturação".
+  recComFaturacao(linhasC, linhasO, meses) {
+    const comFat = linhasC.filter(l => !l.semFaturacao);
+    return PrevisaoLogica.somar([...comFat.map(l => l.real && l.real.rec), ...comFat.map(l => l.rec && l.rec.porMes), ...linhasO.filter(l => !l.semFaturacao).map(l => l.rec.porMes)], meses);
+  },
   semFaturas(meses) { return { porMes: PrevisaoLogica.vazio(meses), emAtraso: 0, nEmAtraso: 0, foraDoHorizonte: 0, depois: 0, semData: 0, total: 0 }; },
 
   // ---------- rentabilidade ----------
@@ -281,9 +283,10 @@ const Previsao = {
       const ini = L.inicioDaOportunidade({ inicioPrevisto: op.inicio_previsto, dataFecho: op.data_prevista_fecho, aposFecho: def.apos, hojeISO });
       const duracao = op.duracao_meses || def.duracao;
       const plano = Crm.planoFaturasDaOp(op.id);
-      const r = L.oportunidadeNoMapa({ valor, peso, inicioMes: ini.mes, duracao, plano, atrasoFat: def.atrasoFat, hojeISO, meses });
+      const semFat = tipoEf.codigo === 'id';   // só os serviços se faturam
+      const r = L.oportunidadeNoMapa({ valor, peso, inicioMes: ini.mes, duracao, plano, atrasoFat: def.atrasoFat, hojeISO, meses, semFaturacao: semFat });
       const linha = {
-        kind: 'op', id: op.id, nome, tipo: tipoEf.rotulo, equipaId: op.equipa_id || '', equipa: equipa ? equipa.nome : 'Por atribuir',
+        kind: 'op', id: op.id, semFaturacao: semFat, nome, tipo: tipoEf.rotulo, equipaId: op.equipa_id || '', equipa: equipa ? equipa.nome : 'Por atribuir',
         deptId: dept ? dept.id : '', peso, etapa: etapa.nome || '', valor, valorPonderado: r.total, categoria: cat, rec: { porMes: r.rec }, fat: { porMes: r.fat },
         inicio: ini.mes, inicioOrigem: ini.origem, duracao, duracaoDefinida: !!op.duracao_meses, temPlano: r.temPlano, plano, planoSoma: r.planoSoma, atrasoFat: def.atrasoFat,
         fecho: op.data_prevista_fecho || ''
@@ -482,6 +485,7 @@ const Previsao = {
     const linhaTotal = (rot, serie) => `<tr class="total"><td>${rot}</td>${meses.map(m => `<td class="${this.classeMes(m)}">${this.k(serie[m])}</td>`).join('')}<td><b>${this.k(tot(serie))}</b></td></tr>`;
     const linhaAcum = (ac) => `<tr class="acum"><td>Acumulado no ano</td>${meses.map(m => `<td class="${this.classeMes(m)}">${this.k(ac[m])}</td>`).join('')}<td></td></tr>`;
     const acRec = L.acumular(recT, meses), acFat = L.acumular(fatT, meses);
+    const acRecFat = L.acumular(this.recComFaturacao(linhasC, linhasO, meses), meses);
     document.getElementById('prevMapa').innerHTML = `<thead>${cab1}${cab2}</thead><tbody>
       <tr class="secao"><td colspan="${nm + 2}">RECONHECIMENTO (trabalho feito)</td></tr>
       ${temPassado ? linhaSerie('Realizado (horas registadas)', recR, this.COR_REAL, false) : ''}
@@ -496,7 +500,7 @@ const Previsao = {
       ${comOps && temFuturo ? linhaSerie(`Oportunidades <span class="prev-tag p">${rotuloOps}</span>`, fatP, '224,123,57', true) : ''}
       ${linhaTotal('Total faturação', fatT)}
       ${linhaAcum(acFat)}
-      <tr class="delta"><td title="Faturação acumulada menos reconhecimento acumulado, desde janeiro: positivo = faturado à frente do trabalho; negativo = trabalho feito por faturar">Faturação − reconhecimento (acum.)</td>${meses.map(m => { const v = acFat[m] - acRec[m]; return `<td class="${this.classeMes(m)}${v < -49 ? 'neg' : (v > 49 ? 'pos' : '')}">${Math.abs(v) < 50 ? '–' : (v > 0 ? '+' : '') + this.k(v)}</td>`; }).join('')}<td></td></tr>${this.htmlMapaRentabilidade(R, meses, recT)}</tbody>`;
+      <tr class="delta"><td title="Faturação acumulada menos reconhecimento acumulado, desde janeiro: positivo = faturado à frente do trabalho; negativo = trabalho feito por faturar. Não conta os projetos sem faturação (ex.: I&amp;D)">Faturação − reconhecimento (acum.)</td>${meses.map(m => { const v = acFat[m] - acRecFat[m]; return `<td class="${this.classeMes(m)}${v < -49 ? 'neg' : (v > 49 ? 'pos' : '')}">${Math.abs(v) < 50 ? '–' : (v > 0 ? '+' : '') + this.k(v)}</td>`; }).join('')}<td></td></tr>${this.htmlMapaRentabilidade(R, meses, recT)}</tbody>`;
 
     // detalhe (contratados e, se ligado, oportunidades)
     const rec = this.filtros.serie === 'rec';
@@ -524,8 +528,8 @@ const Previsao = {
       const ab = this.expandidas.has(l.id);
       const pressup = this.pressupostos(l, cob);
       const valorCol = op ? l.valorPonderado : (rec ? (l.rec ? l.rec.porReconhecer : 0) : l.fat.total);
-      const marca = op ? (!l.duracaoDefinida || l.inicioOrigem === 'sem-fecho' ? ' <span class="prev-tag p">defeito</span>' : '')
-        : (l.estado === 'Concluído' || l.estado === 'Cancelado' ? ` <span class="prev-tag">${l.estado.toLowerCase()}</span>` : '') + (l.suspenso ? ' <span class="prev-tag">suspenso</span>' : '') + (l.faturacaoMensal ? ' <span class="prev-tag">faturação mensal</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '');
+      const marca = op ? (!l.duracaoDefinida || l.inicioOrigem === 'sem-fecho' ? ' <span class="prev-tag p">defeito</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '')
+        : (l.estado === 'Concluído' || l.estado === 'Cancelado' ? ` <span class="prev-tag">${l.estado.toLowerCase()}</span>` : '') + (l.suspenso ? ' <span class="prev-tag">suspenso</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '');
       return `<tr class="item" data-prev-linha="${escapeAttr(l.id)}"><td>${op ? '🎯 ' : '🔒 '}${escapeHtml(l.nome)}${marca}</td><td>${escapeHtml(l.tipo)}</td><td>${escapeHtml(l.equipa)}</td>
         ${comOps ? `<td>${op ? Math.round(l.peso * 100) + '%' : '100%'}</td>` : ''}<td>${this.k(valorCol)}</td>${rec ? `<td class="${cob !== null && cob < 80 ? 'neg' : ''}">${cob === null ? '–' : cob + '%'}</td>` : ''}${cel}<td><b>${this.k(L.total(s, meses))}</b></td></tr>
         <tr class="nota"${ab ? '' : ' hidden'}><td colspan="${nm + 5 + (comOps ? 1 : 0) + (rec ? 1 : 0)}">${pressup}</td></tr>`;
@@ -603,15 +607,13 @@ const Previsao = {
   pressupostos(l, cob) {
     const op = l.kind === 'op';
       let pressup;
-      const mensal = !op && l.faturacaoMensal
-        ? `I&amp;D: faturação mensal estimada de ${this.eur(l.faturacaoMensal)} (valor do projeto ÷ ${l.mesesFaturacao} meses)` : '';
       // O que já aconteceu no ano que está no ecrã (só projetos).
       const doAno = serie => PrevisaoLogica.total(serie || {}, Object.keys(serie || {}));
       const feito = !op && l.real && (doAno(l.real.rec) > 0.5 || doAno(l.real.fat) > 0.5)
         ? `Realizado no ano: reconhecido ${this.eur(doAno(l.real.rec))} · faturado ${this.eur(doAno(l.real.fat))}. ` : '';
       if (op) {
         const dataFim = PrevisaoLogica.addMeses(l.inicio, l.duracao - 1);
-        pressup = `${escapeHtml(l.etapa)}${l.categoria === 'ganha' ? ' (ganha, sem projeto)' : ''} · valor ${this.eur(l.valor)} × ${Math.round(l.peso * 100)}% = ${this.eur(l.valorPonderado)} · trabalho de ${this.rotuloMes(l.inicio)}/${l.inicio.slice(0, 4)} a ${this.rotuloMes(dataFim)}/${dataFim.slice(0, 4)} (${l.duracao} meses)${!l.duracaoDefinida ? ' — duração por defeito do tipo' : ''}${l.inicioOrigem === 'sem-fecho' ? ' — sem data de fecho: começa no mês seguinte' : ''} · ${l.temPlano ? 'plano de faturação: ' + l.plano.map(p => p.pct + '% (' + PrevisaoLogica.rotuloMarco(p).toLowerCase() + ') em ' + this.rotuloMes(p.mes) + '/' + p.mes.slice(0, 4)).join(', ') : `sem plano de faturação: a faturação acompanha o trabalho, com ${l.atrasoFat} mês(es) de atraso`}. <a href="#" data-prev-op="${escapeAttr(l.id)}">Abrir oportunidade</a>`;
+        pressup = `${escapeHtml(l.etapa)}${l.categoria === 'ganha' ? ' (ganha, sem projeto)' : ''} · valor ${this.eur(l.valor)} × ${Math.round(l.peso * 100)}% = ${this.eur(l.valorPonderado)} · trabalho de ${this.rotuloMes(l.inicio)}/${l.inicio.slice(0, 4)} a ${this.rotuloMes(dataFim)}/${dataFim.slice(0, 4)} (${l.duracao} meses)${!l.duracaoDefinida ? ' — duração por defeito do tipo' : ''}${l.inicioOrigem === 'sem-fecho' ? ' — sem data de fecho: começa no mês seguinte' : ''} · ${l.semFaturacao ? 'sem faturação (I&amp;D)' : l.temPlano ? 'plano de faturação: ' + l.plano.map(p => p.pct + '% (' + PrevisaoLogica.rotuloMarco(p).toLowerCase() + ') em ' + this.rotuloMes(p.mes) + '/' + p.mes.slice(0, 4)).join(', ') : `sem plano de faturação: a faturação acompanha o trabalho, com ${l.atrasoFat} mês(es) de atraso`}. <a href="#" data-prev-op="${escapeAttr(l.id)}">Abrir oportunidade</a>`;
       } else if (l.parcial && l.parcial.semTotais) {
         pressup = `Projeto de outra área: só a parte das pessoas de ${l.parcial.equipas.map(escapeHtml).join(' + ')}${l.rec ? ` · por reconhecer ${this.eur(l.rec.porReconhecer)}` : ''}.`;
       } else {
@@ -625,8 +627,8 @@ const Previsao = {
           ? ` · <b>faturação por área</b> (quota do orçamento de horas): ${Object.entries(l.quotaArea).map(([eq, q]) => `${escapeHtml(nomeEq(eq))} ${Math.round(q * 100)}%`).join(' · ')}`
           : '';
         pressup = (l.rec
-          ? `Vendido ${this.eur(l.valorVendido)} · reconhecido até hoje ${this.eur(l.rec.reconhecidoHoje)} (${l.horasRegistadas.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} h registadas) · por reconhecer ${this.eur(l.rec.porReconhecer)} · €/h do projeto ${l.rec.euroHora.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} · o plano do Gantt cobre ${cob}% do backlog (${this.eur(l.rec.naoCalendarizado)} sem horas previstas${this.destinoSemHoras(l.rec)}) · ${mensal ? `${mensal} · por considerar ${this.eur(l.fat.total)}` : (l.semFaturacao ? 'sem faturação ao cliente (financiado)' : `faturas por emitir ${this.eur(l.fat.total)}${l.fat.nEmAtraso ? `, ${l.fat.nEmAtraso} em atraso` : ''}`)}`
-          : `${l.estado === 'Concluído' ? `Projeto concluído${l.dataConclusao ? ' em ' + l.dataConclusao.split('-').reverse().join('/') : ''} — já não há valor a prever` : (l.estado === 'Cancelado' ? 'Projeto cancelado — fica só o realizado' : 'Sem valor ou horas vendidas — o reconhecimento não se calcula')} · ${mensal || `faturas por emitir ${this.eur(l.fat.total)}`}.`) + (l.rec ? reparto + porQuota + '.' : porQuota);
+          ? `Vendido ${this.eur(l.valorVendido)} · reconhecido até hoje ${this.eur(l.rec.reconhecidoHoje)} (${l.horasRegistadas.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} h registadas) · por reconhecer ${this.eur(l.rec.porReconhecer)} · €/h do projeto ${l.rec.euroHora.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} · o plano do Gantt cobre ${cob}% do backlog (${this.eur(l.rec.naoCalendarizado)} sem horas previstas${this.destinoSemHoras(l.rec)}) · ${l.semFaturacao ? 'sem faturação (o valor reconhece-se pela execução)' : `faturas por emitir ${this.eur(l.fat.total)}${l.fat.nEmAtraso ? `, ${l.fat.nEmAtraso} em atraso` : ''}`}`
+          : `${l.estado === 'Concluído' ? `Projeto concluído${l.dataConclusao ? ' em ' + l.dataConclusao.split('-').reverse().join('/') : ''} — já não há valor a prever` : (l.estado === 'Cancelado' ? 'Projeto cancelado — fica só o realizado' : 'Sem valor ou horas vendidas — o reconhecimento não se calcula')} · ${l.semFaturacao ? 'sem faturação' : `faturas por emitir ${this.eur(l.fat.total)}`}.`) + (l.rec ? reparto + porQuota + '.' : porQuota);
       }
     return feito + pressup;
   },
@@ -670,7 +672,7 @@ const Previsao = {
         ['FATURAÇÃO'], linhaSerie('Emitida (realizado)', fatR), linhaSerie('Contratada (faturas por emitir)', fatC),
         ...(comOps ? [linhaSerie(f.cenario === 'total' ? 'Oportunidades (100%)' : 'Oportunidades (ponderadas)', fatP)] : []),
         linhaSerie('Total faturação', fatT), acum(fatT),
-        ['Faturação − reconhecimento (acumulado)', ...(() => { const a = PrevisaoLogica.acumular(fatT, meses), b = PrevisaoLogica.acumular(recT, meses); return meses.map(m => e0(a[m] - b[m])); })(), '']
+        ['Faturação − reconhecimento (acumulado)', ...(() => { const a = PrevisaoLogica.acumular(fatT, meses), b = PrevisaoLogica.acumular(this.recComFaturacao(linhasC, linhasO, meses), meses); return meses.map(m => e0(a[m] - b[m])); })(), '']
       ];
       const R = this.rentabilidade(hoje, meses, calc.custos, recCT, recT, semHoras);
       mapa.push([], ['RENTABILIDADE (sobre o reconhecimento) — custo mensal por pessoa: dias úteis × 8 h × custo/hora'],
@@ -729,10 +731,10 @@ const Previsao = {
       const opt = (v, r) => `<option value="${v}"${(p.tipoProjeto || '') === v ? ' selected' : ''}>${r}</option>`;
       return `<tr><td>${escapeHtml(l.nome)}</td><td class="prev-sub">${l.tipoOrigem === 'crm' ? 'deduzido do CRM: ' + escapeHtml(l.tipo) : 'sem tipo'}</td>
         <td><select data-prev-tipo="${escapeAttr(l.id)}"${semSql ? ' disabled' : ''}>${opt('', 'Por classificar')}${opt('servicos', 'Serviços')}${opt('id', 'I&amp;D')}</select></td>
-        <td><label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" data-prev-semfat="${escapeAttr(l.id)}"${p.semFaturacao ? ' checked' : ''}${semSql ? ' disabled' : ''}> sem faturação</label></td></tr>`;
+        <td><label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" data-prev-semfat="${escapeAttr(l.id)}"${PrevisaoLogica.semFaturacao(p) ? ' checked' : ''}${semSql || p.tipoProjeto === 'id' ? ' disabled' : ''}> sem faturação</label></td></tr>`;
     }).join('');
     return `<details class="prev-classificar"${this.classificarAberto ? ' open' : ''}><summary><b>${lista.length}</b> projeto(s) por classificar (tipo e faturação) — abrir</summary>
-      ${semSql ? '<p class="prev-sub" style="margin:6px 0;">Corre primeiro supabase/projeto_tipo.sql no Supabase para poderes classificar aqui.</p>' : '<p class="prev-sub" style="margin:6px 0;">Escolhe o tipo de cada projeto. Num I&amp;D sem faturas registadas considera-se uma faturação mensal (valor ÷ meses do projeto); "sem faturação" é para os outros projetos que não faturam.</p>'}
+      ${semSql ? '<p class="prev-sub" style="margin:6px 0;">Corre primeiro supabase/projeto_tipo.sql no Supabase para poderes classificar aqui.</p>' : '<p class="prev-sub" style="margin:6px 0;">Escolhe o tipo de cada projeto. Os projetos de I&amp;D não têm faturação (o valor reconhece-se pela execução); "sem faturação" é para os outros projetos que não faturam.</p>'}
       <div class="table-scroll"><table class="prev-class">${linhas}</table></div></details>`;
   },
 

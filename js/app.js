@@ -4004,6 +4004,7 @@ const App = {
     const p = idFiltro ? this.state.projetos[idFiltro] : this.projetoAtivo();
     if (!p) { this.toast('Escolhe primeiro um projeto (no filtro acima ou no separador "Gantt do Projeto").'); return; }
     if (!this.possoEditarProjeto(p.id)) { this.toast('Não tens permissão para faturar este projeto.'); return; }
+    if (p.tipoProjeto === 'id') { this.toast('Os projetos de I&D não têm faturação.'); return; }
     const nova = this.novaFaturaObj();
     // Ao início do array (não ao fim) para ficar em primeiro em caso de empate na ordenação por
     // omissão (Data prevista ascendente — uma fatura nova tende a nascer com a data de hoje, igual
@@ -5662,7 +5663,7 @@ const App = {
     // Tipo de projeto e "sem faturação ao cliente": só o Administrador (alimentam a Previsão); precisam de supabase/projeto_tipo.sql.
     const semSqlTipo = typeof Sync !== 'undefined' && Sync.temTipoProjeto === false;
     if (e.projTipoProjeto) { e.projTipoProjeto.value = p.tipoProjeto || ''; e.projTipoProjeto.disabled = !this.souAdmin() || semSqlTipo; e.projTipoProjeto.title = semSqlTipo ? 'Corre primeiro supabase/projeto_tipo.sql no Supabase.' : ''; }
-    if (e.projSemFaturacao) { e.projSemFaturacao.checked = !!p.semFaturacao; e.projSemFaturacao.disabled = !this.souAdmin() || semSqlTipo; }
+    if (e.projSemFaturacao) { e.projSemFaturacao.checked = PrevisaoLogica.semFaturacao(p); e.projSemFaturacao.disabled = !this.souAdmin() || semSqlTipo || p.tipoProjeto === 'id'; }
     if (p.tipoReferencia === 'interno') e.projIdInterno.disabled = true;
     e.projEstado.value = p.estado || 'Por iniciar';
     this.renderConclusaoProjeto(p, podeEditar);
@@ -5699,6 +5700,7 @@ const App = {
     const pctFaturado = p.valorVendido > 0 ? Math.round(totalFaturado / p.valorVendido * 100) : null;
     e.projFaturacaoResumo.textContent = `${totalFaturado.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €` + (p.valorVendido > 0 ? ` de ${p.valorVendido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € (${pctFaturado}%)` : '');
     e.projFaturacaoResumo.style.color = sobreFaturado ? 'var(--vermelho)' : '';
+    if (p.tipoProjeto === 'id') { e.projFaturacaoResumo.textContent = 'sem faturação (I&D)'; e.projFaturacaoResumo.style.color = ''; }
     if (e.projOrcBaseLinha) {
       const b = p.orcamentoBase;
       e.projOrcBaseLinha.style.display = b ? '' : 'none';
@@ -11588,9 +11590,8 @@ const App = {
         const equipaId = recurso ? this.orgDoRecursoEm(recurso.id, r.data).equipaId : '';
         return { data: r.data, equipaId: equipaId || null, valor: parseFloat(r.horas) || 0 };
       });
-    // I&D sem faturas registadas: a mesma faturação mensal estimada da Previsão.
-    const mensal = PrevisaoLogica.faturacaoMensalID(p, DateUtil.todayISO());
-    const faturas = mensal ? mensal.faturas : (p.faturas || []).map(f => ({
+    // Os projetos de I&D não têm faturação (ver PrevisaoLogica.semFaturacao): só entram no reconhecido.
+    const faturas = p.tipoProjeto === 'id' ? [] : (p.faturas || []).map(f => ({
       dataPrevista: f.dataPrevista, valor: this.valorFatura(f, p), emitida: !!f.emitida, dataEmissao: f.dataEmissao || ''
     }));
     const dataConclusao = p.estado === 'Concluído' ? (p.dataConclusao || '') : '';
@@ -11631,19 +11632,22 @@ const App = {
     };
 
     const porMes = {};
-    meses.forEach(m => { porMes[m] = { planeado: 0, reconhecido: 0, faturado: 0, grupos: new Map() }; });
+    meses.forEach(m => { porMes[m] = { planeado: 0, reconhecido: 0, faturado: 0, recFat: 0, grupos: new Map() }; });
     projetos.forEach(p => {
       const curva = this.curvaFinanceiraProjeto(p, meses);
       if (!curva) return;
+      const comFat = !PrevisaoLogica.semFaturacao(p);
       meses.forEach(m => {
         const destino = porMes[m];
         Object.entries(curva.porMes[m].porEquipa).forEach(([equipaId, v]) => {
           if (!passaFiltroOrg(equipaId)) return;
           destino.planeado += v.planeado; destino.reconhecido += v.reconhecido; destino.faturado += v.faturado;
+          const recFat = comFat ? v.reconhecido : 0;
+          destino.recFat += recFat;
           const { chave, nome } = rotuloGrupo(equipaId, p);
-          if (!destino.grupos.has(chave)) destino.grupos.set(chave, { nome, planeado: 0, reconhecido: 0, faturado: 0 });
+          if (!destino.grupos.has(chave)) destino.grupos.set(chave, { nome, planeado: 0, reconhecido: 0, faturado: 0, recFat: 0 });
           const g = destino.grupos.get(chave);
-          g.planeado += v.planeado; g.reconhecido += v.reconhecido; g.faturado += v.faturado;
+          g.planeado += v.planeado; g.reconhecido += v.reconhecido; g.faturado += v.faturado; g.recFat += recFat;
         });
       });
     });
@@ -11721,22 +11725,22 @@ const App = {
     }
     const ultimoMes = meses[meses.length - 1];
     const tot = porMes[ultimoMes];
-    const desvioRP = tot.reconhecido - tot.planeado, desvioFR = tot.faturado - tot.reconhecido;
+    const desvioRP = tot.recFat - tot.planeado, desvioFR = tot.faturado - tot.recFat;
     const kpi = (valor, texto, cor) => `<div class="an-kpi"><b${cor ? ` style="color:${cor}"` : ''}>${valor}</b><span>${texto}</span></div>`;
     e.finKpis.innerHTML = kpi(euro(tot.planeado), 'Planeado (acumulado)') + kpi(euro(tot.reconhecido), 'Reconhecido (acumulado)') + kpi(euro(tot.faturado), 'Faturado (acumulado)') +
       kpi(comSinal(desvioRP), 'Reconhecido − Planeado', desvioRP < 0 ? 'var(--vermelho)' : 'var(--verde)') +
       kpi(comSinal(desvioFR), 'Faturado − Reconhecido', desvioFR > 0 ? 'var(--amarelo)' : 'var(--verde)');
 
     e.finGrafico.innerHTML = this.svgLinhasFinanceiro(meses, porMes);
-    e.finLegenda.innerHTML = '<span><i style="background:#2a6ea6"></i>Planeado</span><span><i style="background:#3a9d6b"></i>Reconhecido</span><span><i style="background:#c8951f"></i>Faturado</span>';
+    e.finLegenda.innerHTML = '<span><i style="background:#2a6ea6"></i>Planeado</span><span><i style="background:#3a9d6b"></i>Reconhecido</span><span><i style="background:#c8951f"></i>Faturado</span><span class="hint">Os desvios não contam os projetos sem faturação (ex.: I&amp;D).</span>';
 
     const linhaDesvio = (v, corSeNegativo) => `<td style="color:${v < 0 ? corSeNegativo : 'var(--verde)'}">${comSinal(v)}</td>`;
     e.finTabelaMeses.innerHTML = `<thead><tr><th>Mês</th><th>Planeado</th><th>Reconhecido</th><th>Faturado</th><th title="Reconhecido menos Planeado — negativo: a executar/ganhar mais devagar do que o plano de faturação previa">Reconhecido − Planeado</th><th title="Faturado menos Reconhecido — positivo: a faturar à frente do trabalho já feito">Faturado − Reconhecido</th></tr></thead>
       <tbody>${meses.map(m => {
         const v = porMes[m];
         return `<tr><td>${escapeHtml(AnaliseHoras.rotuloPeriodo(m, 'mes'))}</td><td>${euro(v.planeado)}</td><td>${euro(v.reconhecido)}</td><td>${euro(v.faturado)}</td>
-          ${linhaDesvio(v.reconhecido - v.planeado, 'var(--vermelho)')}
-          <td style="color:${(v.faturado - v.reconhecido) > 0 ? 'var(--amarelo)' : 'var(--verde)'}">${comSinal(v.faturado - v.reconhecido)}</td></tr>`;
+          ${linhaDesvio(v.recFat - v.planeado, 'var(--vermelho)')}
+          <td style="color:${(v.faturado - v.recFat) > 0 ? 'var(--amarelo)' : 'var(--verde)'}">${comSinal(v.faturado - v.recFat)}</td></tr>`;
       }).join('')}</tbody>`;
 
     const ROTULOS_DIM = { equipa: 'equipa', departamento: 'departamento', projeto: 'projeto' };
@@ -11745,8 +11749,8 @@ const App = {
     const grupos = [...tot.grupos.entries()].sort((a, b) => b[1].reconhecido - a[1].reconhecido);
     e.finTabelaGrupos.innerHTML = grupos.length ? `<thead><tr><th>${escapeHtml(dimTitulo.charAt(0).toUpperCase() + dimTitulo.slice(1))}</th><th>Planeado</th><th>Reconhecido</th><th>Faturado</th><th>Reconhecido − Planeado</th><th>Faturado − Reconhecido</th></tr></thead>
       <tbody>${grupos.map(([, g]) => `<tr><td>${escapeHtml(g.nome)}</td><td>${euro(g.planeado)}</td><td>${euro(g.reconhecido)}</td><td>${euro(g.faturado)}</td>
-        ${linhaDesvio(g.reconhecido - g.planeado, 'var(--vermelho)')}
-        <td style="color:${(g.faturado - g.reconhecido) > 0 ? 'var(--amarelo)' : 'var(--verde)'}">${comSinal(g.faturado - g.reconhecido)}</td></tr>`).join('')}</tbody>`
+        ${linhaDesvio(g.recFat - g.planeado, 'var(--vermelho)')}
+        <td style="color:${(g.faturado - g.recFat) > 0 ? 'var(--amarelo)' : 'var(--verde)'}">${comSinal(g.faturado - g.recFat)}</td></tr>`).join('')}</tbody>`
       : '<tbody><tr class="empty-row"><td colspan="6" style="text-align:center;color:var(--cinza-500);padding:20px">Sem dados para o âmbito selecionado.</td></tr></tbody>';
   },
   aplicarFiltrosFinanceiro(origem) {

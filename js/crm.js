@@ -1009,7 +1009,7 @@ const Crm = {
     const def = this.defeitosDoTipo(op.tipo_id);
     const ini = PrevisaoLogica.inicioDaOportunidade({ inicioPrevisto: op.inicio_previsto, dataFecho: op.data_prevista_fecho, aposFecho: def.apos, hojeISO: this.hoje() });
     const duracao = op.duracao_meses || def.duracao;
-    return { inicioMes: ini.mes, duracao, definido: !!op.duracao_meses && ini.origem !== 'sem-fecho', equipaId: op.equipa_id || null, plano: this.planoFaturasDaOp(op.id) };
+    return { inicioMes: ini.mes, duracao, definido: !!op.duracao_meses && ini.origem !== 'sem-fecho', equipaId: op.equipa_id || null, plano: this.ehCandidatura(op) ? [] : this.planoFaturasDaOp(op.id) };
   },
   nomeProjetoDaOp(op) {
     const p = op.projeto_id && App.state.projetos[op.projeto_id];
@@ -1109,11 +1109,13 @@ const Crm = {
   },
   // Só se edita o plano na oportunidade se já lá houver um guardado e ainda não houver proposta onde o pôr.
   planoFicaNaOp(o) {
-    return !!o.id && !this.d.propostas.some(p => p.oportunidade_id === o.id) && this.d.oportunidadeFaturas.some(f => f.oportunidade_id === o.id && !f.proposta_id);
+    return !!o.id && !this.ehCandidatura(o) && !this.d.propostas.some(p => p.oportunidade_id === o.id) && this.d.oportunidadeFaturas.some(f => f.oportunidade_id === o.id && !f.proposta_id);
   },
+  SEM_FATURACAO_ID: 'Os projetos de I&D não têm faturação: o valor reconhece-se pela execução.',
   textoPlanoDaOp(o) {
+    if (this.ehCandidatura(o)) return this.SEM_FATURACAO_ID;
     const v = o.id ? CrmLogica.propostaVigente(this.d.propostas, o.id) : null;
-    if (!v) return 'O plano de faturação define-se na proposta (candidatura, nos projetos de I&D). Até lá, a Previsão fatura ao ritmo do trabalho.';
+    if (!v) return 'O plano de faturação define-se na proposta. Até lá, a Previsão fatura ao ritmo do trabalho.';
     const n = this.planoFaturasDaOp(o.id).length, nome = this.nomeProposta(o.id);
     return n ? `Plano de faturação: ${n} fatura${n === 1 ? '' : 's'}, na ${nome} v${v.versao}.` : `Sem plano de faturação: define-o na ${nome}. Até lá, a Previsão fatura ao ritmo do trabalho.`;
   },
@@ -1257,6 +1259,7 @@ const Crm = {
     if (!alvo || this.temPrevisao === false) return;
     const op = this.idx.op.get(opId);
     if (!op) { alvo.innerHTML = '<p class="hint">Escolhe a oportunidade para definir o plano de faturação.</p>'; return; }
+    if (this.ehCandidatura(op)) { alvo.innerHTML = `<p class="hint">${escapeHtml(this.SEM_FATURACAO_ID)}</p>`; return; }
     if (this.projetoDaOpGanha(op)) { alvo.innerHTML = '<p class="hint">O projeto já existe: o plano de faturação que conta é o do projeto.</p>'; return; }
     raiz._planoProp = this.montarEditorPlano(alvo, {
       inicial: this.planoFaturasDaProposta(Object.assign({}, p, { oportunidade_id: opId })),
