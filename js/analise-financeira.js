@@ -56,7 +56,8 @@ const AnaliseFinanceira = {
   // critério já usado em Portefólio/avaliarOrcamentoProjeto — "Sem orçamento de horas definido").
   //   valorVendido, horasVendidas: number
   //   equipaIdProjeto: id da equipa "dona" do projeto (fallback antes de haver horas lançadas)
-  //   horas: [{ data: 'AAAA-MM-DD', equipaId, valor: horas }]
+  //   horas: [{ data: 'AAAA-MM-DD', equipaId, valor: horas, peso? }] — com "peso" (I&D: horas × custo/hora, ver
+  //   PrevisaoLogica.pesoDaHora) a quota de cada equipa é a do peso; quanto se reconhece continua a vir das horas
   //   faturas: [{ dataPrevista, valor, emitida, dataEmissao }]
   //   meses: ['AAAA-MM', ...] por ordem cronológica (ver mesesEntre)
   //   dataConclusao: data real de conclusão — só para projetos concluídos ('' nos outros, cancelados incluídos)
@@ -79,13 +80,16 @@ const AnaliseFinanceira = {
       const faturado = faturas.filter(f => f.emitida && f.dataEmissao && f.dataEmissao <= fimM).reduce((s, f) => s + (f.valor || 0), 0);
       const porEquipa = {};
       if (horasTotal > 0) {
-        const horasPorEquipa = new Map();
+        const horasPorEquipa = new Map(), pesoPorEquipa = new Map();
+        let pesoTotal = 0;
         horasAteM.forEach(h => {
-          const chave = h.equipaId || this.SEM_EQUIPA;
+          const chave = h.equipaId || this.SEM_EQUIPA, peso = h.peso !== undefined ? h.peso : (h.valor || 0);
           horasPorEquipa.set(chave, (horasPorEquipa.get(chave) || 0) + (h.valor || 0));
+          pesoPorEquipa.set(chave, (pesoPorEquipa.get(chave) || 0) + peso);
+          pesoTotal += peso;
         });
         horasPorEquipa.forEach((horasEq, equipaId) => {
-          const share = horasEq / horasTotal;
+          const share = pesoTotal > 0 ? pesoPorEquipa.get(equipaId) / pesoTotal : horasEq / horasTotal;
           porEquipa[equipaId] = { horas: horasEq, share, reconhecido: reconhecido * share, planeado: planeado * share, faturado: faturado * share };
         });
       } else if (planeado || faturado || reconhecido) {

@@ -140,3 +140,13 @@ test('por reconhecer pelas horas e validação da data de conclusão', () => {
   assert.match(F.erroDataConclusao('2026-02-30', '2026-11-30'), /não é válida/);
   assert.match(F.erroDataConclusao('0026-02-01', '2026-11-30'), /não é válida/);
 });
+
+test('I&D: com peso (custo) a quota por equipa segue o custo; o reconhecido continua a vir das horas', () => {
+  const horas = [{ data: '2027-01-10', equipaId: 'rpa', valor: 10, peso: 300 }, { data: '2027-01-11', equipaId: 'dsa', valor: 10, peso: 100 }];
+  const r = require('../js/analise-financeira.js').curvaProjeto({ valorVendido: 1000, horasVendidas: 100, horas, faturas: [], meses: ['2027-01'] });
+  const m = r.porMes['2027-01'];
+  assert.equal(m.reconhecido, 200);
+  assert.equal(m.porEquipa.rpa.reconhecido, 150);
+  assert.equal(m.porEquipa.dsa.reconhecido, 50);
+  assert.equal(m.porEquipa.rpa.horas, 10);
+});

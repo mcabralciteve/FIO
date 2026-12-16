@@ -11638,12 +11638,16 @@ const App = {
   // AnaliseFinanceira. null se o projeto não tiver orçamento de horas definido (mesmo critério de
   // avaliarOrcamentoProjeto/Portefólio — "Sem orçamento de horas definido").
   curvaFinanceiraProjeto(p, meses) {
+    // Nos I&D a parte de cada equipa segue o custo das horas, como na Previsão.
+    const peso = PrevisaoLogica.pesoDaHora(p, this.recursosAtivos());
     const horas = this.state.registos
       .filter(r => this.registoPertenceAoProjeto(r, p))
       .map(r => {
         const recurso = this.state.recursos.find(x => x.nome === r.pessoa);
         const equipaId = recurso ? this.orgDoRecursoEm(recurso.id, r.data).equipaId : '';
-        return { data: r.data, equipaId: equipaId || null, valor: parseFloat(r.horas) || 0 };
+        const h = { data: r.data, equipaId: equipaId || null, valor: parseFloat(r.horas) || 0 };
+        if (peso) h.peso = h.valor * peso(equipaId || p.equipaId || '', recurso);
+        return h;
       });
     // Os projetos de I&D não têm faturação (ver PrevisaoLogica.semFaturacao): só entram no reconhecido.
     const faturas = p.tipoProjeto === 'id' ? [] : (p.faturas || []).map(f => ({
@@ -11651,7 +11655,7 @@ const App = {
     }));
     const dataConclusao = p.estado === 'Concluído' ? (p.dataConclusao || '') : '';
     return AnaliseFinanceira.curvaProjeto({ valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaIdProjeto: p.equipaId || null, horas, faturas, meses, dataConclusao,
-      quotas: PrevisaoLogica.quotas(PrevisaoLogica.orcamentoPorArea(p)), ocupacao: PrevisaoLogica.ocupacao(p) });
+      quotas: PrevisaoLogica.quotas(PrevisaoLogica.ponderar(PrevisaoLogica.orcamentoPorArea(p), peso)), ocupacao: PrevisaoLogica.ocupacao(p) });
   },
   // Agrega a curva de todos os projetos elegíveis (com orçamento de horas, e dentro do filtro de
   // Projeto) mês a mês, filtrando e agrupando pela mesma repartição por equipa que já vem de
