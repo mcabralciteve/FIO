@@ -67,8 +67,47 @@ const OrcLogica = {
     }
   },
 
+  // ---------- I&D: taxa de financiamento e de alocação prevista ----------
+  // Um orçamento com taxa de financiamento (candidaturas de I&D) lê-se assim: custo orçamentado (horas × custo/hora, mais
+  // despesas, materiais e custos específicos); receita prevista = custo × financiamento; custo real previsto = custo das
+  // HORAS × taxa de alocação prevista + o resto (não depende do tempo gasto); margem = receita − custo real.
+  porFinanciamento(orc) { return this.n(orc && orc.taxa_financiamento) > 0; },
+  taxaAlocacao(orc) { const t = this.n(orc && orc.taxa_alocacao); return t > 0 && t <= 100 ? t : 100; },
+  custoLinha(linha, params) {
+    const d = linha.dados || {}, n = v => this.n(v);
+    switch (linha.seccao) {
+      case 'consultoria': return { horas: n(d.horas) * n(d.custo_hora), outros: 0 };
+      case 'formacao': return { horas: (n(d.horas_sessao) + n(d.horas_prep)) * n(d.custo_hora), outros: 0 };
+      case 'deslocacao': return { horas: n(d.horas) * n(d.custo_hora), outros: this.calcLinha(linha, params).despesas };
+      case 'consumivel': return { horas: 0, outros: n(d.valor) };
+      case 'produto': return { horas: 0, outros: n(d.quantidade) * n(d.preco_custo) };
+      default: return { horas: 0, outros: 0 };
+    }
+  },
+  calcAreaFinanciada(area, params) {
+    const f = this.n(params.taxa_financiamento) / 100, a = this.taxaAlocacao(params) / 100;
+    const bases = { consultoria: 0, formacao: 0, deslocacoes: 0, consumiveis: 0, produtos: 0 };
+    const rubrica = { consultoria: 'consultoria', formacao: 'formacao', deslocacao: 'deslocacoes', consumivel: 'consumiveis', produto: 'produtos' };
+    let custoHoras = 0, custoOutros = 0;
+    (area.linhas || []).forEach(l => {
+      const c = this.custoLinha(l, params);
+      custoHoras += c.horas; custoOutros += c.outros;
+      if (rubrica[l.seccao]) bases[rubrica[l.seccao]] += c.horas + c.outros;
+    });
+    const custosEspecificos = this.n(area.custos_especificos);
+    const custo = custoHoras + custoOutros + custosEspecificos;
+    const precoFinal = custo * f, custoReal = custoHoras * a + custoOutros + custosEspecificos, margem = precoFinal - custoReal;
+    return {
+      custo, custoHoras, custoReal, custosEspecificos, precoFinal, margem, margemPct: precoFinal ? margem / precoFinal : 0, bases,
+      consultoria: bases.consultoria, formacao: bases.formacao, consumiveis: bases.consumiveis, produtos: bases.produtos,
+      deslocacaoHoras: 0, despesas: bases.deslocacoes, horasVendaveis: custoHoras, margemHoras: margem, margemProdutos: 0,
+      margemHorasPct: 0, margemProdutosPct: 0
+    };
+  },
+
   // ---------- Uma área (um "separador" da folha) ----------
   calcArea(area, params) {
+    if (this.porFinanciamento(params)) return this.calcAreaFinanciada(area, params);
     const t = { consultoria: 0, formacao: 0, deslocacaoHoras: 0, despesas: 0, consumiveis: 0, produtos: 0, margemHoras: 0, margemProdutos: 0 };
     (area.linhas || []).forEach(l => {
       const c = this.calcLinha(l, params);
@@ -93,9 +132,16 @@ const OrcLogica = {
 
   // ---------- O orçamento todo ("Resumo Geral") ----------
   calcOrcamento(orc) {
-    const params = { aluguer_saida: orc.aluguer_saida, custo_km: orc.custo_km };
+    const params = { aluguer_saida: orc.aluguer_saida, custo_km: orc.custo_km, taxa_financiamento: orc.taxa_financiamento, taxa_alocacao: orc.taxa_alocacao };
     const areas = (orc.areas || []).map(a => ({ area: a, ...this.calcArea(a, params) }));
     const soma = k => areas.reduce((s, a) => s + a[k], 0);
+    if (this.porFinanciamento(orc)) {
+      const total = soma('precoFinal'), margem = soma('margem');
+      return {
+        areas, custo: soma('custo'), custoReal: soma('custoReal'), total, margem, margemPct: total ? margem / total : 0,
+        horasVendaveis: soma('horasVendaveis'), produtos: soma('produtos'), despesas: soma('despesas'), consumiveis: soma('consumiveis'), custosEspecificos: soma('custosEspecificos')
+      };
+    }
     const horasVendaveis = soma('horasVendaveis'), produtos = soma('produtos'), margem = soma('margem');
     return {
       areas, horasVendaveis, produtos, despesas: soma('despesas'), consumiveis: soma('consumiveis'), custosEspecificos: soma('custosEspecificos'),
@@ -188,7 +234,8 @@ const OrcLogica = {
     if (!(calc.total > 0)) erros.push('O orçamento tem preço final 0 €.');
     (orc.areas || []).forEach(a => (a.linhas || []).forEach(l => {
       const d = l.dados || {};
-      if (['consultoria', 'formacao'].includes(l.seccao) && !this.n(d.valor_hora)) avisos.push(`${a.nome}: "${l.descricao || this.rotuloSeccao(l.seccao)}" sem valor/hora.`);
+      const fin = this.porFinanciamento(orc);
+      if (['consultoria', 'formacao'].includes(l.seccao) && !this.n(fin ? d.custo_hora : d.valor_hora)) avisos.push(`${a.nome}: "${l.descricao || this.rotuloSeccao(l.seccao)}" sem ${fin ? 'custo' : 'valor'}/hora.`);
       if (l.seccao === 'consultoria' && !this.n(d.horas)) avisos.push(`${a.nome}: "${l.descricao || 'consultoria'}" sem horas.`);
       if (l.seccao === 'produto' && this.n(d.preco_venda) < this.n(d.preco_custo)) avisos.push(`${a.nome}: "${l.descricao || 'produto'}" vende abaixo do custo.`);
     }));
@@ -230,6 +277,7 @@ const OrcLogica = {
     const pc = this.propostaCliente(orc);
     return {
       orcamentoId: orc.id, versao: orc.versao, total: pc.total, horas: this.arred(this.horasOrcamento(orc)), porArea: this.horasPorArea(orc),
+      taxaAlocacao: this.porFinanciamento(orc) ? this.taxaAlocacao(orc) : null, taxaFinanciamento: this.porFinanciamento(orc) ? this.n(orc.taxa_financiamento) : null,
       rubricas: this.RUBRICAS.map(r => ({ k: r.k, rotulo: r.rotulo, valor: pc.investimento[r.k] }))
     };
   },

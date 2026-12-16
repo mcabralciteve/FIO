@@ -140,3 +140,32 @@ test('numa candidatura de I&D o consultor escolhido pelo nome também entra ao c
   const l = O.aplicarConsultor({ seccao: 'consultoria', dados: O.dadosNovos('consultoria') }, { id: 'R1', precoVenda: 55, precoCusto: 40 }, true);
   assert.equal(l.dados.valor_hora, 40); assert.equal(l.dados.custo_hora, 40);
 });
+
+const orcID = (extra) => ({ aluguer_saida: 45, custo_km: 0.16, ...extra, areas: [{ nome: 'RPA', equipa_id: 'E1', custos_especificos: 0, linhas: [
+  { seccao: 'consultoria', dados: { horas: 1000, custo_hora: 20, valor_hora: 99 } },
+  { seccao: 'consumivel', dados: { valor: 5000 } }
+] }] });
+
+test('I&D com taxa de financiamento: receita = custo × financiamento; a alocação só reduz o custo das horas', () => {
+  const c = O.calcOrcamento(orcID({ taxa_financiamento: 85, taxa_alocacao: 75 }));
+  assert.equal(c.custo, 25000);
+  assert.equal(c.total, 21250);
+  assert.equal(c.custoReal, 1000 * 20 * 0.75 + 5000);
+  assert.equal(c.margem, 1250);
+  assert.equal(c.areas[0].precoFinal, 21250);
+});
+
+test('I&D: sem alocação conta 100%; a vista do cliente e a base do projeto usam a receita', () => {
+  const o = orcID({ taxa_financiamento: 90 });
+  const c = O.calcOrcamento(o);
+  assert.equal(c.custoReal, 25000); assert.equal(c.total, 22500);
+  assert.equal(O.propostaCliente(o).total, 22500);
+  const b = O.baseDoOrcamento(orcID({ taxa_financiamento: 90, taxa_alocacao: 60 }));
+  assert.equal(b.total, 22500); assert.equal(b.taxaAlocacao, 60); assert.equal(b.taxaFinanciamento, 90);
+});
+
+test('sem taxa de financiamento o orçamento fica como era (valor/hora)', () => {
+  const c = O.calcOrcamento(orcID({ taxa_financiamento: null }));
+  assert.equal(c.total, 99000 + 5000);
+  assert.equal(O.baseDoOrcamento(orcID({})).taxaAlocacao, null);
+});

@@ -1002,10 +1002,12 @@ const Crm = {
       }
     });
   },
-  // Nos I&D, as horas de cada área do orçamento passam para "Horas por área" do projeto (se ainda estiver por preencher),
-  // para contarem para essas equipas mesmo antes de se saber quem as faz.
+  // Nos I&D, o que o orçamento sabe passa para o projeto, sem tapar o que já lá estiver: as horas de cada área para "Horas
+  // por área" (contam para essas equipas antes de se saber quem as faz) e a taxa de alocação para "Ocupação prevista".
   preencherHorasArea(p, base) {
-    if (p.tipoProjeto !== 'id' || (p.horasArea || []).length || !(base.porArea || []).length) return;
+    if (p.tipoProjeto !== 'id') return;
+    if (!p.ocupacaoPrevista && base.taxaAlocacao > 0 && base.taxaAlocacao < 100) p.ocupacaoPrevista = base.taxaAlocacao;
+    if ((p.horasArea || []).length || !(base.porArea || []).length) return;
     p.horasArea = base.porArea.map(l => Object.assign({}, l));
   },
   // O que a oportunidade já sabe sobre a execução, para o projeto que dela nasce: início/fim (do início previsto e duração, ou

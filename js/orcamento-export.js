@@ -71,13 +71,20 @@ const OrcExport = {
       XLSX.utils.book_append_sheet(wb, ws, n);
     };
     const r2 = v => O.arred(v);
+    const fin = O.porFinanciamento(orc);
+    const quadro = fin ? [
+      ['Taxa de financiamento (%)', O.n(orc.taxa_financiamento)], ['Taxa de alocação prevista (%)', O.taxaAlocacao(orc)], [],
+      ['Área', 'Custo orçamentado', 'Receita prevista', 'Custo real previsto', 'Margem (€)', 'Margem (%)'],
+      ...calc.areas.map(a => [a.area.nome, r2(a.custo), r2(a.precoFinal), r2(a.custoReal), r2(a.margem), r2(a.margemPct * 100)]),
+      ['TOTAL', r2(calc.custo), r2(calc.total), r2(calc.custoReal), r2(calc.margem), r2(calc.margemPct * 100)]
+    ] : null;
     folha('Resumo', [
       ['ORÇAMENTO INTERNO — não enviar ao cliente'], [],
       ['Cliente', ctx.cliente || ''], ['Projeto / proposta', ctx.projeto || ''], ['Referência', ctx.referencia || ''], ['Versão', orc.versao], ['Estado', O.ESTADOS[orc.estado] || orc.estado], ['Data', ctx.data || ''],
       ['Aluguer por saída (€)', orc.aluguer_saida], ['Custo por km (€)', orc.custo_km], [],
-      ['Área', 'Horas vendáveis', 'Produtos', 'Despesas de deslocação', 'Consumíveis', 'Custos específicos', 'Preço final', 'Margem (€)', 'Margem (%)'],
+      ...(quadro || [['Área', 'Horas vendáveis', 'Produtos', 'Despesas de deslocação', 'Consumíveis', 'Custos específicos', 'Preço final', 'Margem (€)', 'Margem (%)'],
       ...calc.areas.map(a => [a.area.nome, r2(a.horasVendaveis), r2(a.produtos), r2(a.despesas), r2(a.consumiveis), r2(a.custosEspecificos), r2(a.precoFinal), r2(a.margem), r2(a.margemPct * 100)]),
-      ['TOTAL', r2(calc.horasVendaveis), r2(calc.produtos), r2(calc.despesas), r2(calc.consumiveis), r2(calc.custosEspecificos), r2(calc.total), r2(calc.margem), r2(calc.margemPct * 100)], [],
+      ['TOTAL', r2(calc.horasVendaveis), r2(calc.produtos), r2(calc.despesas), r2(calc.consumiveis), r2(calc.custosEspecificos), r2(calc.total), r2(calc.margem), r2(calc.margemPct * 100)]]), [],
       ['Vista do cliente (custos específicos já repartidos)', 'Investimento (€)'],
       ...O.RUBRICAS.map(r => [r.rotulo, pc.investimento[r.k]]), ['INVESTIMENTO TOTAL', pc.total]
     ], [34, 16, 14, 22, 14, 18, 14, 12, 12]);
