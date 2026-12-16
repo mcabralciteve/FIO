@@ -5629,6 +5629,7 @@ const App = {
     const campos = [e.projIdInterno, e.projEstado, e.projNome, e.projCliente, e.projDescricao, e.projInicio, e.projFim, e.projHorasVendidas, e.projValorVendido];
     this.renderGestorConsultores(p);
     Reunioes.renderCardProjeto(p);
+    this.mostrarFaturacaoDoProjeto(p);
     if (!p) {
       campos.forEach(c => { c.value = ''; c.disabled = true; });
       if (e.projTipoRef) e.projTipoRef.disabled = true;
@@ -5710,7 +5711,6 @@ const App = {
     const pctFaturado = p.valorVendido > 0 ? Math.round(totalFaturado / p.valorVendido * 100) : null;
     e.projFaturacaoResumo.textContent = `${totalFaturado.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €` + (p.valorVendido > 0 ? ` de ${p.valorVendido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € (${pctFaturado}%)` : '');
     e.projFaturacaoResumo.style.color = sobreFaturado ? 'var(--vermelho)' : '';
-    if (p.tipoProjeto === 'id') { e.projFaturacaoResumo.textContent = 'sem faturação (I&D)'; e.projFaturacaoResumo.style.color = ''; }
     if (e.projOrcBaseLinha) {
       const b = p.orcamentoBase;
       e.projOrcBaseLinha.style.display = b ? '' : 'none';
@@ -5726,6 +5726,15 @@ const App = {
     e.projEstadoOrc.textContent = orc.motivo;
     e.projEstadoOrc.style.color = corNivel[orc.nivel] || '';
     this.renderTopicosProjeto(p, orc, podeEditar);
+  },
+  // Os projetos de I&D não têm faturação (o valor reconhece-se pela execução): nada de faturação aparece neles.
+  mostrarFaturacaoDoProjeto(p) {
+    const sem = !!p && p.tipoProjeto === 'id';
+    const titulo = document.getElementById('dpTitValores');
+    if (titulo) titulo.textContent = sem ? 'Valores' : 'Valores e faturação';
+    const semFat = this.els.projSemFaturacao && this.els.projSemFaturacao.closest('label');
+    [document.getElementById('projFaturacaoLinha'), document.getElementById('projVerFaturacao'), semFat, ...document.querySelectorAll('.legenda-faturas')]
+      .forEach(el => { if (el) el.style.display = sem ? 'none' : ''; });
   },
   // ---------- Valor dos I&D: vem do CRM ----------
   // O valor é o custo orçamentado × a taxa de financiamento, ambos definidos no orçamento do CRM: no projeto não se mexe.
@@ -5816,7 +5825,7 @@ const App = {
     const fora = usadas.size ? [...new Set([...Object.keys(feitas), ...Object.keys(porFazer)])].filter(eq => !usadas.has(eq) && (feitas[eq] || porFazer[eq]))
       .map(eq => `<tr class="ha-fora"><td>${escapeHtml(nome(eq))}</td><td class="num" title="Sem horas no orçamento">—</td>${celulas(eq, null)}<td></td></tr>`).join('') : '';
     const soma = this.somaHorasArea(p);
-    let nota = 'Orçamento de horas de cada área. A soma passa a ser o total de horas vendidas; o que ainda não está planeado no Gantt conta para a área que tem horas por gastar, e a faturação reparte-se pela mesma proporção.';
+    let nota = 'Orçamento de horas de cada área. A soma passa a ser o total de horas vendidas; o que ainda não está planeado no Gantt conta para a área que tem horas por gastar, e ' + (p.tipoProjeto === 'id' ? 'o reconhecimento reparte-se pelas áreas segundo o custo dessas horas.' : 'a faturação reparte-se pela mesma proporção.');
     if (p.orcamentoHoras && soma > 0) {
       const dif = (p.horasVendidas || 0) - soma;
       nota = dif > 0.05 ? `Faltam distribuir ${h(dif)} h das ${h(p.horasVendidas)} h do orçamento: contam para a área do projeto.`
@@ -9094,7 +9103,7 @@ const App = {
     const e = this.els;
     if (!e.corpoTabelaFaturas) return;
     const valorFiltro = e.fFatProjeto.value;
-    const todosProjetos = Object.values(this.state.projetos).filter(p => this.possoEditarProjeto(p.id));
+    const todosProjetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjeto(p.id));
     e.fFatProjeto.innerHTML = '<option value="">Todos</option>' + todosProjetos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
     e.fFatProjeto.value = valorFiltro;
     this.renderTabelaFaturas();
@@ -9178,7 +9187,7 @@ const App = {
       return;
     }
     // Projetos para onde se pode mover uma fatura: os que esta pessoa pode editar (os mesmos de que vê as faturas).
-    const destinosProjeto = Object.values(this.state.projetos).filter(x => this.possoEditarProjeto(x.id)).sort((a, b) => this.compararProjetos(a, b));
+    const destinosProjeto = Object.values(this.state.projetos).filter(x => x.tipoProjeto !== 'id' && this.possoEditarProjeto(x.id)).sort((a, b) => this.compararProjetos(a, b));
     filtradas.forEach(({ projeto: p, fatura: fat }) => {
       const valor = this.valorFatura(fat, p);
       const sobreFaturado = this.projetoSobreFaturado(p);

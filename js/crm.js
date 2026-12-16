@@ -651,7 +651,7 @@ const Crm = {
   // "⚠" ao lado de uma ganha passada por exceção e ainda sem documento (as ganhas antigas não alarmam).
   avisoProvaGanho(op) {
     return CrmLogica.estadoProvaGanho(op, this.idx.etapa) === 'excecao'
-      ? ` <span class="crm-badge" style="color:var(--vermelho);" title="Ganha sem comprovativo${op.ganho_por_nome ? ' — passada por ' + escapeAttr(op.ganho_por_nome) : ''}. Junta a adjudicação, o contrato ou a fatura na ficha.">⚠ sem comprovativo</span>` : '';
+      ? ` <span class="crm-badge" style="color:var(--vermelho);" title="Ganha sem comprovativo${op.ganho_por_nome ? ' — passada por ' + escapeAttr(op.ganho_por_nome) : ''}. Junta a ${this.ehCandidatura(op) ? 'adjudicação ou o contrato' : 'adjudicação, o contrato ou a fatura'} na ficha.">⚠ sem comprovativo</span>` : '';
   },
   htmlCardOp(op) {
     const conta = this.idx.conta.get(op.conta_id);
@@ -729,7 +729,7 @@ const Crm = {
         <td><input type="number" min="1" max="120" step="1" data-op-ed="duracao_meses" data-id="${id}" value="${op.duracao_meses || ''}" placeholder="${def.duracao}" title="Meses. Em branco: ${def.duracao} (por defeito do tipo)" style="width:70px;text-align:right;"></td>
         <td><select data-op-ed="equipa_id" data-id="${id}" style="min-width:110px;">${optArea(op.equipa_id)}</select></td>` : ''}
         <td><select data-op-ed="responsavel_id" data-id="${id}" style="min-width:140px;">${optResp(op.responsavel_id)}</select></td>
-        <td><button type="button" class="btn btn-sm" data-crm-acao="abrir-op" data-id="${id}" title="Abrir a ficha completa (propostas, interações, follow-ups, plano de faturação)">Abrir</button></td></tr>`;
+        <td><button type="button" class="btn btn-sm" data-crm-acao="abrir-op" data-id="${id}" title="Abrir a ficha completa (${this.ehCandidatura(op) ? 'candidatura, interações, follow-ups' : 'propostas, interações, follow-ups, plano de faturação'})">Abrir</button></td></tr>`;
     }).join('');
     let thTitulo = this.th('ops', 'titulo', 'Título');
     thTitulo = /class="ord-/.test(thTitulo) ? thTitulo.replace('class="', 'class="crm-col-fixa ') : thTitulo.replace('<th ', '<th class="crm-col-fixa" ');
@@ -849,21 +849,22 @@ const Crm = {
   htmlProvaGanho(op, comExcecao) {
     const proj = op.projeto_id && App.state.projetos[op.projeto_id];
     const faturas = CrmLogica.faturasEmitidas(proj);
-    const tipos = Object.entries(CrmLogica.PROVAS_GANHO).filter(([k]) => comExcecao || k !== 'excecao');
+    const cand = this.ehCandidatura(op);   // I&D não tem faturação: não há fatura que sirva de comprovativo
+    const tipos = Object.entries(CrmLogica.PROVAS_GANHO).filter(([k]) => (comExcecao || k !== 'excecao') && !(cand && k === 'fatura'));
     const dica = { adjudicacao: 'carta ou email de adjudicação do cliente', contrato: 'contrato assinado', fatura: 'fatura emitida ao cliente', excecao: 'só se não houver nada disto — fica registado' };
     return `<fieldset class="crm-prova" style="border:1px solid var(--cinza-300);border-radius:8px;margin:10px 0 0;padding:8px 12px;">
       <legend><span class="rotulo-campo"><span class="obrig">*</span> Comprovativo do ganho</span></legend>
-      <p class="hint" style="margin:0 0 6px;">Só se passa a Ganha com adjudicação, contrato ou fatura emitida.</p>
+      <p class="hint" style="margin:0 0 6px;">Só se passa a Ganha com ${cand ? 'adjudicação ou contrato' : 'adjudicação, contrato ou fatura emitida'}.</p>
       ${tipos.map(([k, v]) => `<label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;"><input type="radio" name="provaTipo" value="${k}"> <b>${escapeHtml(v)}</b> <span class="hint">— ${escapeHtml(dica[k])}</span></label>`).join('')}
       <div data-prova-bloco="doc" style="display:none;margin-top:6px;">
         <label>Ligação para o documento (SharePoint, pasta partilhada…) <input type="text" id="provaLink" placeholder="https://…"></label>
         <label>Data do documento <input type="date" id="provaDataDoc" value="${escapeAttr(this.hoje())}"></label>
       </div>
-      <div data-prova-bloco="fatura" style="display:none;margin-top:6px;">
+      ${cand ? '' : `<div data-prova-bloco="fatura" style="display:none;margin-top:6px;">
         ${faturas.length ? `<label>Faturas emitidas do projeto <select id="provaFaturaSel">${faturas.map((f, i) => `<option value="${i}">${escapeHtml(f.ref)}${f.data ? ' · ' + this.data(f.data) : ''} · ${this.euro(f.valor)}</option>`).join('')}<option value="">Outra fatura…</option></select></label>` : (op.projeto_id ? '<p class="hint" style="margin:0 0 4px;">O projeto ligado ainda não tem faturas emitidas registadas.</p>' : '')}
         <label>Nº da fatura <input type="text" id="provaFaturaRef" placeholder="Ex.: FT 2026/123" value="${escapeAttr(faturas[0] ? faturas[0].ref : '')}"></label>
         <label>Data de emissão <input type="date" id="provaDataFat" value="${escapeAttr(faturas[0] && faturas[0].data ? faturas[0].data : this.hoje())}"></label>
-      </div>
+      </div>`}
       <div data-prova-bloco="excecao" style="display:none;margin-top:6px;">
         <p class="hint" style="margin:0 0 6px;color:var(--vermelho);"><b>⚠ Exceção.</b> A oportunidade fica ganha sem comprovativo, com o teu nome e a data registados, e aparece no painel "Ganhas sem comprovativo" até se juntar o documento.</p>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Porque é que não há documento? (mín. ${CrmLogica.EXCECAO_MOTIVO_MIN} caracteres)</span> <textarea id="provaMotivo" rows="3" placeholder="Ex.: Cliente confirmou por email a 05/12; contrato assinado a chegar na próxima semana."></textarea></label>
@@ -1060,8 +1061,8 @@ const Crm = {
     return `<div class="crm-funil-prev"><b>Previsão (por defeito):</b>
       ${campo('começa', 'prev_inicio_apos_fecho_meses', 0, 24, Number(t.prev_inicio_apos_fecho_meses) || 0, false, 'Meses depois da data prevista de fecho em que o trabalho começa, se a oportunidade não tiver início previsto.')} meses depois do fecho ·
       ${campo('dura', 'prev_duracao_meses', 1, 120, Number(t.prev_duracao_meses) || 4, false, 'Duração do trabalho em meses, se a oportunidade não tiver duração.')} meses ·
-      ${campo('fatura com', 'prev_fat_atraso_meses', 0, 24, temAtraso ? Number(t.prev_fat_atraso_meses) || 0 : 1, !temAtraso, temAtraso ? 'Sem plano de faturação, a faturação acompanha o trabalho com este atraso.' : 'Corre supabase/previsao_fase_c.sql.')} mês(es) de atraso (sem plano de faturação)
-      ${temAtraso ? '' : '<span class="hint">— corre supabase/previsao_fase_c.sql para editar o atraso.</span>'}</div>`;
+      ${this.tipoSemFaturacao(t.id) ? '' : `${campo('fatura com', 'prev_fat_atraso_meses', 0, 24, temAtraso ? Number(t.prev_fat_atraso_meses) || 0 : 1, !temAtraso, temAtraso ? 'Sem plano de faturação, a faturação acompanha o trabalho com este atraso.' : 'Corre supabase/previsao_fase_c.sql.')} mês(es) de atraso (sem plano de faturação)
+      ${temAtraso ? '' : '<span class="hint">— corre supabase/previsao_fase_c.sql para editar o atraso.</span>'}`}</div>`;
   },
   // Plano de faturação: define-se na proposta (ou candidatura). Vale para a oportunidade o da proposta vigente; as linhas sem
   // proposta_id (planos de antes) valem enquanto a vigente não tiver plano próprio. Cada fatura vem já com a data — a escrita à
@@ -1096,7 +1097,9 @@ const Crm = {
   },
   // No lugar do editor de início/duração/área/plano: de onde vem a previsão de uma oportunidade ganha com projeto — o plano de faturação
   // é o do PROJETO (é lá que se edita), por isso mostra-se aqui o resumo desse plano em vez de "sem plano".
-  htmlPrevisaoDoProjeto(p) {
+  htmlPrevisaoDoProjeto(p, o) {
+    if (p.tipoProjeto === 'id' || this.ehCandidatura(o)) return `<h4 class="crm-h">Previsão de execução <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
+      <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) é a do projeto — não se preenche aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>`;
     const faturas = (p.faturas || []).slice().sort((a, b) => String(a.dataPrevista || '9999').localeCompare(String(b.dataPrevista || '9999')));
     const veValores = App.estouEnvolvidoEm(p.id);   // os valores do projeto só para quem já os vê na app
     let bloco;
@@ -1116,12 +1119,13 @@ const Crm = {
       ${App.possoEditarProjeto(p.id) ? '<button type="button" class="btn btn-sm" id="opVerFaturacao">Ver o plano de faturação do projeto</button>' : ''}`;
   },
   htmlPrevisaoOp(o) {
-    if (this.temPrevisao === false) return '<p class="hint" style="margin:8px 0;">Previsão de execução e faturação: corre primeiro <b>supabase/previsao_oportunidades.sql</b> no Supabase para ativar.</p>';
+    const cand = this.ehCandidatura(o), titulo = cand ? 'Previsão de execução' : 'Previsão de execução e faturação';
+    if (this.temPrevisao === false) return `<p class="hint" style="margin:8px 0;">${titulo}: corre primeiro <b>supabase/previsao_oportunidades.sql</b> no Supabase para ativar.</p>`;
     const projeto = this.projetoDaOpGanha(o);
-    if (projeto) return this.htmlPrevisaoDoProjeto(projeto);
+    if (projeto) return this.htmlPrevisaoDoProjeto(projeto, o);
     const equipas = App.state.equipas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const def = this.defeitosDoTipo(o.tipo_id);
-    return `<h4 class="crm-h">Previsão de execução e faturação <span class="hint" style="font-weight:400;">(alimenta Financeiro → Previsão)</span></h4>
+    return `<h4 class="crm-h"><span id="opPrevTit">${titulo}</span> <span class="hint" style="font-weight:400;">(alimenta Financeiro → Previsão)</span></h4>
       <div class="row-2">
         <label>Início previsto do trabalho <input type="month" id="opInicioPrev" value="${escapeAttr(o.inicio_previsto ? String(o.inicio_previsto).slice(0, 7) : '')}"></label>
         <label>Duração (meses) <input type="number" id="opDuracaoPrev" min="1" max="120" step="1" value="${o.duracao_meses || ''}" placeholder="por defeito: ${def.duracao}"></label>
@@ -1134,9 +1138,9 @@ const Crm = {
   planoFicaNaOp(o) {
     return !!o.id && !this.ehCandidatura(o) && !this.d.propostas.some(p => p.oportunidade_id === o.id) && this.d.oportunidadeFaturas.some(f => f.oportunidade_id === o.id && !f.proposta_id);
   },
-  SEM_FATURACAO_ID: 'Os projetos de I&D não têm faturação: o valor reconhece-se pela execução.',
+  tipoSemFaturacao(tipoId) { return this.ehCandidatura({ tipo_id: tipoId }); },
   textoPlanoDaOp(o) {
-    if (this.ehCandidatura(o)) return this.SEM_FATURACAO_ID;
+    if (this.ehCandidatura(o)) return '';   // I&D: não há faturação, não se fala dela
     const v = o.id ? CrmLogica.propostaVigente(this.d.propostas, o.id) : null;
     if (!v) return 'O plano de faturação define-se na proposta. Até lá, a Previsão fatura ao ritmo do trabalho.';
     const n = this.planoFaturasDaOp(o.id).length, nome = this.nomeProposta(o.id);
@@ -1169,6 +1173,10 @@ const Crm = {
     const selTipo = m.querySelector('#opTipo'), dica = m.querySelector('#opDefeitoPrev');
     if (selTipo) selTipo.addEventListener('change', () => {
       atualizarDatas();
+      // Mudar o tipo para I&D (ou de volta) tira/repõe o que fala de faturação.
+      const tit = m.querySelector('#opPrevTit'), comTipo = Object.assign({}, o, { tipo_id: selTipo.value });
+      if (tit) tit.textContent = this.ehCandidatura(comTipo) ? 'Previsão de execução' : 'Previsão de execução e faturação';
+      if (!m._planoOp) alvo.innerHTML = `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(comTipo))}</p>`;
       if (dica) { const d = this.defeitosDoTipo(selTipo.value); dica.textContent = `Em branco, o trabalho começa ${d.apos} mês(es) depois da data prevista de fecho e dura ${d.duracao} meses.`; }
     });
   },
@@ -1282,7 +1290,7 @@ const Crm = {
     if (!alvo || this.temPrevisao === false) return;
     const op = this.idx.op.get(opId);
     if (!op) { alvo.innerHTML = '<p class="hint">Escolhe a oportunidade para definir o plano de faturação.</p>'; return; }
-    if (this.ehCandidatura(op)) { alvo.innerHTML = `<p class="hint">${escapeHtml(this.SEM_FATURACAO_ID)}</p>`; return; }
+    if (this.ehCandidatura(op)) { alvo.innerHTML = ''; return; }
     if (this.projetoDaOpGanha(op)) { alvo.innerHTML = '<p class="hint">O projeto já existe: o plano de faturação que conta é o do projeto.</p>'; return; }
     raiz._planoProp = this.montarEditorPlano(alvo, {
       inicial: this.planoFaturasDaProposta(Object.assign({}, p, { oportunidade_id: opId })),
@@ -2833,7 +2841,8 @@ const Crm = {
   rotuloProjeto(p) { return App.rotuloProjetoCompleto(p); },
   horasFmt(h) { return `${(Math.round((Number(h) || 0) * 10) / 10).toLocaleString('pt-PT')}h`; },
   htmlNumerosProjeto(r) {
-    if (!r.visivel) return '<p class="hint">Sem permissão para ver as horas e a faturação deste projeto.</p>';
+    const semFat = !!r.projeto && r.projeto.tipoProjeto === 'id';
+    if (!r.visivel) return `<p class="hint">Sem permissão para ver as horas${semFat ? '' : ' e a faturação'} deste projeto.</p>`;
     const kpi = (n, t, cor) => `<div class="crm-kpi"><b${cor ? ` style="color:${cor}"` : ''}>${n}</b><span>${t}</span></div>`;
     const cor = { verde: 'var(--verde)', amarelo: 'var(--amarelo)', vermelho: 'var(--vermelho)' };
     const horas = r.horasVendidas ? `${this.horasFmt(r.horasReais)} de ${this.horasFmt(r.horasVendidas)} (${Math.round(r.horasReais / r.horasVendidas * 100)}%)` : this.horasFmt(r.horasReais);
@@ -2841,7 +2850,7 @@ const Crm = {
     return `<div class="crm-kpis">
       ${kpi(horas, 'horas reais' + (r.horasVendidas ? ' / vendidas' : ''), cor[r.nivelHoras])}
       ${r.horasVendidas ? kpi(this.horasFmt(r.eac), 'reprevisão (EAC)') : ''}
-      ${kpi(fat, 'faturado' + (r.valorVendido ? ' / vendido' : ''), r.sobreFaturado ? 'var(--vermelho)' : '')}
+      ${semFat ? '' : kpi(fat, 'faturado' + (r.valorVendido ? ' / vendido' : ''), r.sobreFaturado ? 'var(--vermelho)' : '')}
       ${kpi(Math.round(r.prazo.progresso || 0) + '%', 'concluído', cor[r.prazo.nivel])}
     </div>${r.motivoHoras && r.nivelHoras !== 'verde' && r.nivelHoras !== 'neutro' ? `<p class="hint">Horas: ${escapeHtml(r.motivoHoras)}</p>` : ''}${r.prazo.motivo && r.prazo.nivel !== 'verde' && r.prazo.nivel !== 'neutro' ? `<p class="hint">Prazo: ${escapeHtml(r.prazo.motivo)}</p>` : ''}`;
   },
@@ -2863,7 +2872,7 @@ const Crm = {
       const r = this.resumoProjeto(p);
       const validado = typeof Orc !== 'undefined' ? Orc.validadoDaOportunidade(op.id) : null;
       const jaUsa = !!(validado && p.orcamentoBase && p.orcamentoBase.orcamentoId === validado.id);
-      const linhaOrc = validado ? `<p class="hint" style="margin:6px 0;">Orçamento validado: <b>v${validado.versao}</b> (${this.euro(validado.total)}). ${jaUsa ? '✔ O projeto usa-o como base da faturação.' : ''}</p>` : '';
+      const linhaOrc = validado ? `<p class="hint" style="margin:6px 0;">Orçamento validado: <b>v${validado.versao}</b> (${this.euro(validado.total)}). ${jaUsa ? (p.tipoProjeto === 'id' ? '✔ O projeto usa este orçamento.' : '✔ O projeto usa-o como base da faturação.') : ''}</p>` : '';
       const botaoOrc = validado && !jaUsa && App.possoEditarProjeto(p.id) ? '<button type="button" class="btn btn-sm" data-sec-acao="usar-orc" title="Copia o valor, as horas e as rubricas do orçamento validado para o projeto">Usar este orçamento no projeto</button>' : '';
       raiz.innerHTML = `<div class="crm-item"><div class="crm-item-linha"><span class="crm-item-texto"><b>${escapeHtml(this.rotuloProjeto(p))}</b></span><span class="crm-badge">${escapeHtml(p.estado || '')}</span></div>
         <p class="hint" style="margin:2px 0 6px;">${this.data(p.dataInicio)} a ${this.data(p.dataFim)}${p.gestorId ? ` · Gestor: ${escapeHtml(App.nomesGestoresProjeto(p))}` : ''}</p>${this.htmlNumerosProjeto(r)}</div>
@@ -2879,7 +2888,7 @@ const Crm = {
             if (!confirm(`Usar o orçamento v${base.versao} no projeto?
 Valor vendido: ${f(p.valorVendido)} € → ${f(base.total)} €
 Horas vendidas: ${f(p.horasVendidas)} h → ${f(base.horas)} h
-A previsão de faturas "por rubricas" passa a usar este orçamento.${ocupNova ? `\nOcupação prevista: ${p.ocupacaoPrevista || 100}% → ${ocupNova}% (muda as previsões financeiras).` : ''}`)) return;
+${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a usar este orçamento.'}${ocupNova ? `\nOcupação prevista: ${p.ocupacaoPrevista || 100}% → ${ocupNova}% (muda as previsões financeiras).` : ''}`)) return;
             if (ocupNova) p.ocupacaoPrevista = ocupNova;
             p.valorVendido = base.total; p.horasVendidas = base.horas; p.orcamentoBase = base;
             this.preencherHorasArea(p, base);

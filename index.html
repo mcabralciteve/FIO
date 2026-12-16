@@ -253,7 +253,7 @@
         </details>
 
         <details class="dp-sec" data-dp="valores">
-          <summary><span class="dp-tit">Valores e faturação</span><span class="dp-res" id="dpResValores"></span></summary>
+          <summary><span class="dp-tit" id="dpTitValores">Valores e faturação</span><span class="dp-res" id="dpResValores"></span></summary>
           <div class="dp-corpo">
             <div class="row-2">
               <label>Horas vendidas
@@ -264,7 +264,7 @@
               </label>
             </div>
             <div id="projOcupacaoLinha" style="display:none;">
-              <label><span class="rotulo-campo">Ocupação prevista (%) <span class="nota">(parte das horas do orçamento que se espera gastar)</span></span>
+              <label><span class="rotulo-campo">Taxa de ocupação prevista (%) <span class="nota">(parte das horas do orçamento que se espera gastar)</span></span>
                 <input type="number" min="1" max="100" step="1" id="projOcupacao" placeholder="100">
               </label>
               <p class="hint" id="projOcupacaoNota" style="margin:0 0 4px;"></p>
@@ -276,7 +276,7 @@
             <div class="calc-line">€/hora médio: <b id="projValorHoraMedio">—</b></div>
             <div class="calc-line" id="projFaturacaoLinha">Faturação planeada: <b id="projFaturacaoResumo">—</b></div>
             <div class="calc-line" id="projOrcBaseLinha" style="display:none;">Orçamento base: <b id="projOrcBase">—</b></div>
-            <div class="calc-line"><a href="#" data-tab="faturacao" class="link-tab">💶 Ver faturação deste projeto</a></div>
+            <div class="calc-line" id="projVerFaturacao"><a href="#" data-tab="faturacao" class="link-tab">💶 Ver faturação deste projeto</a></div>
           </div>
         </details>
 
@@ -357,8 +357,8 @@
             <div class="legenda-item"><span class="legenda-cor subtarefa"></span> Subtarefa</div>
             <div class="legenda-item"><span class="legenda-cor resumo"></span> Tarefa-resumo (auto)</div>
             <div class="legenda-item"><span class="legenda-cor critico"></span> Atrasada</div>
-            <div class="legenda-item"><span class="legenda-marca fatura"></span> Fatura prevista</div>
-            <div class="legenda-item"><span class="legenda-marca fatura emitida"></span> Fatura emitida</div>
+            <div class="legenda-item legenda-faturas"><span class="legenda-marca fatura"></span> Fatura prevista</div>
+            <div class="legenda-item legenda-faturas"><span class="legenda-marca fatura emitida"></span> Fatura emitida</div>
             <p class="hint">Arraste a barra no Gantt para mover datas, os cantos para redimensionar, e o ponto ● na ponta direita para outra barra para criar uma dependência. Arraste as barras verticais ⋮⋮ para ajustar o tamanho dos painéis.</p>
           </div>
         </details>
@@ -1594,7 +1594,7 @@
 <script src="js/analise-financeira.js?v=20261216j"></script>
 <script src="js/crm-logica.js?v=20261216b"></script>
 <script src="js/crm-so-ver.js?v=20261214f"></script>
-<script src="js/crm.js?v=20261216k"></script>
+<script src="js/crm.js?v=20261216m"></script>
 <script src="js/interesses-logica.js?v=20261210a"></script>
 <script src="js/interesses.js?v=20261211a"></script>
 <script src="js/calls-logica.js?v=20261211a"></script>
@@ -1604,7 +1604,7 @@
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261012a"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orcamentos.js?v=20261216k"></script>
+<script src="js/orcamentos.js?v=20261216m"></script>
 <script src="js/pessoas-logica.js?v=20261207b"></script>
 <script src="js/icones.js?v=20261130d"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
@@ -1627,6 +1627,6 @@
 <script src="js/reunioes.js?v=20261203b"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261216l"></script>
+<script src="js/app.js?v=20261216m"></script>
 </body>
 </html>

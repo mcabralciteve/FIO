@@ -93,7 +93,7 @@ const Orc = {
         <span class="crm-item-texto"><b>v${o.versao}</b>${o.titulo ? ' · ' + escapeHtml(o.titulo) : ''} <span class="crm-estado orc-estado-${o.estado}">${OrcLogica.ESTADOS[o.estado]}</span></span>
         <span class="hint">${OrcLogica.euro(o.total)}</span><button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
       : Crm.vazioHtml(`Ainda não há orçamentos nesta ${Crm.nomeProposta(proposta.oportunidade_id)}.`)}
-      ${validado ? `<p class="hint">✔ O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado — serve de base à faturação.</p>` : ''}
+      ${validado ? `<p class="hint">✔ O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado${this.ehCandidatura() ? '' : ' — serve de base à faturação'}.</p>` : ''}
       <button type="button" class="btn btn-sm" data-sec-acao="novo">+ Novo orçamento</button>`;
     Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), novo: () => this.novo(proposta) });
   },
@@ -425,7 +425,7 @@ const Orc = {
     if (para === 'enviado' || para === 'validado') {
       if (E.editavel(o)) { const v = E.verificar(o); if (v.erros.length) { App.toast(v.erros[0]); return; } }
     }
-    if (para === 'validado' && !confirm(`Validar este orçamento como o adjudicado (${E.euro(E.calcOrcamento(o).total)})? Só um orçamento por proposta pode ser validado; passa a ser a base da faturação.`)) return;
+    if (para === 'validado' && !confirm(`Validar este orçamento como o adjudicado (${E.euro(E.calcOrcamento(o).total)})? Só um orçamento por proposta pode ser validado${this.ehCandidatura() ? '.' : '; passa a ser a base da faturação.'}`)) return;
     if (para === 'rejeitado' && !confirm('Marcar este orçamento como rejeitado?')) return;
     try {
       if (E.editavel(o) && !(await this.guardar(true))) return;
@@ -442,7 +442,7 @@ const Orc = {
     } catch (err) { App.toast(this.msgErro(err)); }
   },
   // Num orçamento adjudicado só a taxa de ocupação prevista se muda: é um pressuposto da previsão, não altera o preço.
-  podeMudarOcupacao(o) { return o.estado === 'validado' && OrcLogica.porFinanciamento(o) && Crm.podeEditar(); },
+  podeMudarOcupacao(o) { return o.estado === 'validado' && (OrcLogica.porFinanciamento(o) || this.ehCandidatura()) && Crm.podeEditar(); },
   async mudarOcupacaoAdjudicada(campo) {
     const o = this.atual, antes = o.taxa_alocacao, era = OrcLogica.taxaAlocacao(o), v = campo.value === '' ? 100 : Number(campo.value);
     const repor = () => { campo.value = antes || ''; };
