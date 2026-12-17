@@ -2830,6 +2830,44 @@ const Crm = {
   // Ligação direta "…/#oportunidade=<id>" (botão "Copiar ligação" na ficha). Trata-se depois do login e também se o # mudar
   // com a app já aberta. A ligação não dá acesso a nada: quem não tem CRM é avisado, quem só vê, vê sem poder gravar.
   ligacaoDaOportunidade(id) { return CrmLogica.ligacaoOportunidade(location.origin + location.pathname, id); },
+  // Botão direito sobre uma oportunidade (cartão do quadro, calendário, listas, linha da tabela): "Copiar ligação" sem abrir a ficha.
+  // Nos campos editáveis fica o menu normal do browser (copiar/colar).
+  idOpDoElemento(alvo) {
+    if (!alvo || !alvo.closest || alvo.closest('input,select,textarea')) return null;
+    const e = alvo.closest('[data-crm-acao="abrir-op"][data-id]');
+    const tr = !e && alvo.closest('tr');
+    const b = e || (tr && tr.querySelector('[data-crm-acao="abrir-op"][data-id]'));
+    return b && this.idx.op && this.idx.op.get(b.dataset.id) ? b.dataset.id : null;
+  },
+  fecharMenuLigacao() { if (this._menuLig) { this._menuLig.remove(); this._menuLig = null; } },
+  abrirMenuLigacao(ev, id) {
+    this.fecharMenuLigacao();
+    const menu = document.createElement('div');
+    menu.className = 'crm-menu-ctx';
+    menu.innerHTML = '<button type="button">🔗 Copiar ligação</button>';
+    menu.firstChild.addEventListener('click', () => { this.fecharMenuLigacao(); this.copiar(this.ligacaoDaOportunidade(id), 'Ligação copiada.'); });
+    document.body.appendChild(menu);
+    // Fica dentro do ecrã mesmo junto ao canto direito/inferior.
+    menu.style.left = Math.max(4, Math.min(ev.clientX, window.innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = Math.max(4, Math.min(ev.clientY, window.innerHeight - menu.offsetHeight - 4)) + 'px';
+    this._menuLig = menu;
+  },
+  iniciarMenuLigacao() {
+    if (this._menuLigIniciado) return;
+    this._menuLigIniciado = true;
+    document.addEventListener('contextmenu', ev => {
+      if (typeof App === 'undefined' || !App.sessaoAtiva || !this.carregado || !this.podeVer()) return;
+      const id = this.idOpDoElemento(ev.target);
+      if (!id) { this.fecharMenuLigacao(); return; }
+      ev.preventDefault();
+      this.abrirMenuLigacao(ev, id);
+    });
+    // Fecha com um clique fora do menu, Esc, ao rolar ou ao mudar o tamanho da janela.
+    document.addEventListener('mousedown', ev => { if (this._menuLig && !this._menuLig.contains(ev.target)) this.fecharMenuLigacao(); }, true);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') this.fecharMenuLigacao(); });
+    window.addEventListener('scroll', () => this.fecharMenuLigacao(), true);
+    window.addEventListener('resize', () => this.fecharMenuLigacao());
+  },
   async abrirPorLigacao() {
     const id = CrmLogica.idDaLigacaoOportunidade(location.hash);
     if (!id) return;

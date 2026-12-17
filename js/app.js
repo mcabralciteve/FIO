@@ -13394,6 +13394,7 @@ const App = {
     });
     // Ligação direta a uma oportunidade colada no separador já aberto (só muda o #, a página não recarrega).
     window.addEventListener('hashchange', () => { Crm.abrirPorLigacao(); });
+    Crm.iniciarMenuLigacao();   // botão direito numa oportunidade → "Copiar ligação"
     document.getElementById('btnAddPontoSituacao').addEventListener('click', () => this.criarPontoSituacao());
     document.getElementById('btnAddProximoPasso').addEventListener('click', () => this.abrirModalNovoProximoPasso());
     e.acompGestor.addEventListener('change', () => this.selecionarGestorAcompanhamento(e.acompGestor.value));
