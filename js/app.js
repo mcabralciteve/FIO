@@ -407,6 +407,7 @@ const App = {
       grupoBtnConfiguracoes: document.getElementById('grupoBtnConfiguracoes'),
       tabBtnAlocacoes: document.getElementById('tabBtnAlocacoes'),
       tabBtnCapacidade: document.getElementById('tabBtnCapacidade'),
+      tabBtnRecursosPort: document.getElementById('tabBtnRecursosPort'),
       tabBtnFeriados: document.getElementById('tabBtnFeriados'),
       tabBtnAusencias: document.getElementById('tabBtnAusencias'),
       fAusDept: document.getElementById('fAusDept'),
@@ -4865,6 +4866,7 @@ const App = {
     this.renderDefinicoes();
     if (this.abaAtiva === 'analise') this.renderAnalise();
     if (this.abaAtiva === 'financeiro') this.renderFinanceiro();
+    if (this.abaAtiva === 'recursosPortefolio') RecursosPortefolio.render();
     if (this.abaAtiva === 'previsao') Previsao.render();
   },
 
@@ -4925,6 +4927,10 @@ const App = {
     if (e.grupoBtnAtivos) e.grupoBtnAtivos.style.display = verLicencas ? '' : 'none';
     if (!verLicencas && this.abaAtiva === 'licencas') this.irParaAba('dashboard');
     if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorDeAlgo ? '' : 'none';
+    // "Recursos" (portefólio): custo e proveito por pessoa — só para quem vê os valores de algum projeto (administrador, gestor, diretor).
+    const verRecursosPort = gestorDeAlgo && RecursosPortefolio.possoVer();
+    if (e.tabBtnRecursosPort) e.tabBtnRecursosPort.style.display = verRecursosPort ? '' : 'none';
+    if (!verRecursosPort && this.abaAtiva === 'recursosPortefolio') this.irParaAba('dashboard');
     if (e.selGestorFiltroGantt) e.selGestorFiltroGantt.style.display = admin ? '' : 'none';
     ['btnNovoProjeto', 'btnNovoProjeto2', 'btnDuplicarProjeto', 'btnEliminarProjeto'].forEach(id => {
       const btn = document.getElementById(id);
@@ -11863,7 +11869,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -11894,6 +11900,7 @@ const App = {
     if (nome === 'ausencias') this.aplicarModoAusencias();
     if (nome === 'analise') this.renderAnalise();
     if (nome === 'financeiro') this.renderFinanceiro();
+    if (nome === 'recursosPortefolio') RecursosPortefolio.render();
     if (nome === 'previsao') Previsao.aoAbrir();
     if (nome === 'reunioes') Reunioes.aoAbrir();
     if (nome === 'licencas') Licencas.aoAbrir();

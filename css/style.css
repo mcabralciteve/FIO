@@ -1534,3 +1534,10 @@ td .reu-estado[class*="lic-estado"]{white-space:nowrap;}
 .rp-mes td.rp-prev{font-style:italic;color:var(--cinza-700);background:color-mix(in srgb,var(--azul) 6%,transparent);}
 .rp-mes .rp-zero{color:var(--cinza-300);}
 .rp-mes .rp-tot{border-left:1px solid var(--cinza-300);}
+.rpf-filtros{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:0 0 12px;}
+.rpf-filtros .seg-planeamento{margin:0;}
+.rpf-tabela{min-width:900px;}
+.rpf-proj td{background:var(--cinza-100);font-size:12px;}
+.rpf-proj td.rp-nome{padding-left:30px;}
+.rpf-proj a{color:var(--azul);text-decoration:none;}
+.rpf-proj a:hover{text-decoration:underline;}

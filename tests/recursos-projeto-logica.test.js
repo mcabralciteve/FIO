@@ -220,3 +220,77 @@ test('por mês: registos de quem não está na lista entram no total, sem custo'
   assert.equal(sem.celulas['2026-12'].horas, 5);
   assert.equal(sem.celulas['2026-12'].custo, 0);
 });
+
+// ---------- Portefólio ----------
+const EQUIPAS = [{ id: 'e1', nome: 'Equipa A' }, { id: 'e2', nome: 'Equipa B' }];
+const PESSOAS_EQ = [{ id: 'a', equipaId: 'e1' }, { id: 'c', equipaId: 'e2' }, { id: 'z', equipaId: null }];
+const projeto = (id, nome, extra, reais, futuros) => {
+  const res = R.calcular(Object.assign(base(), extra || {}));
+  return { id, nome, estado: 'Em curso', res, mes: R.porMes(res, reais || {}, futuros || {}) };
+};
+const P1 = () => projeto('p1', 'Projeto 1', {}, { a: { '2026-12': 20 } }, { a: { '2026-12': 8, '2027-01': 20 }, c: { '2027-01': 192 } });
+const P2 = () => projeto('p2', 'Projeto 2', {
+  projeto: { valorVendido: 10000, horasVendidas: 100, tipoProjeto: 'servicos' }, orcamento: null,
+  tarefas: [T('t1', 'a', 30, 0)], registos: []
+}, {}, { a: { '2027-01': 30 } });
+const agr = (projetos, agrupar) => R.agregar(projetos, { agrupar, recursos: PESSOAS_EQ, equipas: EQUIPAS });
+
+test('portefólio por pessoa: a mesma pessoa em dois projetos soma, com o detalhe por projeto', () => {
+  const r = agr([P1(), P2()], 'pessoa');
+  const a = r.grupos.find(g => g.chave === 'a');
+  assert.equal(a.total.previsao, 48 + 30);
+  assert.equal(a.total.planeado, 48 + 30);
+  assert.equal(a.total.custoPrevisto, 960 + 600);
+  assert.deepEqual(a.projetos.map(p => p.id), ['p1', 'p2']);   // o que tem mais horas primeiro
+  assert.equal(a.projetos[1].total.previsao, 30);
+  assert.equal(r.total.total.previsao, 240 + 30 + 3 - 3 + 0);   // 240 do projeto 1 (+3 registadas por quem não está na lista: 0 aqui) + 30
+  assert.equal(r.nProjetos, 2);
+});
+
+test('portefólio por equipa: junta as pessoas da equipa; sem equipa e sem pessoa à parte', () => {
+  const p = projeto('p1', 'Projeto 1', { tarefas: [T('t1', 'a', 48, 0), T('t2', 'c', 192, 0), T('t3', 'z', 16, 0)], registos: [{ pessoa: 'Fulano', horas: 3 }] });
+  const r = agr([p], 'equipa');
+  assert.deepEqual(r.grupos.map(g => g.nome), ['Equipa B', 'Equipa A', 'Sem equipa', 'Registos sem pessoa na lista']);
+  assert.equal(r.grupos.find(g => g.chave === 'e1').total.previsao, 48);
+  assert.equal(r.grupos.find(g => g.chave === 'e1').pessoas, 1);
+  assert.equal(r.grupos[3].total.real, 3);   // o grupo "sem pessoa" fica sempre no fim
+});
+
+test('portefólio: o proveito só conta projetos com valor; margem % sobre esse proveito', () => {
+  const semValor = projeto('p3', 'Sem valor', { projeto: { valorVendido: 0, horasVendidas: 0, tipoProjeto: 'servicos' }, orcamento: null, tarefas: [T('t1', 'a', 10, 0)], registos: [] });
+  const r = agr([P2(), semValor], 'pessoa');
+  const a = r.grupos.find(g => g.chave === 'a');
+  assert.equal(r.projetosSemValor, 1);
+  assert.equal(a.total.custoPrevisto, 600 + 200);          // o custo do projeto sem valor conta
+  assert.equal(a.total.proveitoPrevisto, 10000);           // o proveito só o do projeto com valor
+  assert.equal(a.total.margem, 10000 - 600);
+  assert.equal(a.total.margemPct, 0.94);
+});
+
+test('portefólio sem nenhum projeto com valor: proveito e margem nulos', () => {
+  const semValor = projeto('p3', 'Sem valor', { projeto: { valorVendido: 0, horasVendidas: 0 }, orcamento: null, tarefas: [T('t1', 'a', 10, 0)], registos: [] });
+  const r = agr([semValor], 'pessoa');
+  assert.equal(r.temValor, false);
+  assert.equal(r.total.total.proveitoPrevisto, null);
+  assert.equal(r.grupos[0].total.margemPct, null);
+});
+
+test('portefólio por mês: meses de todos os projetos, somados por grupo e no total', () => {
+  const r = agr([P1(), P2()], 'pessoa');
+  assert.deepEqual(r.meses, ['2026-12', '2027-01']);
+  const a = r.grupos.find(g => g.chave === 'a');
+  assert.equal(a.celulas['2026-12'].horas, 28);
+  assert.equal(a.celulas['2027-01'].horas, 20 + 30);
+  assert.equal(a.projetos.find(p => p.id === 'p2').celulas['2027-01'].horas, 30);
+  assert.equal(r.total.celulas['2027-01'].horas, 20 + 30 + 192);
+  assert.equal(r.total.celulas['2026-12'].horas, 28);
+  // A soma dos meses de um grupo é a sua previsão final.
+  assert.equal(a.celulas['2026-12'].horas + a.celulas['2027-01'].horas, a.total.previsao);
+});
+
+test('portefólio vazio', () => {
+  const r = agr([], 'pessoa');
+  assert.deepEqual(r.grupos, []);
+  assert.deepEqual(r.meses, []);
+  assert.equal(r.total.total.previsao, 0);
+});

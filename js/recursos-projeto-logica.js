@@ -212,6 +212,75 @@ const RecursosProjetoLogica = {
     linhas.forEach(l => { Object.values(l.celulas).forEach(arred); arred(l.total); });
     Object.values(total.celulas).forEach(arred); arred(total.total);
     return { meses, linhas, total, temValor: res.temValor };
+  },
+
+  // ---------- Portefólio: vários projetos, por pessoa ou por equipa ----------
+  // projetos: [{ id, nome, estado, res: resultado de calcular(), mes: resultado de porMes() ou null }]
+  // opcoes:   { agrupar: 'pessoa' | 'equipa', recursos: [{ id, equipaId }], equipas: [{ id, nome }] }
+  // Devolve { grupos: [{ chave, nome, pessoas, total, celulas, projetos: [{ id, nome, estado, total, celulas }] }], total, meses, temValor,
+  //           projetosSemValor }. Os totais somam as linhas de cada projeto; o proveito e a margem só contam os projetos com
+  //           valor vendido (um projeto sem valor soma custo e horas, mas não aparece no proveito).
+  agregar(projetos, opcoes) {
+    const o = opcoes || {}, porEquipa = o.agrupar === 'equipa';
+    const porId = new Map((o.recursos || []).map(r => [r.id, r]));
+    const nomeEquipa = new Map((o.equipas || []).map(e => [e.id, e.nome]));
+    const SOMAS = ['planeado', 'real', 'falta', 'previsao', 'custoReal', 'custoPrevisto'], NULAVEIS = ['proveitoReal', 'proveitoPrevisto', 'margem'];
+    const vazioTot = () => ({ orcamento: null, planeado: 0, real: 0, falta: 0, previsao: 0, custoReal: 0, custoPrevisto: 0, proveitoReal: null, proveitoPrevisto: null, margem: null });
+    const somaTot = (a, b) => {
+      SOMAS.forEach(k => { a[k] += b[k] || 0; });
+      if (b.orcamento !== null && b.orcamento !== undefined) a.orcamento = (a.orcamento || 0) + b.orcamento;
+      NULAVEIS.forEach(k => { if (b[k] !== null && b[k] !== undefined) a[k] = (a[k] || 0) + b[k]; });
+    };
+    const vazioCel = () => ({ real: 0, futuro: 0, horas: 0, custo: 0, proveito: null, margem: null });
+    const somaCel = (a, b) => {
+      ['real', 'futuro', 'horas', 'custo'].forEach(k => { a[k] += b[k] || 0; });
+      ['proveito', 'margem'].forEach(k => { if (b[k] !== null && b[k] !== undefined) a[k] = (a[k] || 0) + b[k]; });
+    };
+    const chaveDe = (l) => {
+      if (!l.recursoId) return { chave: '_sem', nome: 'Registos sem pessoa na lista' };
+      if (!porEquipa) return { chave: l.recursoId, nome: l.nome };
+      const eq = (porId.get(l.recursoId) || {}).equipaId || '';
+      return eq ? { chave: eq, nome: nomeEquipa.get(eq) || 'Equipa' } : { chave: '_semequipa', nome: 'Sem equipa' };
+    };
+    const grupos = new Map(), mesesTodos = new Set();
+    let projetosSemValor = 0;
+    (projetos || []).forEach(pr => {
+      if (!pr.res.temValor) projetosSemValor++;
+      const celPorPessoa = new Map();
+      if (pr.mes) pr.mes.linhas.forEach(l => { celPorPessoa.set(this.chavePessoa(l.recursoId), l.celulas); });
+      if (pr.mes) pr.mes.meses.forEach(m => mesesTodos.add(m));
+      pr.res.linhas.forEach(l => {
+        const { chave, nome } = chaveDe(l);
+        if (!grupos.has(chave)) grupos.set(chave, { chave, nome, pessoas: new Set(), total: vazioTot(), celulas: {}, projetos: new Map() });
+        const g = grupos.get(chave);
+        if (l.recursoId) g.pessoas.add(l.recursoId);
+        const tot = { orcamento: l.orcamento, planeado: l.planeado, real: l.real, falta: l.falta, previsao: l.previsao, custoReal: l.custoReal, custoPrevisto: l.custoPrevisto, proveitoReal: l.proveitoReal, proveitoPrevisto: l.proveitoPrevisto, margem: l.margem };
+        somaTot(g.total, tot);
+        if (!g.projetos.has(pr.id)) g.projetos.set(pr.id, { id: pr.id, nome: pr.nome, estado: pr.estado, total: vazioTot(), celulas: {} });
+        const gp = g.projetos.get(pr.id);
+        somaTot(gp.total, tot);
+        const cels = celPorPessoa.get(this.chavePessoa(l.recursoId));
+        if (cels) Object.keys(cels).forEach(m => {
+          somaCel(g.celulas[m] = g.celulas[m] || vazioCel(), cels[m]);
+          somaCel(gp.celulas[m] = gp.celulas[m] || vazioCel(), cels[m]);
+        });
+      });
+    });
+    const ordenados = [...mesesTodos].sort();
+    const meses = ordenados.length ? this.mesesEntre(ordenados[0], ordenados[ordenados.length - 1]) : [];
+    const total = { total: vazioTot(), celulas: {} };
+    const lista = [...grupos.values()];
+    lista.forEach(g => { somaTot(total.total, g.total); Object.keys(g.celulas).forEach(m => somaCel(total.celulas[m] = total.celulas[m] || vazioCel(), g.celulas[m])); });
+    const arred = (c) => { Object.keys(c).forEach(k => { if (typeof c[k] === 'number') c[k] = this.r2(c[k]); }); return c; };
+    const fecha = (t) => { arred(t); t.margemPct = t.proveitoPrevisto > 0 && t.margem !== null ? Math.round(t.margem / t.proveitoPrevisto * 1000) / 1000 : null; return t; };
+    const out = lista.map(g => {
+      const projetosG = [...g.projetos.values()].sort((a, b) => b.total.previsao - a.total.previsao || String(a.nome).localeCompare(String(b.nome), 'pt'));
+      projetosG.forEach(p => { fecha(p.total); Object.values(p.celulas).forEach(arred); });
+      Object.values(g.celulas).forEach(arred);
+      return { chave: g.chave, nome: g.nome, pessoas: g.pessoas.size, total: fecha(g.total), celulas: g.celulas, projetos: projetosG };
+    }).sort((a, b) => (a.chave === '_sem') - (b.chave === '_sem') || b.total.previsao - a.total.previsao || String(a.nome).localeCompare(String(b.nome), 'pt'));
+    fecha(total.total); Object.values(total.celulas).forEach(arred);
+    return { grupos: out, total, meses, temValor: total.total.proveitoPrevisto !== null, projetosSemValor, nProjetos: (projetos || []).length };
   }
 };
 if (typeof module !== 'undefined') module.exports = RecursosProjetoLogica;

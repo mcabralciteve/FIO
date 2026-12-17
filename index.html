@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261217c">
+<link rel="stylesheet" href="css/style.css?v=20261217d">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -121,6 +121,7 @@
   <div class="tabs-grupo" data-grupo="equipa">
     <button class="tab-btn" data-tab="alocacoes" id="tabBtnAlocacoes">Alocações</button>
     <button class="tab-btn" data-tab="capacidade" id="tabBtnCapacidade">Capacidade</button>
+    <button class="tab-btn" data-tab="recursosPortefolio" id="tabBtnRecursosPort" title="Horas, custo e proveito por pessoa ou equipa, em vários projetos">Recursos</button>
     <button class="tab-btn" data-tab="feriados" id="tabBtnFeriados">Feriados</button>
     <button class="tab-btn" data-tab="ausencias" id="tabBtnAusencias">Ausências</button>
   </div>
@@ -761,6 +762,17 @@
       <strong id="alocMesLabel"></strong>
     </div>
     <div id="calendarioAlocacoes" class="calendario-registos"></div>
+  </div>
+</section>
+
+<!-- ===================== TAB: RECURSOS (portefólio) ===================== -->
+<section class="tab-panel" id="tab-recursosPortefolio">
+  <div class="pagina">
+    <div class="pagina-head">
+      <h2>Recursos</h2>
+    </div>
+    <p class="pagina-sub">Horas, custo, proveito e margem por pessoa ou por equipa, somando vários projetos. Só entram os projetos cujos valores podes ver. Para um projeto só, usa Gantt do Projeto → Recursos.</p>
+    <div id="recursosPortefolioCorpo"></div>
   </div>
 </section>
 
@@ -1617,6 +1629,7 @@
 <script src="js/sugestao-gantt.js?v=20261204a"></script>
 <script src="js/recursos-projeto-logica.js?v=20261217c"></script>
 <script src="js/recursos-projeto.js?v=20261217c"></script>
+<script src="js/recursos-portefolio.js?v=20261217d"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261106a"></script>
 <script src="js/previsao-logica.js?v=20261216i"></script>
@@ -1634,6 +1647,6 @@
 <script src="js/reunioes.js?v=20261203b"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261217c"></script>
+<script src="js/app.js?v=20261217d"></script>
 </body>
 </html>
