@@ -143,6 +143,75 @@ const RecursosProjetoLogica = {
       linhas: lista, total, temOrcamento, temValor, alertasGerais, ehID: id,
       euroHora: temValor ? r2(valor / vendidas) : null, valorVendido: r2(valor), horasVendidas: r2(vendidas), reconhecido: r2(reconhecido)
     };
+  },
+
+  // ---------- Por mês ----------
+  // Chave de uma pessoa nas tabelas por mês: o id do recurso, ou '' para os registos sem pessoa na lista.
+  chavePessoa(recursoId) { return recursoId || ''; },
+
+  // Horas registadas por pessoa e mês. registos: [{ pessoa (nome), data 'AAAA-MM-DD', horas }] → { chavePessoa: { 'AAAA-MM': horas } }
+  reaisPorMes(registos, recursos) {
+    const porNome = new Map();
+    (recursos || []).forEach(r => { if (!porNome.has(r.nome)) porNome.set(r.nome, r); });
+    const out = {};
+    (registos || []).forEach(reg => {
+      const h = Number(reg.horas) || 0;
+      if (!(h > 0) || !/^\d{4}-\d\d/.test(reg.data || '')) return;
+      const r = porNome.get(reg.pessoa), chave = this.chavePessoa(r ? r.id : null), mes = reg.data.slice(0, 7);
+      (out[chave] = out[chave] || {})[mes] = ((out[chave] || {})[mes] || 0) + h;
+    });
+    return out;
+  },
+
+  // Todos os meses 'AAAA-MM' de "de" a "ate", inclusive.
+  mesesEntre(de, ate) {
+    const out = [];
+    let [a, m] = de.split('-').map(Number);
+    const [fa, fm] = ate.split('-').map(Number);
+    for (let guarda = 0; (a < fa || (a === fa && m <= fm)) && guarda < 600; guarda++) {
+      out.push(`${a}-${String(m).padStart(2, '0')}`);
+      if (++m > 12) { m = 1; a++; }
+    }
+    return out;
+  },
+
+  // A mesma conta de calcular(), mês a mês. "reais" são as horas já registadas; "futuros" as horas que faltam, repartidas pelos
+  // meses em que se espera fazê-las (quem chama usa a mesma distribuição da Capacidade). Cada pessoa soma, no fim, a sua previsão
+  // final. O custo é horas × custo/hora; o proveito previsto da pessoa reparte-se pelos meses na proporção das horas.
+  // Devolve { meses, linhas: [{ recursoId, nome, celulas: { mês: { real, futuro, horas, custo, proveito, margem } }, total }], total }.
+  porMes(res, reais, futuros) {
+    const r2 = n => this.r2(n);
+    reais = reais || {}; futuros = futuros || {};
+    const horasDe = (chave, mes) => (((reais[chave] || {})[mes]) || 0) + (((futuros[chave] || {})[mes]) || 0);
+    const todos = new Set();
+    res.linhas.forEach(l => {
+      const chave = this.chavePessoa(l.recursoId);
+      [reais[chave], futuros[chave]].forEach(o => Object.keys(o || {}).forEach(m => { if (horasDe(chave, m) > 0) todos.add(m); }));
+    });
+    const ordenados = [...todos].sort();
+    const meses = ordenados.length ? this.mesesEntre(ordenados[0], ordenados[ordenados.length - 1]) : [];
+    const vazio = () => ({ real: 0, futuro: 0, horas: 0, custo: 0, proveito: res.temValor ? 0 : null, margem: res.temValor ? 0 : null });
+    const somar = (a, b) => { ['real', 'futuro', 'horas', 'custo'].forEach(k => { a[k] += b[k]; }); if (res.temValor) { a.proveito += b.proveito; a.margem += b.margem; } };
+    const total = { celulas: {}, total: vazio() };
+    meses.forEach(m => { total.celulas[m] = vazio(); });
+    const linhas = res.linhas.map(l => {
+      const chave = this.chavePessoa(l.recursoId);
+      const somaHoras = meses.reduce((s, m) => s + horasDe(chave, m), 0);
+      const celulas = {}, linhaTotal = vazio();
+      meses.forEach(m => {
+        const real = ((reais[chave] || {})[m]) || 0, futuro = ((futuros[chave] || {})[m]) || 0, horas = real + futuro;
+        const custo = horas * l.precoCusto;
+        const proveito = res.temValor ? (somaHoras > 0 ? l.proveitoPrevisto * horas / somaHoras : 0) : null;
+        const c = { real, futuro, horas, custo, proveito, margem: res.temValor ? proveito - custo : null };
+        celulas[m] = c; somar(linhaTotal, c); somar(total.celulas[m], c);
+      });
+      somar(total.total, linhaTotal);
+      return { recursoId: l.recursoId, nome: l.nome, celulas, total: linhaTotal };
+    });
+    const arred = (c) => { Object.keys(c).forEach(k => { if (c[k] !== null) c[k] = r2(c[k]); }); return c; };
+    linhas.forEach(l => { Object.values(l.celulas).forEach(arred); arred(l.total); });
+    Object.values(total.celulas).forEach(arred); arred(total.total);
+    return { meses, linhas, total, temValor: res.temValor };
   }
 };
 if (typeof module !== 'undefined') module.exports = RecursosProjetoLogica;

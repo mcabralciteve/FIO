@@ -159,3 +159,64 @@ test('ordem: mais horas previstas primeiro; sem dados devolve linhas vazias sem 
   assert.equal(v.total.previsao, 0);
   assert.equal(v.temValor, false);
 });
+
+// ---------- Por mês ----------
+test('registos por pessoa e mês; quem não está na lista fica na chave vazia', () => {
+  const r = R.reaisPorMes([
+    { pessoa: 'André', data: '2026-11-30', horas: 3 }, { pessoa: 'André', data: '2026-12-02', horas: 4 }, { pessoa: 'André', data: '2026-12-09', horas: 2 },
+    { pessoa: 'Fulano', data: '2026-12-02', horas: 5 }, { pessoa: 'André', data: '', horas: 9 }, { pessoa: 'André', data: '2026-12-03', horas: 0 }
+  ], PESSOAS);
+  assert.deepEqual(r.a, { '2026-11': 3, '2026-12': 6 });
+  assert.deepEqual(r[''], { '2026-12': 5 });
+});
+
+test('meses entre duas datas, atravessando o ano', () => {
+  assert.deepEqual(R.mesesEntre('2026-11', '2027-02'), ['2026-11', '2026-12', '2027-01', '2027-02']);
+  assert.deepEqual(R.mesesEntre('2026-12', '2026-12'), ['2026-12']);
+});
+
+test('por mês: cada pessoa soma a sua previsão final; custo e proveito por mês; meses sem horas no meio aparecem', () => {
+  const res = R.calcular(base());
+  const m = R.porMes(res,
+    { a: { '2026-11': 8, '2026-12': 12 } },
+    { a: { '2026-12': 8, '2027-02': 20 }, c: { '2027-01': 100, '2027-02': 92 } });
+  assert.deepEqual(m.meses, ['2026-11', '2026-12', '2027-01', '2027-02']);
+  const a = m.linhas.find(l => l.recursoId === 'a'), c = m.linhas.find(l => l.recursoId === 'c');
+  assert.equal(a.total.horas, 48);                       // 20 reais + 28 previstas = a previsão final da fase 1
+  assert.equal(a.celulas['2026-12'].horas, 20);
+  assert.deepEqual([a.celulas['2026-12'].real, a.celulas['2026-12'].futuro], [12, 8]);
+  assert.equal(a.celulas['2027-01'].horas, 0);           // mês no meio sem horas
+  assert.equal(a.total.custo, 960);                      // 48 h × 20 €/h
+  assert.equal(c.total.horas, 192);
+  assert.equal(c.total.custo, 1920);
+  // O proveito previsto de cada pessoa reparte-se pelos meses: a soma dos meses é o valor da linha.
+  assert.equal(a.total.proveito, linha(res, 'a').proveitoPrevisto);
+  assert.equal(c.celulas['2027-01'].proveito, 10000);    // 100/192 de 19 200 €
+  assert.equal(m.total.total.horas, 240);
+  assert.equal(m.total.total.proveito, 24000);
+  assert.equal(m.total.celulas['2026-12'].horas, 20);
+  assert.equal(a.celulas['2026-12'].margem, a.celulas['2026-12'].proveito - a.celulas['2026-12'].custo);
+});
+
+test('por mês sem valor vendido: custo e horas, proveito e margem nulos', () => {
+  const res = R.calcular(base({ projeto: { valorVendido: 0, horasVendidas: 240, tipoProjeto: 'servicos' } }));
+  const m = R.porMes(res, { a: { '2026-12': 10 } }, {});
+  assert.equal(m.temValor, false);
+  assert.equal(m.linhas.find(l => l.recursoId === 'a').celulas['2026-12'].proveito, null);
+  assert.equal(m.total.total.proveito, null);
+  assert.equal(m.total.celulas['2026-12'].horas, 10);
+});
+
+test('por mês sem nenhuma hora: sem meses e sem rebentar', () => {
+  const m = R.porMes(R.calcular({ projeto: {}, recursos: [], orcamento: null, tarefas: [], registos: [] }), {}, {});
+  assert.deepEqual(m.meses, []);
+  assert.deepEqual(m.linhas, []);
+});
+
+test('por mês: registos de quem não está na lista entram no total, sem custo', () => {
+  const res = R.calcular(base({ registos: [{ pessoa: 'André', horas: 20 }, { pessoa: 'Fulano', horas: 5 }] }));
+  const m = R.porMes(res, { a: { '2026-12': 20 }, '': { '2026-12': 5 } }, {});
+  const sem = m.linhas.find(l => l.recursoId === null);
+  assert.equal(sem.celulas['2026-12'].horas, 5);
+  assert.equal(sem.celulas['2026-12'].custo, 0);
+});
