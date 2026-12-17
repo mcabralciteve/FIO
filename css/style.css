@@ -1499,3 +1499,29 @@ td .reu-estado[class*="lic-estado"]{white-space:nowrap;}
 .ha-tabela tfoot td{font-weight:700;}
 .ha-tabela .ha-passa{color:var(--vermelho);font-weight:700;}
 .ha-tabela .ha-fora td{color:var(--cinza-500);}
+
+/* ---------- Vista "Recursos" do projeto (Gantt do Projeto) ---------- */
+.rp-vista{padding:12px 16px;overflow:auto;flex:1 1 auto;min-height:0;}
+.rp-resumo{margin:0 0 10px;color:var(--cinza-700);font-size:13px;}
+.rp-avisos{border:1px solid var(--laranja);background:color-mix(in srgb,var(--laranja) 10%,transparent);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12.5px;color:var(--cinza-900);}
+.rp-avisos ul{margin:4px 0 0;padding-left:18px;}
+.rp-tabela{border-collapse:collapse;font-size:12.5px;width:100%;min-width:760px;}
+.rp-tabela th,.rp-tabela td{padding:6px 9px;border-bottom:1px solid var(--cinza-200);text-align:right;white-space:nowrap;}
+.rp-tabela thead th{background:var(--cinza-100);color:var(--cinza-700);font-weight:600;position:sticky;top:0;z-index:1;}
+.rp-tabela th.rp-grp{text-align:center;border-left:1px solid var(--cinza-300);}
+.rp-tabela .rp-nome{text-align:left;white-space:normal;min-width:150px;}
+.rp-linha{cursor:pointer;}
+.rp-linha:hover{background:var(--cinza-100);}
+.rp-seta{display:inline-block;width:12px;color:var(--cinza-500);}
+.rp-papel{color:var(--cinza-500);font-size:11px;margin-left:16px;}
+.rp-aviso{color:var(--laranja);cursor:help;}
+.rp-ex{color:var(--vermelho);font-weight:700;}
+.rp-ref{color:var(--cinza-500);}
+.rp-ok{color:var(--verde);font-size:11px;}
+.rp-total td{font-weight:700;border-top:2px solid var(--cinza-300);background:var(--cinza-100);}
+.rp-det > td{background:var(--cinza-100);padding:6px 9px 10px 28px;}
+.rp-sub{border-collapse:collapse;font-size:12px;min-width:420px;}
+.rp-sub th,.rp-sub td{padding:3px 12px 3px 0;border-bottom:1px solid var(--cinza-200);text-align:right;}
+.rp-sub th:first-child,.rp-sub td:first-child{text-align:left;white-space:normal;}
+.rp-sub thead th{background:none;position:static;color:var(--cinza-500);font-weight:600;}
+.rp-nota{margin-top:10px;}

@@ -10531,7 +10531,7 @@ const App = {
   },
 
   // ---------- Tab: Gantt (tabela de tarefas) ----------
-  renderTabelaTarefas() { this.comCacheHorasReais(() => this._renderTabelaTarefas()); },
+  renderTabelaTarefas() { this.comCacheHorasReais(() => { this._renderTabelaTarefas(); RecursosProjeto.render(); }); },
   _renderTabelaTarefas() {
     const p = this.projetoAtivo();
     const tbody = this.els.corpoTabelaTarefas;

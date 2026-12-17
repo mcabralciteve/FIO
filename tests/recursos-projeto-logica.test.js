@@ -1,0 +1,161 @@
+// Vista "Recursos" do projeto — correr com: node --test tests/recursos-projeto-logica.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../js/recursos-projeto-logica.js');
+
+const PESSOAS = [
+  { id: 'a', nome: 'André', papel: 'Gestor', precoCusto: 20, precoVenda: 50 },
+  { id: 'c', nome: 'Carlos', papel: 'Consultor', precoCusto: 10, precoVenda: 40 },
+  { id: 'z', nome: 'Zita', papel: '', precoCusto: 0, precoVenda: 0 }
+];
+const T = (id, recursoId, planeado, registado, extra) => Object.assign({ id, nome: 'Tarefa ' + id, recursoId, planeado, registado, concluida: false }, extra || {});
+const linha = (res, id) => res.linhas.find(l => l.recursoId === id);
+const base = (extra) => Object.assign({
+  projeto: { valorVendido: 24000, horasVendidas: 240, tipoProjeto: 'servicos', concluido: false, fechado: false },
+  recursos: PESSOAS,
+  orcamento: [{ recursoId: 'a', horas: 48 }, { recursoId: 'c', horas: 192 }],
+  tarefas: [T('t1', 'a', 48, 20), T('t2', 'c', 192, 0)],
+  registos: [{ pessoa: 'André', horas: 20 }]
+}, extra || {});
+
+test('horas por pessoa: orçamento, planeado, real, falta e previsão', () => {
+  const r = R.calcular(base());
+  const a = linha(r, 'a'), c = linha(r, 'c');
+  assert.deepEqual([a.orcamento, a.planeado, a.real, a.falta, a.previsao], [48, 48, 20, 28, 48]);
+  assert.deepEqual([c.orcamento, c.planeado, c.real, c.falta, c.previsao], [192, 192, 0, 192, 192]);
+  assert.deepEqual([r.total.orcamento, r.total.planeado, r.total.real, r.total.falta, r.total.previsao], [240, 240, 20, 220, 240]);
+  assert.deepEqual(r.alertasGerais, []);
+  assert.deepEqual(a.alertas, []);
+});
+
+test('custo = horas × custo/hora; "a preço de tabela" = previsão × preço de venda', () => {
+  const r = R.calcular(base());
+  const a = linha(r, 'a'), c = linha(r, 'c');
+  assert.equal(a.custoReal, 400);
+  assert.equal(a.custoPrevisto, 960);
+  assert.equal(c.custoPrevisto, 1920);
+  assert.equal(a.tabela, 2400);
+  assert.equal(r.total.custoPrevisto, 2880);
+  assert.equal(r.total.tabela, 2400 + 7680);
+});
+
+test('proveito: o valor vendido repartido pelas horas; real só até ao que as horas reconhecem', () => {
+  const r = R.calcular(base());
+  assert.equal(r.euroHora, 100);
+  // Previsão: 48 h e 192 h de 240 → 4 800 € e 19 200 €; somam o valor vendido.
+  assert.equal(linha(r, 'a').proveitoPrevisto, 4800);
+  assert.equal(linha(r, 'c').proveitoPrevisto, 19200);
+  assert.equal(r.total.proveitoPrevisto, 24000);
+  // Real: 20 h de 240 vendidas → 2 000 € reconhecidos, todos do André (é quem registou).
+  assert.equal(r.reconhecido, 2000);
+  assert.equal(linha(r, 'a').proveitoReal, 2000);
+  assert.equal(linha(r, 'c').proveitoReal, 0);
+  assert.equal(r.total.margem, 24000 - 2880);
+  assert.equal(linha(r, 'a').margem, 4800 - 960);
+  assert.equal(linha(r, 'a').margemPct, 0.8);
+});
+
+test('projeto concluído reconhece o valor todo, mesmo com poucas horas', () => {
+  const r = R.calcular(base({ projeto: { valorVendido: 24000, horasVendidas: 240, tipoProjeto: 'servicos', concluido: true, fechado: true } }));
+  assert.equal(r.reconhecido, 24000);
+  assert.equal(r.total.proveitoReal, 24000);
+  // Fechado: nada por fazer, a previsão é o que se registou.
+  assert.equal(r.total.falta, 0);
+  assert.equal(r.total.previsao, 20);
+});
+
+test('sem valor ou sem horas vendidas não há proveito nem margem', () => {
+  const r = R.calcular(base({ projeto: { valorVendido: 0, horasVendidas: 240, tipoProjeto: 'servicos' } }));
+  assert.equal(r.temValor, false);
+  assert.equal(r.total.proveitoPrevisto, null);
+  assert.equal(linha(r, 'a').margem, null);
+  assert.equal(linha(r, 'a').custoPrevisto, 960);
+});
+
+test('tarefa concluída não deixa horas em falta, mesmo com menos registadas do que planeado', () => {
+  const r = R.calcular(base({ tarefas: [T('t1', 'a', 48, 20, { concluida: true })], orcamento: null }));
+  assert.equal(linha(r, 'a').falta, 0);
+  assert.equal(linha(r, 'a').previsao, 20);
+});
+
+test('horas registadas a mais numa tarefa não dão falta negativa', () => {
+  const r = R.calcular(base({ tarefas: [T('t1', 'a', 10, 14)], registos: [{ pessoa: 'André', horas: 14 }], orcamento: null }));
+  assert.equal(linha(r, 'a').falta, 0);
+  assert.equal(linha(r, 'a').previsao, 14);
+  assert.ok(linha(r, 'a').alertas.some(x => /acima do planeado/.test(x)));
+});
+
+test('avisos: planeado acima do orçamento, fora do orçamento, orçamentado sem tarefas', () => {
+  const r = R.calcular(base({
+    orcamento: [{ recursoId: 'a', horas: 40 }, { recursoId: 'z', horas: 10 }],
+    tarefas: [T('t1', 'a', 48, 0), T('t2', 'c', 20, 0)], registos: []
+  }));
+  assert.ok(linha(r, 'a').alertas.some(x => x.includes('8 h acima do orçamento')));
+  assert.ok(linha(r, 'c').alertas.some(x => /Não está no orçamento/.test(x)));
+  assert.ok(linha(r, 'z').alertas.some(x => /orçamento mas não tem tarefas/.test(x)));
+  assert.ok(r.alertasGerais.some(x => /Gantt planeia 68 h e o orçamento tem 50 h/.test(x)));
+});
+
+test('sem orçamento: não há avisos de orçamento e o total não existe; compara com as horas vendidas', () => {
+  const r = R.calcular(base({ orcamento: null, tarefas: [T('t1', 'a', 300, 0)], registos: [] }));
+  assert.equal(r.temOrcamento, false);
+  assert.equal(r.total.orcamento, null);
+  assert.equal(linha(r, 'a').orcamento, null);
+  assert.deepEqual(linha(r, 'a').alertas, []);
+  assert.ok(r.alertasGerais.some(x => /passa as horas vendidas/.test(x)));
+});
+
+test('horas do orçamento sem pessoa entram no total e geram aviso', () => {
+  const r = R.calcular(base({ orcamento: [{ recursoId: 'a', horas: 48 }, { recursoId: null, horas: 30 }] }));
+  assert.equal(r.total.orcamento, 78);
+  assert.ok(r.alertasGerais.some(x => /30 h do orçamento não têm pessoa/.test(x)));
+});
+
+test('registos de quem não está na lista aparecem numa linha à parte, sem custo', () => {
+  const r = R.calcular(base({ registos: [{ pessoa: 'André', horas: 20 }, { pessoa: 'Fulano', horas: 5 }] }));
+  const sem = r.linhas.find(l => l.recursoId === null);
+  assert.equal(sem.real, 5);
+  assert.equal(sem.custoReal, 0);
+  assert.equal(r.total.real, 25);
+});
+
+test('pessoa sem custo/hora é assinalada e fica com custo zero', () => {
+  const r = R.calcular(base({ tarefas: [T('t3', 'z', 16, 0)], orcamento: null, registos: [] }));
+  assert.equal(linha(r, 'z').custoPrevisto, 0);
+  assert.equal(linha(r, 'z').semCusto, true);
+  assert.ok(linha(r, 'z').alertas.some(x => /Sem custo\/hora/.test(x)));
+});
+
+test('detalhe por tarefa e registos sem tarefa associada', () => {
+  const r = R.calcular(base({ tarefas: [T('t1', 'a', 48, 12)], registos: [{ pessoa: 'André', horas: 20 }], orcamento: null }));
+  const a = linha(r, 'a');
+  assert.equal(a.tarefas.length, 1);
+  assert.deepEqual([a.tarefas[0].planeado, a.tarefas[0].registado, a.tarefas[0].falta], [48, 12, 36]);
+  assert.equal(a.semTarefa, 8);
+});
+
+test('I&D: sem preço de tabela, proveito repartido pelo custo das horas e ocupação nas horas reais', () => {
+  const r = R.calcular(base({
+    projeto: { valorVendido: 30000, horasVendidas: 300, tipoProjeto: 'id', ocupacao: 0.5 },
+    orcamento: null, tarefas: [T('t1', 'a', 100, 0), T('t2', 'c', 100, 0)], registos: [{ pessoa: 'André', horas: 30 }, { pessoa: 'Carlos', horas: 30 }]
+  }));
+  assert.equal(r.ehID, true);
+  assert.equal(r.total.tabela, null);
+  assert.equal(linha(r, 'a').tabela, null);
+  // 60 h reais ÷ 0,5 = 120 h equivalentes de 300 → 40% de 30 000 = 12 000 €, repartidos 20:10 pelo custo.
+  assert.equal(r.reconhecido, 12000);
+  assert.equal(linha(r, 'a').proveitoReal, 8000);
+  assert.equal(linha(r, 'c').proveitoReal, 4000);
+  // Previsão (100 h cada): 2 000 € contra 1 000 € de custo → 20 000 € e 10 000 €.
+  assert.equal(linha(r, 'a').proveitoPrevisto, 20000);
+  assert.equal(linha(r, 'c').proveitoPrevisto, 10000);
+});
+
+test('ordem: mais horas previstas primeiro; sem dados devolve linhas vazias sem rebentar', () => {
+  const r = R.calcular(base());
+  assert.deepEqual(r.linhas.map(l => l.nome), ['Carlos', 'André']);
+  const v = R.calcular({ projeto: {}, recursos: [], orcamento: null, tarefas: [], registos: [] });
+  assert.deepEqual(v.linhas, []);
+  assert.equal(v.total.previsao, 0);
+  assert.equal(v.temValor, false);
+});

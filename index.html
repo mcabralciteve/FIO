@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261216e">
+<link rel="stylesheet" href="css/style.css?v=20261217a">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -180,6 +180,10 @@
     <select id="selConsultorFiltroGantt" title="Mostrar só as tarefas em que este consultor está envolvido (com o filtro ativo, as ferramentas que mexem na estrutura ficam escondidas)" style="display:none;">
       <option value="">Todos os consultores</option>
     </select>
+    <div class="seg-planeamento" id="segVistaGantt" role="group" aria-label="Vista do projeto">
+      <button type="button" class="seg-btn ativo" data-vista="tarefas" aria-pressed="true">Tarefas</button>
+      <button type="button" class="seg-btn" data-vista="recursos" aria-pressed="false" title="Horas, custo e proveito por pessoa neste projeto">Recursos</button>
+    </div>
     <button id="btnNovoProjeto" class="ib ib-sep" data-icone="folder-plus" data-tip="Novo projeto" aria-label="Novo projeto"></button>
     <button id="btnDuplicarProjeto" class="ib" data-icone="copy" data-tip="Duplicar o projeto atual" aria-label="Duplicar o projeto atual"></button>
     <button id="btnEliminarProjeto" class="ib ib-danger" data-icone="trash" data-tip="Eliminar o projeto atual" aria-label="Eliminar o projeto atual"></button>
@@ -415,6 +419,7 @@
           <div id="ganttContainer"></div>
         </div>
       </div>
+      <div class="rp-vista" id="vistaRecursos" style="display:none;"></div>
     </main>
   </div>
 </section>
@@ -1610,6 +1615,8 @@
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
 <script src="js/sugestao-gantt.js?v=20261204a"></script>
+<script src="js/recursos-projeto-logica.js?v=20261217a"></script>
+<script src="js/recursos-projeto.js?v=20261217b"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261106a"></script>
 <script src="js/previsao-logica.js?v=20261216i"></script>
@@ -1627,6 +1634,6 @@
 <script src="js/reunioes.js?v=20261203b"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261216m"></script>
+<script src="js/app.js?v=20261217a"></script>
 </body>
 </html>
