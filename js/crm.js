@@ -1419,6 +1419,7 @@ const Crm = {
         <span id="opMsg" class="calc-line barra-msg" style="color:var(--vermelho);"></span>
         <button class="btn btn-primary" id="opGuardar" data-guardar>${op ? 'Guardar' : 'Criar oportunidade'}</button>
         ${op && catAtual === 'ganha' && !op.projeto_id && this.souAdmin() ? '<button class="btn" id="opCriarProjeto">Criar projeto</button>' : ''}
+        ${op ? '<button type="button" class="btn" id="opCopiarLigacao" title="Copia o endereço desta oportunidade para enviares a um colega (precisa de sessão iniciada e acesso ao CRM)">🔗 Copiar ligação</button>' : ''}
         ${op ? '<button class="btn btn-danger" id="opEliminar">Eliminar</button>' : ''}
       </div></div>
       ${op ? '<div id="opSecoes"></div>' : '<p class="hint">Depois de criada, podes juntar propostas (candidaturas, nos projetos de I&D), interações e follow-ups.</p>'}`;
@@ -1489,6 +1490,8 @@ const Crm = {
     m.querySelector('#opGuardar').addEventListener('click', () => this.guardarOportunidadeDoForm(op, m, op ? null : pre));
     const bProj = m.querySelector('#opCriarProjeto');
     if (bProj) bProj.addEventListener('click', () => { App.fecharModal(); this.criarProjetoDaOportunidade(op.id); });
+    const bLig = m.querySelector('#opCopiarLigacao');
+    if (bLig) bLig.addEventListener('click', () => this.copiar(this.ligacaoDaOportunidade(op.id), 'Ligação copiada.'));
     const bDel = m.querySelector('#opEliminar');
     if (bDel) bDel.addEventListener('click', async () => {
       if (!confirm('Eliminar esta oportunidade e as suas propostas, interações e follow-ups? Não se pode desfazer.')) return;
@@ -2823,6 +2826,20 @@ const Crm = {
     App.irParaAba(tipo === 'tarefa' ? 'crmFollowups' : 'crmOportunidades');
     try { await this.carregar(); } catch (e) { return; }
     if (tipo === 'tarefa') this.abrirTarefa(id); else this.abrirOportunidade(id);
+  },
+  // Ligação direta "…/#oportunidade=<id>" (botão "Copiar ligação" na ficha). Trata-se depois do login e também se o # mudar
+  // com a app já aberta. A ligação não dá acesso a nada: quem não tem CRM é avisado, quem só vê, vê sem poder gravar.
+  ligacaoDaOportunidade(id) { return CrmLogica.ligacaoOportunidade(location.origin + location.pathname, id); },
+  async abrirPorLigacao() {
+    const id = CrmLogica.idDaLigacaoOportunidade(location.hash);
+    if (!id) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignora */ }
+    if (!App.sessaoAtiva) return;
+    if (!this.podeVer()) { App.toast('Esta ligação é de uma oportunidade do CRM e não tens acesso ao CRM. Pede ao Administrador para to dar.'); return; }
+    if (App.els.modalBackdrop.classList.contains('aberto') && App.modalTemAlteracoes() && !confirm('Tens alterações por guardar numa janela aberta. Abrir mesmo a oportunidade da ligação e perdê-las?')) return;
+    try { await this.carregar(); } catch (e) { App.toast('Não consegui carregar o CRM para abrir a oportunidade da ligação.'); return; }
+    if (!this.idx.op.get(id)) { App.toast('Não encontrei essa oportunidade: pode ter sido eliminada.'); return; }
+    this.irPara('op', id);
   },
 
   // ============================ Fase 3: cruzamento com projetos ============================

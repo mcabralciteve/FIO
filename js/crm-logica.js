@@ -1097,6 +1097,15 @@ const CrmLogica = {
     return { dias, porDia, semData, atrasadas, doMes };
   },
 
+  // ---------- Ligação direta a uma oportunidade ----------
+  // "…/GestorProjetos/#oportunidade=<id>": leva à ficha depois do login. Só se aceita um id com o formato exato (o "#" também
+  // é usado pelo Supabase na recuperação de password e pelo lembrete do orcprev — nada disso pode ser confundido).
+  ligacaoOportunidade(base, id) { return id ? `${String(base || '').replace(/#.*$/, '')}#oportunidade=${id}` : ''; },
+  idDaLigacaoOportunidade(hash) {
+    const m = /(?:^|[#&])oportunidade=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&|$)/i.exec(String(hash || ''));
+    return m ? m[1].toLowerCase() : null;
+  },
+
   // ---------- Formatação ----------
   euro(v) { return (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); },
   data(iso) { return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—'; }
