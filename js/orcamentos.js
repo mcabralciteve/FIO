@@ -290,6 +290,7 @@ const Orc = {
         ${!editavel ? '<button type="button" class="btn" data-orc-acao="nova-versao">Nova versão a partir deste</button>' : ''}
         ${editavel ? '<button type="button" class="btn" data-orc-acao="atualizar-tarifas" title="Volta a copiar o valor/hora de cada consultor, ou perfil médio, das Pessoas">Atualizar valores/hora</button>' : ''}
         <button type="button" class="btn" data-orc-acao="excel" title="Só a parte para o cliente: sem margem, custos específicos nem valores/hora. Fica na pasta da proposta (se a pasta CLIENTES estiver ligada neste computador); senão, nas Transferências.">⬇ Proposta cliente (Excel)</button>
+        <button type="button" class="btn" data-orc-acao="excel-interno" title="Orçamento completo para uso interno: custos, valores/hora, margens por linha e por área. Nunca o envies ao cliente.">⬇ Orçamento interno (Excel)</button>
         ${PastaLocal.suportado() ? '<button type="button" class="btn" data-orc-acao="pasta-clientes" title="Escolhe, uma vez neste computador, a pasta CLIENTES sincronizada do SharePoint/OneDrive, para o Excel ser guardado na pasta de cada proposta">📁 Pasta CLIENTES…</button>' : ''}
         <button type="button" class="btn" data-orc-acao="word" title="Preenche a capa e os honorários do modelo de proposta DG015 (Word)">📄 Proposta Word (DG015)</button>
         <button type="button" class="btn" data-orc-acao="voltar">← Voltar à ${Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
@@ -383,6 +384,7 @@ const Orc = {
       else if (acao === 'nova-versao') this.novaVersao();
       else if (acao === 'atualizar-tarifas') this.atualizarTarifas();
       else if (acao === 'excel') this.exportarExcel();
+      else if (acao === 'excel-interno') this.exportarExcelInterno();
       else if (acao === 'pasta-clientes') this.ligarPastaClientes();
       else if (acao === 'word') this.abrirWord();
       else if (acao === 'enviar') this.abrirEnvio();
@@ -512,6 +514,19 @@ const Orc = {
       App.descarregarBlob(blob, nome);
       App.toast(`Excel descarregado para as Transferências — ${r.motivoTexto}.`);
     } catch (err) { App.toast(err.message || 'Não consegui gerar o Excel.'); }
+  },
+  // Orçamento interno (custos, valores/hora, margens): descarrega-se sempre; reflete o que está no ecrã, mesmo por guardar.
+  async exportarExcelInterno() {
+    const o = this.atual;
+    try {
+      if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
+      const { op, conta } = this.contexto();
+      const referencia = this.proposta.referencia_giaf || '';
+      const buf = OrcExport.interno(o, { cliente: conta.nome || '', projeto: o.titulo || op.titulo || '', referencia, data: DateUtil.todayISO() });
+      const nome = OrcEnvio.nomesFicheiros({ cliente: conta.nome, referencia, versao: o.versao }).interno;
+      App.descarregarBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nome);
+      App.toast(`Orçamento interno descarregado (${nome}). É só para uso interno.`);
+    } catch (err) { console.error(err); App.toast(err.message || 'Não consegui gerar o Excel interno.'); }
   },
   // Pasta da proposta = o link do campo "Documento" da proposta, seguido dentro da pasta CLIENTES escolhida neste computador.
   async guardarNaPastaDaProposta(blob, nome) {

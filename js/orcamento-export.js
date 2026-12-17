@@ -71,6 +71,7 @@ const OrcExport = {
       XLSX.utils.book_append_sheet(wb, ws, n);
     };
     const r2 = v => O.arred(v);
+    const custo = l => { const c = O.custoLinha(l, par); return r2(c.horas + c.outros); };   // custo da linha (horas × custo/hora + despesas, materiais, produtos)
     const fin = O.porFinanciamento(orc);
     const quadro = fin ? [
       ['Taxa de financiamento (%)', O.n(orc.taxa_financiamento)], ['Taxa de ocupação prevista (%)', O.taxaAlocacao(orc)], [],
@@ -97,16 +98,19 @@ const OrcExport = {
         const consultor = l => (l.recurso_id ? (typeof App !== 'undefined' && App.state.recursos.find(r => r.id === l.recurso_id) || {}).nome
           : ((l.dados || {}).perfil ? `Perfil médio — ${equipaDoPerfil(l.dados.perfil)}` : '')) || '';
         linhas.push([sec.rotulo.toUpperCase()]);
-        if (sec.k === 'consultoria') { linhas.push(['Descrição', 'Consultor', 'Horas', 'Valor/hora', 'Custo/hora', 'Subtotal', 'Margem']); ls.forEach(l => { const c = O.calcLinha(l, par); linhas.push([l.descricao, consultor(l), O.n(l.dados.horas), O.n(l.dados.valor_hora), O.n(l.dados.custo_hora), r2(c.valor), r2(c.margem)]); }); }
-        else if (sec.k === 'formacao') { linhas.push(['Ação', 'Consultor', 'Horas sessão', 'Horas preparação', 'Valor/hora base', 'Custo/hora', 'Valor/hora efetivo', 'A faturar', 'Margem']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, consultor(l), O.n(d.horas_sessao), O.n(d.horas_prep), O.n(d.valor_hora), O.n(d.custo_hora), r2(c.vhEfetivo), r2(c.valor), r2(c.margem)]); }); }
-        else if (sec.k === 'deslocacao') { linhas.push(['Motivo', 'Saídas', 'Km', 'Portagens', 'Refeições', 'Estadias', 'Outros', 'Horas desloc.', 'Consultor', 'Valor/hora', 'Despesas', 'Custo horas', 'Margem horas']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, O.n(d.saidas), O.n(d.km), O.n(d.portagens), O.n(d.refeicoes), O.n(d.estadias), O.n(d.outros), O.n(d.horas), consultor(l), O.n(d.valor_hora), r2(c.despesas), r2(c.valorHoras), r2(c.margemHoras)]); }); }
+        if (sec.k === 'consultoria') { linhas.push(['Descrição', 'Consultor', 'Horas', 'Valor/hora', 'Custo/hora', 'Subtotal', 'Margem', 'Custo']); ls.forEach(l => { const c = O.calcLinha(l, par); linhas.push([l.descricao, consultor(l), O.n(l.dados.horas), O.n(l.dados.valor_hora), O.n(l.dados.custo_hora), r2(c.valor), r2(c.margem), custo(l)]); }); }
+        else if (sec.k === 'formacao') { linhas.push(['Ação', 'Consultor', 'Horas sessão', 'Horas preparação', 'Valor/hora base', 'Custo/hora', 'Valor/hora efetivo', 'A faturar', 'Margem', 'Custo']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, consultor(l), O.n(d.horas_sessao), O.n(d.horas_prep), O.n(d.valor_hora), O.n(d.custo_hora), r2(c.vhEfetivo), r2(c.valor), r2(c.margem), custo(l)]); }); }
+        else if (sec.k === 'deslocacao') { linhas.push(['Motivo', 'Saídas', 'Km', 'Portagens', 'Refeições', 'Estadias', 'Outros', 'Horas desloc.', 'Consultor', 'Valor/hora', 'Despesas', 'Custo horas', 'Margem horas', 'Custo total']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, O.n(d.saidas), O.n(d.km), O.n(d.portagens), O.n(d.refeicoes), O.n(d.estadias), O.n(d.outros), O.n(d.horas), consultor(l), O.n(d.valor_hora), r2(c.despesas), r2(c.valorHoras), r2(c.margemHoras), custo(l)]); }); }
         else if (sec.k === 'consumivel') { linhas.push(['Descrição', 'Valor']); ls.forEach(l => linhas.push([l.descricao, O.n(l.dados.valor)])); }
-        else { linhas.push(['Produto', 'Quantidade', 'Preço custo', 'Preço venda', 'Desconto %', 'Venda final unit.', 'Subtotal venda', 'Margem €', 'Margem %']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, O.n(d.quantidade), O.n(d.preco_custo), O.n(d.preco_venda), O.n(d.desconto), r2(c.pvFinal), r2(c.valor), r2(c.margem), r2(c.margemPct * 100)]); }); }
+        else { linhas.push(['Produto', 'Quantidade', 'Preço custo', 'Preço venda', 'Desconto %', 'Venda final unit.', 'Subtotal venda', 'Margem €', 'Margem %', 'Custo']); ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push([l.descricao, O.n(d.quantidade), O.n(d.preco_custo), O.n(d.preco_venda), O.n(d.desconto), r2(c.pvFinal), r2(c.valor), r2(c.margem), r2(c.margemPct * 100), custo(l)]); }); }
         linhas.push([]);
       });
       const a = calc.areas.find(x => x.area === area) || {};
-      linhas.push(['Custos específicos do departamento', O.n(area.custos_especificos)], ['PREÇO FINAL DA ÁREA', r2(a.precoFinal || 0)], ['Margem (€)', r2(a.margem || 0)], ['Margem (%)', r2((a.margemPct || 0) * 100)]);
-      folha(area.nome || 'Área', linhas, [34, 18, 12, 12, 12, 14, 14, 12, 14, 12, 12, 12, 12]);
+      linhas.push(['Custos específicos do departamento', O.n(area.custos_especificos)]);
+      if (fin) linhas.push(['Custo orçamentado da área', r2(a.custo || 0)], ['RECEITA PREVISTA DA ÁREA (financiamento ' + O.n(orc.taxa_financiamento) + '%)', r2(a.precoFinal || 0)], ['Custo real previsto (ocupação ' + O.taxaAlocacao(orc) + '%)', r2(a.custoReal || 0)]);
+      else linhas.push(['PREÇO FINAL DA ÁREA', r2(a.precoFinal || 0)]);
+      linhas.push(['Margem (€)', r2(a.margem || 0)], ['Margem (%)', r2((a.margemPct || 0) * 100)]);
+      folha(area.nome || 'Área', linhas, [34, 18, 12, 12, 12, 14, 14, 12, 14, 12, 12, 12, 12, 12]);
     });
     return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   },

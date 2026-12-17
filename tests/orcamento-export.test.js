@@ -71,3 +71,18 @@ test('orçamento interno: Excel com resumo e uma folha por área, com margens (p
   assert.match(dcs, /Diagnóstico/); assert.match(dcs, /Sensor/); assert.match(dcs, /Visita/); assert.match(dcs, /PREÇO FINAL DA ÁREA/);
   assert.match(E.interno(o, {}) && 'ok', /ok/);
 });
+
+test('orçamento interno: custo por linha e, nos I&D (financiamento), custo orçamentado, receita, custo real e margem da área', () => {
+  global.XLSX = require('../lib/xlsx.full.min.js'); global.OrcLogica = O;
+  const o = { id: 'o', versao: 1, estado: 'rascunho', aluguer_saida: 0, custo_km: 0, taxa_financiamento: 100, taxa_alocacao: 80, areas: [
+    area('DCS', [linha('consultoria', { horas: 10, valor_hora: 35, custo_hora: 35 }, 'Workshop')], 0)] };
+  const wb = XLSX.read(E.interno(o, {}), { type: 'array' });
+  const dcs = XLSX.utils.sheet_to_json(wb.Sheets.DCS, { header: 1, defval: '' });
+  const cab = dcs.find(l => l[0] === 'Descrição'), linhaW = dcs.find(l => l[0] === 'Workshop');
+  assert.equal(linhaW[cab.indexOf('Custo')], 350);
+  const val = r => (dcs.find(l => String(l[0]).startsWith(r)) || [])[1];
+  assert.equal(val('Custo orçamentado da área'), 350);
+  assert.equal(val('RECEITA PREVISTA DA ÁREA'), 350);
+  assert.equal(val('Custo real previsto'), 280);
+  assert.equal(val('Margem (€)'), 70);
+});
