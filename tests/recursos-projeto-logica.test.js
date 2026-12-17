@@ -294,3 +294,42 @@ test('portefólio vazio', () => {
   assert.deepEqual(r.meses, []);
   assert.equal(r.total.total.previsao, 0);
 });
+
+test('I&D com ocupação prevista: só essa fração das horas planeadas custa tempo; sem ela o projeto parecia dar prejuízo', () => {
+  // 1000 h planeadas a 20 €/h = 20 000 € de custo nominal para um valor de 17 000 €; com 75% de ocupação o custo é 15 000 €.
+  const id = (oc) => ({
+    projeto: { valorVendido: 17000, horasVendidas: 1000, tipoProjeto: 'id', ocupacao: oc, concluido: false, fechado: false },
+    recursos: PESSOAS, orcamento: [{ recursoId: 'a', horas: 1000 }], tarefas: [T('t1', 'a', 1000, 0)], registos: []
+  });
+  const sem = linha(R.calcular(id(undefined)), 'a'), com = R.calcular(id(0.75)), a = linha(com, 'a');
+  assert.equal(sem.previsao, 1000); assert.equal(sem.margem, -3000);          // sem ocupação: 17 000 − 20 000
+  assert.equal(a.planeado, 1000);                                              // o planeado continua o do Gantt
+  assert.equal(a.falta, 750); assert.equal(a.previsao, 750);
+  assert.equal(a.custoPrevisto, 15000); assert.equal(a.proveitoPrevisto, 17000); assert.equal(a.margem, 2000);
+  assert.deepEqual(com.alertasGerais, []);                                      // 750 h ÷ 0,75 = 1000 h do orçamento: dentro dele
+  assert.equal(com.ocupacao, 0.75);
+});
+
+test('I&D com ocupação: horas registadas contam como 1/ocupação horas do orçamento', () => {
+  const r = R.calcular({
+    projeto: { valorVendido: 17000, horasVendidas: 1000, tipoProjeto: 'id', ocupacao: 0.75, concluido: false, fechado: false },
+    recursos: PESSOAS, orcamento: [{ recursoId: 'a', horas: 1000 }], tarefas: [T('t1', 'a', 1000, 300)], registos: [{ pessoa: 'André', horas: 300 }]
+  });
+  const a = linha(r, 'a');
+  assert.equal(a.falta, 450); assert.equal(a.previsao, 750);                    // 1000 × 0,75 − 300
+  assert.equal(a.proveitoReal, 17000 * 300 / 0.75 / 1000);                      // 300 h reais = 400 h de orçamento
+});
+
+test('previsão acima do orçamento com ocupação gera aviso na escala do orçamento', () => {
+  const r = R.calcular({
+    projeto: { valorVendido: 17000, horasVendidas: 1000, tipoProjeto: 'id', ocupacao: 0.75, concluido: false, fechado: false },
+    recursos: PESSOAS, orcamento: [{ recursoId: 'a', horas: 800 }], tarefas: [T('t1', 'a', 800, 0)], registos: []
+  });
+  assert.deepEqual(r.alertasGerais, []);                                        // 800 × 0,75 = 600 h → 800 h do orçamento: certo
+  // 900 h registadas (= 1200 h do orçamento) para 800 orçadas: o planeado (800) cabe, a previsão não
+  const r2 = R.calcular({
+    projeto: { valorVendido: 17000, horasVendidas: 1000, tipoProjeto: 'id', ocupacao: 0.75, concluido: false, fechado: false },
+    recursos: PESSOAS, orcamento: [{ recursoId: 'a', horas: 800 }], tarefas: [T('t1', 'a', 800, 900)], registos: [{ pessoa: 'André', horas: 900 }]
+  });
+  assert.ok(linha(r2, 'a').alertas.some(x => /Previsão 400 h acima do orçamento/.test(x)));
+});

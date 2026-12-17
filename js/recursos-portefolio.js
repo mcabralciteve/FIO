@@ -106,7 +106,7 @@ const RecursosPortefolio = {
     }).join('');
     const total = `<tr class="rp-total"><td class="rp-nome">Total</td>${cels(r.total.total, true)}</tr>`;
     return `<div class="table-scroll"><table class="rp-tabela rpf-tabela"><thead>${cab}</thead><tbody>${corpo}${total}</tbody></table></div>
-      <p class="hint rp-nota">Clica numa linha para ver os projetos. Só contam os projetos cujos valores podes ver e, no custo, o custo/hora atual de cada pessoa. O <b>proveito</b> reparte o valor vendido de cada projeto pelas horas (nos I&amp;D, pelo custo das horas), como na vista Recursos de cada projeto; os projetos sem valor vendido ficam de fora do proveito e da margem.</p>`;
+      <p class="hint rp-nota">Clica numa linha para ver os projetos. Só contam os projetos cujos valores podes ver e, no custo, o custo/hora atual de cada pessoa. O <b>proveito</b> reparte o valor vendido de cada projeto pelas horas (nos I&amp;D, pelo custo das horas), como na vista Recursos de cada projeto; os projetos sem valor vendido ficam de fora do proveito e da margem. Nos I&amp;D com ocupação prevista, o que falta fazer conta só essa fração das horas planeadas.</p>`;
   },
 
   htmlMes(r) {

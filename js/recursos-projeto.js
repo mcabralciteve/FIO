@@ -88,10 +88,11 @@ const RecursosProjeto = {
     const L = RecursosProjetoLogica, hoje = DateUtil.todayISO();
     const reais = L.reaisPorMes(d.registos, App.state.recursos);
     const futuros = {};
+    const oc = d.r.ocupacao > 0 && d.r.ocupacao < 1 ? d.r.ocupacao : 1; // I&D: só esta fração das horas planeadas ocupa a equipa (como em calcular)
     const somar = (rid, mesChave, horas) => { const o = futuros[rid] = futuros[rid] || {}; o[mesChave] = (o[mesChave] || 0) + horas; };
     if (!d.fechado) d.tarefas.forEach(t => {
       if (t.concluida) return;
-      const falta = Math.max(0, t.planeado - t.registado);
+      const falta = Math.max(0, t.planeado * oc - t.registado);
       if (!(falta > 0.005)) return;
       const inicio = t.inicio > hoje ? t.inicio : hoje, fim = t.fim < hoje ? hoje : t.fim;
       let repartido = 0;
@@ -146,7 +147,7 @@ const RecursosProjeto = {
     const seletor = modoMes ? `<label class="zoom-label rp-metrica">Mostrar <select data-metrica>${metricas.map(([v, rot]) => `<option value="${v}"${this.metrica === v ? ' selected' : ''}>${rot}</option>`).join('')}</select></label>` : '';
     const miolo = modoMes ? this.htmlMes(p, r, mes) : `
       <div class="table-scroll"><table class="rp-tabela"><thead>${cab1}${cab2}</thead><tbody>${corpo}${total}</tbody></table></div>
-      <p class="hint rp-nota">Clica numa pessoa para ver as tarefas dela. <b>Planeado</b> = horas atribuídas nas tarefas; <b>Falta</b> = o que ainda não foi registado nas tarefas por concluir; <b>Previsão final</b> = real + falta.
+      <p class="hint rp-nota">Clica numa pessoa para ver as tarefas dela. <b>Planeado</b> = horas atribuídas nas tarefas; <b>Falta</b> = o que ainda não foi registado nas tarefas por concluir; <b>Previsão final</b> = real + falta.${r.ocupacao < 1 ? ` Neste I&amp;D só <b>${Math.round(r.ocupacao * 100)}%</b> das horas planeadas ocupam a equipa (ocupação prevista), por isso a <b>Falta</b> é ${Math.round(r.ocupacao * 100)}% do planeado menos o já registado.` : ''}
       ${euros ? `O <b>custo</b> usa o custo/hora atual de cada pessoa (não há histórico de custos). O <b>proveito</b> reparte o valor vendido do projeto pelas horas, como no Acompanhamento e na Previsão: o <i>real</i> é o que as horas registadas já reconhecem e a <i>previsão</i> o valor todo.${r.ehID ? ' Nos I&amp;D a repartição segue o custo das horas e a ocupação prevista conta nas horas reais; não há faturação.' : ''}` : ''}</p>`;
     return `
       <p class="rp-resumo"><b>${esc(App.rotuloProjetoCompleto(p))}</b> — ${resumo}</p>

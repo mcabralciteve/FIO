@@ -23,6 +23,9 @@ const RecursosProjetoLogica = {
   // registos:  [{ pessoa (nome), horas }]   (os registos deste projeto)
   calcular({ projeto, recursos, orcamento, tarefas, registos }) {
     const p = projeto || {}, r2 = n => this.r2(n), tol = this.TOLERANCIA;
+    // Ocupação prevista (I&D): só esta fração das horas planeadas custa tempo à equipa (o resto fica livre para serviços), como na
+    // Capacidade e na Previsão. 1 = sem ocupação; o chamador só passa um valor abaixo de 1 nos I&D que a definiram.
+    const oc = p.ocupacao > 0 && p.ocupacao < 1 ? p.ocupacao : 1;
     const id = p.tipoProjeto === 'id';
     const linhas = new Map();
     const porNome = new Map();
@@ -55,7 +58,7 @@ const RecursosProjetoLogica = {
       if (!r) return;
       const linha = linhaDe(r);
       const planeado = Number(t.planeado) || 0, registado = Number(t.registado) || 0;
-      const falta = p.fechado || t.concluida ? 0 : Math.max(0, planeado - registado);
+      const falta = p.fechado || t.concluida ? 0 : Math.max(0, planeado * oc - registado);
       linha.planeado += planeado;
       linha.falta += falta;
       linha.tarefas.push({ tarefaId: t.id, nome: t.nome, planeado: r2(planeado), registado: r2(registado), falta: r2(falta), concluida: !!t.concluida });
@@ -85,7 +88,7 @@ const RecursosProjetoLogica = {
     // Proveito: o valor vendido repartido pelas quotas de horas (ou, nos I&D, do custo das horas).
     const valor = Number(p.valorVendido) || 0, vendidas = Number(p.horasVendidas) || 0;
     const temValor = valor > 0 && vendidas > 0;
-    const ocupacao = p.ocupacao > 0 ? p.ocupacao : 1;
+    const ocupacao = oc;
     const realTotal = lista.reduce((s, l) => s + l.real, 0);
     const reconhecido = !temValor ? 0 : (p.concluido ? valor : valor * Math.min(1, realTotal / ocupacao / vendidas));
     const quotas = (campo) => {
@@ -110,9 +113,9 @@ const RecursosProjetoLogica = {
         if (l.orcamento === null && (l.planeado > 0 || l.real > 0)) l.alertas.push('Não está no orçamento do projeto.');
         else if (l.orcamento !== null && l.planeado === 0 && l.real === 0) l.alertas.push('Está no orçamento mas não tem tarefas nem horas.');
         else if (l.orcamento !== null && l.planeado > l.orcamento + tol) l.alertas.push(`Planeado ${r2(l.planeado - l.orcamento)} h acima do orçamento.`);
-        else if (l.orcamento !== null && l.previsao > l.orcamento + tol) l.alertas.push(`Previsão ${r2(l.previsao - l.orcamento)} h acima do orçamento.`);
+        else if (l.orcamento !== null && l.previsao / oc > l.orcamento + tol) l.alertas.push(`Previsão ${r2(l.previsao / oc - l.orcamento)} h acima do orçamento.`);
       }
-      if (l.real > l.planeado + tol) l.alertas.push(l.planeado > 0 ? `Real ${r2(l.real - l.planeado)} h acima do planeado.` : 'Tem horas registadas e nenhuma tarefa planeada.');
+      if (l.real > l.planeado * oc + tol) l.alertas.push(l.planeado > 0 ? `Real ${r2(l.real - l.planeado * oc)} h acima do ${oc < 1 ? 'esperado (planeado × ocupação)' : 'planeado'}.` : 'Tem horas registadas e nenhuma tarefa planeada.');
       if (l.semCusto) l.alertas.push('Sem custo/hora definido: o custo fica a zero.');
     });
 
@@ -132,8 +135,8 @@ const RecursosProjetoLogica = {
     const alertasGerais = [];
     if (orcamentoSemPessoa > 0) alertasGerais.push(`${r2(orcamentoSemPessoa)} h do orçamento não têm pessoa atribuída.`);
     if (temOrcamento && total.planeado > total.orcamento + tol) alertasGerais.push(`O Gantt planeia ${r2(total.planeado)} h e o orçamento tem ${r2(total.orcamento)} h.`);
-    else if (temOrcamento && total.previsao > total.orcamento + tol) alertasGerais.push(`A previsão final (${r2(total.previsao)} h) passa o orçamento (${r2(total.orcamento)} h).`);
-    if (!temOrcamento && vendidas > 0 && total.previsao > vendidas + tol) alertasGerais.push(`A previsão final (${r2(total.previsao)} h) passa as horas vendidas (${r2(vendidas)} h).`);
+    else if (temOrcamento && total.previsao / oc > total.orcamento + tol) alertasGerais.push(`A previsão final (${r2(total.previsao / oc)} h${oc < 1 ? ' do orçamento' : ''}) passa o orçamento (${r2(total.orcamento)} h).`);
+    if (!temOrcamento && vendidas > 0 && total.previsao / oc > vendidas + tol) alertasGerais.push(`A previsão final (${r2(total.previsao / oc)} h${oc < 1 ? ' do orçamento' : ''}) passa as horas vendidas (${r2(vendidas)} h).`);
 
     // Tudo arredondado só à saída, para os totais não acumularem erros de arredondamento.
     const arred = (o) => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = k === 'margemPct' ? Math.round(o[k] * 1000) / 1000 : r2(o[k]); }); return o; };
@@ -141,7 +144,7 @@ const RecursosProjetoLogica = {
     arred(total);
     return {
       linhas: lista, total, temOrcamento, temValor, alertasGerais, ehID: id,
-      euroHora: temValor ? r2(valor / vendidas) : null, valorVendido: r2(valor), horasVendidas: r2(vendidas), reconhecido: r2(reconhecido)
+      ocupacao: oc, euroHora: temValor ? r2(valor / vendidas) : null, valorVendido: r2(valor), horasVendidas: r2(vendidas), reconhecido: r2(reconhecido)
     };
   },
 
