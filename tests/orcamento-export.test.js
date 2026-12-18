@@ -111,4 +111,10 @@ test('orçamento interno e proposta cliente com uma ação da Academia: custos d
   assert.equal(lin[cab.indexOf('Sala')], l.dados.calc.custos.sala);
   const pc = O.propostaCliente(o);
   assert.equal(pc.total, O.arred(l.dados.calc.final));
+  // imputação: com departamentos repartidos aparece a folha "Imputação" com o resumo
+  l.dados.imputacao = { monitoria: [{ equipa_id: 'eqX', shareBp: 5000 }], travel: [] }; A.atualizar(l, { matriz: G.matriz, parametros: G.parametros });
+  const wb2 = XLSX.read(await E.interno(o, {}), { type: 'array' });
+  assert.ok(wb2.SheetNames.includes('Imputação'));
+  const imp = XLSX.utils.sheet_to_json(wb2.Sheets['Imputação'], { header: 1, defval: '' });
+  assert.ok(imp.some(r => r[0] === 'Por imputar'), 'o que não se repartiu aparece por imputar');
 });

@@ -291,6 +291,26 @@ const Orc = {
         ${n0(d.trainees) > 0 ? li('Por formando', m(c.final / n0(d.trainees)), 'orc-res-sub') : ''}${n0(d.hours) > 0 ? li('Por hora de formação', m(c.final / n0(d.hours)), 'orc-res-sub') : ''}</div>
       <div><h5>Rubricas da proposta</h5>${rub || '<p class="hint">—</p>'}</div></div>`;
   },
+  // A monitoria e as deslocações da ação repartem-se (em %) pelos departamentos que as realizam; o que não se reparte fica «por imputar».
+  htmlImputacao(area, l, editavel) {
+    const E = OrcLogica, dis = editavel ? '' : ' disabled', d = l.dados, equipas = App.state.equipas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    const c = OrcAcademia.calcAcao(d, this.ctxAcademia()), base = { monitoria: c.monitorBase, travel: c.travelCost + c.extraTravelCost };
+    const bloco = (tipo, rotulo) => {
+      const linhas = (d.imputacao && d.imputacao[tipo]) || [], soma = linhas.reduce((s, r) => s + OrcAcademia.n(r.shareBp), 0);
+      return `<div class="orc-imp"><b>${rotulo}</b> <span class="hint">base ${E.euro(base[tipo])}</span>
+        ${linhas.map((r, i) => `<div class="orc-acao-extra"><select data-orc="acaoimp|${area.id}|${l.id}|${tipo}.${i}.equipa_id"${dis}><option value="">—</option>${equipas.map(e => `<option value="${escapeAttr(e.id)}"${e.id === r.equipa_id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select>
+          <input type="number" step="any" min="0" max="100" class="orc-num" style="width:70px" data-orc="acaoimp|${area.id}|${l.id}|${tipo}.${i}.share" value="${r.shareBp ? escapeAttr(String(Math.round(r.shareBp) / 100)) : ''}" placeholder="%"${dis}> %
+          <span class="hint" data-imp-val="${l.id}|${tipo}|${i}">${E.euro(base[tipo] * OrcAcademia.n(r.shareBp) / 10000)}</span>
+          ${editavel ? `<button type="button" class="btn-icon" title="Remover" data-orc-acao="rm-imp|${area.id}|${l.id}|${tipo}.${i}">🗑</button>` : ''}</div>`).join('')}
+        <div class="hint" data-imp-resto="${l.id}|${tipo}">${this.textoPorImputar(soma, base[tipo])}</div>
+        ${editavel ? `<button type="button" class="btn btn-sm" data-orc-acao="add-imp|${area.id}|${l.id}|${tipo}">+ Departamento</button>` : ''}</div>`;
+    };
+    return `<div class="orc-acao-grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));">${bloco('monitoria', 'Monitoria')}${bloco('travel', 'Deslocações')}</div>`;
+  },
+  textoPorImputar(somaBp, base) {
+    const resto = Math.max(0, 10000 - somaBp);
+    return somaBp > 10000 ? '<span style="color:var(--vermelho)">Mais de 100% imputado.</span>' : (resto ? `Por imputar: ${resto / 100}% (${OrcLogica.euro(base * resto / 10000)})` : 'Tudo imputado.');
+  },
   htmlAcoes(area, secao, editavel, orc) {
     const E = OrcLogica, ac = this.academia || { matriz: [], listas: OrcAcademia.LISTAS_PADRAO }, lst = ac.listas;
     if (E.porFinanciamento(orc)) return '';
@@ -327,6 +347,7 @@ const Orc = {
           ${num(l, 'externalServices', 'Serviços externos (€)')}${num(l, 'licenses', 'Licenças (€)')}${num(l, 'labTests', 'Ensaios (€)')}${num(l, 'consumables', 'Consumíveis (€)')}</div></fieldset>
         <fieldset><legend>Extras da matriz</legend>${extras || '<p class="hint" style="margin:0 0 4px;">Estúdio, régie, técnicos, equipamentos, pós-produção… (opcional).</p>'}
           ${editavel ? `<button type="button" class="btn btn-sm" data-orc-acao="add-extra|${area.id}|${l.id}">+ Extra</button>` : ''}</fieldset>
+        <fieldset><legend>Imputação por departamento</legend>${this.htmlImputacao(area, l, editavel)}</fieldset>
         <fieldset><legend>Preço</legend><div class="orc-acao-grid">${num(l, 'discount', 'Desconto (%)', { pct: 1 })}${num(l, 'manualFinalPrice', 'Preço final manual (€)', { ph: 'automático' })}</div>
           <label>Notas<textarea rows="2" ${id(l, 'notes')} data-k="s"${dis}>${escapeHtml(d.notes || '')}</textarea></label></fieldset>
         <div data-acao-res="${l.id}">${this.htmlAcaoRes(l)}</div>`;
@@ -410,7 +431,17 @@ const Orc = {
         ${l('PREÇO FINAL DA ÁREA', E.euro(a.precoFinal), 'orc-res-total')}${l('Margem (€ / %)', `${E.euro(a.margem)} · ${E.pct(a.margemPct)}`, 'orc-res-sub')}</div>` : ''}
       <div class="orc-res orc-res-geral"><h4 class="crm-h" style="margin-top:0;">Orçamento (${c.areas.length} área${c.areas.length === 1 ? '' : 's'})</h4>
         ${c.areas.length > 1 ? c.areas.map(x => l(escapeHtml(x.area.nome || '—'), E.euro(x.precoFinal))).join('') : ''}
-        ${l('PREÇO FINAL AO CLIENTE', E.euro(c.total), 'orc-res-total')}${l('Margem (€ / %)', `${E.euro(c.margem)} · ${E.pct(c.margemPct)}`, 'orc-res-sub')}</div>`;
+        ${l('PREÇO FINAL AO CLIENTE', E.euro(c.total), 'orc-res-total')}${l('Margem (€ / %)', `${E.euro(c.margem)} · ${E.pct(c.margemPct)}`, 'orc-res-sub')}</div>${this.htmlResumoImputacao(o)}`;
+  },
+  // Só aparece se houver ações da Academia com monitoria ou deslocações: quanto cabe a cada departamento.
+  htmlResumoImputacao(o) {
+    const E = OrcLogica, r = E.imputacaoPorDepartamento(o);
+    if (!r.total) return '';
+    const nome = id => (App.state.equipas.find(e => e.id === id) || {}).nome || '—';
+    const li = (t, v, cls) => `<div class="orc-res-linha ${cls || ''}"><span>${t}</span><b>${E.euro(v)}</b></div>`;
+    return `<div class="orc-res"><h4 class="crm-h" style="margin-top:0;">Por departamento (monitoria e deslocações)</h4>
+      ${r.departamentos.map(d => li(escapeHtml(nome(d.equipaId)), d.total)).join('')}${r.porImputar.total ? li('Por imputar', r.porImputar.total, 'orc-res-sub') : ''}
+      <p class="hint" style="margin:4px 0 0;">O resto do preço (margem, custos gerais, salas, materiais…) fica na Academia.</p></div>`;
   },
   htmlAvisos(o) {
     const v = OrcLogica.verificar(o);
@@ -504,7 +535,7 @@ const Orc = {
       const [tipo, a, l, campo] = c.dataset.orc.split('|');
       const o = this.atual;
       if (tipo === 'op') { (this.edOp = this.edOp || {})[a] = c.value; this.marcarSujo(); return; }   // nome / cliente da oportunidade
-      if (tipo === 'acao' || tipo === 'acaoex') { if (c.tagName !== 'SELECT') this.editarAcao(c); return; }
+      if (tipo === 'acao' || tipo === 'acaoex' || tipo === 'acaoimp') { if (c.tagName !== 'SELECT') this.editarAcao(c); return; }
       if (tipo === 'cab') { o[a] = a === 'validade_dias' ? (parseInt(c.value, 10) || 30) : (/^taxa_/.test(a) ? (c.value === '' ? null : Math.min(Number(c.value), a === 'taxa_alocacao' ? 100 : 200)) : c.value); }
       else if (tipo === 'area') { const ar = o.areas.find(x => x.id === a); if (ar) ar[l] = c.value === '' ? 0 : Number(c.value); }
       else if (tipo === 'linha') {
@@ -532,7 +563,7 @@ const Orc = {
     corpo.addEventListener('change', ev => {
       const c = ev.target.closest('[data-orc]');
       if (!c || !this.atual) return;
-      if (/^acao(ex)?\|/.test(c.dataset.orc) && c.tagName === 'SELECT' && OrcLogica.editavel(this.atual)) { this.editarAcao(c); const repor = App.guardarSitio(App.els.modalCorpo); this.render(); repor(); return; }
+      if (/^acao(ex|imp)?\|/.test(c.dataset.orc) && c.tagName === 'SELECT' && OrcLogica.editavel(this.atual)) { this.editarAcao(c); const repor = App.guardarSitio(App.els.modalCorpo); this.render(); repor(); return; }
       if (c.dataset.orc === 'cab|taxa_alocacao' && this.podeMudarOcupacao(this.atual)) { this.mudarOcupacaoAdjudicada(c); return; }
       if (!OrcLogica.editavel(this.atual)) return;
       const [tipo, a, l] = c.dataset.orc.split('|');
@@ -560,6 +591,8 @@ const Orc = {
       if (acao === 'aba') { this.areaAtiva = x; this.render(); }
       else if (acao === 'add-linha') { const ar = o.areas.find(z => z.id === x); const ln = this.linhaNova(y, ar); ar.linhas.push(ln); this.marcarSujo(); this.render(); }
       else if (acao === 'add-extra') { const ln = o.areas.find(q => q.id === x).linhas.find(q => q.id === y); const m = this.academia.matriz.find(r => r.ativo !== false); (ln.dados.extras = ln.dados.extras || []).push({ code: m ? m.codigo : '', qty: 1, override: 0 }); OrcAcademia.atualizar(ln, this.ctxAcademia()); this.marcarSujo(); this.render(); }
+      else if (acao === 'add-imp') { const ln = o.areas.find(q => q.id === x).linhas.find(q => q.id === y); const im = ln.dados.imputacao = ln.dados.imputacao || { monitoria: [], travel: [] }; (im[z] = im[z] || []).push({ equipa_id: '', shareBp: 0 }); this.marcarSujo(); this.render(); }
+      else if (acao === 'rm-imp') { const ln = o.areas.find(q => q.id === x).linhas.find(q => q.id === y); const [t, i] = z.split('.'); ln.dados.imputacao[t].splice(Number(i), 1); OrcAcademia.atualizar(ln, this.ctxAcademia()); this.marcarSujo(); this.render(); }
       else if (acao === 'rm-extra') { const ln = o.areas.find(q => q.id === x).linhas.find(q => q.id === y); ln.dados.extras.splice(Number(z), 1); OrcAcademia.atualizar(ln, this.ctxAcademia()); this.marcarSujo(); this.render(); }
       else if (acao === 'rm-linha') { const ar = o.areas.find(z => z.id === x); ar.linhas = ar.linhas.filter(z => z.id !== y); this.marcarSujo(); this.render(); }
       else if (acao === 'rm-area') { if (confirm('Remover esta área e todas as suas linhas?')) { o.areas = o.areas.filter(z => z.id !== x); this.areaAtiva = (o.areas[0] || {}).id || null; this.marcarSujo(); this.render(); } }
@@ -602,12 +635,24 @@ const Orc = {
     const k = c.dataset.k, v = c.value, d = ln.dados;
     const valor = k === 'n' ? (v === '' ? 0 : Number(v)) : k === 'z' ? (v === '' ? null : Number(v)) : k === 'p' ? (v === '' ? 0 : Number(v) / 100) : v;
     if (tipo === 'acaoex') { const [i, f] = campo.split('.'), x = (d.extras || [])[Number(i)]; if (!x) return; x[f] = f === 'code' ? v : (v === '' ? 0 : Number(v)); }
+    else if (tipo === 'acaoimp') {
+      const [t, i, f] = campo.split('.'), r = ((d.imputacao || {})[t] || [])[Number(i)]; if (!r) return;
+      if (f === 'equipa_id') r.equipa_id = v; else r.shareBp = v === '' ? 0 : Math.round(Math.min(100, Math.max(0, Number(v))) * 100);
+    }
     else d[campo] = valor;
     OrcAcademia.atualizar(ln, this.ctxAcademia());
     this.marcarSujo();
     const res = document.querySelector(`[data-acao-res="${l}"]`); if (res) res.innerHTML = this.htmlAcaoRes(ln);
     const sum = document.querySelector(`[data-acao-sum="${l}"]`);
     if (sum) { const cc = d.calc; sum.innerHTML = `${OrcLogica.euro(cc.final)} · ${OrcLogica.pct(cc.margemPct)} <span class="orc-acao-estado orc-acao-${cc.estado || 'nd'}">${OrcAcademia.rotuloEstado(cc.estado)}</span>`; }
+    if (tipo === 'acaoimp') {
+      const cc = OrcAcademia.calcAcao(d, this.ctxAcademia()), base = { monitoria: cc.monitorBase, travel: cc.travelCost + cc.extraTravelCost };
+      ['monitoria', 'travel'].forEach(t => {
+        const rs = (d.imputacao && d.imputacao[t]) || [];
+        const resto = document.querySelector(`[data-imp-resto="${l}|${t}"]`); if (resto) resto.innerHTML = this.textoPorImputar(rs.reduce((s, r) => s + OrcAcademia.n(r.shareBp), 0), base[t]);
+        rs.forEach((r, i) => { const sp = document.querySelector(`[data-imp-val="${l}|${t}|${i}"]`); if (sp) sp.textContent = OrcLogica.euro(base[t] * OrcAcademia.n(r.shareBp) / 10000); });
+      });
+    }
     this.atualizarCalculos();
   },
   atualizarTarifas() {

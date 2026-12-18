@@ -164,6 +164,27 @@ const OrcLogica = {
     };
   },
 
+  // ---------- Imputação por departamento (ações da Academia) ----------
+  // A monitoria e as deslocações de cada ação repartem-se pelas equipas (departamentos) que as realizam (dados.calc.imputacao, em €).
+  // O resto do preço (margem, custos gerais, salas, materiais…) fica na Academia. equipa_id '' = ainda por imputar.
+  // Devolve { departamentos: [{ equipaId, monitoria, travel, total }], porImputar: { monitoria, travel, total }, total } (euros, 2 casas).
+  imputacaoPorDepartamento(orc) {
+    const m = new Map(), por = { monitoria: 0, travel: 0 };
+    (orc.areas || []).forEach(a => (a.linhas || []).forEach(l => {
+      if (l.seccao !== 'acao') return;
+      ((l.dados && l.dados.calc && l.dados.calc.imputacao) || []).forEach(r => {
+        const v = Math.round(this.n(r.valor) * 100), k = r.tipo === 'travel' ? 'travel' : 'monitoria';
+        if (!r.equipa_id) { por[k] += v; return; }
+        const e = m.get(r.equipa_id) || { equipaId: r.equipa_id, monitoria: 0, travel: 0 };
+        e[k] += v; m.set(r.equipa_id, e);
+      });
+    }));
+    const eur = v => v / 100;
+    const departamentos = [...m.values()].map(e => ({ equipaId: e.equipaId, monitoria: eur(e.monitoria), travel: eur(e.travel), total: eur(e.monitoria + e.travel) })).sort((a, b) => b.total - a.total);
+    const total = [...m.values()].reduce((s, e) => s + e.monitoria + e.travel, 0) + por.monitoria + por.travel;
+    return { departamentos, porImputar: { monitoria: eur(por.monitoria), travel: eur(por.travel), total: eur(por.monitoria + por.travel) }, total: eur(total) };
+  },
+
   // ---------- Vista do cliente ("Proposta Cliente") ----------
   // Sem overhead, custos específicos, margem nem valores/hora. Os custos específicos de cada área ficam repartidos pelas
   // rubricas em proporção ao seu peso (fator de imputação = preço final ÷ soma das bases diretas) — como na folha.

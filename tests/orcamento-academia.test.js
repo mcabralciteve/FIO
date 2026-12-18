@@ -112,3 +112,17 @@ test('duplicar copia as ações por inteiro (extras e cálculo não ficam partil
   c.areas[0].linhas[0].dados.extras[0].qty = 5; c.areas[0].linhas[0].dados.calc.final = 1;
   assert.equal(l.dados.extras[0].qty, 1); assert.notEqual(l.dados.calc.final, 1);
 });
+
+test('imputação por departamento: soma por equipa em várias ações, com o resto por imputar', () => {
+  const imp = { monitoria: [{ equipa_id: 'dcs', shareBp: 6000 }, { equipa_id: 'dev', shareBp: 2000 }], travel: [{ equipa_id: 'dcs', shareBp: 10000 }] };
+  const l1 = acao('Turma 1', { imputacao: imp }), l2 = acao('Turma 2', { imputacao: { monitoria: [{ equipa_id: 'dev', shareBp: 10000 }], travel: [] } });
+  const r = O.imputacaoPorDepartamento(orc([l1, l2]));
+  const dcs = r.departamentos.find(d => d.equipaId === 'dcs'), dev = r.departamentos.find(d => d.equipaId === 'dev');
+  const base = l1.dados.calc.monitoriaBase, desl = l1.dados.calc.deslocacoes;
+  perto(dcs.monitoria, Math.round(base * 0.6 * 100) / 100, 'monitoria dcs'); perto(dcs.travel, desl, 'deslocações dcs');
+  perto(dev.monitoria, Math.round(base * 0.2 * 100) / 100 + l2.dados.calc.monitoriaBase, 'monitoria dev');
+  perto(r.porImputar.monitoria, Math.round(base * 0.2 * 100) / 100, 'por imputar');
+  perto(r.porImputar.travel, l2.dados.calc.deslocacoes, 'deslocações da 2.ª ação por imputar');
+  perto(r.total, base + desl + l2.dados.calc.monitoriaBase + l2.dados.calc.deslocacoes, 'total = tudo o que há para imputar');
+  assert.equal(O.imputacaoPorDepartamento(orc([{ id: 'c', seccao: 'consultoria', dados: { horas: 1, valor_hora: 1 } }])).total, 0);
+});

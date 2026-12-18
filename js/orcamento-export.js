@@ -162,6 +162,21 @@ const OrcExport = {
       linhas.push(linhaTot('Margem (€)', D(a.margem || 0)), linhaTot('Margem (%)', P(a.margemPct || 0)));
       folhas.push({ nome: area.nome || 'Área', larguras: [38, 24, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 12], paisagem: true, linhas });
     });
+    // ---------------- Imputação por departamento (ações da Academia) ----------------
+    const imp = O.imputacaoPorDepartamento(orc);
+    if (imp.total > 0) {
+      const nomeEq = id => id ? ((typeof App !== 'undefined' && App.state.equipas.find(e => e.id === id) || {}).nome || 'equipa') : 'Por imputar';
+      const li = [...faixa('IMPUTAÇÃO POR DEPARTAMENTO', `${ctx.cliente || ''}${ctx.projeto ? ' | ' + ctx.projeto : ''} | v${orc.versao} | Uso interno`, 6),
+        titulo('Resumo por departamento'), cabecalho([{ h: 'Departamento' }, { h: 'Monitoria', d: 1 }, { h: 'Deslocações', d: 1 }, { h: 'Total', d: 1 }]),
+        ...imp.departamentos.map(d => ({ celulas: [T(nomeEq(d.equipaId), { negrito: true }), D(d.monitoria), D(d.travel), D(d.total)] }))];
+      if (imp.porImputar.total) li.push({ celulas: [T('Por imputar'), D(imp.porImputar.monitoria), D(imp.porImputar.travel), D(imp.porImputar.total)] });
+      li.push({ celulas: [T('TOTAL', TOT), D(imp.departamentos.reduce((s, d) => s + d.monitoria, 0) + imp.porImputar.monitoria, TOT), D(imp.departamentos.reduce((s, d) => s + d.travel, 0) + imp.porImputar.travel, TOT), D(imp.total, TOT)] },
+        {}, titulo('Por ação'), cabecalho([{ h: 'Ação' }, { h: 'Departamento' }, { h: 'Tipo' }, { h: '%', d: 1 }, { h: 'Valor', d: 1 }]));
+      orc.areas.forEach(a => (a.linhas || []).filter(l => l.seccao === 'acao').forEach(l => ((l.dados.calc || {}).imputacao || []).forEach(r =>
+        li.push({ celulas: [T(l.descricao), T(nomeEq(r.equipa_id)), T(r.tipo === 'travel' ? 'Deslocações' : 'Monitoria'), P(r.bp / 10000), D(r.valor)] }))));
+      li.push({}, nota('A monitoria e as deslocações repartem-se pelos departamentos que as realizam; o resto do preço (margem, custos gerais, salas, materiais) fica na Academia.', 6));
+      folhas.push({ nome: 'Imputação', larguras: [34, 26, 16, 14, 16, 12], paisagem: true, linhas: li });
+    }
     return X.gerarLivro(folhas, JSZip, 'arraybuffer');
   },
   // A proposta do cliente como ficheiro (para anexar ao email) em vez de descarregar.
