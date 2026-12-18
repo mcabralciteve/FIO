@@ -6226,7 +6226,7 @@ const App = {
     const tbody = this.els.corpoTabelaRecursosCentral;
     tbody.innerHTML = '';
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
-    const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', this.state.recursos, (r, campo) => {
+    const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas), (r, campo) => {
       switch (campo) {
         case 'email': return (r.email || '').toLowerCase();
         case 'papel': return (r.papel || '').toLowerCase();
@@ -6245,6 +6245,8 @@ const App = {
       const margem = r.precoVenda ? ((r.precoVenda - r.precoCusto) / r.precoVenda * 100) : 0;
       const perfil = this.state.utilizadores.find(u => u.recursoId === r.id);
       const tr = document.createElement('tr');
+      tr.dataset.id = r.id;
+      if (this.selOrg.pessoas === r.id) tr.classList.add('linha-selecionada');
       const estadoPessoa = PessoasLogica.estado(r, DateUtil.todayISO());
       if (estadoPessoa === 'inativo') tr.classList.add('linha-inativa');
       const acessoCelula = perfil ? (perfil.papel === 'admin' ? 'Administrador' : 'Utilizador') : '<span class="hint">Sem conta</span>';
@@ -6263,19 +6265,129 @@ const App = {
         <td>${acessoCelula}</td>
         <td style="text-align:center;">${r.pilotoLembretes ? '✔' : '<span class="hint">—</span>'}</td>
         <td style="text-align:center;">${crmCelula}</td>
-        <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>
-        <td class="col-acoes">
-          <button class="btn btn-sm btn-primary" data-acao="editar" title="Editar os dados desta pessoa (ou duplo clique na linha)">✏ Editar</button>
-          <button class="btn btn-sm" data-acao="alocacoes" title="Ver projetos, atividades e datas em que este consultor está alocado">📅 Alocações</button>
-          <button class="btn btn-sm" data-acao="saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">${estadoPessoa === 'ativo' ? '🚪 Saída' : '🚪 Saída / reativar'}</button>
-          <button class="btn-icon" data-acao="eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">🗑</button>
-        </td>`;
-      tr.querySelector('[data-acao="editar"]').addEventListener('click', () => this.abrirModalPessoa(r.id));
-      tr.addEventListener('dblclick', (ev) => { if (!ev.target.closest('button')) this.abrirModalPessoa(r.id); });
-      tr.querySelector('[data-acao="alocacoes"]').addEventListener('click', () => this.comSinalDeProcessamento('A calcular alocações e conflitos…', () => this.abrirModalAlocacoesRecurso(r.id)));
-      tr.querySelector('[data-acao="saida"]').addEventListener('click', () => this.abrirModalSaidaPessoa(r.id));
-      tr.querySelector('[data-acao="eliminar"]').addEventListener('click', () => this.eliminarRecurso(r.id));
+        <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>`;
       tbody.appendChild(tr);
+    });
+    this.atualizarOrganizacao();
+  },
+
+  // ---------- Pessoas / Equipas / Departamentos: abas e ações sobre a linha selecionada ----------
+  // Cada lista tem a sua aba. Clica-se numa linha para a selecionar e a barra por cima da tabela passa a atuar sobre ela
+  // (editar, alocações, saída, eliminar…). "Ver pessoas/equipas" filtra a lista seguinte. A seleção guarda-se pelo id, por isso
+  // sobrevive a quando as tabelas são redesenhadas; se a linha desaparecer (eliminada, filtrada), deixa de haver seleção.
+  abaOrg: 'pessoas',
+  selOrg: { pessoas: null, equipas: null, departamentos: null },
+  filtroOrg: { pessoas: {}, equipas: {} },
+  CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos' },
+  _dadosOrg(tipo) {
+    return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos }[tipo] || [];
+  },
+  _selecionadoOrg(tipo) {
+    const id = this.selOrg[tipo];
+    return id ? this._dadosOrg(tipo).find(x => x.id === id) || null : null;
+  },
+  selecionarOrg(tipo, id) {
+    this.selOrg[tipo] = id;
+    const corpo = document.getElementById(this.CORPO_ORG[tipo]);
+    if (corpo) corpo.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('linha-selecionada', tr.dataset.id === id));
+    this.atualizarOrganizacao();
+  },
+  // Texto do filtro ativo ("Equipa: DCS") — vazio se não houver.
+  _textoFiltroOrg(tipo) {
+    const f = this.filtroOrg[tipo] || {};
+    const eq = f.equipaId && this.state.equipas.find(x => x.id === f.equipaId);
+    const dep = f.departamentoId && this.state.departamentos.find(x => x.id === f.departamentoId);
+    if (eq) return 'Equipa: ' + eq.nome;
+    if (dep) return 'Departamento: ' + dep.nome;
+    return '';
+  },
+  // Põe a barra em dia: aba ativa, contagens, nome da linha selecionada, botões ligados/desligados e filtros.
+  atualizarOrganizacao() {
+    const raiz = document.getElementById('tab-recursos');
+    if (!raiz) return;
+    const c = PessoasLogica.contagensOrganizacao(this.state, DateUtil.todayISO());
+    raiz.querySelectorAll('[data-pes-n]').forEach(el => { el.textContent = c[el.dataset.pesN]; });
+    // Colunas "Pessoas"/"Equipas" das listas: atualizam-se aqui, sem redesenhar a tabela (não se perde o campo em que se está a escrever).
+    raiz.querySelectorAll('[data-cont]').forEach(td => { td.textContent = (c[td.dataset.cont] || {})[td.dataset.cid] || 0; });
+    raiz.querySelectorAll('[data-pes-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.pesAba === this.abaOrg));
+    raiz.querySelectorAll('[data-pes-painel]').forEach(p => { p.hidden = p.dataset.pesPainel !== this.abaOrg; });
+    ['pessoas', 'equipas', 'departamentos'].forEach(tipo => {
+      if (this.selOrg[tipo] && !this._selecionadoOrg(tipo)) this.selOrg[tipo] = null;
+      // Selecionada mas escondida pelo filtro: já não se vê, por isso também não se mantém.
+      const corpo = document.getElementById(this.CORPO_ORG[tipo]);
+      if (this.selOrg[tipo] && corpo && !corpo.querySelector(`tr[data-id="${CSS.escape(this.selOrg[tipo])}"]`)) this.selOrg[tipo] = null;
+      const sel = this._selecionadoOrg(tipo);
+      const rotulo = raiz.querySelector(`[data-pes-sel="${tipo}"]`);
+      if (rotulo) rotulo.innerHTML = sel ? `Selecionada: <b>${escapeHtml(sel.nome)}</b>` : `<span class="hint">Clica numa linha para a selecionar e usar as ações.</span>`;
+      raiz.querySelectorAll(`[data-pes-acao^="${tipo}:"]`).forEach(b => { b.disabled = !sel; });
+    });
+    // "Saída" muda para "Saída / reativar" quando a pessoa já não está ativa.
+    const pSel = this._selecionadoOrg('pessoas');
+    const bSaida = raiz.querySelector('[data-pes-acao="pessoas:saida"]');
+    if (bSaida) bSaida.textContent = pSel && PessoasLogica.estado(pSel, DateUtil.todayISO()) !== 'ativo' ? '🚪 Saída / reativar' : '🚪 Saída';
+    ['pessoas', 'equipas'].forEach(tipo => {
+      const el = raiz.querySelector(`[data-pes-filtro="${tipo}"]`);
+      if (!el) return;
+      const t = this._textoFiltroOrg(tipo);
+      el.hidden = !t;
+      el.innerHTML = t ? `A mostrar — ${escapeHtml(t)} <button type="button" class="btn-icon" data-pes-limpar="${tipo}" title="Mostrar todas" aria-label="Limpar filtro">✕</button>` : '';
+    });
+  },
+  irParaAbaOrg(aba) { this.abaOrg = aba; this.atualizarOrganizacao(); },
+  acaoOrg(acao) {
+    const [tipo, qual] = acao.split(':');
+    const sel = this._selecionadoOrg(tipo);
+    if (!sel) return;
+    const focarNome = () => {
+      const tr = document.querySelector(`#${this.CORPO_ORG[tipo]} tr[data-id="${CSS.escape(sel.id)}"]`);
+      const campo = tr && tr.querySelector('[data-campo="nome"]');
+      if (campo) { campo.focus(); campo.select(); }
+    };
+    if (tipo === 'pessoas') {
+      if (qual === 'editar') this.abrirModalPessoa(sel.id);
+      else if (qual === 'alocacoes') this.comSinalDeProcessamento('A calcular alocações e conflitos…', () => this.abrirModalAlocacoesRecurso(sel.id));
+      else if (qual === 'saida') this.abrirModalSaidaPessoa(sel.id);
+      else if (qual === 'eliminar') this.eliminarRecurso(sel.id);
+    } else if (tipo === 'equipas') {
+      if (qual === 'editar') focarNome();
+      else if (qual === 'pessoas') { this.filtroOrg.pessoas = { equipaId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
+      else if (qual === 'eliminar') this.eliminarEquipa(sel.id);
+    } else if (tipo === 'departamentos') {
+      if (qual === 'editar') focarNome();
+      else if (qual === 'equipas') { this.filtroOrg.equipas = { departamentoId: sel.id }; this.abaOrg = 'equipas'; this.renderTabelaEquipas(); }
+      else if (qual === 'pessoas') { this.filtroOrg.pessoas = { departamentoId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
+      else if (qual === 'eliminar') this.eliminarDepartamento(sel.id);
+    }
+  },
+  ligarOrganizacao() {
+    const raiz = document.getElementById('tab-recursos');
+    if (!raiz) return;
+    const selecionarDaLinha = (ev) => {
+      const tr = ev.target.closest && ev.target.closest('tbody tr[data-id]');
+      if (!tr) return;
+      const tipo = Object.keys(this.CORPO_ORG).find(t => this.CORPO_ORG[t] === tr.parentElement.id);
+      if (tipo && this.selOrg[tipo] !== tr.dataset.id) this.selecionarOrg(tipo, tr.dataset.id);
+    };
+    raiz.addEventListener('click', (ev) => {
+      const aba = ev.target.closest('[data-pes-aba]');
+      if (aba) { this.irParaAbaOrg(aba.dataset.pesAba); return; }
+      const acao = ev.target.closest('[data-pes-acao]');
+      if (acao) { if (!acao.disabled) this.acaoOrg(acao.dataset.pesAcao); return; }
+      const limpar = ev.target.closest('[data-pes-limpar]');
+      if (limpar) {
+        const tipo = limpar.dataset.pesLimpar;
+        this.filtroOrg[tipo] = {};
+        if (tipo === 'pessoas') this.renderTabelaRecursosCentral(); else this.renderTabelaEquipas();
+        return;
+      }
+      selecionarDaLinha(ev);
+    });
+    // Também seleciona ao entrar num campo da linha (Tab), não só ao clicar.
+    raiz.addEventListener('focusin', selecionarDaLinha);
+    // Pessoas: duplo clique na linha abre a ficha (como antes).
+    document.getElementById(this.CORPO_ORG.pessoas).addEventListener('dblclick', (ev) => {
+      const tr = ev.target.closest('tr[data-id]');
+      if (tr && !ev.target.closest('button')) this.abrirModalPessoa(tr.dataset.id);
     });
   },
 
@@ -6283,7 +6395,7 @@ const App = {
     const tbody = this.els.corpoTabelaEquipas;
     if (!tbody) return;
     tbody.innerHTML = '';
-    const equipas = this.aplicarOrdenacaoTabela('tabelaEquipas', this.state.equipas, (eq) => eq.nome.toLowerCase());
+    const equipas = this.aplicarOrdenacaoTabela('tabelaEquipas', PessoasLogica.filtrarEquipas(this.state.equipas, this.filtroOrg.equipas), (eq) => eq.nome.toLowerCase());
     // Team Leader é um <select> de recursos (não texto livre) — dá para usar em permissões (ver
     // App.souLiderDe/recursosDaMinhaLideranca): um team leader vê os registos de horas e os pedidos
     // de viatura de toda a sua equipa, em qualquer projeto. Departamento é um <select> das
@@ -6291,19 +6403,21 @@ const App = {
     const opcoesDepartamento = '<option value="">— nenhum —</option>' + this.state.departamentos.map(d => `<option value="${escapeAttr(d.id)}">${escapeHtml(d.nome)}</option>`).join('');
     equipas.forEach(eq => {
       const tr = document.createElement('tr');
+      tr.dataset.id = eq.id;
+      if (this.selOrg.equipas === eq.id) tr.classList.add('linha-selecionada');
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(eq.nome)}" data-campo="nome"></td>
         <td><select data-campo="departamentoId">${opcoesDepartamento}</select></td>
         <td><select data-campo="liderId">${this.opcoesRecursos('— nenhum —', eq.liderId)}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">🗑</button></td>`;
+        <td data-cont="porEquipa" data-cid="${escapeAttr(eq.id)}">0</td>`;
       tr.querySelector('[data-campo="departamentoId"]').value = eq.departamentoId || '';
       tr.querySelector('[data-campo="liderId"]').value = eq.liderId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarEquipa(eq.id, inp.dataset.campo, e.target.value));
       });
-      tr.querySelector('button').addEventListener('click', () => this.eliminarEquipa(eq.id));
       tbody.appendChild(tr);
     });
+    this.atualizarOrganizacao();
   },
   renderTabelaDepartamentos() {
     const tbody = this.els.corpoTabelaDepartamentos;
@@ -6311,17 +6425,20 @@ const App = {
     tbody.innerHTML = '';
     [...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(d => {
       const tr = document.createElement('tr');
+      tr.dataset.id = d.id;
+      if (this.selOrg.departamentos === d.id) tr.classList.add('linha-selecionada');
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(d.nome)}" data-campo="nome"></td>
         <td><select data-campo="diretorId">${this.opcoesRecursos('— nenhum —', d.diretorId)}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">🗑</button></td>`;
+        <td data-cont="equipasPorDep" data-cid="${escapeAttr(d.id)}">0</td>
+        <td data-cont="pessoasPorDep" data-cid="${escapeAttr(d.id)}">0</td>`;
       tr.querySelector('[data-campo="diretorId"]').value = d.diretorId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarDepartamento(d.id, inp.dataset.campo, e.target.value));
       });
-      tr.querySelector('button').addEventListener('click', () => this.eliminarDepartamento(d.id));
       tbody.appendChild(tr);
     });
+    this.atualizarOrganizacao();
   },
 
   renderTabelaTiposTrabalho() {
@@ -13146,6 +13263,7 @@ const App = {
     document.getElementById('btnAddRecursoTab').addEventListener('click', () => this.adicionarRecurso());
     document.getElementById('btnAddDepartamento').addEventListener('click', () => this.adicionarDepartamento());
     document.getElementById('btnAddEquipa').addEventListener('click', () => this.adicionarEquipa());
+    this.ligarOrganizacao();   // abas Pessoas/Equipas/Departamentos e ações sobre a linha selecionada
     document.getElementById('btnAddFeriado').addEventListener('click', () => this.adicionarFeriado());
     document.getElementById('btnAddAusencia').addEventListener('click', () => this.adicionarAusencia());
     if (e.btnModoAusLista) e.btnModoAusLista.addEventListener('click', () => this.alternarModoAusencias('lista'));

@@ -322,6 +322,37 @@ const PessoasLogica = {
       .filter(r => r.authUserId && (ficam.has(r.id) || (!this.estaInativo(r, hojeISO) && this.nivelCrm(r, estado) === 'editar')))
       .map(r => ({ id: r.id, nome: r.nome || r.email || '' }))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  },
+
+  // ---- Configurações → Pessoas: abas Pessoas / Equipas / Departamentos ----
+  // Contagens que se mostram nas abas e nas colunas. Contam-se as pessoas que ainda estão na empresa (ativas ou a sair).
+  // pessoas = total; porEquipa[equipaId] = pessoas da equipa; equipasPorDep[depId] = nº de equipas; pessoasPorDep[depId] = pessoas
+  // das equipas do departamento.
+  contagensOrganizacao(estado, hojeISO) {
+    const ativas = (estado.recursos || []).filter(r => !this.estaInativo(r, hojeISO));
+    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {};
+    ativas.forEach(r => { if (r.equipaId) porEquipa[r.equipaId] = (porEquipa[r.equipaId] || 0) + 1; });
+    (estado.equipas || []).forEach(eq => {
+      if (!eq.departamentoId) return;
+      equipasPorDep[eq.departamentoId] = (equipasPorDep[eq.departamentoId] || 0) + 1;
+      pessoasPorDep[eq.departamentoId] = (pessoasPorDep[eq.departamentoId] || 0) + (porEquipa[eq.id] || 0);
+    });
+    return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, porEquipa, equipasPorDep, pessoasPorDep };
+  },
+  // Filtro da lista de pessoas ("Ver pessoas" numa equipa ou num departamento): { equipaId } ou { departamentoId }.
+  // Mostra também quem já saiu (a lista é completa); sem filtro devolve tudo.
+  filtrarPessoas(estado, recursos, filtro) {
+    const f = filtro || {};
+    if (f.equipaId) return recursos.filter(r => r.equipaId === f.equipaId);
+    if (f.departamentoId) {
+      const equipas = new Set((estado.equipas || []).filter(eq => eq.departamentoId === f.departamentoId).map(eq => eq.id));
+      return recursos.filter(r => r.equipaId && equipas.has(r.equipaId));
+    }
+    return recursos;
+  },
+  filtrarEquipas(equipas, filtro) {
+    const f = filtro || {};
+    return f.departamentoId ? equipas.filter(eq => eq.departamentoId === f.departamentoId) : equipas;
   }
 };
 if (typeof module !== 'undefined') module.exports = PessoasLogica;
