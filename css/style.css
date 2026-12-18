@@ -2141,3 +2141,51 @@ tr.empty-row td{padding:36px 20px !important;font-size:13.5px;color:var(--cinza-
 .seg-btn:hover:not(:disabled):not(.ativo){background:none;color:var(--cinza-900);}
 .seg-btn.ativo{background:var(--branco);color:var(--cinza-900);box-shadow:var(--shadow);}
 @media (max-width:900px){.tabs{scrollbar-width:none;}.tabs::-webkit-scrollbar{display:none;}}
+
+/* ---------- Listas (interface.md, passo 4): padrão "Empresas" em todas as tabelas com filtros ----------
+   Barra de filtros + tabela num único cartão, cabeçalho de tabela sem maiúsculas, campos de 36px,
+   setas de ordenação em ícone. Só CSS: o HTML das listas é o de sempre. */
+.pagina > .filters:has(+ .table-scroll){
+  margin-bottom:0 !important;padding:12px;background:var(--branco);
+  border:1px solid var(--cinza-200);border-radius:var(--radius) var(--radius) 0 0;
+}
+.pagina > .filters + .table-scroll{border-top:0;border-radius:0 0 var(--radius) var(--radius);}
+.pagina .filters .zoom-label{font-size:12px;font-weight:600;color:var(--cinza-500);gap:4px;}
+.pagina .filters select,.pagina .filters input[type=text],.pagina .filters input[type=search],.pagina .filters input[type=date]{height:36px;font-size:14px;}
+.pagina .filters select{
+  appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center;
+}
+.pagina .filters select[multiple]{height:auto;background-image:none;padding-right:10px;}
+.pagina .filters .btn{height:36px;display:inline-flex;align-items:center;gap:6px;}
+
+/* Cabeçalho das tabelas: cinzento suave, 12px, sem maiúsculas (como "Empresa · NIF · Setor") */
+.tabela-crud thead th{
+  background:var(--surface-2);color:var(--cinza-500);font-size:12px;font-weight:600;
+  text-transform:none;letter-spacing:0;padding:10px;border-bottom:1px solid var(--cinza-200);
+}
+.tabela-crud tbody td{padding:7px 10px;border-bottom-color:var(--cinza-200);}
+.tabela-crud tbody tr:last-child td{border-bottom:0;}
+.tabela-crud tbody tr:hover{background:var(--surface-2);}
+
+/* Ordenação: seta dupla esbatida nas colunas ordenáveis, seta cheia na coluna ativa */
+.tabela-crud thead th[data-sort]::after,
+.tabela-crud thead th[data-sort].ord-asc::after,
+.tabela-crud thead th[data-sort].ord-desc::after{
+  content:'';display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;
+  background:currentColor;opacity:.4;font-size:0;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 16-4 4-4-4'/%3E%3Cpath d='M17 20V4'/%3E%3Cpath d='m3 8 4-4 4 4'/%3E%3Cpath d='M7 4v16'/%3E%3C/svg%3E") center/12px no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 16-4 4-4-4'/%3E%3Cpath d='M17 20V4'/%3E%3Cpath d='m3 8 4-4 4 4'/%3E%3Cpath d='M7 4v16'/%3E%3C/svg%3E") center/12px no-repeat;
+}
+.tabela-crud thead th[data-sort].ord-asc,.tabela-crud thead th[data-sort].ord-desc{color:var(--cinza-900);}
+.tabela-crud thead th[data-sort].ord-asc::after{
+  opacity:1;
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E%3Cpath d='M12 19V5'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 7-7 7 7'/%3E%3Cpath d='M12 19V5'/%3E%3C/svg%3E");
+}
+.tabela-crud thead th[data-sort].ord-desc::after{
+  opacity:1;
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14'/%3E%3Cpath d='m19 12-7 7-7-7'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14'/%3E%3Cpath d='m19 12-7 7-7-7'/%3E%3C/svg%3E");
+}
