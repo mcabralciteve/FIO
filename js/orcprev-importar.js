@@ -562,8 +562,8 @@
       const aberto = est.abertos.has(l.indice) || (pendente && !jaEditou);
       const corLateral = aberto ? '#0f2a4a' : pendente ? '#d97706' : '#16a34a';
       const estado = l.estado === 'ok'
-        ? h('div', { style: 'color:#166534;' }, l.origem === 'editado' ? '✓ alterado' : l.origem === 'memorizado' ? '✓ lembrado' : '✓ pronto')
-        : h('div', { style: 'color:#92400e;' }, l.estado === 'escolher' ? '⚠ escolhe o destino' : (l.motivo || 'Preencher à mão'));
+        ? h('div', { style: 'color:#166534;' }, l.origem === 'editado' ? 'alterado' : l.origem === 'memorizado' ? 'lembrado' : 'pronto')
+        : h('div', { style: 'color:#92400e;' }, l.estado === 'escolher' ? 'escolhe o destino' : (l.motivo || 'Preencher à mão'));
       const botaoAlterar = h('button', { type: 'button', title: 'Mudar o destino ou a nota desta linha',
         style: `margin-top:4px;padding:3px 10px;border:1px solid #0f2a4a;border-radius:6px;background:${aberto ? '#0f2a4a' : '#fff'};color:${aberto ? '#fff' : '#0f2a4a'};cursor:pointer;font:inherit;`,
         onclick: () => { if (est.abertos.has(l.indice)) est.abertos.delete(l.indice); else est.abertos.add(l.indice); redesenhar(); } }, aberto ? 'Fechar' : 'Alterar');
@@ -575,7 +575,7 @@
           h('div', { style: 'text-align:right;white-space:nowrap;' }, h('div', { style: 'font-size:16px;font-weight:700;' }, fmtH(l.horas)), estado, botaoAlterar)),
         h('div', { style: 'margin-top:6px;color:#64748b;font-size:12px;' }, 'Nota: ' + l.nota),
         aberto ? h('div', { style: 'margin-top:10px;border-top:1px dashed #94a3b8;padding-top:10px;' },
-          h('div', { style: 'font-weight:700;color:#0f2a4a;margin-bottom:8px;' }, `${pendente && !jaEditou ? '⚠ Escolhe o destino desta linha' : '✎ A editar esta linha'}: ${diaSemana(l.data)} ${fmtData(l.data)} · ${fmtH(l.horas)} · ${origemTexto(l) || 'Gestor'}`),
+          h('div', { style: 'font-weight:700;color:#0f2a4a;margin-bottom:8px;' }, `${pendente && !jaEditou ? 'Escolhe o destino desta linha' : 'A editar esta linha'}: ${diaSemana(l.data)} ${fmtData(l.data)} · ${fmtH(l.horas)} · ${origemTexto(l) || 'Gestor'}`),
           editor(l)) : null));
     });
     const lista = h('div', {}, cartoes);
@@ -613,7 +613,7 @@
           try {
             const rc = await fetch(pedido.url, pedido.opcoes);
             const ok = rc.ok && (await rc.text()).trim() === 'true';
-            registo = ok ? aviso('✓ Registado no Gestor: esta semana já aparece como carregada no orcprev.', 'ok') : aviso('As horas ficaram no orcprev, mas não consegui avisar o Gestor (a semana pode continuar a aparecer como por carregar). Usa "Já lancei à mão" no Gestor.');
+            registo = ok ? aviso('Registado no Gestor: esta semana já aparece como carregada no orcprev.', 'ok') : aviso('As horas ficaram no orcprev, mas não consegui avisar o Gestor (a semana pode continuar a aparecer como por carregar). Usa "Já lancei à mão" no Gestor.');
           } catch (e) { registo = aviso('As horas ficaram no orcprev, mas não consegui avisar o Gestor (' + e.message + '). Usa "Já lancei à mão" no Gestor.'); }
         }
         moldura('Importar horas do Gestor',

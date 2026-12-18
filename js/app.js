@@ -128,7 +128,7 @@ const App = {
   filtrosProjetos: { gestorId: '', cliente: '', estado: '', estadoOrc: '' },
   // Segmento Serviços / I&D, comum aos ecrãs de projetos do Planeamento ('' = todos). Vale só para esta sessão.
   segmentoPlaneamento: '',
-  // Definição das colunas da tabela de Projetos, para o painel "⚙ Colunas" — a ordem aqui é só a
+  // Definição das colunas da tabela de Projetos, para o painel "Colunas" — a ordem aqui é só a
   // do painel de checkboxes, não afeta a ordem real das colunas na tabela (essa é fixa no HTML).
   COLUNAS_PROJETOS: [
     { key: 'cliente', label: 'Cliente' },
@@ -170,8 +170,10 @@ const App = {
   aplicarTema(tema) {
     document.documentElement.setAttribute('data-tema', tema);
     if (this.els.btnAlternarTema) {
-      this.els.btnAlternarTema.textContent = tema === 'escuro' ? '☀️' : '🌙';
-      this.els.btnAlternarTema.title = tema === 'escuro' ? 'Mudar para tema claro' : 'Mudar para tema escuro';
+      this.els.btnAlternarTema.innerHTML = Icones.svg(tema === 'escuro' ? 'sun' : 'moon', 18);   // mostra o ícone do tema para onde se muda
+      const msg = tema === 'escuro' ? 'Mudar para tema claro' : 'Mudar para tema escuro';
+      this.els.btnAlternarTema.title = msg;
+      this.els.btnAlternarTema.setAttribute('aria-label', msg);
     }
   },
   alternarTema() {
@@ -1663,7 +1665,7 @@ const App = {
     if (!alvo) return;
     const perfil = this.perfilAtual();
     const html = `
-      <p class="pagina-sub" style="margin-top:0;color:var(--vermelho);">⚠ Vais eliminar definitivamente o projeto "${escapeHtml(alvo.nome)}" — tarefas, faturas, registos de horas, pontos de situação e tudo o resto associado. Esta ação não pode ser desfeita.</p>
+      <p class="pagina-sub" style="margin-top:0;color:var(--vermelho);">${Icones.svg('alert-triangle', 14)} Vais eliminar definitivamente o projeto "${escapeHtml(alvo.nome)}" — tarefas, faturas, registos de horas, pontos de situação e tudo o resto associado. Esta ação não pode ser desfeita.</p>
       <label>Confirma a tua password para eliminar
         <input type="password" id="confEliminarPassword" autocomplete="current-password" placeholder="••••••">
       </label>
@@ -1811,7 +1813,7 @@ const App = {
         <td><b>${escapeHtml(x.texto.split(' — ')[0])}</b>${x.texto.includes(' — ') ? ' — ' + escapeHtml(x.texto.split(' — ').slice(1).join(' — ')) : ''}</td>
         <td><button type="button" class="btn btn-sm" data-abrir-proj="${i}">Abrir</button></td></tr>`).join('');
     this.abrirModal('Auditoria dos códigos de projeto', `
-      <p class="rec-resumo">${projetos.length} projeto(s): ${nGiaf} GIAF, ${nInt} interno(s). ${problemas.length ? `⚠ ${problemas.length} problema(s) encontrado(s).` : '✅ Nenhum problema encontrado.'}</p>
+      <p class="rec-resumo">${projetos.length} projeto(s): ${nGiaf} GIAF, ${nInt} interno(s). ${problemas.length ? `${problemas.length} problema(s) encontrado(s).` : 'Nenhum problema encontrado.'}</p>
       ${problemas.length ? `<div class="table-scroll" style="max-height:50vh;"><table class="tabela-crud">
         <thead><tr><th>Referência</th><th>Projeto</th><th>Tipo</th><th>Problema</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>` : ''}
       <p class="hint" style="margin-top:8px;">Só leitura — nada foi alterado. Não mudes referências de projetos que já têm horas registadas sem avisar: os registos apontam para ela.</p>`, { largo: true });
@@ -2049,7 +2051,7 @@ const App = {
     const horasEmRisco = [...idsRemover].reduce((soma, tid) =>
       soma + this.state.registos.filter(r => r.tarefaId === tid).reduce((s, r) => s + (parseFloat(r.horas) || 0), 0), 0);
     const avisoHoras = horasEmRisco > 0
-      ? `\n\n⚠ Há ${horasEmRisco.toFixed(1)}h já registadas nesta(s) tarefa(s) — ficam sem tarefa associada (continuam no Registo de Horas, mas deixam de contar para EAC/Capacidade/Alocações).`
+      ? `\n\nHá ${horasEmRisco.toFixed(1)}h já registadas nesta(s) tarefa(s) — ficam sem tarefa associada (continuam no Registo de Horas, mas deixam de contar para EAC/Capacidade/Alocações).`
       : '';
     if (!confirm(`Eliminar ${descricao}${temSub ? ' e as suas subtarefas' : ''}?${avisoHoras}`)) return;
     p.tarefas = p.tarefas.filter(t => !idsRemover.has(t.id));
@@ -2429,7 +2431,7 @@ const App = {
     if (!l.length) return;
     try { localStorage.setItem(this._comVistoChave(id), l[l.length - 1].criadoEm); } catch (e) { /* sem armazenamento: só perde o "novo" */ }
   },
-  // Marca 💬 N na linha da tarefa — só aparece nas tarefas que já têm comentários (para não gastar espaço nas outras);
+  // Marca  N na linha da tarefa — só aparece nas tarefas que já têm comentários (para não gastar espaço nas outras);
   // realçada se há algum que ainda não vi. Escrever/abrir comentários faz-se pelo botão da barra de cima.
   marcaComentarios(p, t) {
     if (!Sync.temComentarios || !this.possoVerProjeto(p.id)) return '';
@@ -2437,7 +2439,7 @@ const App = {
     if (!l.length) return '';
     const novos = ComentariosLogica.porLer(l, this.usuarioAtualId, this._comUltimaVista(t.id));
     const dica = novos ? `${l.length} comentário(s), ${novos} por ler` : `${l.length} comentário(s)`;
-    return `<button class="btn-icon btn-comentarios com-tem${novos ? ' com-novo' : ''}" data-acao="comentarios" title="${escapeAttr(dica)}" style="flex-shrink:0;">💬${l.length}</button>`;
+    return `<button class="btn-icon btn-comentarios com-tem${novos ? ' com-novo' : ''}" data-acao="comentarios" title="${escapeAttr(dica)}" style="flex-shrink:0;">${Icones.svg('message', 14)}${l.length}</button>`;
   },
   abrirComentarios(tarefaId) {
     const p = this.projetoAtivo();
@@ -2473,8 +2475,8 @@ const App = {
           <div class="com-acoes"><button class="btn btn-sm btn-primary" data-com-acao="gravar">Guardar</button> <button class="btn btn-sm" data-com-acao="cancelar">Cancelar</button></div></div>`;
       }
       const acoes = [
-        meu ? '<button class="btn-icon" data-com-acao="editar" title="Editar o meu comentário">✎</button>' : '',
-        ComentariosLogica.podeApagar(c, { userId: this.usuarioAtualId, admin, gestor }) ? '<button class="btn-icon" data-com-acao="apagar" title="Apagar comentário">🗑</button>' : ''
+        meu ? '<button class="btn-icon" data-com-acao="editar" title="Editar o meu comentário">' + Icones.svg('pencil', 14) + '</button>' : '',
+        ComentariosLogica.podeApagar(c, { userId: this.usuarioAtualId, admin, gestor }) ? '<button class="btn-icon" data-com-acao="apagar" title="Apagar comentário">' + Icones.svg('trash', 14) + '</button>' : ''
       ].join('');
       return `<div class="com-item${meu ? ' com-meu' : ''}" data-com="${escapeAttr(c.id)}">${cabecalho}<div class="com-texto">${escapeHtml(c.texto)}</div>${acoes ? `<div class="com-acoes">${acoes}</div>` : ''}</div>`;
     }).join('');
@@ -2534,7 +2536,7 @@ const App = {
     const atual = this.comentariosDaTarefa(tarefaId).find(c => c.id === cid);
     const texto = ComentariosLogica.limparTexto(valor);
     if (!atual || !ComentariosLogica.podeEditar(atual, this.usuarioAtualId)) return;
-    if (!texto) { this.toast('O comentário não pode ficar vazio — usa 🗑 para o apagar.'); return; }
+    if (!texto) { this.toast('O comentário não pode ficar vazio — usa  para o apagar.'); return; }
     if (texto === atual.texto) { this._comAEditar = null; this.renderComentarios(); return; }
     return this._comExecutar(tarefaId, async () => {
       const novo = await Sync.editarComentario(cid, texto);
@@ -2601,7 +2603,7 @@ const App = {
     this.renderTudo();
     const avisos = [];
     if (deslocadas) avisos.push(`${deslocadas} tarefa(s) dependente(s) também deslocada(s) ${Math.abs(delta)} dia(s).`);
-    if (ficouFixa) avisos.push(`📌 "${t.nome}" passou a data fixa (moveste-a à mão). Em Predecessoras podes voltar a "Segue as predecessoras".`);
+    if (ficouFixa) avisos.push(`"${t.nome}" passou a data fixa (moveste-a à mão). Em Predecessoras podes voltar a "Segue as predecessoras".`);
     if (avisos.length) this.toast(avisos.join(' '));
   },
 
@@ -2647,7 +2649,7 @@ const App = {
       const alvo = Agendamento.alvoAuto(t, this.mapaTarefas(p), this.feriadosSet(), [{ id: predId, tipo, atraso }]);
       if (alvo && (alvo.inicio !== t.inicio || alvo.fim !== t.fim)) {
         const d = iso => PessoasLogica.dataPT(iso);
-        const ok = confirm(`Alinhar "${t.nome}" com a predecessora?\n\nPassa de ${d(t.inicio)} para ${d(alvo.inicio)} (dia útil seguinte).\n\nOK = alinhar (a tarefa passa a seguir as predecessoras)\nCancelar = manter ${d(t.inicio)} (a tarefa fica com data fixa 📌)`);
+        const ok = confirm(`Alinhar "${t.nome}" com a predecessora?\n\nPassa de ${d(t.inicio)} para ${d(alvo.inicio)} (dia útil seguinte).\n\nOK = alinhar (a tarefa passa a seguir as predecessoras)\nCancelar = manter ${d(t.inicio)} (a tarefa fica com data fixa)`);
         if (!ok) modo = 'fixa';
       }
     }
@@ -2718,7 +2720,7 @@ const App = {
         <input type="checkbox" id="pessoaPiloto" ${r.pilotoLembretes ? 'checked' : ''}>
         <span>Recebe os lembretes automáticos por email <span class="hint">(enquanto o Modo piloto estiver ligado em Configurações → Definições)</span></span>
       </label>
-      ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">✔ Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
+      ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">' + Icones.svg('check', 14) + ' Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
       ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
         <select id="pessoaCrm"${semSqlCrm ? ' disabled' : ''}>${opcoesCrm}</select>
       </label>` : ''}
@@ -3576,7 +3578,7 @@ const App = {
   },
   // Rotina de manutenção (só Administrador — mexe em todos os projetos): lista as alocações sem
   // horas e deixa corrigir UMA A UMA — nada é alterado em bloco. Cada linha grava logo ao escrever
-  // as horas (ou com "✓ Xh", para confirmar de propósito o tempo inteiro que a app já assume) e sai
+  // as horas (ou com "Xh", para confirmar de propósito o tempo inteiro que a app já assume) e sai
   // da lista; cada gravação é um passo no ↶ Desfazer.
   abrirModalAlocacoesSemHoras() {
     if (!this.souAdmin()) return;
@@ -3607,14 +3609,14 @@ const App = {
         .sort((a, b) => rotuloProjeto(a.p).localeCompare(rotuloProjeto(b.p), 'pt') || a.t.inicio.localeCompare(b.t.inicio) || a.consultor.localeCompare(b.consultor, 'pt'));
       const projetos = new Set(itens.map(i => i.p.id)).size;
       m.querySelector('#asResumo').textContent = itens.length
-        ? `${itens.length} alocação(ões) sem horas, em ${projetos} projeto(s). Escreve as horas reais de cada uma (grava ao sair do campo) ou confirma o tempo inteiro com o botão ✓.`
-        : (todos.length ? `Nenhum resultado para este filtro (há ${todos.length} alocação(ões) por resolver).` : '✅ Nenhuma alocação sem horas definidas.');
+        ? `${itens.length} alocação(ões) sem horas, em ${projetos} projeto(s). Escreve as horas reais de cada uma (grava ao sair do campo) ou confirma o tempo inteiro com o botão .`
+        : (todos.length ? `Nenhum resultado para este filtro (há ${todos.length} alocação(ões) por resolver).` : 'Nenhuma alocação sem horas definidas.');
       const linhas = itens.slice(0, LIMITE_LINHAS).map((i, idx) => `<tr>
         <td>${escapeHtml(rotuloProjeto(i.p))}</td>
         <td>${escapeHtml(i.t.nome)}</td><td>${escapeHtml(i.consultor)}</td>
         <td>${DateUtil.formatShort(DateUtil.parseISO(i.t.inicio))}</td><td>${i.dias}</td>
         <td style="white-space:nowrap;"><input type="number" class="rec-horas rec-horas-por-omissao" min="0" step="0.25" placeholder="${i.horasAssumidas}" data-as-horas="${idx}">h</td>
-        <td><button type="button" class="btn btn-sm" data-as-confirmar="${idx}" title="Confirmar tempo inteiro (${i.horasAssumidas}h)">✓ ${i.horasAssumidas}h</button></td></tr>`).join('');
+        <td><button type="button" class="btn btn-sm" data-as-confirmar="${idx}" title="Confirmar tempo inteiro (${i.horasAssumidas}h)">${Icones.svg('check', 14)} ${i.horasAssumidas}h</button></td></tr>`).join('');
       lista.innerHTML = itens.length ? `
         <div class="table-scroll" style="max-height:50vh;"><table class="tabela-crud">
           <thead><tr><th>Projeto</th><th>Tarefa</th><th>Consultor</th><th>Início</th><th>Dias</th><th>Horas reais</th><th></th></tr></thead>
@@ -4069,7 +4071,7 @@ const App = {
     this.renderGanttAtual();
     this.renderInfoProjeto();
     this.toast(`Fatura movida para "${this.rotuloProjetoCompleto(destino)}".`);
-    if (this.projetoSobreFaturado(destino)) this.toast(`⚠ "${destino.nome}" fica com ${eur(this.totalFaturadoProjeto(destino))} em faturas planeadas, acima dos ${eur(destino.valorVendido || 0)} vendidos.`);
+    if (this.projetoSobreFaturado(destino)) this.toast(`"${destino.nome}" fica com ${eur(this.totalFaturadoProjeto(destino))} em faturas planeadas, acima dos ${eur(destino.valorVendido || 0)} vendidos.`);
   },
   atualizarFatura(projetoId, faturaId, campo, valor) {
     const p = this.state.projetos[projetoId];
@@ -4105,7 +4107,7 @@ const App = {
     this.renderGanttAtual();
     if ((campo === 'tipo' || campo === 'percentagem' || campo === 'valor') && this.projetoSobreFaturado(p)) {
       const total = this.totalFaturadoProjeto(p);
-      this.toast(`⚠ "${p.nome}" tem ${total.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € em faturas planeadas, acima dos ${p.valorVendido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € vendidos.`);
+      this.toast(`"${p.nome}" tem ${total.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € em faturas planeadas, acima dos ${p.valorVendido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € vendidos.`);
     }
   },
 
@@ -4717,7 +4719,7 @@ const App = {
       contas.map(c => `<option value="${escapeAttr(c.id)}"${c.id === selecionadaId ? ' selected' : ''}>${escapeHtml(c.nome)}</option>`).join('');
   },
   // Texto da opção vazia numa caixa de cliente: avisa que falta a conta (e mostra o texto antigo, se houver).
-  rotuloSemConta(p) { return '⚠ Sem conta associada' + (p.cliente ? ` (texto atual: ${p.cliente})` : ''); },
+  rotuloSemConta(p) { return 'Sem conta associada' + (p.cliente ? ` (texto atual: ${p.cliente})` : ''); },
   definirContaProjeto(p, contaId) {
     const conta = Crm.idx.conta && Crm.idx.conta.get(contaId);
     if (!p || !conta || !this.possoEditarProjeto(p.id)) { this.renderInfoProjeto(); this.renderTabelaProjetos(); return; } // escolher "sem conta" não desliga
@@ -4819,7 +4821,7 @@ const App = {
     projetos.forEach(p => {
       const opt = document.createElement('option');
       opt.value = p.id;
-      opt.textContent = this.montarRotuloProjeto('', p.nome, p.idInterno) + (p.ativo === false ? ' ⏸ Suspenso' : '');
+      opt.textContent = this.montarRotuloProjeto('', p.nome, p.idInterno) + (p.ativo === false ? '  Suspenso' : '');
       if (p.id === this.state.projetoAtivoId) opt.selected = true;
       if (this.filtroClienteGantt) { sel.appendChild(opt); return; }
       const cliente = String(p.cliente || '').trim() || '(sem cliente)';
@@ -5007,7 +5009,7 @@ const App = {
   },
   // ---------- Início: ordem dos cartões (arrastar) ----------
   // Cada cartão tem uma chave (data-cartao) e uma pega "⠿" no canto: arrastar muda o lugar, ou com a pega em foco as setas
-  // movem-no. A ordem fica só neste browser (preferência "dashboardOrdem"), como o resto de "⚙ Personalizar". Regras puras em
+  // movem-no. A ordem fica só neste browser (preferência "dashboardOrdem"), como o resto de "Personalizar". Regras puras em
   // js/dashboard-ordem.js.
   dashboardOrdemGuardada() {
     const o = this.lerPrefsUI().dashboardOrdem;
@@ -5091,7 +5093,7 @@ const App = {
     </div>`;
   },
   // Quantos dos meus próprios Next Steps (não fechados, atribuídos a mim) já passaram da data
-  // prevista — mesmo critério do aviso "⚠" já usado na lista completa (ver proximoPassoAtrasado).
+  // prevista — mesmo critério do aviso "" já usado na lista completa (ver proximoPassoAtrasado).
   meusPassosAtrasadosCount() {
     const perfil = this.perfilAtual();
     if (!perfil || !perfil.recursoId) return 0;
@@ -5163,6 +5165,8 @@ const App = {
     const n = this.contarNotificacoes();
     e.notifBadge.textContent = n > 99 ? '99+' : String(n);
     e.notifBadge.style.display = n > 0 ? '' : 'none';
+    // Os mesmos números, por separador, nos contadores do menu lateral.
+    if (typeof MenuLateral !== 'undefined') MenuLateral.marcarContadores(this.itensNotificacoes());
   },
   // Lista detalhada por trás do número do sino — uma linha por categoria com contagem > 0, cada uma
   // com a mesma chave do cartão do Dashboard de onde vem (ver cartaoDashboard/data-cartao), para
@@ -5176,34 +5180,34 @@ const App = {
     if (backup) itens.push({ key: 'backup', texto: backup, sub: 'Configurações → Definições' });
     if (meuRecurso) {
       const n = this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
-      if (n) itens.push({ key: 'meusDiasIncompletos', texto: `${n} dia(s) por preencher`, sub: 'Os meus dias por preencher' });
+      if (n) itens.push({ key: 'meusDiasIncompletos', n: n, texto: `${n} dia(s) por preencher`, sub: 'Os meus dias por preencher' });
     }
     const passosAtrasados = this.meusPassosAtrasadosCount();
-    if (passosAtrasados) itens.push({ key: 'meusPassos', texto: `${passosAtrasados} next step(s) atrasado(s)`, sub: 'Os meus Next Steps' });
+    if (passosAtrasados) itens.push({ key: 'meusPassos', n: passosAtrasados, texto: `${passosAtrasados} next step(s) atrasado(s)`, sub: 'Os meus Next Steps' });
     const acoesAtrasadas = Reunioes.acoesAtrasadas();
-    if (acoesAtrasadas) itens.push({ key: 'minhasAcoes', texto: `${acoesAtrasadas} ação(ões) de reuniões em atraso`, sub: 'As minhas ações de reuniões' });
+    if (acoesAtrasadas) itens.push({ key: 'minhasAcoes', n: acoesAtrasadas, texto: `${acoesAtrasadas} ação(ões) de reuniões em atraso`, sub: 'As minhas ações de reuniões' });
     const intRever = this.interessesARever();
-    if (intRever) itens.push({ key: 'interessesRever', texto: `${intRever} interesse(s) de I&D para rever`, sub: Crm.podeVer() ? 'Comercial → Interesses I&D' : 'Início → Interesses de I&D' });
-    if (Crm.podeVer() && Crm.followupsAtrasados) itens.push({ key: 'crmFollowups', texto: `${Crm.followupsAtrasados} follow-up(s) comercial(is) em atraso`, sub: 'Comercial → Follow-ups' });
+    if (intRever) itens.push({ key: 'interessesRever', n: intRever, texto: `${intRever} interesse(s) de I&D para rever`, sub: Crm.podeVer() ? 'Comercial → Interesses I&D' : 'Início → Interesses de I&D' });
+    if (Crm.podeVer() && Crm.followupsAtrasados) itens.push({ key: 'crmFollowups', n: Crm.followupsAtrasados, texto: `${Crm.followupsAtrasados} follow-up(s) comercial(is) em atraso`, sub: 'Comercial → Follow-ups' });
     if (Licencas.podeVer()) {
       const lic = Licencas.contarParaAprovar();
-      if (lic) itens.push({ key: 'licencasAprovar', texto: `${lic} licença(s) para aprovar`, sub: 'Ativos → Licenças: por aprovar' });
+      if (lic) itens.push({ key: 'licencasAprovar', n: lic, texto: `${lic} licença(s) para aprovar`, sub: 'Ativos → Licenças: por aprovar' });
     }
     if (this.souAdmin() || this.souGestorDeAlgumProjeto()) {
       const faturas = this.faturasAVencerCount();
-      if (faturas) itens.push({ key: 'faturacaoAVencer', texto: `${faturas} fatura(s) a vencer`, sub: 'Faturação a vencer (próx. 30 dias)' });
+      if (faturas) itens.push({ key: 'faturacaoAVencer', n: faturas, texto: `${faturas} fatura(s) a vencer`, sub: 'Faturação a vencer (próx. 30 dias)' });
       const risco = this.consultoresRiscoCount();
-      if (risco) itens.push({ key: 'consultoresRisco', texto: `${risco} consultor(es) em risco`, sub: 'Sobre-alocação detetada' });
+      if (risco) itens.push({ key: 'consultoresRisco', n: risco, texto: `${risco} consultor(es) em risco`, sub: 'Sobre-alocação detetada' });
     }
     if (this.souAdmin() || this.souLiderDeAlgumaEquipa()) {
       const aus = this.ausenciasParaAprovarCount();
-      if (aus) itens.push({ key: 'ausenciasParaAprovar', texto: `${aus} pedido(s) de ausência`, sub: 'Para aprovar' });
+      if (aus) itens.push({ key: 'ausenciasParaAprovar', n: aus, texto: `${aus} pedido(s) de ausência`, sub: 'Para aprovar' });
       const eq = this.equipaDiasIncompletosCount();
-      if (eq) itens.push({ key: 'equipaDiasIncompletos', texto: `${eq} pessoa(s) da equipa`, sub: 'Com registos incompletos' });
+      if (eq) itens.push({ key: 'equipaDiasIncompletos', n: eq, texto: `${eq} pessoa(s) da equipa`, sub: 'Com registos incompletos' });
     }
     if (this.souAdmin() || this.souGestorDeAlgumProjeto() || this.souLiderDeAlgumaEquipa()) {
       const sai = this.saidasPorResolverLista().length;
-      if (sai) itens.push({ key: 'saidasPorResolver', texto: `${sai} saída(s) por resolver`, sub: 'Pessoas que saem: trabalho, projetos e liderança' });
+      if (sai) itens.push({ key: 'saidasPorResolver', n: sai, texto: `${sai} saída(s) por resolver`, sub: 'Pessoas que saem: trabalho, projetos e liderança' });
     }
     return itens;
   },
@@ -5222,7 +5226,7 @@ const App = {
     if (aberto) this.renderPainelNotificacoes();
   },
   // Vai ao Dashboard e pisca o cartão com esta chave (ver data-cartao em cartaoDashboard) — se a
-  // pessoa tiver o cartão escondido em "⚙ Personalizar", volta a mostrá-lo primeiro.
+  // pessoa tiver o cartão escondido em "Personalizar", volta a mostrá-lo primeiro.
   irParaCartaoDashboard(key) {
     // Follow-ups do CRM não são um cartão do Dashboard: levam ao separador respetivo.
     if (key === 'crmFollowups') { this.irParaAba('crmFollowups'); return; }
@@ -5271,8 +5275,8 @@ const App = {
       if (meuRecurso) {
         const feriadoHoje = this.state.feriados.find(f => f.data === hojeISO);
         const ausenciaHoje = this.state.ausencias.find(a => a.recursoId === meuRecurso.id && a.estado !== 'rejeitada' && hojeISO >= a.dataInicio && hojeISO <= a.dataFim);
-        if (feriadoHoje) corpo = `<p class="hint">🎉 ${escapeHtml(feriadoHoje.descricao || 'Feriado')} — hoje não é dia útil.</p>`;
-        else if (ausenciaHoje) corpo = `<p class="hint">🌴 ${escapeHtml(ausenciaHoje.tipo || 'Ausência')} — não estás disponível hoje.</p>`;
+        if (feriadoHoje) corpo = `<p class="hint">${escapeHtml(feriadoHoje.descricao || 'Feriado')} — hoje não é dia útil.</p>`;
+        else if (ausenciaHoje) corpo = `<p class="hint">${escapeHtml(ausenciaHoje.tipo || 'Ausência')} — não estás disponível hoje.</p>`;
         else {
           const tarefasHoje = [];
           projetosAtivos.forEach(p => p.tarefas.forEach(t => {
@@ -5288,7 +5292,7 @@ const App = {
             </div>`).join('') : '<p class="hint">Sem tarefas previstas para hoje.</p>';
         }
       }
-      html += this.cartaoDashboard('🗓 A minha agenda de hoje', corpo, null, 'agendaHoje');
+      html += this.cartaoDashboard('A minha agenda de hoje', corpo, null, 'agendaHoje');
     }
 
     if (!ocultos.has('proximos7dias')) {
@@ -5306,7 +5310,7 @@ const App = {
             <span class="dash-linha-sub">${escapeHtml(p.nome)} · começa ${DateUtil.formatShort(DateUtil.parseISO(t.inicio))}</span>
           </div>`).join('') : '<p class="hint">Nada a começar nos próximos 7 dias.</p>';
       }
-      html += this.cartaoDashboard('📅 Próximos 7 dias', corpo, null, 'proximos7dias');
+      html += this.cartaoDashboard('Próximos 7 dias', corpo, null, 'proximos7dias');
     }
 
     if (!ocultos.has('meusPassos')) {
@@ -5319,17 +5323,17 @@ const App = {
         passos.sort((a, b) => (a.pp.dataPrevista || '9999').localeCompare(b.pp.dataPrevista || '9999'));
         corpo = passos.length ? passos.map(({ p, pp }) => `
           <div class="dash-linha dash-linha-link" data-dash-passo="${p.id}|${pp.id}">
-            <span class="dash-linha-principal">${this.proximoPassoAtrasado(pp) ? '⚠ ' : ''}${escapeHtml(pp.descricao)}</span>
+            <span class="dash-linha-principal">${this.proximoPassoAtrasado(pp) ? '' : ''}${escapeHtml(pp.descricao)}</span>
             <span class="dash-linha-sub">${escapeHtml(p.nome)}${pp.dataPrevista ? ' · ' + DateUtil.formatShort(DateUtil.parseISO(pp.dataPrevista)) : ''}</span>
           </div>`).join('') : '<p class="hint">Sem next steps atribuídos.</p>';
       }
-      html += this.cartaoDashboard('✅ Os meus Next Steps', corpo, null, 'meusPassos');
+      html += this.cartaoDashboard('Os meus Next Steps', corpo, null, 'meusPassos');
     }
 
     // Ações atribuídas a mim nas reuniões (do projeto ou comerciais): são tarefas a executar, tal como os Next Steps.
     if (!ocultos.has('minhasAcoes') && !Reunioes.semTabela) {
       const corpo = meuRecurso ? Reunioes.htmlCartaoAcoes() : semRecurso;
-      if (corpo) html += this.cartaoDashboard('🗒 As minhas ações de reuniões', corpo, null, 'minhasAcoes');
+      if (corpo) html += this.cartaoDashboard('As minhas ações de reuniões', corpo, null, 'minhasAcoes');
     }
 
     if (!ocultos.has('meusProjetos')) {
@@ -5339,11 +5343,11 @@ const App = {
           <span class="dash-linha-principal">${escapeHtml(this.rotuloProjetoCompleto(p))}${p.ativo === false ? '<span class="badge-suspenso">Suspenso</span>' : ''}</span>
           <span class="dash-linha-sub">${escapeHtml(p.cliente || 'Sem cliente')} · ${escapeHtml(p.estado)}</span>
         </div>`).join('') : '<p class="hint">Ainda não és gestor nem consultor de nenhum projeto.</p>';
-      html += this.cartaoDashboard('📁 Os meus projetos', corpo, null, 'meusProjetos');
+      html += this.cartaoDashboard('Os meus projetos', corpo, null, 'meusProjetos');
     }
 
     if (!ocultos.has('registoRapido')) {
-      html += this.cartaoDashboard('🕒 Registar horas de hoje', `<button type="button" class="btn btn-primary" id="btnDashRegistoRapido">Abrir Registo do Dia</button>`, null, 'registoRapido');
+      html += this.cartaoDashboard('Registar horas de hoje', `<button type="button" class="btn btn-primary" id="btnDashRegistoRapido">Abrir Registo do Dia</button>`, null, 'registoRapido');
     }
 
     if (!ocultos.has('meusDiasIncompletos')) {
@@ -5351,17 +5355,17 @@ const App = {
       if (meuRecurso) {
         const dias = this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO);
         corpo = dias.length
-          ? `<p class="hint">⚠ ${dias.length} dia(s) por preencher nos últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis:</p>` +
+          ? `<p class="hint">${Icones.svg('alert-triangle', 14)} ${dias.length} dia(s) por preencher nos últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis:</p>` +
             dias.map(d => `<div class="dash-linha dash-linha-link" data-dash-dia="${d.iso}"><span class="dash-linha-principal">${DateUtil.formatShort(DateUtil.parseISO(d.iso))}</span><span class="dash-linha-sub">faltam ${d.faltam.toFixed(1)}h</span></div>`).join('')
-          : `<p class="hint">✅ Registo em dia nos últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis.</p>`;
+          : `<p class="hint">${Icones.svg('check', 14)} Registo em dia nos últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis.</p>`;
       }
-      html += this.cartaoDashboard('📋 Os meus dias por preencher', corpo, null, 'meusDiasIncompletos');
+      html += this.cartaoDashboard('Os meus dias por preencher', corpo, null, 'meusDiasIncompletos');
     }
 
     if (!ocultos.has('minhasAusencias')) {
       let corpo = semRecurso;
       if (meuRecurso) {
-        const ROTULOS_ESTADO = { pendente: '🟡 Pendente', aprovada: '✅ Aprovada', rejeitada: '❌ Rejeitada' };
+        const ROTULOS_ESTADO = { pendente: 'Pendente', aprovada: 'Aprovada', rejeitada: 'Rejeitada' };
         const minhas = this.state.ausencias
           .filter(a => a.recursoId === meuRecurso.id && a.dataFim >= hojeISO)
           .sort((a, b) => a.dataInicio.localeCompare(b.dataInicio));
@@ -5371,12 +5375,12 @@ const App = {
             <span class="dash-linha-sub">${ROTULOS_ESTADO[a.estado] || a.estado}${a.estado === 'rejeitada' && a.motivoRejeicao ? ' — ' + escapeHtml(a.motivoRejeicao) : ''}</span>
           </div>`).join('') : '<p class="hint">Sem ausências futuras.</p>';
       }
-      html += this.cartaoDashboard('🌴 As minhas ausências', corpo, null, 'minhasAusencias');
+      html += this.cartaoDashboard('As minhas ausências', corpo, null, 'minhasAusencias');
     }
 
     if ((gestorOuAdmin || liderOuAdmin) && !ocultos.has('saidasPorResolver')) {
       const saidas = this.saidasPorResolverLista();
-      if (saidas.length) html += this.cartaoDashboard('🚪 Saídas por resolver', this.htmlCartaoSaidas(saidas), null, 'saidasPorResolver');
+      if (saidas.length) html += this.cartaoDashboard('Saídas por resolver', this.htmlCartaoSaidas(saidas), null, 'saidasPorResolver');
     }
 
     if (liderOuAdmin && !ocultos.has('ausenciasParaAprovar')) {
@@ -5391,7 +5395,7 @@ const App = {
           <span class="dash-linha-sub">${DateUtil.formatShort(DateUtil.parseISO(a.dataInicio))} – ${DateUtil.formatShort(DateUtil.parseISO(a.dataFim))} · decidir →</span>
         </div>`;
       }).join('') : '<p class="hint">Sem pedidos pendentes.</p>';
-      html += this.cartaoDashboard('🕒 Pedidos de ausência para aprovar', corpo, null, 'ausenciasParaAprovar');
+      html += this.cartaoDashboard('Pedidos de ausência para aprovar', corpo, null, 'ausenciasParaAprovar');
     }
 
     if (liderOuAdmin && Crm.podeVer() && !ocultos.has('crmComercial')) {
@@ -5401,13 +5405,13 @@ const App = {
         corpo = '<p class="hint">A carregar…</p>';
         if (!Crm._aCarregar) Crm.carregar().catch(() => {}).finally(() => { if (this.abaAtiva === 'dashboard') this.renderDashboard(); });
       } else corpo = Crm.htmlCartaoInicio();
-      html += this.cartaoDashboard('💼 Comercial', corpo, null, 'crmComercial');
+      html += this.cartaoDashboard('Comercial', corpo, null, 'crmComercial');
     }
 
     if (!ocultos.has('interessesID')) {
       // Para toda a gente: quem visita empresas regista aqui o interesse, mesmo sem acesso ao CRM.
       if (!Interesses.carregado && !Interesses.erro) Interesses.carregarEmFundo();
-      html += this.cartaoDashboard('💡 Interesses de I&D', Interesses.htmlCartaoInicio(), null, 'interessesID');
+      html += this.cartaoDashboard('Interesses de I&D', Interesses.htmlCartaoInicio(), null, 'interessesID');
     }
 
     if (gestorOuAdmin && !ocultos.has('faturacaoAVencer')) {
@@ -5423,7 +5427,7 @@ const App = {
           <span class="dash-linha-principal">${escapeHtml(p.nome)} — ${this.valorFatura(f, p).toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</span>
           <span class="dash-linha-sub">Prevista ${DateUtil.formatShort(DateUtil.parseISO(f.dataPrevista))}</span>
         </div>`).join('') : '<p class="hint">Sem faturas por emitir nos próximos 30 dias.</p>';
-      html += this.cartaoDashboard('💶 Faturação a vencer', corpo, null, 'faturacaoAVencer');
+      html += this.cartaoDashboard('Faturação a vencer', corpo, null, 'faturacaoAVencer');
     }
 
     if (gestorOuAdmin && !ocultos.has('ausenciasEquipa')) {
@@ -5440,7 +5444,7 @@ const App = {
           <span class="dash-linha-principal">${escapeHtml(r.nome)} — ${escapeHtml(a.tipo)}</span>
           <span class="dash-linha-sub">${DateUtil.formatShort(DateUtil.parseISO(a.dataInicio))} – ${DateUtil.formatShort(DateUtil.parseISO(a.dataFim))}</span>
         </div>`).join('') : '<p class="hint">Sem ausências nos próximos 7 dias.</p>';
-      html += this.cartaoDashboard('🌴 Ausências da equipa (próx. 7 dias)', corpo, null, 'ausenciasEquipa');
+      html += this.cartaoDashboard('Ausências da equipa (próx. 7 dias)', corpo, null, 'ausenciasEquipa');
     }
 
     if (liderOuAdmin && !ocultos.has('equipaDiasIncompletos')) {
@@ -5453,8 +5457,8 @@ const App = {
         <div class="dash-linha dash-linha-link" data-dash-pessoa-dia="${r.id}">
           <span class="dash-linha-principal">${escapeHtml(r.nome)}</span>
           <span class="dash-linha-sub">${nDias} dia(s) por preencher (últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis)</span>
-        </div>`).join('') : `<p class="hint">✅ Toda a gente com o registo em dia nos últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis.</p>`;
-      html += this.cartaoDashboard('📋 Registos incompletos da equipa', corpo, null, 'equipaDiasIncompletos');
+        </div>`).join('') : `<p class="hint">${Icones.svg('check', 14)} Toda a gente com o registo em dia nos últimos ${this.DIAS_JANELA_REGISTO_INCOMPLETO} dias úteis.</p>`;
+      html += this.cartaoDashboard('Registos incompletos da equipa', corpo, null, 'equipaDiasIncompletos');
     }
 
     if (gestorOuAdmin && !ocultos.has('consultoresRisco')) {
@@ -5477,14 +5481,14 @@ const App = {
           ? DateUtil.formatShort(maisUrgente.inicio)
           : `${DateUtil.formatShort(maisUrgente.inicio)}–${DateUtil.formatShort(maisUrgente.fim)}`;
         return `<div class="dash-linha dash-linha-link" data-dash-pessoa-risco="${r.id}">
-          <span class="dash-linha-principal">⚠ ${escapeHtml(r.nome)}</span>
+          <span class="dash-linha-principal">${Icones.svg('alert-triangle', 14)} ${escapeHtml(r.nome)}</span>
           <span class="dash-linha-sub">${n} período(s) crítico(s), até ${piorExcesso.toFixed(1)}h de excesso — o mais próximo: ${periodo}</span>
         </div>`;
-      }).join('') : '<p class="hint">✅ Sem sobre-alocação real detetada.</p>';
-      html += this.cartaoDashboard('⚠️ Consultores em risco', corpo, null, 'consultoresRisco');
+      }).join('') : '<p class="hint">' + Icones.svg('check', 14) + ' Sem sobre-alocação real detetada.</p>';
+      html += this.cartaoDashboard('Consultores em risco', corpo, null, 'consultoresRisco');
     }
 
-    e.dashboardGrelha.innerHTML = html || '<p class="hint">Sem cartões para mostrar — liga alguns em "⚙ Personalizar".</p>';
+    e.dashboardGrelha.innerHTML = html || '<p class="hint">Sem cartões para mostrar — liga alguns em "' + Icones.svg('sliders', 14) + ' Personalizar".</p>';
     this.aplicarOrdemDashboard();
     const btnRegisto = document.getElementById('btnDashRegistoRapido');
     if (btnRegisto) btnRegisto.addEventListener('click', () => {
@@ -5765,7 +5769,7 @@ const App = {
     const doCrm = p.orcamentoBase && p.orcamentoBase.taxaAlocacao;
     document.getElementById('projOcupacaoNota').textContent = (oc < 1
       ? `Cada hora registada conta como ${n(1 / oc)} h no reconhecimento. O resto do tempo (${n((1 - oc) * 100)}%) fica livre para serviços.`
-      : 'A 100%: cada hora registada conta como 1 h.') + (doCrm ? ` No CRM: ${n(doCrm)}%.` : '') + (podeEditar ? ' ⚠ Alterar este valor muda as previsões financeiras.' : '');
+      : 'A 100%: cada hora registada conta como 1 h.') + (doCrm ? ` No CRM: ${n(doCrm)}%.` : '') + (podeEditar ? '  Alterar este valor muda as previsões financeiras.' : '');
   },
   // Vazio ou 100 = sem ajuste (guarda-se vazio).
   alterarOcupacao(texto) {
@@ -5826,7 +5830,7 @@ const App = {
           .filter(e => e.id === l.equipaId || !usadas.has(e.id)).map(e => `<option value="${e.id}"${e.id === l.equipaId ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></td>
         <td><input type="number" min="0" data-ha="h${i}" data-ha-i="${i}" data-ha-campo="horas" value="${l.horas || ''}" placeholder="0" ${dis}></td>
         ${l.equipaId ? celulas(l.equipaId, Number(l.horas) || 0) : '<td></td><td></td>'}
-        <td>${podeEditar ? `<button type="button" class="btn-icon" data-ha="x${i}" data-ha-tirar="${i}" title="Retirar esta área">✕</button>` : ''}</td>
+        <td>${podeEditar ? `<button type="button" class="btn-icon" data-ha="x${i}" data-ha-tirar="${i}" title="Retirar esta área">${Icones.svg('x', 14)}</button>` : ''}</td>
       </tr>`).join('');
     // Áreas com horas no projeto mas sem orçamento (só interessa quando já há orçamento por área).
     const fora = usadas.size ? [...new Set([...Object.keys(feitas), ...Object.keys(porFazer)])].filter(eq => !usadas.has(eq) && (feitas[eq] || porFazer[eq]))
@@ -6108,7 +6112,7 @@ const App = {
         <td><input type="text" value="${escapeAttr(p.nome)}" data-campo="nome" ${dis}></td>
         <td>${this.seloTipoProjeto(p)}</td>
         <td style="white-space:nowrap;"><input type="text" value="${escapeAttr(p.idInterno || '')}" data-campo="idInterno" autocomplete="new-password" spellcheck="false" readonly ${p.tipoReferencia === 'interno' ? 'disabled' : dis} style="width:${p.tipoReferencia === 'interno' ? '78' : '100'}%;">${p.tipoReferencia === 'interno' ? ' <span class="badge-interno" title="Projeto interno — sem referência GIAF">INT</span>' : ''}</td>
-        <td>${escapeHtml(this.nomesGestoresProjeto(p))}${admin ? ' <button type="button" class="btn-icon" data-acao="gestores" title="Alterar os gestores deste projeto">✎</button>' : ''}</td>
+        <td>${escapeHtml(this.nomesGestoresProjeto(p))}${admin ? ' <button type="button" class="btn-icon" data-acao="gestores" title="Alterar os gestores deste projeto">' + Icones.svg('pencil', 14) + '</button>' : ''}</td>
         <td><input type="date" value="${p.dataInicio}" data-campo="dataInicio" ${dis}></td>
         <td><input type="date" value="${p.dataFim}" data-campo="dataFim" ${dis}></td>
         <td><input type="number" min="0" value="${p.horasVendidas || 0}" data-campo="horasVendidas" style="width:70px" ${dis} ${p.orcamentoHoras ? 'readonly title="Vêm do orçamento do projeto: para as mudar, altera o orçamento no Comercial."' : (this.horasVemDasAreas(p) ? 'readonly title="São a soma da tabela Horas por área (Dados do Projeto, no Gantt)."' : '')}></td>
@@ -6131,7 +6135,7 @@ const App = {
         <td style="color:${corNivel[orc.nivel]}">${escapeHtml(orc.motivo)}</td>
         <td class="col-acoes">
           <button class="btn btn-sm" data-acao="abrir">Abrir</button>
-          ${admin ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">🗑</button>' : ''}
+          ${admin ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}
         </td>`;
       if (admin) {
         tr.querySelector('[data-acao="gestores"]').addEventListener('click', () => this.abrirModalGestoresProjeto(p.id));
@@ -6175,7 +6179,7 @@ const App = {
     };
     this.renderTabelaProjetos();
   },
-  // Painel "⚙ Colunas" — quais ficam escondidas fica guardado em localStorage (gp_ui_prefs), como
+  // Painel "Colunas" — quais ficam escondidas fica guardado em localStorage (gp_ui_prefs), como
   // as larguras/ordenação de outras tabelas; lido de fresco de cada vez, sem estado à parte.
   colunasEscondidasProjetosSet() {
     return new Set(this.lerPrefsUI().colunasEscondidasProjetos || []);
@@ -6261,14 +6265,14 @@ const App = {
         <td>${r.precoVenda}</td>
         <td>${margem.toFixed(1)}%</td>
         <td>${acessoCelula}</td>
-        <td style="text-align:center;">${r.pilotoLembretes ? '✔' : '<span class="hint">—</span>'}</td>
+        <td style="text-align:center;">${r.pilotoLembretes ? '' : '<span class="hint">—</span>'}</td>
         <td style="text-align:center;">${crmCelula}</td>
         <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>
         <td class="col-acoes">
-          <button class="btn btn-sm btn-primary" data-acao="editar" title="Editar os dados desta pessoa (ou duplo clique na linha)">✏ Editar</button>
-          <button class="btn btn-sm" data-acao="alocacoes" title="Ver projetos, atividades e datas em que este consultor está alocado">📅 Alocações</button>
-          <button class="btn btn-sm" data-acao="saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">${estadoPessoa === 'ativo' ? '🚪 Saída' : '🚪 Saída / reativar'}</button>
-          <button class="btn-icon" data-acao="eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">🗑</button>
+          <button class="btn btn-sm btn-primary" data-acao="editar" title="Editar os dados desta pessoa (ou duplo clique na linha)">${Icones.svg('pencil', 14)} Editar</button>
+          <button class="btn btn-sm" data-acao="alocacoes" title="Ver projetos, atividades e datas em que este consultor está alocado">${Icones.svg('calendar-event', 14)} Alocações</button>
+          <button class="btn btn-sm" data-acao="saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">${estadoPessoa === 'ativo' ? 'Saída' : 'Saída / reativar'}</button>
+          <button class="btn-icon" data-acao="eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">${Icones.svg('trash', 14)}</button>
         </td>`;
       tr.querySelector('[data-acao="editar"]').addEventListener('click', () => this.abrirModalPessoa(r.id));
       tr.addEventListener('dblclick', (ev) => { if (!ev.target.closest('button')) this.abrirModalPessoa(r.id); });
@@ -6295,7 +6299,7 @@ const App = {
         <td><input type="text" value="${escapeAttr(eq.nome)}" data-campo="nome"></td>
         <td><select data-campo="departamentoId">${opcoesDepartamento}</select></td>
         <td><select data-campo="liderId">${this.opcoesRecursos('— nenhum —', eq.liderId)}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">🗑</button></td>`;
+        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="departamentoId"]').value = eq.departamentoId || '';
       tr.querySelector('[data-campo="liderId"]').value = eq.liderId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
@@ -6314,7 +6318,7 @@ const App = {
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(d.nome)}" data-campo="nome"></td>
         <td><select data-campo="diretorId">${this.opcoesRecursos('— nenhum —', d.diretorId)}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">🗑</button></td>`;
+        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="diretorId"]').value = d.diretorId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarDepartamento(d.id, inp.dataset.campo, e.target.value));
@@ -6339,7 +6343,7 @@ const App = {
         <td style="text-align:center;"><input type="checkbox" ${tt.comercial ? 'checked' : ''} data-campo="comercial" ${Sync.temComercial === false ? 'disabled' : ''} title="${Sync.temComercial === false ? 'Corre primeiro supabase/registo_comercial.sql no Supabase.' : 'No registo de horas, este tipo oferece a associação a um cliente e a uma oportunidade do CRM.'}"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.notasObrigatorias ? 'checked' : ''} data-campo="notasObrigatorias" ${Sync.temNotasObrig === false ? 'disabled' : ''} title="${Sync.temNotasObrig === false ? 'Corre primeiro supabase/tipos_notas_obrigatorias.sql no Supabase.' : 'No registo de horas, este tipo só se grava com o campo Notas preenchido (para se saber em que foi gasto o tempo).'}"></td>
         <td><select data-campo="orcprevAtividade" ${Sync.temOrcprevTipos === false ? 'disabled' : ''} title="${Sync.temOrcprevTipos === false ? 'Corre primeiro supabase/orcprev_integracao.sql no Supabase.' : 'Atividade do orcprev para onde vão as horas deste tipo. Em branco = não são enviadas ao orcprev.'}"><option value="">— não enviar —</option>${OrcprevLogica.ATIVIDADES.map(([cod, nome]) => `<option value="${cod}" ${tt.orcprevAtividade === cod ? 'selected' : ''}>${escapeHtml(nome)}</option>`).join('')}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">🗑</button></td>`;
+        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="orcprevAtividade"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'orcprevAtividade', e.target.value));
       tr.querySelector('[data-campo="comercial"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'comercial', e.target.checked));
       tr.querySelector('[data-campo="notasObrigatorias"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'notasObrigatorias', e.target.checked));
@@ -6389,7 +6393,7 @@ const App = {
           <option value="projeto">Projeto de I&amp;D</option><option value="consultoria">Serviço de consultoria</option>
           <option value="candidatura">Preparação de candidaturas</option><option value="prototipagem">Serviço de prototipagem</option><option value="outras">Outras atividades</option></select></td>
         <td><input type="text" data-campo="valor" value="${escapeAttr(valor)}" placeholder="${escapeAttr(PLACEHOLDER[tipo])}" autocomplete="off" spellcheck="false" style="width:100%;min-width:220px;" ${semColuna || tipo === 'outras' ? 'disabled' : ''}></td>
-        <td class="hint">${definido ? '✓ definido' : 'pelo nome'}</td>`;
+        <td class="hint">${definido ? 'definido' : 'pelo nome'}</td>`;
       tr.querySelector('[data-campo="tipo"]').value = tipo;
       const gravar = () => {
         const t = tr.querySelector('[data-campo="tipo"]').value;
@@ -6428,7 +6432,7 @@ const App = {
       tr.innerHTML = `
         <td><input type="date" value="${f.data}" data-campo="data" ${admin ? '' : 'disabled'}></td>
         <td><input type="text" value="${escapeAttr(f.descricao)}" data-campo="descricao" style="min-width:200px" ${admin ? '' : 'disabled'}></td>
-        <td class="col-acoes">${admin ? '<button class="btn-icon" title="Eliminar">🗑</button>' : ''}</td>`;
+        <td class="col-acoes">${admin ? '<button class="btn-icon" title="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}</td>`;
       tr.querySelectorAll('input[data-campo]').forEach(inp => {
         inp.addEventListener('change', () => this.atualizarFeriado(f.id, inp.dataset.campo, inp.value));
       });
@@ -6468,7 +6472,7 @@ const App = {
     this.filtrosAusencias.pessoa = e.fAusPessoa.value;
     const idsPermitidos = new Set((this.filtrosAusencias.pessoa ? recursosOrg.filter(r => r.id === this.filtrosAusencias.pessoa) : recursosOrg).map(r => r.id));
     const visiveis = this.state.ausencias.filter(a => idsPermitidos.has(a.recursoId));
-    const ROTULOS_ESTADO = { pendente: '🟡 Pendente', aprovada: '✅ Aprovada', rejeitada: '❌ Rejeitada' };
+    const ROTULOS_ESTADO = { pendente: 'Pendente', aprovada: 'Aprovada', rejeitada: 'Rejeitada' };
     const ausencias = this.aplicarOrdenacaoTabela('tabelaAusencias', visiveis, (a, campo) => {
       switch (campo) {
         case 'recurso': return nomeRecursoDe(a).toLowerCase();
@@ -6499,8 +6503,8 @@ const App = {
         <td><input type="text" value="${escapeAttr(a.notas)}" data-campo="notas" style="min-width:140px" ${podeGerir ? '' : 'disabled'}></td>
         <td title="${a.estado === 'rejeitada' && a.motivoRejeicao ? escapeAttr('Motivo: ' + a.motivoRejeicao) : ''}">${ROTULOS_ESTADO[a.estado] || a.estado}</td>
         <td class="col-acoes">
-          ${podeDecidir ? `<button class="btn btn-sm" data-acao="aprovar" title="Aprovar">✓ Aprovar</button> <button class="btn btn-sm" data-acao="rejeitar" title="Rejeitar" style="color:var(--vermelho)">✕ Rejeitar</button>` : ''}
-          ${podeGerir ? `<button class="btn-icon" data-acao="eliminar" title="${souORequerente ? 'Cancelar' : 'Eliminar'}">🗑</button>` : ''}
+          ${podeDecidir ? `<button class="btn btn-sm" data-acao="aprovar" title="Aprovar">${Icones.svg('check', 14)} Aprovar</button> <button class="btn btn-sm" data-acao="rejeitar" title="Rejeitar" style="color:var(--vermelho)">${Icones.svg('x', 14)} Rejeitar</button>` : ''}
+          ${podeGerir ? `<button class="btn-icon" data-acao="eliminar" title="${souORequerente ? 'Cancelar' : 'Eliminar'}">${Icones.svg('trash', 14)}</button>` : ''}
         </td>`;
       tr.querySelector('[data-campo="recursoId"]').value = a.recursoId;
       if (podeGerir) {
@@ -6815,9 +6819,9 @@ const App = {
     const semOutras = !filtrado && r.linhas.length === 1 ? `<span class="hint" style="align-self:center;">Sem outras ausências em ${ano}.</span>` : '';
     const fmt = p => p.dataInicio === p.dataFim ? DateUtil.formatShort(DateUtil.parseISO(p.dataInicio))
       : `${DateUtil.formatShort(DateUtil.parseISO(p.dataInicio))} a ${DateUtil.formatShort(DateUtil.parseISO(p.dataFim))}`;
-    const marca = p => p.estado === 'pendente' ? ' 🟡' : p.estado === 'rejeitada' ? ' ❌' : '';
+    const marca = p => p.estado === 'pendente' ? '' : p.estado === 'rejeitada' ? '' : '';
     const periodos = r.periodos.length
-      ? `<p class="hint" style="margin:6px 0 0;">Períodos em ${ano}: ${r.periodos.map(p => `${escapeHtml(p.tipo)} ${fmt(p)}${marca(p)}`).join(' · ')}${r.periodos.some(p => p.estado === 'pendente') ? ' <span title="Em aprovação">(🟡 = em aprovação)</span>' : ''}</p>`
+      ? `<p class="hint" style="margin:6px 0 0;">Períodos em ${ano}: ${r.periodos.map(p => `${escapeHtml(p.tipo)} ${fmt(p)}${marca(p)}`).join(' · ')}${r.periodos.some(p => p.estado === 'pendente') ? ' <span title="Em aprovação">(= em aprovação)</span>' : ''}</p>`
       : (filtrado ? `<p class="hint" style="margin:6px 0 0;">Nenhum período em ${ano} com este filtro.</p>` : '');
     return `<div class="cal-aus-resumo-tit">${escapeHtml(recurso.nome)} — ${ano} <span class="hint">(dias úteis${filtrado ? ' · filtrado: o resto aparece esbatido' : ''})</span></div>
       <div class="cal-aus-resumo">${cartoes}${semOutras}</div>${periodos}`;
@@ -6899,7 +6903,7 @@ const App = {
   abrirModalSubmissaoDecisoesFerias(recurso, itens) {
     const fmt = (r) => `${r.tipo}: ${DateUtil.formatShort(DateUtil.parseISO(r.dataInicio))} a ${DateUtil.formatShort(DateUtil.parseISO(r.dataFim))}`;
     const linhas = itens.map(({ registo, decisao }) =>
-      `<li>${decisao === 'aprovar' ? '✓ Aprovar' : '✗ Rejeitar'} — ${escapeHtml(fmt(registo))}</li>`
+      `<li>${decisao === 'aprovar' ? 'Aprovar' : 'Rejeitar'} — ${escapeHtml(fmt(registo))}</li>`
     ).join('');
     const mensagemDefeito = 'Segue a decisão sobre o(s) pedido(s) de ausência abaixo.';
     this.abrirModal(`Submeter decisões — ${recurso.nome}`, `
@@ -6952,8 +6956,8 @@ const App = {
     const linhas = [];
     if (mensagem) linhas.push(mensagem, '');
     linhas.push(`Decisões sobre os pedidos de ausência de ${recurso.nome}:`, '');
-    if (aprovadas.length) { linhas.push('Aprovado:'); aprovadas.forEach(a => linhas.push(`  ✓ ${periodo(a)}`)); linhas.push(''); }
-    if (rejeitadas.length) { linhas.push('Rejeitado:'); rejeitadas.forEach(a => linhas.push(`  ✗ ${periodo(a)}`)); linhas.push(''); }
+    if (aprovadas.length) { linhas.push('Aprovado:'); aprovadas.forEach(a => linhas.push(`   ${periodo(a)}`)); linhas.push(''); }
+    if (rejeitadas.length) { linhas.push('Rejeitado:'); rejeitadas.forEach(a => linhas.push(`   ${periodo(a)}`)); linhas.push(''); }
     linhas.push(`Decidido por: ${ator ? ator.nome : '—'}`);
     const assunto = `Decisões sobre ausências — ${recurso.nome}`;
     window.open(`mailto:${destinatarios.join(',')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\n'))}`, '_blank');
@@ -7026,7 +7030,7 @@ const App = {
         const rotuloCompleto = `${r ? r.nome : '—'} — ${a.tipo}${pendente ? ' (pendente de aprovação)' : ''}`;
         const linha1 = mostrarPessoaNaBarra ? `${r ? r.nome : '—'} — ${a.tipo}` : a.tipo;
         return `<div class="cal-bloco" style="height:24px;background:${cor};${pendente ? 'border:2px dashed rgba(0,0,0,.4);' : ''}" title="${escapeAttr(rotuloCompleto)}">
-          <span class="cal-bloco-linha1">${escapeHtml(linha1)}${pendente ? ' 🟡' : ''}</span>
+          <span class="cal-bloco-linha1">${escapeHtml(linha1)}${pendente ? '' : ''}</span>
         </div>`;
       }).join('');
       html += `<div class="cal-dia${foraDoMes ? ' fora-mes' : ''}${iso === hojeISO ? ' hoje' : ''}">
@@ -7275,7 +7279,7 @@ const App = {
     const parcial = !!filtroProjeto;
     const classe = (res) => parcial ? (res.alocado > 0 ? 'neutro' : 'vazio') : Capacidade.classeResumo(res);
     const fmtH = (h) => Math.round(h).toLocaleString('pt-PT') + 'h';
-    const fmtPct = (res) => isFinite(res.pct) ? Math.round(res.pct * 100) + '%' : '⚠';
+    const fmtPct = (res) => isFinite(res.pct) ? Math.round(res.pct * 100) + '%' : '';
     const textoCelula = (res) => {
       if (!(res.capacidade > 0 || res.alocado > 0)) return '—';
       if (this.vistaCap === 'horas') return fmtH(res.alocado);
@@ -7330,8 +7334,8 @@ const App = {
         const cls = classe(res);
         const texto = textoCelula(res);
         let dica = '';
-        if (res.diasSobreAlocado > 0) dica += ` — ⚠ sobre-alocado(a) em ${this.formatarIntervalosConflito(res.intervalosSobreAlocados)}`;
-        if (res.diasConflitoDisponibilidade > 0) dica += ` — ⚠ conflito com ausência/feriado em ${this.formatarDatasConflito(res.datasConflitoDisponibilidade)}`;
+        if (res.diasSobreAlocado > 0) dica += ` —  sobre-alocado(a) em ${this.formatarIntervalosConflito(res.intervalosSobreAlocados)}`;
+        if (res.diasConflitoDisponibilidade > 0) dica += ` —  conflito com ausência/feriado em ${this.formatarDatasConflito(res.datasConflitoDisponibilidade)}`;
         return `<td class="occ-${cls}" title="${res.alocado.toFixed(0)}h alocadas / ${res.capacidade.toFixed(0)}h capacidade (${fmtPct(res)})${dica}">${texto}</td>`;
       }).join('');
       tr.innerHTML = `<th>${escapeHtml(r.nome)}</th>${celulas}`;
@@ -7367,12 +7371,12 @@ const App = {
           ${resumos.map(res => `<div class="cap-mes-barra" title="${escapeHtml(res.label)}: ${isFinite(res.pct) ? Math.round(res.pct * 100) : 0}%"><div class="cap-mes-fill cap-${classe(res)}" style="height:${Math.max(Math.min(res.pct * 100, 100), res.alocado > 0 ? 6 : 0)}%"></div></div>`).join('')}
         </div>
         ${vejoValoresDesteRecurso ? `<div class="cap-revenue">Revenue previsto (${nMeses}m): <b>${revenueTotal.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</b></div>` : ''}
-        ${intervalosCriticos.length ? `<div class="cap-alerta">⚠ Sobre-alocado em: ${this.formatarIntervalosConflito(intervalosCriticos, 10)}</div>` : ''}
-        ${datasConflito.length ? `<div class="cap-alerta cap-alerta-conflito">⚠ Conflito com ausência/feriado em: ${this.formatarDatasConflito(datasConflito, 10)}</div>` : ''}
+        ${intervalosCriticos.length ? `<div class="cap-alerta">${Icones.svg('alert-triangle', 14)} Sobre-alocado em: ${this.formatarIntervalosConflito(intervalosCriticos, 10)}</div>` : ''}
+        ${datasConflito.length ? `<div class="cap-alerta cap-alerta-conflito">${Icones.svg('alert-triangle', 14)} Conflito com ausência/feriado em: ${this.formatarDatasConflito(datasConflito, 10)}</div>` : ''}
         <div class="cap-projetos">
           ${projetos.length ? projetos.map(pr => `<div class="cap-projeto-linha">${escapeHtml(pr.projeto.nome)}<span class="cap-projeto-datas">${DateUtil.formatShort(DateUtil.parseISO(pr.inicio))} – ${DateUtil.formatShort(DateUtil.parseISO(pr.fim))}</span></div>`).join('') : '<span style="color:var(--cinza-500)">Sem alocações.</span>'}
         </div>
-        ${vejoValoresDesteRecurso ? '<button class="btn btn-sm" style="margin-top:8px;width:100%;" data-acao="ver-tarefas">📋 Ver todas as tarefas</button>' : ''}`;
+        ${vejoValoresDesteRecurso ? '<button class="btn btn-sm" style="margin-top:8px;width:100%;" data-acao="ver-tarefas">' + Icones.svg('clipboard', 14) + ' Ver todas as tarefas</button>' : ''}`;
       if (vejoValoresDesteRecurso) card.querySelector('[data-acao="ver-tarefas"]').addEventListener('click', () => this.comSinalDeProcessamento('A calcular alocações e conflitos…', () => this.abrirModalAlocacoesRecurso(r.id)));
       e.gridCapacidade.appendChild(card);
     });
@@ -7418,7 +7422,7 @@ const App = {
     const equipasIds = this.filtroEquipasCap.size ? new Set(this.filtroEquipasCap) : new Set(recursosBase.map(r => String(r.equipaId || '')).filter(Boolean));
     const euros = (v) => Math.round(v).toLocaleString('pt-PT') + ' €';
     const horasFmt = (h) => Math.round(h).toLocaleString('pt-PT') + 'h';
-    const partes = [`<b>⚠ ${AVISO}</b>`];
+    const partes = [`<b>${Icones.svg('alert-triangle', 14)} ${AVISO}</b>`];
     const trs = [];
     const criarLinha = (cls, rotulo, titulo, celulas) => {
       const tr = document.createElement('tr');
@@ -7496,7 +7500,7 @@ const App = {
       if (partes.length > 1) { info.hidden = false; info.innerHTML = partes.join(' '); } else esconder();
       return;
     }
-    const fmtPct = (res) => isFinite(res.pct) ? Math.round(res.pct * 100) + '%' : '⚠';
+    const fmtPct = (res) => isFinite(res.pct) ? Math.round(res.pct * 100) + '%' : '';
     const celulasSoma = meses.map((m, i) => {
       const cap = totaisRes[i].capacidade, alocado = totaisRes[i].alocado, op = horasOp ? horasOp[i] : 0, fo = horasFolga ? horasFolga[i] : 0;
       const resSoma = { alocado: alocado + op + fo, capacidade: cap, pct: cap > 0 ? (alocado + op + fo) / cap : (alocado + op + fo > 0 ? Infinity : 0) };
@@ -8159,7 +8163,7 @@ const App = {
     const somaFinal = linhas.reduce((s, l) => s + l.horas, 0);
     const avisos = [];
     if (linhas.some(l => l.horas > Capacidade.HORAS_DIA)) {
-      avisos.push(`⚠ Pelo menos um dia fica com mais de ${Capacidade.HORAS_DIA}h — confirma se faz sentido antes de gravar.`);
+      avisos.push(`Pelo menos um dia fica com mais de ${Capacidade.HORAS_DIA}h — confirma se faz sentido antes de gravar.`);
     }
     if (diasComRegistoExistente.length) {
       avisos.push(`${diasComRegistoExistente.length} dia(s) já tinham registo desta pessoa nesta tarefa e ficam de fora: ${diasComRegistoExistente.map(d => DateUtil.formatShort(DateUtil.parseISO(d))).join(', ')}.`);
@@ -8296,7 +8300,7 @@ const App = {
         const sem = this.registosSemTarefaAtual();
         if (!sem.length) return '';
         const h = sem.reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
-        return `<button type="button" class="btn btn-sm" id="btnVerSemTarefa" title="Registos de projeto que não estão ligados a nenhuma tarefa atual — clica para os listar">⚠ ${sem.length} sem tarefa atual (${h.toLocaleString('pt-PT', { maximumFractionDigits: 1 })}h)</button>`;
+        return `<button type="button" class="btn btn-sm" id="btnVerSemTarefa" title="Registos de projeto que não estão ligados a nenhuma tarefa atual — clica para os listar">${Icones.svg('alert-triangle', 14)} ${sem.length} sem tarefa atual (${h.toLocaleString('pt-PT', { maximumFractionDigits: 1 })}h)</button>`;
       })()}`;
     const btnSem = document.getElementById('btnVerSemTarefa');
     if (btnSem) btnSem.addEventListener('click', () => { e.fRegLigacao.value = 'auditoria'; this.aplicarFiltrosRegisto(); });
@@ -8356,7 +8360,7 @@ const App = {
         <td><input type="number" min="0.1" step="0.1" value="${parseFloat(r.horas) || 0}" data-campo="horas" style="width:60px"${r.horaInicio ? ` title="${escapeAttr(IntervaloHoras.rotulo(r.horaInicio, r.horaFim))}"` : ''}>${r.horaInicio ? `<div class="hint" style="font-size:10.5px;white-space:nowrap;">${escapeHtml(IntervaloHoras.rotulo(r.horaInicio, r.horaFim))}</div>` : ''}</td>
         <td><input type="text" value="${escapeAttr(r.notas)}" data-campo="notas" style="min-width:160px"></td>
         <td><span style="color:var(--cinza-500);font-size:11px">${escapeHtml(r.origem)}</span></td>
-        <td class="col-acoes"><button class="btn-icon" data-editar-registo="${r.id}" title="Editar este registo (todos os campos, como no Registo do Dia)">✎</button><button class="btn-icon" data-eliminar="${r.id}" title="Eliminar">🗑</button></td>`;
+        <td class="col-acoes"><button class="btn-icon" data-editar-registo="${r.id}" title="Editar este registo (todos os campos, como no Registo do Dia)">${Icones.svg('pencil', 14)}</button><button class="btn-icon" data-eliminar="${r.id}" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="pessoa"]').value = r.pessoa;
       tr.querySelector('[data-campo="data"]').addEventListener('change', (ev) => this.atualizarCampoRegisto(r.id, 'data', ev.target.value));
       tr.querySelector('[data-campo="horas"]').addEventListener('change', (ev) => this.atualizarCampoRegisto(r.id, 'horas', ev.target.value));
@@ -8412,7 +8416,7 @@ const App = {
         // Registo antigo/importado cuja tarefa já não existe (renomeada, ou texto livre): mostrar a 1.ª
         // da lista dava a ideia de estar atribuído a ela, sem estar — fica assinalado até escolherem.
         if (manterSelecao) {
-          selTarefa.insertAdjacentHTML('afterbegin', '<option value="">⚠ Escolher tarefa…</option>');
+          selTarefa.insertAdjacentHTML('afterbegin', '<option value="">' + Icones.svg('alert-triangle', 14) + ' Escolher tarefa…</option>');
           selTarefa.value = '';
           selTarefa.title = `Este registo não está ligado a nenhuma tarefa do projeto (guardado como "${r.tarefaNome || 'sem tarefa'}"). Escolhe a tarefa certa para as horas aparecerem nela.`;
           selTarefa.style.outline = '2px solid var(--amarelo)';
@@ -8778,7 +8782,7 @@ const App = {
   // dataISO: o dia (célula do mês) onde se clicou "+", usado só para um registo novo — a editar um
   // já existente, a data vem do próprio registo (e é a única coisa que este modal deixa mudar sem
   // ser através do tipo/projeto/tarefa/horas/notas habituais).
-  // opts.mudarPessoa (botão ✎ da tabela de Registos): abre o registo com a pessoa DELE (não a do Registo
+  // opts.mudarPessoa (botão  da tabela de Registos): abre o registo com a pessoa DELE (não a do Registo
   // do Dia) e deixa mudá-la também — assim edita-se tudo (pessoa, data, tipo, projeto, tarefa, horas,
   // notas, cliente/oportunidade) no mesmo formulário do Registo do Dia.
   abrirModalBlocoDia(registoId, tipoPreSelecionadoId, dataISO, opts) {
@@ -8859,7 +8863,7 @@ const App = {
           ${tipos.map(tt => `<option value="${tt.id || ''}" ${String(tt.id || '') === String(valorSelecionadoInicial) ? 'selected' : ''}>${escapeHtml(tt.nome)}</option>`).join('')}
         </select>
       </label>
-      ${tipoOriginalEliminado ? '<p class="hint" style="color:var(--vermelho);">⚠ O tipo de trabalho original deste registo foi entretanto eliminado em Tipos de Trabalho. Continua marcado como tal — dá para editar horas/notas à mesma sem escolher outro; troca aqui o tipo só se quiseres mesmo reclassificar este registo.</p>' : ''}
+      ${tipoOriginalEliminado ? '<p class="hint" style="color:var(--vermelho);">' + Icones.svg('alert-triangle', 14) + ' O tipo de trabalho original deste registo foi entretanto eliminado em Tipos de Trabalho. Continua marcado como tal — dá para editar horas/notas à mesma sem escolher outro; troca aqui o tipo só se quiseres mesmo reclassificar este registo.</p>' : ''}
       <div id="blocoDuracaoWrap" style="display:none;">
         <div class="row-2">
           <label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;"><input type="radio" name="blocoDuracao" value="dias" checked> Um ou vários dias</label>
@@ -8884,7 +8888,7 @@ const App = {
         <textarea id="blocoNotas" rows="2">${escapeHtml(registoExistente ? registoExistente.notas : '')}</textarea>
       </label>
       <div class="barra-guardar" style="justify-content:space-between;">
-        ${registoExistente ? '<button type="button" class="btn btn-sm" id="blocoEliminar" style="color:var(--vermelho)">🗑 Eliminar</button>' : '<span></span>'}
+        ${registoExistente ? '<button type="button" class="btn btn-sm" id="blocoEliminar" style="color:var(--vermelho)">' + Icones.svg('trash', 14) + ' Eliminar</button>' : '<span></span>'}
         <button type="button" class="btn btn-primary" id="blocoGuardar" data-guardar>Guardar</button>
       </div>`;
     this.abrirModal(mudarPessoa ? 'Editar registo de horas' : registoExistente ? 'Editar bloco de trabalho' : 'Novo bloco de trabalho', html);
@@ -9071,7 +9075,7 @@ const App = {
     const tiposAusencia = this.state.tiposTrabalho.filter(tt => tt.criaAusencia);
     const nomesTipos = tiposAusencia.map(tt => tt.nome);
     if (!nomesTipos.includes(ausencia.tipo)) nomesTipos.push(ausencia.tipo); // preserva um tipo antigo/manual (ex.: vindo do separador Feriados & Ausências)
-    const ROTULOS_ESTADO = { pendente: '🟡 Pendente de aprovação', aprovada: '✅ Aprovada', rejeitada: '❌ Rejeitada' };
+    const ROTULOS_ESTADO = { pendente: 'Pendente de aprovação', aprovada: 'Aprovada', rejeitada: 'Rejeitada' };
 
     const html = `
       <p class="hint">Estado: ${ROTULOS_ESTADO[ausencia.estado] || ausencia.estado}${ausencia.estado === 'rejeitada' && ausencia.motivoRejeicao ? ' — ' + escapeHtml(ausencia.motivoRejeicao) : ''}</p>
@@ -9084,7 +9088,7 @@ const App = {
         <textarea id="ausNotas" rows="2">${escapeHtml(ausencia.notas)}</textarea>
       </label>
       <div class="barra-guardar" style="justify-content:space-between;">
-        <button type="button" class="btn btn-sm" id="ausEliminar" style="color:var(--vermelho)">🗑 Eliminar</button>
+        <button type="button" class="btn btn-sm" id="ausEliminar" style="color:var(--vermelho)">${Icones.svg('trash', 14)} Eliminar</button>
         <button type="button" class="btn btn-primary" id="ausGuardar" data-guardar>Guardar</button>
       </div>`;
     this.abrirModal('Editar ausência', html);
@@ -9186,7 +9190,7 @@ const App = {
       <span><b>${linhas.length}</b> fatura(s)</span>
       <span><b>${totalPrevisto.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</b> previsto</span>
       <span><b>${totalEmitido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</b> emitido</span>
-      ${projetosSobreFaturados ? `<span style="color:#dc2626;"><b>⚠ ${projetosSobreFaturados}</b> projeto(s) acima do valor vendido</span>` : ''}`;
+      ${projetosSobreFaturados ? `<span style="color:#dc2626;"><b>${Icones.svg('alert-triangle', 14)} ${projetosSobreFaturados}</b> projeto(s) acima do valor vendido</span>` : ''}`;
 
     e.corpoTabelaFaturas.innerHTML = '';
     if (!filtradas.length) {
@@ -9212,7 +9216,7 @@ const App = {
           </select>
         </td>
         <td><input type="number" min="0" max="100" step="1" value="${fat.percentagem}" data-campo="percentagem" ${fat.tipo !== 'percentagem' ? 'disabled' : ''} style="width:56px"></td>
-        <td>${sobreFaturado ? `<span title="Este projeto tem faturas acima do valor vendido.">⚠</span> ` : ''}${fat.tipo === 'percentagem'
+        <td>${sobreFaturado ? `<span title="Este projeto tem faturas acima do valor vendido.">${Icones.svg('alert-triangle', 14)}</span> ` : ''}${fat.tipo === 'percentagem'
           ? `<span>${valor.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} €</span>`
           : (fat.tipo === 'rubricas'
             ? `<span>${valor.toLocaleString('pt-PT', { maximumFractionDigits: 2 })} €</span> <button type="button" class="btn btn-sm" data-acao-rubricas title="${(fat.rubricas || []).length} rubrica(s) do orçamento">${fat.emitida ? 'Ver' : 'Rubricas…'}</button>`
@@ -9221,7 +9225,7 @@ const App = {
         <td><input type="date" value="${fat.dataEmissao || ''}" data-campo="dataEmissao" ${!fat.emitida ? 'disabled' : ''}></td>
         <td><input type="text" value="${escapeAttr(fat.emitidoPor)}" data-campo="emitidoPor" ${!fat.emitida ? 'disabled' : ''} style="width:110px"></td>
         <td><input type="text" value="${escapeAttr(fat.numeroRegisto)}" data-campo="numeroRegisto" placeholder="ex.: FT 2026/123" title="Nº atribuído pelo GIAF — indica-o antes de marcar a fatura como emitida" style="width:110px"></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">🗑</button></td>`;
+        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', () => {
           const valorCampo = inp.type === 'checkbox' ? inp.checked : inp.value;
@@ -9317,7 +9321,7 @@ const App = {
         <label>De <input type="date" id="relHorasDe"></label>
         <label>Até <input type="date" id="relHorasAte"></label>
       </div>
-      <button type="button" class="btn btn-primary" id="btnGerarRelHoras" style="margin-top:10px;">📄 Gerar relatório</button>`);
+      <button type="button" class="btn btn-primary" id="btnGerarRelHoras" style="margin-top:10px;">${Icones.svg('file-text', 14)} Gerar relatório</button>`);
     document.getElementById('btnGerarRelHoras').addEventListener('click', () => {
       const de = document.getElementById('relHorasDe').value || null;
       const ate = document.getElementById('relHorasAte').value || null;
@@ -9660,7 +9664,7 @@ const App = {
         this.abrirEmailReservaViatura(dados, nomeFicheiro, emails, Object.assign({ participantes }, opcoesEmail));
         e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). A abrir o email${emCopia ? `, com ${emCopia} em conhecimento` : ''} — não te esqueças de anexar o ficheiro antes de enviar.${faltaAvisar}`;
       } else {
-        e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). Não há emails da equipa de viaturas configurados (o Administrador configura em "⚙ Definições") — envia o ficheiro manualmente${emCopia ? `, com ${emCopia} em conhecimento` : ''}.${faltaAvisar}`;
+        e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). Não há emails da equipa de viaturas configurados (o Administrador configura em "Definições") — envia o ficheiro manualmente${emCopia ? `, com ${emCopia} em conhecimento` : ''}.${faltaAvisar}`;
       }
       e.reservaMsg.style.color = 'var(--verde)';
       e.formReservaViatura.reset();
@@ -9703,7 +9707,7 @@ const App = {
       `De: ${DateUtil.formatShort(DateUtil.parseISO(dados.data_inicio))} ${dados.hora_inicio}`,
       `Até: ${DateUtil.formatShort(DateUtil.parseISO(dados.data_fim))} ${dados.hora_fim}`,
       `Justificação: ${dados.justificacao}`, '',
-      `⚠ Anexa o ficheiro "${nomeFicheiro}" (acabou de ser descarregado) antes de enviares este email.`
+      `Anexa o ficheiro "${nomeFicheiro}" (acabou de ser descarregado) antes de enviares este email.`
     ].join('\n');
     const copia = ReservaPessoas.emails(participantes, this.state.recursos).emails.filter(x => !emails.includes(x))
       .map(x => encodeURIComponent(x).replace(/%40/g, '@'));
@@ -9777,7 +9781,7 @@ const App = {
         <td>${dia(r.dataInicio)} ${escapeHtml(r.horaInicio)}</td>
         <td>${dia(r.dataFim)} ${escapeHtml(r.horaFim)}</td>
         <td>${escapeHtml(r.justificacao)}</td>
-        <td class="col-acoes">${alterar ? '<button type="button" class="btn-icon" data-reserva="alterar" title="Alterar e voltar a enviar" aria-label="Alterar e voltar a enviar">✏️</button>' : ''}${admin ? '<button type="button" class="btn-icon" data-reserva="eliminar" title="Eliminar" aria-label="Eliminar">🗑</button>' : ''}</td>`;
+        <td class="col-acoes">${alterar ? '<button type="button" class="btn-icon" data-reserva="alterar" title="Alterar e voltar a enviar" aria-label="Alterar e voltar a enviar">' + Icones.svg('pencil', 14) + '</button>' : ''}${admin ? '<button type="button" class="btn-icon" data-reserva="eliminar" title="Eliminar" aria-label="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}</td>`;
       if (r.id === this.reservaEmAlteracaoId) tr.classList.add('linha-em-alteracao');
       const bAlterar = tr.querySelector('[data-reserva="alterar"]'), bEliminar = tr.querySelector('[data-reserva="eliminar"]');
       if (bAlterar) bAlterar.addEventListener('click', () => this.alterarReservaViatura(r.id));
@@ -10149,7 +10153,7 @@ const App = {
     if (!passos.length) return '';
     const atraso = passos.some(pp => this.proximoPassoAtrasado(pp));
     const dica = `${passos.length} next step(s) por fazer:\n` + passos.map(pp => `• ${pp.descricao}${pp.dataPrevista ? ' (' + this.dataPt(pp.dataPrevista) + ')' : ''}`).join('\n');
-    return `<button type="button" class="btn-icon marca-passos${atraso ? ' atraso' : ''}" data-acao="passos" title="${escapeAttr(dica)}" aria-label="Next steps desta tarefa" style="flex-shrink:0;">⚑${passos.length}</button>`;
+    return `<button type="button" class="btn-icon marca-passos${atraso ? ' atraso' : ''}" data-acao="passos" title="${escapeAttr(dica)}" aria-label="Next steps desta tarefa" style="flex-shrink:0;">${Icones.svg('pin', 14)}${passos.length}</button>`;
   },
   abrirPassosDaTarefa(tarefaId) {
     const p = this.projetoAtivo(), t = p && this.tarefaPorId(p, tarefaId);
@@ -10157,7 +10161,7 @@ const App = {
     const passos = this.proximosPassosNaTarefa(p, t);
     if (passos.length === 1) { this.abrirModalProximoPasso(passos[0].id); return; }
     this.abrirModal(`Next steps — ${t.nome}`, `<div class="crm-lista">${passos.map(pp => `<div class="crm-item crm-item-linha">
-      <span class="crm-item-texto">${this.proximoPassoAtrasado(pp) ? '⚠ ' : ''}<b>${escapeHtml(pp.descricao)}</b></span>
+      <span class="crm-item-texto">${this.proximoPassoAtrasado(pp) ? '' : ''}<b>${escapeHtml(pp.descricao)}</b></span>
       <span class="hint">${escapeHtml((this.state.recursos.find(r => r.id === pp.responsavelId) || {}).nome || 'sem responsável')}${pp.dataPrevista ? ' · ' + this.dataPt(pp.dataPrevista) : ''}</span>
       <button type="button" class="btn btn-sm" data-passo="${escapeAttr(pp.id)}">Abrir</button></div>`).join('')}</div>`);
     this.els.modalCorpo.querySelectorAll('[data-passo]').forEach(b => b.addEventListener('click', () => this.abrirModalProximoPasso(b.dataset.passo)));
@@ -10296,7 +10300,7 @@ const App = {
         tr.innerHTML = `
           <td>${admin ? `<input type="date" value="${ps.data}" data-campo="data">` : escapeHtml(DateUtil.formatShort(DateUtil.parseISO(ps.data)))}</td>
           <td>${admin ? `<textarea data-campo="feedback" rows="2" style="width:100%;resize:vertical;">${escapeHtml(ps.feedback)}</textarea>` : escapeHtml(ps.feedback)}</td>
-          <td class="col-acoes">${admin ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">🗑</button>' : ''}</td>`;
+          <td class="col-acoes">${admin ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}</td>`;
         if (admin) {
           tr.querySelectorAll('[data-campo]').forEach(inp => {
             inp.addEventListener('change', () => this.atualizarPontoSituacao(ps.id, inp.dataset.campo, inp.value));
@@ -10477,7 +10481,7 @@ const App = {
       const podeEliminar = this.podeEliminarProximoPasso(p, pp);
       const podePromover = !pp.tarefaId && this.possoEditarProjeto(p.id);
       const dis = podeEditar ? '' : 'disabled';
-      const marcadorAtraso = this.proximoPassoAtrasado(pp) ? '⚠ ' : '';
+      const marcadorAtraso = this.proximoPassoAtrasado(pp) ? '' : '';
       // Horas: só faz sentido havendo tarefa E responsável — previstas (editável, alocacoesHoras
       // da tarefa) e reais (só leitura, soma dos registos já ligados a esta tarefa+pessoa).
       const tarefaLigada = pp.tarefaId ? this.tarefaPorId(p, pp.tarefaId) : null;
@@ -10489,7 +10493,7 @@ const App = {
       tr.innerHTML = `
         <td class="hint">${escapeHtml(this.nomesGestoresProjeto(p))}</td>
         <td>${escapeHtml(p.idInterno || p.nome)}${p.cliente ? ` <span style="color:var(--cinza-500);">(${escapeHtml(p.cliente)})</span>` : ''}</td>
-        <td title="${escapeAttr(pp.descricao)}"><div class="passo-descricao"><button type="button" class="btn-icon" data-acao="abrir-passo" title="${podeEditar ? 'Editar este next step e ver a tarefa ligada' : 'Ver este next step e a tarefa ligada'}" aria-label="Abrir next step">${podeEditar ? '✏️' : '👁'}</button>${podeEditar ? `<input type="text" value="${escapeAttr(pp.descricao)}" data-campo="descricao" style="min-width:180px">` : `<span>${escapeHtml(pp.descricao)}</span>`}</div></td>
+        <td title="${escapeAttr(pp.descricao)}"><div class="passo-descricao"><button type="button" class="btn-icon" data-acao="abrir-passo" title="${podeEditar ? 'Editar este next step e ver a tarefa ligada' : 'Ver este next step e a tarefa ligada'}" aria-label="Abrir next step">${podeEditar ? '' : ''}</button>${podeEditar ? `<input type="text" value="${escapeAttr(pp.descricao)}" data-campo="descricao" style="min-width:180px">` : `<span>${escapeHtml(pp.descricao)}</span>`}</div></td>
         <td>${podeEditar ? `<select data-campo="pontoSituacaoId">${opcoesSessaoLinha}</select>` : escapeHtml(sessao ? DateUtil.formatShort(DateUtil.parseISO(sessao.data)) : '—')}</td>
         <td title="${escapeAttr(pp.tarefaId && this.tarefaPorId(p, pp.tarefaId) ? this.rotuloTarefaComPai(p, this.tarefaPorId(p, pp.tarefaId)) : 'Sem tarefa ligada')}">${podeEditar ? `<select data-campo="tarefaId">${opcoesTarefa}</select>` : escapeHtml((tarefasFolha.find(t => t.id === pp.tarefaId) || {}).nome || '—')}
           ${podePromover ? '<button type="button" class="btn btn-sm" data-acao="promover" style="margin-top:4px;" title="Cria uma tarefa nova no Gantt deste projeto a partir deste next step (nome, responsável e data prevista já vêm preenchidos)">↳ Promover a Tarefa</button>' : ''}</td>
@@ -10508,10 +10512,10 @@ const App = {
         <td>${podeEditar ? `<textarea data-campo="notas" rows="1" style="width:100%;resize:vertical;">${escapeHtml(pp.notas)}</textarea>` : escapeHtml(pp.notas)}</td>
         <td class="hint" title="Criado por">${escapeHtml(nomeCriador)}</td>
         <td class="col-acoes">
-          ${tarefaLigada ? '<button class="btn btn-sm" data-acao="registar-horas" title="Ir para o Registo de Horas com Pessoa/Projeto/Tarefa já escolhidos">🕒 Horas</button>' : ''}
+          ${tarefaLigada ? '<button class="btn btn-sm" data-acao="registar-horas" title="Ir para o Registo de Horas com Pessoa/Projeto/Tarefa já escolhidos">' + Icones.svg('clock', 14) + ' Horas</button>' : ''}
           ${admin && !pp.fechado ? '<button class="btn btn-sm" data-acao="fechar">Fechar</button>' : ''}
           ${pp.fechado ? '<span class="hint">Fechado</span>' : ''}
-          ${podeEliminar ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">🗑</button>' : ''}
+          ${podeEliminar ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}
         </td>`;
       const selSessao = tr.querySelector('[data-campo="pontoSituacaoId"]');
       if (selSessao) selSessao.value = pp.pontoSituacaoId || '';
@@ -10588,16 +10592,16 @@ const App = {
         const sufixoPct = explicito ? ` (${horasFmt}h)` : '';
         if (filhos) return `<span class="badge-rec">${escapeHtml(r.nome)}${sufixoPct}</span>`;
         // A verificação de sobrecarga é a parte pesada (percorre a agenda inteira da pessoa por cada par tarefa/consultor): a lista
-        // aparece já com os nomes e os avisos ⚠ chegam logo a seguir, por ordem de proximidade ao que está à vista (ver
-        // agendarAvaliacaoCapacidade). "subutilizado" não é um problema, só "aviso"/"crítico" acendem ⚠.
+        // aparece já com os nomes e os avisos  chegam logo a seguir, por ordem de proximidade ao que está à vista (ver
+        // agendarAvaliacaoCapacidade). "subutilizado" não é um problema, só "aviso"/"crítico" acendem .
         pendentesCap.push({ tr, r, t, rid, pct, sufixo: sufixoPct, idx: tbody.children.length });
         return `<span class="badge-rec" data-cap="${escapeAttr(rid)}">${escapeHtml(r.nome)}${sufixoPct}</span>`;
       }).join('');
       const fixaComPred = t.modoData === 'fixa' && t.predecessores.length > 0;
-      const chipsPred = (fixaComPred ? '<span title="Data fixa: as ligações não movem esta tarefa">📌</span> ' : '') + t.predecessores.map(pr => {
+      const chipsPred = (fixaComPred ? '<span title="Data fixa: as ligações não movem esta tarefa">' + Icones.svg('pin', 14) + '</span> ' : '') + t.predecessores.map(pr => {
         const pt = this.tarefaPorId(p, pr.id);
         const conflito = pt && Agendamento.linkEmConflito(t, pr, new Map([[pr.id, pt]]));
-        return `<span class="pred-tag${conflito ? ' conflito' : ''}"${conflito ? ' title="A predecessora termina depois da data fixa desta tarefa"' : ''}>${conflito ? '⚠ ' : ''}${pt ? escapeHtml(pt.nome.slice(0, 14)) : '?'} (${pr.tipo})</span>`;
+        return `<span class="pred-tag${conflito ? ' conflito' : ''}"${conflito ? ' title="A predecessora termina depois da data fixa desta tarefa"' : ''}>${conflito ? '' : ''}${pt ? escapeHtml(pt.nome.slice(0, 14)) : '?'} (${pr.tipo})</span>`;
       }).join('');
       const duracao = DateUtil.diffDays(DateUtil.parseISO(t.inicio), DateUtil.parseISO(t.fim)) + 1;
       const horasReais = this.horasReaisTarefa(p, t);
@@ -10656,7 +10660,7 @@ const App = {
     this.agendarAvaliacaoCapacidade(p, pendentesCap);
   },
   // Avalia a sobrecarga de cada (tarefa, consultor) aos poucos, sem bloquear: um pedaço de ~12 ms de cada vez, começando pelas linhas
-  // mais próximas do topo visível. Um desenho novo da tabela cancela o que ficou por fazer (this._tokenCap), e só acende ⚠ onde há
+  // mais próximas do topo visível. Um desenho novo da tabela cancela o que ficou por fazer (this._tokenCap), e só acende  onde há
   // mesmo aviso/crítico — exatamente o mesmo critério de antes, só que chega alguns instantes depois da lista.
   agendarAvaliacaoCapacidade(p, pendentes) {
     const token = this._tokenCap = (this._tokenCap || 0) + 1;
@@ -10677,7 +10681,7 @@ const App = {
         if (resultado.nivel !== 'aviso' && resultado.nivel !== 'critico') continue;
         marca.className = 'badge-rec ' + resultado.nivel;
         marca.title = Capacidade.descreverProblema(x.r.nome, resultado);
-        marca.textContent = '⚠ ' + x.r.nome + x.sufixo;
+        marca.textContent = '' + x.r.nome + x.sufixo;
       }
       if (i < ordem.length) setTimeout(passo, 0);
     };
@@ -11087,7 +11091,7 @@ const App = {
     //    outros painéis acompanham. As oportunidades e as tarefas só aparecem quando há com que as preencher.
     const cli = AnaliseHoras.porCliente(itens, 10);
     e.anClientes.innerHTML = this.htmlLinhasDesdobro(cli, 'an-cliente', 'Sem horas de projeto nem comerciais neste período/filtro.') +
-      (() => { const sem = cli.linhas.find(l => !l.chave && l.comercial > 0); return sem ? `<p class="hint" style="margin:6px 6px 0;">⚠ ${horas(sem.comercial)} de atividade comercial sem cliente indicado: convém indicá-lo ao registar as horas.</p>` : ''; })();
+      (() => { const sem = cli.linhas.find(l => !l.chave && l.comercial > 0); return sem ? `<p class="hint" style="margin:6px 6px 0;">${Icones.svg('alert-triangle', 14)} ${horas(sem.comercial)} de atividade comercial sem cliente indicado: convém indicá-lo ao registar as horas.</p>` : ''; })();
     const mostraOp = !this.analiseGraficoOculto('oportunidades') && AnaliseHoras.temComerciais(itens);
     this.mostrarCartaoAnalise('oportunidades', mostraOp);
     if (mostraOp) e.anOportunidades.innerHTML = this.htmlLinhasDesdobro(AnaliseHoras.porOportunidade(itens, 10), 'an-oportunidade', 'Sem horas comerciais neste período/filtro.');
@@ -11105,7 +11109,7 @@ const App = {
     this.renderAcumuladoAnalise(f, todosAcum, hoje);
   },
   // ---------- Análise: escolha dos gráficos e gráficos extra ----------
-  // Cada cartão do ecrã tem data-grafico="chave"; a pessoa escolhe os que quer ver em "⚙ Gráficos" (preferência só deste
+  // Cada cartão do ecrã tem data-grafico="chave"; a pessoa escolhe os que quer ver em "Gráficos" (preferência só deste
   // browser, como o painel do Início). Os gráficos escondidos nem se calculam.
   GRAFICOS_ANALISE: [
     { key: 'barras', label: 'Horas por equipa / pessoa / projeto… (segundo "Ver por")' },
@@ -11332,13 +11336,13 @@ const App = {
           <td>${falta ? `<span class="hint"${exigeNotas(i) ? ' style="color:var(--vermelho);"' : ''}>— sem notas${exigeNotas(i) ? ' (obrigatórias)' : ''}</span>` : escapeHtml(notas)}</td></tr>`;
       }).join('') + `</tbody>` + (ordenados.length > MAX ? `<tfoot><tr><td colspan="6" class="hint">Mostram-se os ${MAX} mais recentes de ${ordenados.length}: restringe com os filtros para ver os restantes.</td></tr></tfoot>` : '');
   },
-  // "A ver: Tipo: Atividade comercial › Cliente: X" — os filtros ativos, cada um com ✕ para o tirar.
+  // "A ver: Tipo: Atividade comercial › Cliente: X" — os filtros ativos, cada um com  para o tirar.
   renderMigalhasAnalise() {
     const e = this.els, f = this.filtrosAnalise;
     const nome = sel => (sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '');
     const chips = [['dept', 'Direção', e.anDept], ['equipa', 'Área', e.anEquipa], ['pessoa', 'Pessoa', e.anPessoa], ['tipo', 'Tipo', e.anTipo],
       ['cliente', 'Cliente', e.anCliente], ['oportunidade', 'Oportunidade', e.anOportunidade], ['projeto', 'Projeto', e.anProjeto]]
-      .filter(([k]) => f[k]).map(([k, rot, sel]) => `<button type="button" class="an-chip" data-an-limpar="${k}" title="Tirar este filtro">${rot}: <b>${escapeHtml(nome(sel))}</b> ✕</button>`);
+      .filter(([k]) => f[k]).map(([k, rot, sel]) => `<button type="button" class="an-chip" data-an-limpar="${k}" title="Tirar este filtro">${rot}: <b>${escapeHtml(nome(sel))}</b> ${Icones.svg('x', 14)}</button>`);
     e.anMigalhas.hidden = !chips.length;
     e.anMigalhas.innerHTML = chips.length ? `<span class="hint">A ver:</span>${chips.join('<span class="an-chip-sep">›</span>')}` : '';
   },
@@ -11355,7 +11359,7 @@ const App = {
     const o = ev.target.closest('[data-an-oportunidade]');
     if (o) { ev.preventDefault(); f.oportunidade = o.dataset.anOportunidade; this.renderAnalise(); }
   },
-  // Tirar um filtro pelo seu "✕". Tirar a Direção tira também a Área e a Pessoa (que dependem dela).
+  // Tirar um filtro pelo seu "". Tirar a Direção tira também a Área e a Pessoa (que dependem dela).
   tirarFiltroAnalise(k) {
     const f = this.filtrosAnalise;
     if (k === 'dept') Object.assign(f, { dept: '', equipa: '', pessoa: '' });
@@ -11412,8 +11416,8 @@ const App = {
     const e = OrcprevEstado.estadoDe(recurso, inicio);
     if (e.estado === 'vazia') return '';
     const dias = e.diasEmFalta.map(d => `${d.slice(8)}/${d.slice(5, 7)}`).join(', ');
-    const txt = e.estado === 'carregada' ? `✔ Esta semana já foi carregada no orcprev${e.manual ? ' (marcada como lançada à mão)' : ''}.`
-      : e.estado === 'alterada' ? `⚠ Já carregada, mas mudou desde então — por carregar: ${dias}.` : `⏳ Ainda por carregar no orcprev: ${dias}.`;
+    const txt = e.estado === 'carregada' ? `Esta semana já foi carregada no orcprev${e.manual ? ' (marcada como lançada à mão)' : ''}.`
+      : e.estado === 'alterada' ? `Já carregada, mas mudou desde então — por carregar: ${dias}.` : `Ainda por carregar no orcprev: ${dias}.`;
     const cor = e.estado === 'carregada' ? ['#dcfce7', '#166534'] : e.estado === 'alterada' ? ['#ffedd5', '#9a3412'] : ['#fee2e2', '#991b1b'];
     return `<p style="margin:6px 0;padding:7px 10px;border-radius:8px;background:${cor[0]};color:${cor[1]};font-size:13px;">${txt}${e.copiada ? ' (há uma cópia por confirmar no orcprev)' : ''}</p>`;
   },
@@ -11494,7 +11498,7 @@ const App = {
         + (sem.linhas.length ? `<table class="tabela-crud" style="width:100%;"><thead><tr><th>Dia</th><th>Vai para (no orcprev)</th><th style="text-align:right;">Horas</th></tr></thead><tbody>${linhasHtml}</tbody></table>`
           : '<p class="hint">Sem horas para enviar nesta semana.</p>')
         + `<p style="margin:8px 0 0;"><b>${fmtH(sem.totalEnvio)} h</b> a enviar${Math.abs(sem.totalGestor - sem.totalEnvio) > 0.001 ? ` <span class="hint">(registaste ${fmtH(sem.totalGestor)} h; o orcprev trabalha em quartos de hora)</span>` : ''}</p>`
-        + sem.avisos.map(a => `<p class="hint" style="color:#b45309;margin:4px 0 0;">⚠ ${escapeHtml(a)}</p>`).join('');
+        + sem.avisos.map(a => `<p class="hint" style="color:#b45309;margin:4px 0 0;">${Icones.svg('alert-triangle', 14)} ${escapeHtml(a)}</p>`).join('');
       m.querySelector('#btnOrcCopiar').disabled = !sem.linhas.length || semEmail;
       m.querySelector('#orcCopiarMsg').textContent = '';
     };
@@ -11510,7 +11514,7 @@ const App = {
         registo = OrcprevEstado.registoParaPacote(await OrcprevEstado.novoEnvio(sem, horas));
       }
       const texto = OrcprevLogica.textoDoPacote(OrcprevLogica.pacote({ email: recurso.email, pessoa, semana: sem, registo }));
-      try { await navigator.clipboard.writeText(texto); msg.textContent = '✓ Copiado. Agora clica no marcador no orcprev.' + (ehEu && !registo && OrcprevEstado.disponivel() ? ' (Não consegui preparar o registo: a semana não ficará marcada como carregada sozinha.)' : ''); }
+      try { await navigator.clipboard.writeText(texto); msg.textContent = 'Copiado. Agora clica no marcador no orcprev.' + (ehEu && !registo && OrcprevEstado.disponivel() ? ' (Não consegui preparar o registo: a semana não ficará marcada como carregada sozinha.)' : ''); }
       catch (e) {
         // Sem permissão para a área de transferência: mostra o texto selecionado para copiar à mão.
         msg.innerHTML = 'Não consegui copiar sozinho — copia isto (Ctrl+C): <textarea readonly rows="3" style="width:100%;font:11px monospace;"></textarea>';
@@ -11775,7 +11779,7 @@ const App = {
     const el = document.getElementById('finAvisos');
     if (!el) return;
     const lista = Sync.temDataConclusao === false ? [] : this.concluidosSemData().filter(x => !soProjetoId || x.p.id === soProjetoId);
-    el.innerHTML = lista.length ? `⚠ Concluídos <b>sem data de conclusão</b> — o valor que as horas não cobriram fica por reconhecer: ${lista.map(x =>
+    el.innerHTML = lista.length ? `${Icones.svg('alert-triangle', 14)} Concluídos <b>sem data de conclusão</b> — o valor que as horas não cobriram fica por reconhecer: ${lista.map(x =>
       `<a href="#" data-conclusao="${escapeAttr(x.p.id)}">${escapeHtml(this.rotuloProjeto(x.p))}</a> ${Math.round(x.falta).toLocaleString('pt-PT')} €`).join('; ')}.` : '';
     el.style.display = lista.length ? '' : 'none';
     el.querySelectorAll('[data-conclusao]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); this.abrirModalConclusao(a.dataset.conclusao); }));
@@ -11945,7 +11949,7 @@ const App = {
   },
 
   // ---------- Modais ----------
-  // Clicar fora NÃO fecha a janela (um clique enganado deitava fora o sítio onde se estava): fecha-se no ✕, em Cancelar ou ao
+  // Clicar fora NÃO fecha a janela (um clique enganado deitava fora o sítio onde se estava): fecha-se no , em Cancelar ou ao
   // gravar. "opts.alteracoes": função que diz se há algo por guardar — para janelas que gravam logo (Formatar) ou que têm um
   // rascunho próprio (Comentários, Orçamento); sem ela, vale qualquer edição feita à mão.
   abrirModal(titulo, corpoHtml, opts) {
@@ -11966,7 +11970,7 @@ const App = {
     this.els.modalBackdrop.classList.remove('aberto');
     if (typeof Crm !== 'undefined' && Crm.aoFecharModal) Crm.aoFecharModal(); // fechar a janela = deixar de navegar (a pilha de "Voltar" esvazia-se)
   },
-  // O ✕: antes de deitar fora o que está por guardar (a janela que mostra "● Alterações por guardar"), pergunta.
+  // O : antes de deitar fora o que está por guardar (a janela que mostra "● Alterações por guardar"), pergunta.
   pedirFecharModal() {
     const porGuardar = this._modalAlteracoes ? !!this._modalAlteracoes() : !!this.els.modalCorpo.querySelector('.barra-guardar.form-alterado:not(.sem-estado)');
     if (porGuardar && !confirm('Tens alterações por guardar nesta janela. Fechar mesmo e perder o que escreveste?')) return;
@@ -12063,7 +12067,7 @@ const App = {
     if (!header || !modal) return;
     let arrastando = false, startX = 0, startY = 0, origX = 0, origY = 0;
     header.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button')) return; // não interfere com o "✕" de fechar
+      if (e.target.closest('button')) return; // não interfere com o "" de fechar
       arrastando = true;
       startX = e.clientX; startY = e.clientY;
       const atual = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(modal.style.transform || '');
@@ -12314,7 +12318,7 @@ const App = {
     const tamanho = n => n >= 1048576 ? (n / 1048576).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
     el.innerHTML = '<ul>' + estado.partes.map(p => p.situacao === 'sem'
       ? `<li class="sem"><b>– ${p.nome}</b><span>ainda sem cópia automática</span></li>`
-      : `<li class="${p.situacao}"><b>${p.situacao === 'ok' ? '✓' : '⚠'} ${p.nome}</b><span>${p.situacao === 'ok' ? '' : 'atrasado · '}${quando(p.quando)} · ${tamanho(p.bytes)} · ${p.total} ${p.total === 1 ? 'cópia' : 'cópias'}</span></li>`).join('') + '</ul>';
+      : `<li class="${p.situacao}"><b>${p.situacao === 'ok' ? '' : ''} ${p.nome}</b><span>${p.situacao === 'ok' ? '' : 'atrasado · '}${quando(p.quando)} · ${tamanho(p.bytes)} · ${p.total} ${p.total === 1 ? 'cópia' : 'cópias'}</span></li>`).join('') + '</ul>';
   },
   // Até 3 deslocamentos (±1..±5 dias úteis, os mais pequenos primeiro, para a frente antes de para
   // trás) que resolvem o conflito de "recurso" sem criar outro — a simulação vive em
@@ -12348,7 +12352,7 @@ const App = {
     const fmt = (iso) => DateUtil.formatShort(DateUtil.parseISO(iso));
     const periodo = (ini, fim) => ini === fim ? fmt(ini) : `${fmt(ini)}–${fmt(fim)}`;
     const arred = (n) => Math.round(n * 100) / 100;
-    const avisoOutros = (nomes) => nomes.length ? `⚠ criaria conflito a ${nomes.join(', ')}` : '';
+    const avisoOutros = (nomes) => nomes.length ? `criaria conflito a ${nomes.join(', ')}` : '';
     const restantes = Capacidade.horasRestantesTarefa(p, t, r.id);
     const emAtraso = t.fim < hojeISO && (t.progresso || 0) < 100 && restantes > 0;
     const chave = p.id + '|' + t.id;
@@ -12396,7 +12400,7 @@ const App = {
     if (!itens.length) return '<div class="hint" style="margin-top:3px;">Sem recomendação automática que resolva isto — considera passar a tarefa a outro consultor.</div>';
     const pode = this.possoEditarProjeto(p.id);
     return itens.map(it => {
-      const texto = (it.destaque ? '💡 ' : '') + it.texto;
+      const texto = (it.destaque ? '' : '') + it.texto;
       const aviso = it.aviso ? ` <span style="color:#b45309;">${escapeHtml(it.aviso)}</span>` : '';
       const attr = `${it.tipo === 'mover' ? 'data-aplicar-desloc' : 'data-aplicar-horas'}="${escapeAttr(it.dados.join('|'))}"`;
       return pode
@@ -12448,7 +12452,7 @@ const App = {
     const contexto = { conflitosAntes: violacoes.length, folga: Capacidade.criarFolga(r), moverCache: new Map() };
     const fmt = (iso) => DateUtil.formatShort(DateUtil.parseISO(iso));
     const periodoTarefa = (t) => t.inicio === t.fim ? fmt(t.inicio) : `${fmt(t.inicio)}–${fmt(t.fim)}`;
-    const botaoGantt = (p, t) => `<button type="button" class="btn btn-sm" style="margin-left:6px;" data-ver-gantt="${escapeAttr(p.id + '|' + t.id)}" title="Abrir esta tarefa no Gantt do projeto">🎯 Ver no Gantt</button>`;
+    const botaoGantt = (p, t) => `<button type="button" class="btn btn-sm" style="margin-left:6px;" data-ver-gantt="${escapeAttr(p.id + '|' + t.id)}" title="Abrir esta tarefa no Gantt do projeto">${Icones.svg('target', 14)} Ver no Gantt</button>`;
     const blocos = violacoes.map(v => {
       const periodo = +v.inicio === +v.fim ? DateUtil.formatShort(v.inicio) : `${DateUtil.formatShort(v.inicio)}–${DateUtil.formatShort(v.fim)}`;
       const itens = (v.tarefasInfo || []).map(info => {
@@ -12456,14 +12460,14 @@ const App = {
         const t = p && this.tarefaPorId(p, info.taskId);
         if (!t) return '';
         const rec = this.recomendacoesAlocacao(p, t, r, v, contexto);
-        const atraso = rec.emAtraso ? ` <span style="color:#b45309;" title="O que falta fazer desta tarefa conta todo em hoje, por isso pesa tanto no excesso.">⏰ em atraso desde ${fmt(t.fim)}</span>` : '';
+        const atraso = rec.emAtraso ? ` <span style="color:#b45309;" title="O que falta fazer desta tarefa conta todo em hoje, por isso pesa tanto no excesso.">${Icones.svg('clock', 14)} em atraso desde ${fmt(t.fim)}</span>` : '';
         return `<div style="padding:6px 0;border-top:1px solid var(--cinza-100);">
           <b>${escapeHtml(p.nome)}</b> · ${escapeHtml(t.nome)} · ${periodoTarefa(t)} · ${Math.round(info.horas * 100) / 100}h por fazer${atraso}${botaoGantt(p, t)}
           ${this.htmlRecomendacoes(p, rec.itens)}
         </div>`;
       }).join('');
       return `<div style="margin-bottom:10px;">
-        <div style="font-weight:600;color:#b91c1c;">📅 ${periodo} — excesso de ${v.excesso.toFixed(1)}h <span class="hint" style="font-weight:400;">(${v.demanda.toFixed(1)}h por fazer para ${v.capacidade.toFixed(1)}h disponíveis)</span></div>
+        <div style="font-weight:600;color:#b91c1c;">${Icones.svg('calendar-event', 14)} ${periodo} — excesso de ${v.excesso.toFixed(1)}h <span class="hint" style="font-weight:400;">(${v.demanda.toFixed(1)}h por fazer para ${v.capacidade.toFixed(1)}h disponíveis)</span></div>
         ${itens}
       </div>`;
     }).join('');
@@ -12479,7 +12483,7 @@ const App = {
       </div>`;
     }).join('');
     return `<div style="border:1px solid rgba(220,38,38,0.35);background:rgba(220,38,38,0.07);border-radius:8px;padding:10px 12px;margin-bottom:12px;">
-      <h4 style="margin:0 0 8px;font-size:13px;color:#b91c1c;">⚠ Conflitos de ${escapeHtml(r.nome)}</h4>
+      <h4 style="margin:0 0 8px;font-size:13px;color:#b91c1c;">${Icones.svg('alert-triangle', 14)} Conflitos de ${escapeHtml(r.nome)}</h4>
       ${blocos}
       ${blocosFds ? `<div style="font-weight:600;color:#b91c1c;margin-top:4px;">Tarefas em fim de semana</div>${blocosFds}` : ''}
     </div>`;
@@ -12539,18 +12543,18 @@ const App = {
     const fmt = (iso) => DateUtil.formatShort(DateUtil.parseISO(iso));
     let corpo;
     if (!violacoes.length) {
-      corpo = `<div class="hint">${escapeHtml(r.nome)} já não tem conflito de alocação nesta tarefa. ✓</div>`;
+      corpo = `<div class="hint">${escapeHtml(r.nome)} já não tem conflito de alocação nesta tarefa. ${Icones.svg('check', 14)}</div>`;
     } else {
       corpo = violacoes.slice(0, 2).map(v => {
         const periodo = +v.inicio === +v.fim ? DateUtil.formatShort(v.inicio) : `${DateUtil.formatShort(v.inicio)}–${DateUtil.formatShort(v.fim)}`;
         const rec = this.recomendacoesAlocacao(p, t, r, v, contexto);
-        const atraso = rec.emAtraso ? ` <span style="color:#b45309;">⏰ em atraso desde ${fmt(t.fim)} — o que falta conta todo em hoje</span>` : '';
-        return `<div style="margin-top:4px;"><span style="font-weight:600;color:#b91c1c;">📅 ${periodo} — excesso de ${v.excesso.toFixed(1)}h</span>${atraso}${this.htmlRecomendacoes(p, rec.itens)}</div>`;
+        const atraso = rec.emAtraso ? ` <span style="color:#b45309;">${Icones.svg('clock', 14)} em atraso desde ${fmt(t.fim)} — o que falta conta todo em hoje</span>` : '';
+        return `<div style="margin-top:4px;"><span style="font-weight:600;color:#b91c1c;">${Icones.svg('calendar-event', 14)} ${periodo} — excesso de ${v.excesso.toFixed(1)}h</span>${atraso}${this.htmlRecomendacoes(p, rec.itens)}</div>`;
       }).join('');
     }
     const ultimo = this.retornos[this.retornos.length - 1];
     const voltar = ultimo && typeof ultimo.acao === 'function' ? `<button type="button" class="btn btn-sm" data-foco-voltar>↩ ${escapeHtml(Navegacao.curto(ultimo.rotulo, 40))}</button>` : '';
-    el.innerHTML = `<div class="gantt-foco-cab"><b>🎯 ${escapeHtml(t.nome)}</b> · ${escapeHtml(r.nome)} <span class="spacer"></span>${voltar}<button type="button" class="btn btn-sm" data-foco-fechar title="Fechar este aviso">✕</button></div>${corpo}`;
+    el.innerHTML = `<div class="gantt-foco-cab"><b>${Icones.svg('target', 14)} ${escapeHtml(t.nome)}</b> · ${escapeHtml(r.nome)} <span class="spacer"></span>${voltar}<button type="button" class="btn btn-sm" data-foco-fechar title="Fechar este aviso">${Icones.svg('x', 14)}</button></div>${corpo}`;
     el.style.display = '';
     this.ligarAcoesAlocacao(el, () => this.mostrarFocoGantt(foco), foco.recursoId);
     const bFechar = el.querySelector('[data-foco-fechar]');
@@ -12587,7 +12591,7 @@ const App = {
     const hojeISO = DateUtil.todayISO();
     const numConflito = linhas.filter(l => l.resultado.nivel === 'critico').length;
     const resumoTopo = linhas.length
-      ? `<p class="hint" style="margin:0 0 10px;">${linhas.length} alocação(ões) em ${new Set(linhas.map(l => l.projeto.id)).size} projeto(s).${numConflito ? ` <b style="color:#dc2626;">⚠ ${numConflito} com conflito de alocação.</b>` : ' Sem conflitos de alocação.'} Ajusta as horas de alocação diretamente aqui para resolver.</p>`
+      ? `<p class="hint" style="margin:0 0 10px;">${linhas.length} alocação(ões) em ${new Set(linhas.map(l => l.projeto.id)).size} projeto(s).${numConflito ? ` <b style="color:#dc2626;">${Icones.svg('alert-triangle', 14)} ${numConflito} com conflito de alocação.</b>` : ' Sem conflitos de alocação.'} Ajusta as horas de alocação diretamente aqui para resolver.</p>`
       : '';
 
     const secaoConflitos = this.montarSecaoConflitosAlocacao(r, linhas);
@@ -12610,10 +12614,10 @@ const App = {
                 <td>${escapeHtml(l.projeto.cliente || '—')}</td>
                 <td>${escapeHtml(l.tarefa.nome)}</td>
                 <td>${DateUtil.formatShort(DateUtil.parseISO(l.tarefa.inicio))}</td>
-                <td>${DateUtil.formatShort(DateUtil.parseISO(l.tarefa.fim))}${l.tarefa.fim < hojeISO && (l.tarefa.progresso || 0) < 100 && Capacidade.horasRestantesTarefa(l.projeto, l.tarefa, recursoId) > 0 ? ' <span style="color:#b45309;" title="Em atraso: ainda tem horas por fazer">⏰</span>' : ''}</td>
+                <td>${DateUtil.formatShort(DateUtil.parseISO(l.tarefa.fim))}${l.tarefa.fim < hojeISO && (l.tarefa.progresso || 0) < 100 && Capacidade.horasRestantesTarefa(l.projeto, l.tarefa, recursoId) > 0 ? ' <span style="color:#b45309;" title="Em atraso: ainda tem horas por fazer">' + Icones.svg('clock', 14) + '</span>' : ''}</td>
                 <td>${dias}</td>
                 <td><input type="number" class="rec-horas" min="0" step="0.25" value="${l.horas}" data-horas-alocacao-tarefa="${l.tarefa.id}" data-projeto-alocacao="${l.projeto.id}"></td>
-                <td><button type="button" class="btn btn-sm" data-ver-gantt="${escapeAttr(l.projeto.id + '|' + l.tarefa.id)}" title="Abrir esta tarefa no Gantt do projeto">🎯 Gantt</button></td>
+                <td><button type="button" class="btn btn-sm" data-ver-gantt="${escapeAttr(l.projeto.id + '|' + l.tarefa.id)}" title="Abrir esta tarefa no Gantt do projeto">${Icones.svg('target', 14)} Gantt</button></td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -12667,8 +12671,8 @@ const App = {
           ${livreHoras !== null ? `<span class="hint-livre" title="Horas livres deste consultor neste período, sem ultrapassar 100% em nenhum dia, dadas as outras tarefas desta pessoa">Livre: ${livreHoras.toFixed(1)}h</span>` : ''}
         </span>
         <span class="disp-tag disp-${disp.classe}" title="${escapeAttr(dica)}">${disp.texto}</span>
-        ${pendente ? `<span class="rec-horas-aviso">⚠ Indica as horas previstas de ${escapeHtml(r.nome)} nesta tarefa para a associar (a tarefa tem ${diasUteis} dias úteis = ${horasTempoInteiro}h a tempo inteiro).</span>` : ''}
-        ${semHoras ? `<span class="rec-horas-aviso">⚠ Sem horas previstas definidas — escreve o esforço real (a tarefa tem ${diasUteis} dias úteis = ${horasTempoInteiro}h a tempo inteiro).</span>` : ''}
+        ${pendente ? `<span class="rec-horas-aviso">${Icones.svg('alert-triangle', 14)} Indica as horas previstas de ${escapeHtml(r.nome)} nesta tarefa para a associar (a tarefa tem ${diasUteis} dias úteis = ${horasTempoInteiro}h a tempo inteiro).</span>` : ''}
+        ${semHoras ? `<span class="rec-horas-aviso">${Icones.svg('alert-triangle', 14)} Sem horas previstas definidas — escreve o esforço real (a tarefa tem ${diasUteis} dias úteis = ${horasTempoInteiro}h a tempo inteiro).</span>` : ''}
       </label>`;
   },
   // Equipa por omissão do modal "Associar consultores": a equipa "dona" do próprio projeto
@@ -12753,7 +12757,7 @@ const App = {
     // quem já está atribuído noutro departamento/equipa enquanto se procura mais gente.
     const renderResumo = () => {
       const nomes = t.recursoIds.map(id => (this.state.recursos.find(r => r.id === id) || {}).nome).filter(Boolean);
-      resumoEl.textContent = nomes.length ? `✓ ${nomes.length} já associado(s): ${nomes.join(', ')}` : 'Ainda sem consultores associados a esta tarefa.';
+      resumoEl.textContent = nomes.length ? `${nomes.length} já associado(s): ${nomes.join(', ')}` : 'Ainda sem consultores associados a esta tarefa.';
     };
     const renderLista = () => {
       const termo = filtros.nome.trim().toLowerCase();
@@ -12858,15 +12862,15 @@ const App = {
       const pt = this.tarefaPorId(p, pr.id);
       const conflito = Agendamento.linkEmConflito(t, pr, mapa);
       return `<div class="pred-linha">
-        <span style="flex:1">${pt ? escapeHtml(pt.nome) : '?'} — ${pr.tipo}${pr.atraso ? ' +' + pr.atraso + (auto ? ' dia(s) útil(eis)' : 'd') : ''}${conflito ? ' <span class="pred-conflito">⚠ a predecessora termina depois desta data</span>' : ''}</span>
-        <button class="btn-icon" data-remover="${pr.id}">🗑</button>
+        <span style="flex:1">${pt ? escapeHtml(pt.nome) : '?'} — ${pr.tipo}${pr.atraso ? ' +' + pr.atraso + (auto ? ' dia(s) útil(eis)' : 'd') : ''}${conflito ? ' <span class="pred-conflito">' + Icones.svg('alert-triangle', 14) + ' a predecessora termina depois desta data</span>' : ''}</span>
+        <button class="btn-icon" data-remover="${pr.id}">${Icones.svg('trash', 14)}</button>
       </div>`;
     }).join('') || '<p style="color:var(--cinza-500)">Sem predecessoras.</p>';
     const modo = t.modoData || '';
     const legado = !modo && t.predecessores.length > 0;
     const dicas = {
       auto: 'A tarefa fica sempre no dia útil seguinte ao fim da predecessora (salta fins de semana e feriados) e acompanha-a se esta mudar de data. Se a arrastares à mão, passa a data fixa.',
-      fixa: 'As ligações não movem esta tarefa. Se a predecessora terminar depois da data, a ligação fica assinalada com ⚠, sem mudar nada.',
+      fixa: 'As ligações não movem esta tarefa. Se a predecessora terminar depois da data, a ligação fica assinalada com , sem mudar nada.',
       '': legado
         ? 'Como até aqui: a tarefa só é empurrada para a frente se a predecessora terminar depois; nunca é puxada para trás. Escolhe outro modo para a alterar.'
         : 'Por defeito, ao ligar a uma predecessora a tarefa passa a segui-la (dia útil seguinte).'
@@ -12876,7 +12880,7 @@ const App = {
         <select id="predModoData" style="width:100%;">
           ${legado ? '<option value="" selected>Como até aqui — só é empurrada para a frente</option>' : ''}
           <option value="auto"${modo === 'auto' || (!modo && !legado) ? ' selected' : ''}>Segue as predecessoras (dia útil seguinte)</option>
-          <option value="fixa"${modo === 'fixa' ? ' selected' : ''}>📌 Data fixa — as ligações não a movem</option>
+          <option value="fixa"${modo === 'fixa' ? ' selected' : ''}>${Icones.svg('pin', 14)} Data fixa — as ligações não a movem</option>
         </select></label>
       <p class="hint" style="margin:0 0 10px;">${dicas[modo]}</p>
       <div id="listaPred">${linhasAtuais}</div>

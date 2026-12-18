@@ -212,7 +212,7 @@ const SugestaoGantt = {
       <td class="sg-num">${numeros.get(d) || ''}</td>
       <td><div style="padding-left:${nivel * 16}px;"><input type="text" class="sg-nome" data-k="n:${d}" data-id="${d}" data-c="nome" value="${escapeAttr(t.nome)}" aria-label="Nome da tarefa">
         ${t.notas ? `<div class="hint sg-nota">${escapeHtml(t.notas)}</div>` : ''}</div></td>
-      <td>${item && !resumo ? `<input type="date" data-k="d:${d}" data-id="${d}" data-c="inicio" value="${escapeAttr(item.inicio)}" aria-label="Início">${t.inicioFixo ? `<button type="button" class="sg-link" data-id="${d}" data-a="auto" title="Voltar à data calculada">📌 fixa ×</button>` : ''}` : (item ? SugestaoGanttLogica.dataPt(item.inicio) : '')}</td>
+      <td>${item && !resumo ? `<input type="date" data-k="d:${d}" data-id="${d}" data-c="inicio" value="${escapeAttr(item.inicio)}" aria-label="Início">${t.inicioFixo ? `<button type="button" class="sg-link" data-id="${d}" data-a="auto" title="Voltar à data calculada">${Icones.svg('pin', 14)} fixa ×</button>` : ''}` : (item ? SugestaoGanttLogica.dataPt(item.inicio) : '')}</td>
       <td>${item && !resumo ? (t.todoProjeto ? '<span class="hint">todo o projeto</span>' : `<input type="number" class="sg-dias" min="1" max="520" step="1" data-k="u:${d}" data-id="${d}" data-c="duracao" value="${t.duracao}" aria-label="Duração em dias úteis">`) : ''}</td>
       <td class="sg-data">${item ? SugestaoGanttLogica.dataPt(item.fim) : ''}</td>
       <td>${pessoas}</td>

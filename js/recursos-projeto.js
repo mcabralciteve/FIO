@@ -127,9 +127,9 @@ const RecursosProjeto = {
       const exPlan = r.temOrcamento && l.orcamento !== null && l.planeado > l.orcamento + 0.5;
       const exReal = l.real > l.planeado + 0.5;
       return `<tr data-rp="${escapeAttr(chave)}" class="rp-linha${aberta ? ' aberta' : ''}">
-        <td class="rp-nome"><span class="rp-seta">${aberta ? '▾' : '▸'}</span> <b>${esc(l.nome)}</b>${l.alertas.length ? ` <span class="rp-aviso" title="${escapeAttr(l.alertas.join('\n'))}">⚠</span>` : ''}${l.papel ? `<div class="rp-papel">${esc(l.papel)}</div>` : ''}</td>
+        <td class="rp-nome"><span class="rp-seta">${aberta ? '▾' : '▸'}</span> <b>${esc(l.nome)}</b>${l.alertas.length ? ` <span class="rp-aviso" title="${escapeAttr(l.alertas.join('\n'))}">${Icones.svg('alert-triangle', 14)}</span>` : ''}${l.papel ? `<div class="rp-papel">${esc(l.papel)}</div>` : ''}</td>
         <td>${h(l.orcamento)}</td><td${cor(exPlan)}>${h(l.planeado)}</td><td${cor(exReal)}>${h(l.real)}</td><td>${h(l.falta)}</td><td><b>${h(l.previsao)}</b></td>
-        ${euros ? `<td>${eur(l.custoReal)}</td><td>${eur(l.custoPrevisto)}${l.semCusto ? ' <span class="rp-aviso" title="Sem custo/hora definido">⚠</span>' : ''}</td><td>${eur(l.proveitoReal)}</td><td>${eur(l.proveitoPrevisto)}</td><td${l.margem !== null && l.margem < 0 ? ' class="rp-ex"' : ''}>${eur(l.margem)}</td><td>${pct(l.margemPct)}</td>${r.ehID ? '' : `<td class="rp-ref">${eur(l.tabela)}</td>`}` : ''}
+        ${euros ? `<td>${eur(l.custoReal)}</td><td>${eur(l.custoPrevisto)}${l.semCusto ? ' <span class="rp-aviso" title="Sem custo/hora definido">' + Icones.svg('alert-triangle', 14) + '</span>' : ''}</td><td>${eur(l.proveitoReal)}</td><td>${eur(l.proveitoPrevisto)}</td><td${l.margem !== null && l.margem < 0 ? ' class="rp-ex"' : ''}>${eur(l.margem)}</td><td>${pct(l.margemPct)}</td>${r.ehID ? '' : `<td class="rp-ref">${eur(l.tabela)}</td>`}` : ''}
       </tr>${aberta ? detalhe(l) : ''}`;
     }).join('');
     const t = r.total;

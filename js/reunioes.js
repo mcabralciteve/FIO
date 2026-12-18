@@ -314,7 +314,7 @@ const Reunioes = {
         <td><b>${escapeHtml(p.nome)}</b><div class="hint" style="margin:0">${escapeHtml(this.L.TIPOS_PARTICIPANTE[p.tipo] || '')}${p.email ? ' · ' + escapeHtml(p.email) : ''}</div></td>
         <td>${escapeHtml([p.organizacao, p.cargo].filter(Boolean).join(' · ') || '—')}</td>
         <td style="text-align:center"><label class="reu-presente"><input type="checkbox" data-reu-lista="participantes" data-i="${i}" data-k="presente"${p.presente !== false ? ' checked' : ''}${ed ? '' : ' disabled'}> presente</label></td>
-        <td>${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-participante" data-i="${i}" title="Retirar da reunião">✕</button>` : ''}</td></tr>`).join('');
+        <td>${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-participante" data-i="${i}" title="Retirar da reunião">${Icones.svg('x', 14)}</button>` : ''}</td></tr>`).join('');
     let adicionar = '';
     if (ed) {
       const c = this.candidatos();
@@ -375,7 +375,7 @@ const Reunioes = {
         ${p.tipo === 'acao' ? `<input type="text" list="reuNomes" data-reu-lista="pontos" data-i="${i}" data-k="responsavel" value="${escapeAttr(p.responsavel || '')}" placeholder="Responsável"${d}>
         <input type="date" data-reu-lista="pontos" data-i="${i}" data-k="prazo" value="${escapeAttr(p.prazo || '')}" title="Prazo"${d}>
         ${feita}` : '<span class="reu-ponto-vazio"></span>'}
-        ${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-ponto" data-i="${i}" title="Remover">✕</button>` : '<span></span>'}</div>${p.tipo === 'acao' ? this.linhaAssociacao(p, i, ed, proj) : ''}</div>`;
+        ${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-ponto" data-i="${i}" title="Remover">${Icones.svg('x', 14)}</button>` : '<span></span>'}</div>${p.tipo === 'acao' ? this.linhaAssociacao(p, i, ed, proj) : ''}</div>`;
     }).join('');
     return `${linhas || '<p class="hint">Sem decisões nem ações registadas.</p>'}
       <datalist id="reuNomes">${nomes.map(n => `<option value="${escapeAttr(n)}">`).join('')}</datalist>
@@ -387,7 +387,7 @@ const Reunioes = {
     if (!String(p.responsavel || '').trim()) return '';
     const col = p.responsavel_recurso_id && App.state.recursos.find(x => x.id === p.responsavel_recurso_id);
     return col
-      ? `<span class="reu-tag reu-tag-ok" title="${escapeAttr(col.nome)} vê esta ação nas suas tarefas e recebe-a nos lembretes">✓ na agenda de ${escapeHtml(String(col.nome).split(' ')[0])}</span>`
+      ? `<span class="reu-tag reu-tag-ok" title="${escapeAttr(col.nome)} vê esta ação nas suas tarefas e recebe-a nos lembretes">${Icones.svg('check', 14)} na agenda de ${escapeHtml(String(col.nome).split(' ')[0])}</span>`
       : '<span class="reu-tag" title="Não é um colega da app: a ação fica registada na reunião (e na ata), mas não entra nas tarefas de ninguém nem gera lembretes">sem lembretes — não é colega</span>';
   },
   // Segunda linha de cada ação: a que se refere (geral / tarefa do projeto / comercial), a tarefa concreta e a etiqueta do responsável.
@@ -423,7 +423,7 @@ const Reunioes = {
         <input type="text" data-reu-lista="ficheiros" data-i="${i}" data-k="nome" value="${escapeAttr(f.nome)}" placeholder="Nome do documento"${d}>
         <input type="text" data-reu-lista="ficheiros" data-i="${i}" data-k="ligacao" value="${escapeAttr(f.ligacao)}" placeholder="Ligação https://… (OneDrive / SharePoint)"${d}>
         ${/^https?:\/\//i.test(f.ligacao || '') ? `<a class="btn btn-sm" href="${escapeAttr(f.ligacao)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : '<span></span>'}
-        ${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-ficheiro" data-i="${i}" title="Remover">✕</button>` : '<span></span>'}</div>`).join('');
+        ${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-ficheiro" data-i="${i}" title="Remover">${Icones.svg('x', 14)}</button>` : '<span></span>'}</div>`).join('');
     return `${linhas || '<p class="hint">Sem documentos. Guarda aqui a ligação para os ficheiros que estão no OneDrive ou SharePoint — a app não guarda os ficheiros.</p>'}
       ${ed ? '<div class="reu-add"><button type="button" class="btn btn-sm" data-reu-acao="add-ficheiro">+ Documento</button></div>' : ''}`;
   },
@@ -434,7 +434,7 @@ const Reunioes = {
       : 'A ata ainda não foi emitida.';
     return `<p style="margin:0 0 8px">${emitida}</p>
       <div class="reu-add">
-        ${ed ? `<button type="button" class="btn btn-primary" data-reu-acao="emitir-ata" title="Grava a reunião e descarrega a ata em Word">📄 Emitir ata (v${r.ata_versao + 1})</button>
+        ${ed ? `<button type="button" class="btn btn-primary" data-reu-acao="emitir-ata" title="Grava a reunião e descarrega a ata em Word">${Icones.svg('file-text', 14)} Emitir ata (v${r.ata_versao + 1})</button>
         <button type="button" class="btn" data-reu-acao="rascunho-ata" title="Descarrega um rascunho em Word, sem emitir nem gravar">Rascunho (Word)</button>` : ''}
         ${r.ata_versao > 0 && r.id ? `<button type="button" class="btn" data-reu-acao="descarregar-ata" title="Gera de novo o Word com o conteúdo atual da reunião">Descarregar ata (Word)</button>` : ''}
       </div>
@@ -507,7 +507,7 @@ const Reunioes = {
     if (nome) { nome.textContent = r.titulo || ''; nome.title = r.titulo || ''; }
     if (!estado) return;
     const porGuardar = this.sujo();
-    estado.textContent = porGuardar ? '● Alterações por guardar' : (r.id ? '✓ Guardada' : '');
+    estado.textContent = porGuardar ? '● Alterações por guardar' : (r.id ? 'Guardada' : '');
     estado.classList.toggle('por-guardar', porGuardar);
   },
   // Volta a desenhar o editor depois de uma gravação sem tirar a pessoa de onde estava a escrever (posição no ecrã, campo e cursor).
@@ -871,7 +871,7 @@ const Reunioes = {
     return acoes.map(a => {
       const origem = this.L.origemAcao(a, this.nomeTarefaAcao(a));
       return `<div class="dash-linha dash-linha-link" data-dash-acao="${escapeAttr(a.reuniaoId)}">
-        <span class="dash-linha-principal"><input type="checkbox" class="dash-acao-chk" data-dash-acao-feita="${escapeAttr(a.reuniaoId)}|${escapeAttr(a.pontoId)}" title="Marcar como feita" aria-label="Marcar como feita"> ${a.atrasada ? '⚠ ' : ''}${escapeHtml(a.texto)}</span>
+        <span class="dash-linha-principal"><input type="checkbox" class="dash-acao-chk" data-dash-acao-feita="${escapeAttr(a.reuniaoId)}|${escapeAttr(a.pontoId)}" title="Marcar como feita" aria-label="Marcar como feita"> ${a.atrasada ? '' : ''}${escapeHtml(a.texto)}</span>
         <span class="dash-linha-sub"><span class="${a.atrasada ? 'crm-atrasada' : ''}">${a.prazo ? 'prazo ' + escapeHtml(this.L.formatarDia(a.prazo)) : 'sem prazo'}</span>${origem ? ' · ' + escapeHtml(origem) : ''} · reunião "${escapeHtml(a.reuniaoTitulo)}" (${escapeHtml(this.L.formatarData(a.reuniaoData))})</span></div>`;
     }).join('');
   },

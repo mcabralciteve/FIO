@@ -162,9 +162,25 @@ const Auth = {
     this.els.contaMenuWrap.style.display = autenticado ? '' : 'none';
     if (this.els.notifWrap) this.els.notifWrap.style.display = autenticado ? '' : 'none';
     if (this.els.btnAtualizarDados) this.els.btnAtualizarDados.style.display = autenticado ? '' : 'none';
-    this.els.userInfo.textContent = autenticado ? '👤 ' + (session.user.user_metadata?.nome || session.user.email) : '';
+    this.preencherConta(autenticado ? session.user : null);
     if (!autenticado) this.fecharMenuConta();
     if (autenticado) this.els.password.value = '';
+  },
+
+  // Botão da conta no fundo do menu lateral: avatar com iniciais + nome + email (só texto, nunca HTML).
+  preencherConta(user) {
+    const el = this.els.userInfo;
+    el.textContent = '';
+    if (!user) return;
+    const nome = String(user.user_metadata?.nome || user.email || '');
+    const partes = nome.trim().split(/\s+/).filter(Boolean);
+    const iniciais = ((partes[0]?.[0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+    const span = (cls, txt) => { const s = document.createElement('span'); s.className = cls; if (txt != null) s.textContent = txt; return s; };
+    const txt = span('conta-txt');
+    txt.append(span('conta-nome', nome), span('conta-email', user.user_metadata?.nome ? (user.email || '') : ''));
+    el.append(span('conta-avatar', iniciais || '?'), txt);
+    el.title = nome;
+    el.setAttribute('aria-label', 'Conta: ' + nome);
   },
 
   traduzirErro(error) {

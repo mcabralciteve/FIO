@@ -173,8 +173,8 @@ const Licencas = {
     const nPer = sub ? (l.periodicidade === 'mensal' ? '/mês' : '/ano') : ' (único)';
     const proj = this.rotuloProjeto(l);
     const pend = this.L.ehPrevista(l);
-    const botoes = this.podeDecidir(l) ? `<div class="lic-dec"><button type="button" class="ib" data-lic-acao="aprovar" data-id="${escapeAttr(l.id)}" data-tip="Aprovar a aquisição: passa a Em processo de aquisição"><span>✔ Aprovar</span></button><button type="button" class="ib" data-lic-acao="recusar" data-id="${escapeAttr(l.id)}" data-tip="Recusar a aquisição"><span>✖ Recusar</span></button></div>`
-      : this.podeAdquirir(l) ? `<div class="lic-dec"><button type="button" class="ib" data-lic-acao="adquirir" data-id="${escapeAttr(l.id)}" data-tip="A licença foi comprada: passa a Ativa"><span>✔ Adquirida</span></button></div>` : '';
+    const botoes = this.podeDecidir(l) ? `<div class="lic-dec"><button type="button" class="ib" data-lic-acao="aprovar" data-id="${escapeAttr(l.id)}" data-tip="Aprovar a aquisição: passa a Em processo de aquisição"><span>${Icones.svg('check', 14)} Aprovar</span></button><button type="button" class="ib" data-lic-acao="recusar" data-id="${escapeAttr(l.id)}" data-tip="Recusar a aquisição"><span>${Icones.svg('x', 14)} Recusar</span></button></div>`
+      : this.podeAdquirir(l) ? `<div class="lic-dec"><button type="button" class="ib" data-lic-acao="adquirir" data-id="${escapeAttr(l.id)}" data-tip="A licença foi comprada: passa a Ativa"><span>${Icones.svg('check', 14)} Adquirida</span></button></div>` : '';
     const decisao = l.decisao_em && ['em_aquisicao', 'ativa', 'recusada'].includes(l.estado) ? `<div class="hint" style="margin:2px 0 0" title="${escapeAttr(l.motivo_decisao || '')}">${l.estado === 'recusada' ? 'Recusada' : 'Aprovada'} por ${escapeHtml(l.decisao_por_nome || '—')} em ${this.L.formatarData(String(l.decisao_em).slice(0, 10))}${l.estado === 'recusada' && l.motivo_decisao ? ` — ${escapeHtml(l.motivo_decisao)}` : ''}</div>` : '';
     return `<tr class="crm-linha${pend ? ' lic-pendente' : (l.estado !== 'ativa' ? ' fechado' : '')}" data-lic-acao="abrir" data-id="${escapeAttr(l.id)}">
       <td><b>${escapeHtml(l.nome)}</b>${l.fornecedor ? `<div class="hint" style="margin:0">${escapeHtml(l.fornecedor)}${l.n_licencas ? ' · ' + l.n_licencas + ' lic.' : ''}</div>` : (l.n_licencas ? `<div class="hint" style="margin:0">${l.n_licencas} lic.</div>` : '')}</td>
@@ -205,11 +205,11 @@ const Licencas = {
       return `<div class="lic-aviso-linha"><span><b>${escapeHtml(this.nomeDepartamento(depId) || '(sem departamento)')}</b>: ${ls.length} licença${ls.length === 1 ? '' : 's'} · ${eur(custo)} por ano ${quem}</span>
         <span class="lic-aviso-acoes">
           <button type="button" class="ib" data-lic-acao="ver-dep" data-dep="${escapeAttr(depId)}"><span>Ver</span></button>
-          ${dir && !sou && dir.email ? `<button type="button" class="ib" data-lic-acao="avisar" data-dep="${escapeAttr(depId)}" data-tip="Abre um email já escrito para ${escapeAttr(dir.nome)} com a lista"><span>✉ Avisar o Diretor</span></button>` : ''}
-          ${podeDec ? `<button type="button" class="ib ib-pri" data-lic-acao="aprovar-dep" data-dep="${escapeAttr(depId)}" data-tip="Aprova de uma vez as ${ls.length} licenças deste departamento"><span>✔ Aprovar todas (${ls.length})</span></button>` : ''}
+          ${dir && !sou && dir.email ? `<button type="button" class="ib" data-lic-acao="avisar" data-dep="${escapeAttr(depId)}" data-tip="Abre um email já escrito para ${escapeAttr(dir.nome)} com a lista"><span>${Icones.svg('mail', 14)} Avisar o Diretor</span></button>` : ''}
+          ${podeDec ? `<button type="button" class="ib ib-pri" data-lic-acao="aprovar-dep" data-dep="${escapeAttr(depId)}" data-tip="Aprova de uma vez as ${ls.length} licenças deste departamento"><span>${Icones.svg('check', 14)} Aprovar todas (${ls.length})</span></button>` : ''}
         </span></div>`;
     }).join('');
-    return `<div class="lic-aviso"><div class="lic-aviso-titulo">⏳ ${pend.length} licença${pend.length === 1 ? '' : 's'} por aprovar — a aguardar a aprovação do Diretor</div>${linhas}</div>`;
+    return `<div class="lic-aviso"><div class="lic-aviso-titulo">${Icones.svg('hourglass', 14)} ${pend.length} licença${pend.length === 1 ? '' : 's'} por aprovar — a aguardar a aprovação do Diretor</div>${linhas}</div>`;
   },
 
   // ---------- Eventos da página (delegados no contentor: um só conjunto) ----------
@@ -420,8 +420,8 @@ const Licencas = {
         <span class="hint barra-msg" id="licMsg"></span>
         <button type="button" class="btn btn-primary" data-lic-m="guardar" data-guardar>Guardar</button>
         <button type="button" class="btn" data-lic-m="cancelar">Cancelar</button>
-        ${this.podeDecidir(l) && l.id ? '<button type="button" class="btn" data-lic-m="aprovar">✔ Aprovar</button><button type="button" class="btn" data-lic-m="recusar">✖ Recusar</button>' : ''}
-        ${this.podeAdquirir(l) && l.id ? '<button type="button" class="btn" data-lic-m="adquirir">✔ Adquirida</button>' : ''}
+        ${this.podeDecidir(l) && l.id ? '<button type="button" class="btn" data-lic-m="aprovar">' + Icones.svg('check', 14) + ' Aprovar</button><button type="button" class="btn" data-lic-m="recusar">' + Icones.svg('x', 14) + ' Recusar</button>' : ''}
+        ${this.podeAdquirir(l) && l.id ? '<button type="button" class="btn" data-lic-m="adquirir">' + Icones.svg('check', 14) + ' Adquirida</button>' : ''}
         ${nova ? '' : `<span class="crm-barra-fim"><button type="button" class="btn btn-danger" data-lic-m="eliminar">Eliminar</button></span>`}
       </div>
       ${nova ? '' : `<p class="hint" style="margin:6px 0 0">Registada por ${escapeHtml(l.criado_por_nome || '—')}${l.atualizado_por_nome ? ` · última alteração: ${escapeHtml(l.atualizado_por_nome)}` : ''}${l.decisao_em && ['em_aquisicao', 'ativa', 'recusada'].includes(l.estado) ? ` · ${l.estado === 'recusada' ? 'recusada' : 'aprovada'} por ${escapeHtml(l.decisao_por_nome || '—')} em ${S.formatarData(String(l.decisao_em).slice(0, 10))}` : ''}.</p>`}

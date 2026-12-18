@@ -308,8 +308,8 @@ const Gantt = {
     if (t.negrito) nomeLabel.style.fontWeight = '700';
     if (t.italico) nomeLabel.style.fontStyle = 'italic';
     if (t.cor) nomeLabel.style.fill = t.cor;
-    // 📌 = data fixa (as ligações não a movem).
-    nomeLabel.textContent = (t.modoData === 'fixa' && t.predecessores && t.predecessores.length ? '📌 ' : '') + t.nome;
+    //  = data fixa (as ligações não a movem).
+    nomeLabel.textContent = (t.modoData === 'fixa' && t.predecessores && t.predecessores.length ? '' : '') + t.nome;
     g.appendChild(nomeLabel);
 
     if (!temFilhos) {

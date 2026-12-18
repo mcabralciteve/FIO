@@ -567,7 +567,7 @@ const Previsao = {
       const valorCol = op ? l.valorPonderado : (rec ? (l.rec ? l.rec.porReconhecer : 0) : l.fat.total);
       const marca = op ? (!l.duracaoDefinida || l.inicioOrigem === 'sem-fecho' ? ' <span class="prev-tag p">defeito</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '')
         : (l.estado === 'Concluído' || l.estado === 'Cancelado' ? ` <span class="prev-tag">${l.estado.toLowerCase()}</span>` : '') + (l.suspenso ? ' <span class="prev-tag">suspenso</span>' : '') + (l.semFaturacao ? ' <span class="prev-tag">sem faturação</span>' : '') + (l.ocupacao < 1 ? ` <span class="prev-tag">ocupação ${Math.round(l.ocupacao * 100)}%</span>` : '');
-      return `<tr class="item" data-prev-linha="${escapeAttr(l.id)}"><td>${op ? '🎯 ' : '🔒 '}${escapeHtml(l.nome)}${marca}</td><td>${escapeHtml(l.tipo)}</td><td>${escapeHtml(l.equipa)}</td>
+      return `<tr class="item" data-prev-linha="${escapeAttr(l.id)}"><td>${op ? '' : ''}${escapeHtml(l.nome)}${marca}</td><td>${escapeHtml(l.tipo)}</td><td>${escapeHtml(l.equipa)}</td>
         ${comOps ? `<td>${op ? Math.round(l.peso * 100) + '%' : '100%'}</td>` : ''}<td>${this.k(valorCol)}</td>${rec ? `<td class="${cob !== null && cob < 80 ? 'neg' : ''}">${cob === null ? '–' : cob + '%'}</td>` : ''}${cel}<td><b>${this.k(L.total(s, meses))}</b></td></tr>
         <tr class="nota"${ab ? '' : ' hidden'}><td colspan="${nm + 5 + (comOps ? 1 : 0) + (rec ? 1 : 0)}">${pressup}</td></tr>`;
     }).join('');
@@ -754,8 +754,8 @@ const Previsao = {
   // Os avisos ficam num só bloco que se pode recolher; a escolha fica guardada neste browser (por omissão, aberto).
   htmlAvisos(avisos) {
     if (!avisos.length) return '';
-    return `<details class="prev-avisos"${this.avisosAbertos ? ' open' : ''}><summary>⚠ <b>${avisos.length}</b> aviso${avisos.length > 1 ? 's' : ''}</summary>
-      ${avisos.map(a => `<div class="prev-aviso">⚠ ${a}</div>`).join('')}</details>`;
+    return `<details class="prev-avisos"${this.avisosAbertos ? ' open' : ''}><summary>${Icones.svg('alert-triangle', 14)} <b>${avisos.length}</b> aviso${avisos.length > 1 ? 's' : ''}</summary>
+      ${avisos.map(a => `<div class="prev-aviso">${Icones.svg('alert-triangle', 14)} ${a}</div>`).join('')}</details>`;
   },
   guardarAvisosAbertos(abertos) {
     this.avisosAbertos = abertos;

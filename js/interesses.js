@@ -124,7 +124,7 @@ const Interesses = {
   },
   htmlRever(i, hoje) {
     const s = this.L().situacao(i, hoje);
-    if (s === 'a_rever') return `<span class="crm-atrasada">⚠ ${this.data(i.rever_em)}</span>`;
+    if (s === 'a_rever') return `<span class="crm-atrasada">${Icones.svg('alert-triangle', 14)} ${this.data(i.rever_em)}</span>`;
     if (s === 'agendado') return this.data(i.rever_em);
     return s === 'sem_data' ? '<span class="hint">sem data</span>' : '';
   },
@@ -239,7 +239,7 @@ const Interesses = {
     const nota = raiz.querySelector('[data-int-empresa-nota]');
     const atualizarEmpresa = () => {
       const e = empresa();
-      nota.textContent = e.conta_id ? '✓ Conta do CRM' : (e.empresa_nome ? 'Empresa ainda não está no CRM: fica só o nome.' : '');
+      nota.textContent = e.conta_id ? 'Conta do CRM' : (e.empresa_nome ? 'Empresa ainda não está no CRM: fica só o nome.' : '');
       this.encherLigacoes(raiz, e.conta_id, i);
     };
     atualizarEmpresa();
@@ -401,7 +401,7 @@ const Interesses = {
   // ============================ Cartão do Início (toda a gente) ============================
   htmlCartaoInicio() {
     const L = this.L(), eu = this.eu(), hoje = this.hoje();
-    const botao = `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm btn-primary" data-int-acao="novo">💡 Registar interesse de I&D</button></p>`;
+    const botao = `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm btn-primary" data-int-acao="novo">${Icones.svg('bulb', 14)} Registar interesse de I&D</button></p>`;
     if (this.erro) return botao.replace('<button', '<button disabled') + `<p class="hint">${escapeHtml(this.erro)}</p>`;
     if (!this.carregado) return botao + '<p class="hint">A carregar…</p>';
     const linha = i => `<div class="dash-linha dash-linha-link" data-int-acao="abrir" data-id="${escapeAttr(i.id)}">
@@ -452,7 +452,7 @@ const Interesses = {
           <td><input type="text" data-int-tema-campo="nome" data-id="${escapeAttr(t.id)}" value="${escapeAttr(t.nome)}" style="min-width:320px;"></td>
           <td><input type="checkbox" data-int-tema-campo="ativo" data-id="${escapeAttr(t.id)}"${t.ativo !== false ? ' checked' : ''}></td>
           <td>${usos}</td>
-          <td><button type="button" class="btn-icon" data-int-tema-apagar data-id="${escapeAttr(t.id)}"${usos ? ' disabled title="Em uso — desativa em vez de eliminar."' : ' title="Eliminar"'}>🗑</button></td></tr>`; }).join('')}
+          <td><button type="button" class="btn-icon" data-int-tema-apagar data-id="${escapeAttr(t.id)}"${usos ? ' disabled title="Em uso — desativa em vez de eliminar."' : ' title="Eliminar"'}>${Icones.svg('trash', 14)}</button></td></tr>`; }).join('')}
       </tbody></table>
       <button type="button" class="btn btn-sm" data-int-tema-novo>+ Tema</button></section>`;
     const gravarTema = async t => {

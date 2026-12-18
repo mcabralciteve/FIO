@@ -100,7 +100,7 @@ const Calls = {
   htmlFecho(c, hoje) {
     if (!c.data_fecho) return '<span class="hint">—</span>';
     const dias = this.L().diasParaFecho(c, hoje), e = this.L().estado(c, hoje);
-    if (e === 'aberta' && dias <= this.L().DIAS_URGENTE) return `<span class="crm-atrasada" title="Fecha em ${dias} dia(s)">⚠ ${this.data(c.data_fecho)} · ${dias === 0 ? 'hoje' : dias + ' d'}</span>`;
+    if (e === 'aberta' && dias <= this.L().DIAS_URGENTE) return `<span class="crm-atrasada" title="Fecha em ${dias} dia(s)">${Icones.svg('alert-triangle', 14)} ${this.data(c.data_fecho)} · ${dias === 0 ? 'hoje' : dias + ' d'}</span>`;
     return this.data(c.data_fecho);
   },
   htmlNivel(av) {
@@ -108,19 +108,19 @@ const Calls = {
     return `<span class="call-nivel call-nivel-${av.nivel}" title="Pontuação ${av.pontos} de 100">${this.L().NIVEIS[av.nivel]} · ${av.pontos}</span>`;
   },
   htmlRazoes(av) {
-    const ic = { '+': '✓', '-': '✗', '!': '⚠', i: 'ℹ' }, cls = { '+': 'mais', '-': 'menos', '!': 'alerta', i: 'info' };
+    const ic = { '+': Icones.svg('check', 14), '-': Icones.svg('x', 14), '!': Icones.svg('alert-triangle', 14), i: Icones.svg('info-circle', 14) }, cls = { '+': 'mais', '-': 'menos', '!': 'alerta', i: 'info' };
     return `<ul class="call-razoes">${av.razoes.map(r => `<li class="call-r-${cls[r.s]}">${ic[r.s]} ${escapeHtml(r.texto)}</li>`).join('')}</ul>`;
   },
   // Na ficha da oportunidade (js/crm.js): de que call nasceu.
   htmlLigacaoOp(callId) {
     const c = this.d.calls.find(x => x.id === callId);
-    return `<p class="hint" style="margin:6px 0;">📣 Call: ${c ? `<a href="#" data-call-acao="abrir" data-id="${escapeAttr(c.id)}">${escapeHtml(this.nomeCall(c))}</a>` : 'ligada a uma call'}</p>`;
+    return `<p class="hint" style="margin:6px 0;">${Icones.svg('megaphone', 14)} Call: ${c ? `<a href="#" data-call-acao="abrir" data-id="${escapeAttr(c.id)}">${escapeHtml(this.nomeCall(c))}</a>` : 'ligada a uma call'}</p>`;
   },
   // Na ficha do interesse (js/interesses.js): as calls ativas que encaixam.
   htmlCallsDoInteresse(i) {
     if (!this.carregado || !i || !i.id || !Crm.podeVer()) return '';
     const lista = this.callsDoInteresse(i), hoje = this.hoje();
-    return `<div class="call-do-int"><span class="rotulo-campo">📣 Calls abertas ou previstas que encaixam</span>
+    return `<div class="call-do-int"><span class="rotulo-campo">${Icones.svg('megaphone', 14)} Calls abertas ou previstas que encaixam</span>
       ${lista.length ? lista.map(x => `<div class="call-do-int-linha" data-call-acao="abrir" data-id="${escapeAttr(x.call.id)}" title="${escapeAttr(x.avaliacao.razoes.map(r => r.texto).join('\n'))}">
           ${this.htmlNivel(x.avaliacao)} <b>${escapeHtml(this.nomeCall(x.call))}</b> <span class="hint">· fecha ${this.htmlFecho(x.call, hoje)}${x.decisao ? ' · ' + escapeHtml(this.L().DECISOES[x.decisao.estado]) : ''}</span></div>`).join('')
         : '<p class="hint" style="margin:4px 0;">Nenhuma, por agora. Quando se registar uma call com temas deste interesse, aparece aqui.</p>'}</div>`;
@@ -256,9 +256,9 @@ const Calls = {
         <span class="crm-ficha-conta"><b>${escapeHtml(call.titulo)}</b></span>
         <span class="crm-badge ${estado === 'aberta' ? 'crm-etapa-ganha' : estado === 'prevista' ? 'crm-etapa-aberta' : ''}" title="Estado pelas datas">${escapeHtml(L.ESTADOS[estado] || estado)}</span>
         ${detalhe ? `<span class="hint">${escapeHtml(detalhe)}</span>` : ''}
-        <span class="${dias != null && dias >= 0 && dias <= L.DIAS_URGENTE && estado !== 'arquivada' ? 'crm-atrasada' : ''}" title="Data de fecho">📅 ${call.data_fecho ? Crm.data(call.data_fecho) : 'sem data de fecho'}</span>
-        ${call.dotacao != null ? `<span title="Dotação">💶 ${Crm.euro(call.dotacao)}${call.taxa_apoio != null ? ` · ${call.taxa_apoio}%` : ''}</span>` : ''}
-        <span title="Responsável">👤 ${escapeHtml(call.responsavel_id ? Interesses.nomePessoa(call.responsavel_id) : 'sem responsável')}</span>
+        <span class="${dias != null && dias >= 0 && dias <= L.DIAS_URGENTE && estado !== 'arquivada' ? 'crm-atrasada' : ''}" title="Data de fecho">${Icones.svg('calendar-event', 14)} ${call.data_fecho ? Crm.data(call.data_fecho) : 'sem data de fecho'}</span>
+        ${call.dotacao != null ? `<span title="Dotação">${Icones.svg('euro', 14)} ${Crm.euro(call.dotacao)}${call.taxa_apoio != null ? ` · ${call.taxa_apoio}%` : ''}</span>` : ''}
+        <span title="Responsável">${Icones.svg('user', 14)} ${escapeHtml(call.responsavel_id ? Interesses.nomePessoa(call.responsavel_id) : 'sem responsável')}</span>
       ` });
   },
   htmlForm(c) {
@@ -359,8 +359,8 @@ const Calls = {
     const mostrar = this.radarTodas ? todos : todos.filter(x => x.decisao || (x.avaliacao.elegivel && x.avaliacao.nivel !== 'fraca'));
     const escondidas = todos.length - mostrar.length;
     const r = L.resumoRadar(todos);
-    el.innerHTML = `<h4 class="crm-h">🎯 Radar — empresas com interesses compatíveis</h4>
-      <p class="hint" style="margin-top:0;">${r.compativeis} compatível(eis)${r.fortes ? `, ${r.fortes} forte(s)` : ''} · ${r.emCurso} em contacto · ${r.confirmadas} confirmada(s). A pontuação vem dos temas em comum, âmbito, TRL, maturidade e de a empresa só avançar com apoio; os ⚠ são condições do aviso a confirmar.</p>
+    el.innerHTML = `<h4 class="crm-h">${Icones.svg('target', 14)} Radar — empresas com interesses compatíveis</h4>
+      <p class="hint" style="margin-top:0;">${r.compativeis} compatível(eis)${r.fortes ? `, ${r.fortes} forte(s)` : ''} · ${r.emCurso} em contacto · ${r.confirmadas} confirmada(s). A pontuação vem dos temas em comum, âmbito, TRL, maturidade e de a empresa só avançar com apoio; os ${Icones.svg('alert-triangle', 14)} são condições do aviso a confirmar.</p>
       ${mostrar.length ? mostrar.map(x => this.htmlItemRadar(call, x, edita)).join('') : Crm.vazioHtml(todos.length ? 'Só há correspondências fracas ou não elegíveis.' : 'Nenhum interesse de I&D em aberto encaixa nesta call (temas em comum). Confirma os temas da call.')}
       ${escondidas || this.radarTodas ? `<label class="hint" style="display:block;margin-top:6px;"><input type="checkbox" data-call-radar-todas${this.radarTodas ? ' checked' : ''}> Mostrar também as fracas e as não elegíveis${escondidas ? ` (${escondidas})` : ''}</label>` : ''}`;
     const tudo = el.querySelector('[data-call-radar-todas]');

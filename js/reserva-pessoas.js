@@ -108,7 +108,7 @@ const ReservaPessoas = {
     etiquetas.innerHTML = this.escolhidas.map(p => {
       const semEmail = !this.emails([p], App.state.recursos).emails.length;
       return `<span class="chip chip-pessoa">${escapeHtml(p.nome)}${semEmail ? ' <em>(sem email)</em>' : ''}` +
-        `<button type="button" tabindex="-1" data-tirar="${escapeAttr(p.id)}" title="Retirar" aria-label="Retirar ${escapeAttr(p.nome)}"${campo && campo.disabled ? ' disabled' : ''}>✕</button></span>`;
+        `<button type="button" tabindex="-1" data-tirar="${escapeAttr(p.id)}" title="Retirar" aria-label="Retirar ${escapeAttr(p.nome)}"${campo && campo.disabled ? ' disabled' : ''}>${Icones.svg('x', 14)}</button></span>`;
     }).join('');
     this.mostrarNota();
   },
