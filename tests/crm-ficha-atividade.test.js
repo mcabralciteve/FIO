@@ -89,3 +89,14 @@ test('avisos da conta: as inativas só avisam de atrasos e de falta de contactos
   const av = L.avisosDaConta(Object.assign(contaBase(), { estado: 'inativo', interacoes: [], nOpsAbertas: 0, nContactos: 0 }));
   assert.deepEqual(av.map(a => a.aba), ['contactos']);
 });
+
+test('avisos do contacto: em dia não tem avisos; sem contactos de dados, sem contacto há 90 dias e sem RGPD avisam', () => {
+  const base = { email: 'a@b.pt', telefone: '', consentimentoRgpd: true, interacoes: [inter('i', '2026-12-10')], reunioes: [], hojeISO: HOJE };
+  assert.deepEqual(L.avisosDoContacto(base), []);
+  const av = L.avisosDoContacto(Object.assign({}, base, { email: ' ', consentimentoRgpd: false, interacoes: [inter('i', '2026-09-01')] }));
+  assert.deepEqual(av.map(a => a.nivel + ':' + a.aba), ['aviso:resumo', 'aviso:atividade', 'info:resumo']);
+  assert.match(av[1].texto, /Sem contacto há 108 dias/);
+  // nunca houve contacto: só informação; com as reuniões por carregar não se diz nada
+  assert.deepEqual(L.avisosDoContacto(Object.assign({}, base, { interacoes: [] })).map(a => a.nivel), ['info']);
+  assert.deepEqual(L.avisosDoContacto(Object.assign({}, base, { interacoes: [], reunioes: null })), []);
+});

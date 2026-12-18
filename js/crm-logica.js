@@ -1185,6 +1185,21 @@ const CrmLogica = {
     return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
   },
 
+  // O que precisa de atenção num contacto (mesmo formato de avisosDaOp).
+  // dados: { email, telefone, consentimentoRgpd, interacoes, reunioes (null = por carregar), hojeISO }
+  avisosDoContacto(d) {
+    const av = [], hoje = d.hojeISO;
+    if (!String(d.email || '').trim() && !String(d.telefone || '').trim()) av.push({ nivel: 'aviso', aba: 'resumo', texto: 'Sem email nem telefone' });
+    if (d.reunioes) {
+      const ultimo = this._ultimoContacto(d.interacoes, d.reunioes, hoje);
+      if (!ultimo) av.push({ nivel: 'info', aba: 'atividade', texto: 'Ainda sem nenhuma interação ou reunião com este contacto' });
+      else if (this.diasEntre(ultimo, hoje) >= 90) av.push({ nivel: 'aviso', aba: 'atividade', texto: `Sem contacto há ${this.diasEntre(ultimo, hoje)} dias` });
+    }
+    if (!d.consentimentoRgpd) av.push({ nivel: 'info', aba: 'resumo', texto: 'Sem consentimento RGPD para contacto comercial' });
+    const ordem = { alerta: 0, aviso: 1, info: 2 };
+    return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
+  },
+
   // ---------- Formatação ----------
   euro(v) { return (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); },
   data(iso) { return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—'; }

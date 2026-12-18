@@ -138,3 +138,16 @@ test('filtrar: ativas, âmbito, tema e texto', () => {
   assert.deepEqual(ids({ tema: 't3' }), ['b']);
   assert.deepEqual(ids({ texto: 'smart' }), ['b']);
 });
+
+test('avisos da call: fecho próximo, já fechou, sem temas, empresas por contactar', () => {
+  const base = { estado: 'aberta', diasParaFecho: 60, nTemas: 2, porDecidir: 0 };
+  assert.deepEqual(L.avisosDaCall(base), []);
+  const av = L.avisosDaCall({ estado: 'aberta', diasParaFecho: 5, nTemas: 0, porDecidir: 3 });
+  assert.deepEqual(av.map(a => a.nivel + ':' + a.aba), ['alerta:resumo', 'aviso:resumo', 'info:radar']);
+  assert.equal(av[0].texto, 'Fecha em 5 dias');
+  assert.equal(L.avisosDaCall(Object.assign({}, base, { diasParaFecho: 15 }))[0].nivel, 'aviso');
+  assert.equal(L.avisosDaCall(Object.assign({}, base, { diasParaFecho: 0 }))[0].texto, 'Fecha hoje');
+  // fechada ou arquivada: só a nota de que fechou, e o radar já não pede contactos
+  assert.deepEqual(L.avisosDaCall({ estado: 'fechada', diasParaFecho: -3, nTemas: 2, porDecidir: 4 }).map(a => a.texto), ['Esta call já fechou']);
+  assert.deepEqual(L.avisosDaCall({ estado: 'arquivada', diasParaFecho: 3, nTemas: 2, porDecidir: 4 }), []);
+});

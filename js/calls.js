@@ -223,11 +223,43 @@ const Calls = {
     if (id && !c) { App.toast('Esta call já não existe.'); return; }
     const call = c ? Object.assign({}, c) : this.L().nova({ responsavel_id: this.eu() });
     const titulo = c ? `Call — ${c.titulo}` : 'Nova call';
-    Crm.abrir(titulo, `${this.htmlForm(call)}${c ? '<div data-call-radar></div><div data-call-ops></div>' : '<p class="hint">Depois de gravada, aparecem aqui as empresas compatíveis.</p>'}`, true,
-      c ? { chave: 'call:' + id, rotulo: titulo, reabrir: () => this.abrir(id) } : null);
+    // Já registada: cabeçalho fixo + abas (Dados da call, Radar, Oportunidades). Nova: só o formulário.
+    if (c && !(Crm._abaOp && Crm._abaOp.id === id)) Crm._abaOp = { id, aba: (Crm._voltando && Crm._abasPorOp.get(id)) || 'resumo' };
+    const html = c ? `<div class="crm-fichaop" id="clFicha"><div class="crm-ficha-topo" id="clTopo"></div>
+        <div class="crm-aba-painel" data-aba-painel="resumo">${this.htmlForm(call)}</div>
+        <div class="crm-aba-painel" data-aba-painel="radar" hidden><div data-call-radar></div></div>
+        <div class="crm-aba-painel" data-aba-painel="oportunidades" hidden><div data-call-ops></div></div></div>`
+      : `${this.htmlForm(call)}<p class="hint">Depois de gravada, aparecem aqui as empresas compatíveis.</p>`;
+    Crm.abrir(titulo, html, true, c ? { chave: 'call:' + id, rotulo: titulo, reabrir: () => this.abrir(id) } : null);
     const raiz = Crm.corpo();
     this.ligarForm(raiz, call);
-    if (c) { this.desenharRadar(raiz, c); this.desenharOps(raiz, c); }
+    if (c) {
+      const painel = raiz.querySelector('[data-aba-painel="resumo"]');
+      ['input', 'change'].forEach(t => painel.addEventListener(t, ev => { if (ev.isTrusted) { const b = raiz.querySelector('[data-aba-btn="resumo"]'); if (b) { b.classList.add('tem-alt'); b.title = 'Há alterações por guardar'; } } }));
+      this.desenharRadar(raiz, c); this.desenharOps(raiz, c);   // cada um refresca o cabeçalho
+    }
+  },
+  ABAS: { resumo: 'Dados da call', radar: 'Radar', oportunidades: 'Oportunidades' },
+  // Cabeçalho fixo da ficha: identificação, avisos e abas (volta a desenhar-se quando o radar ou as oportunidades mudam).
+  renderTopo(call) {
+    const alvo = Crm.corpo().querySelector('#clTopo');
+    if (!alvo) return;
+    const L = this.L(), hoje = this.hoje(), todos = this.radar(call), r = L.resumoRadar(todos);
+    const porDecidir = todos.filter(x => !x.decisao && x.avaliacao.elegivel && x.avaliacao.nivel !== 'fraca').length;
+    const nOps = (Crm.d.oportunidades || []).filter(o => o.call_id === call.id).length;
+    const estado = L.estado(call, hoje), dias = L.diasParaFecho(call, hoje);
+    const avisos = L.avisosDaCall({ estado, diasParaFecho: dias, nTemas: (call.tema_ids || []).length, porDecidir });
+    const abas = [{ k: 'resumo', r: this.ABAS.resumo }, { k: 'radar', r: 'Radar', n: r.compativeis }, { k: 'oportunidades', r: 'Oportunidades', n: nOps }];
+    const sujo = !!Crm.corpo().querySelector('#clFicha [data-aba-painel="resumo"] .barra-guardar.form-alterado');
+    const detalhe = [call.programa, call.referencia, call.entidade].filter(Boolean).join(' · ');
+    Crm._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS, cab: `
+        <span class="crm-ficha-conta"><b>${escapeHtml(call.titulo)}</b></span>
+        <span class="crm-badge ${estado === 'aberta' ? 'crm-etapa-ganha' : estado === 'prevista' ? 'crm-etapa-aberta' : ''}" title="Estado pelas datas">${escapeHtml(L.ESTADOS[estado] || estado)}</span>
+        ${detalhe ? `<span class="hint">${escapeHtml(detalhe)}</span>` : ''}
+        <span class="${dias != null && dias >= 0 && dias <= L.DIAS_URGENTE && estado !== 'arquivada' ? 'crm-atrasada' : ''}" title="Data de fecho">📅 ${call.data_fecho ? Crm.data(call.data_fecho) : 'sem data de fecho'}</span>
+        ${call.dotacao != null ? `<span title="Dotação">💶 ${Crm.euro(call.dotacao)}${call.taxa_apoio != null ? ` · ${call.taxa_apoio}%` : ''}</span>` : ''}
+        <span title="Responsável">👤 ${escapeHtml(call.responsavel_id ? Interesses.nomePessoa(call.responsavel_id) : 'sem responsável')}</span>
+      ` });
   },
   htmlForm(c) {
     const L = this.L(), so = !this.edita(), dis = so ? ' disabled' : '';
@@ -303,8 +335,9 @@ const Calls = {
         else {
           const n = this.L().resumoRadar(this.radar(g)).compativeis;
           Crm.fecharOuVoltar();
+          Crm._abaOp = { id: g.id, aba: n ? 'radar' : 'resumo' };   // se já há empresas compatíveis, abre logo no Radar
           this.abrir(g.id);
-          App.toast(`Call registada. ${n ? n + ' interesse(s) compatível(eis) — vê o radar em baixo.' : 'Por agora nenhum interesse encaixa.'}`);
+          App.toast(`Call registada. ${n ? n + ' interesse(s) compatível(eis) — vê o separador Radar.' : 'Por agora nenhum interesse encaixa.'}`);
         }
       } catch (err) { console.error(err); msg.textContent = 'Não foi possível gravar: ' + (err.message || err); }
       finally { b.disabled = false; }
@@ -342,6 +375,7 @@ const Calls = {
       catch (err) { console.error(err); App.toast('Não foi possível gravar: ' + (err.message || err)); }
     }));
     el.querySelectorAll('[data-call-criar-op]').forEach(b => b.addEventListener('click', () => this.criarOportunidade(call, b.dataset.callCriarOp)));
+    this.renderTopo(call);
   },
   htmlItemRadar(call, x, edita) {
     const L = this.L(), i = x.interesse, d = x.decisao;
@@ -372,7 +406,8 @@ const Calls = {
     const ops = (Crm.d.oportunidades || []).filter(o => o.call_id === call.id);
     el.innerHTML = ops.length ? `<h4 class="crm-h">Oportunidades desta call</h4><div class="crm-lista">${ops.map(o => `<div class="crm-item crm-item-linha">
         <span class="crm-item-texto"><b>${escapeHtml(o.titulo)}</b> · ${escapeHtml(Interesses.nomeConta(o.conta_id))}</span>
-        <button type="button" class="btn btn-sm" data-call-acao="abrir-op" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>` : '';
+        <button type="button" class="btn btn-sm" data-call-acao="abrir-op" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>` : Crm.vazioHtml('Ainda nenhuma oportunidade criada a partir desta call (faz-se no Radar, numa empresa confirmada).');
+    this.renderTopo(call);
   },
   // Confirmada (ou interessada): abre uma oportunidade nova já preenchida; ao criá-la, fica ligada à call, à decisão e ao interesse.
   criarOportunidade(call, interesseId) {

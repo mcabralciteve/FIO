@@ -2105,6 +2105,7 @@ const Crm = {
   _abasPorOp: new Map(),           // última aba de cada oportunidade/conta — só para regressos ("← Voltar", depois do Gantt)
   _filtroAtiv: 'tudo',
   ABAS_OP: { resumo: 'Resumo', propostas: 'Propostas', atividade: 'Atividade', projeto: 'Projeto' },
+  ABAS_CONTACTO: { resumo: 'Resumo', oportunidades: 'Oportunidades', atividade: 'Atividade' },
   ABAS_CONTA: { resumo: 'Resumo', contactos: 'Contactos', oportunidades: 'Oportunidades', atividade: 'Atividade' },
 
   // Reuniões desta oportunidade (e do projeto ligado); null enquanto não carregaram ou se o módulo não está instalado.
@@ -2120,6 +2121,12 @@ const Crm = {
   // Atividade de uma oportunidade ({ opId }) ou de uma conta ({ contaId }: tudo o que é da conta, incluindo as suas oportunidades e projetos).
   _atividadeDe(ctx) {
     if (ctx.opId) return this._atividadeOp(this.idx.op.get(ctx.opId));
+    if (ctx.contactoId) {   // só interações e reuniões em que o contacto participa (os follow-ups não têm contacto)
+      const reunioes = typeof Reunioes !== 'undefined' && Reunioes.carregado && !Reunioes.semTabela
+        ? Reunioes.visiveis().filter(r => (r.participantes || []).some(p => p.tipo === 'contacto' && p.ref_id === ctx.contactoId)) : null;
+      const interacoes = this.d.interacoes.filter(i => i.contacto_id === ctx.contactoId), tarefas = [];
+      return { reunioes, interacoes, tarefas, atividade: CrmLogica.atividadeDaOp({ interacoes, reunioes, tarefas, hojeISO: this.hoje() }) };
+    }
     const conta = this.idx.conta.get(ctx.contaId);
     let reunioes = null;
     if (conta && typeof Reunioes !== 'undefined' && Reunioes.carregado && !Reunioes.semTabela) {
@@ -2130,7 +2137,18 @@ const Crm = {
     const interacoes = this.d.interacoes.filter(i => i.conta_id === ctx.contaId), tarefas = this.d.tarefas.filter(t => t.conta_id === ctx.contaId);
     return { reunioes, interacoes, tarefas, atividade: CrmLogica.atividadeDaOp({ interacoes, reunioes, tarefas, hojeISO: this.hoje() }) };
   },
-  _refrescarTopo(ctx) { if (ctx.opId) this.renderTopoOp(ctx.opId); else this.renderTopoConta(ctx.contaId); },
+  _refrescarTopo(ctx) { if (ctx.opId) this.renderTopoOp(ctx.opId); else if (ctx.contactoId) this.renderTopoContacto(ctx.contactoId); else this.renderTopoConta(ctx.contaId); },
+  // Desenha o cabeçalho fixo de uma ficha com abas: linha de identificação (cab, HTML), avisos clicáveis, e as abas.
+  // abas: [{ k, r, n?, alerta? }]; nomes: { aba: rótulo } (para o título dos avisos); sujo: o Resumo tem alterações por guardar.
+  _pintarTopo(alvo, { cab, avisos, abas, nomes, sujo }) {
+    const icone = { alerta: '⚠', aviso: '●', info: 'ℹ' };
+    alvo.innerHTML = `<div class="crm-ficha-cab">${cab}</div>
+      ${avisos.length ? `<div class="crm-ficha-avisos">${avisos.map(a => `<button type="button" class="crm-aviso crm-aviso-${a.nivel}" data-aba-ir="${a.aba}" title="Ir para a aba ${escapeAttr(nomes[a.aba] || '')}">${icone[a.nivel]} ${escapeHtml(a.texto)}</button>`).join('')}</div>` : ''}
+      <div class="crm-abas" role="tablist">${abas.map(a => `<button type="button" role="tab" class="crm-aba-btn${a.k === 'resumo' && sujo ? ' tem-alt' : ''}${a.alerta ? ' crm-aba-alerta' : ''}" data-aba-btn="${a.k}"${a.k === 'resumo' && sujo ? ' title="Há alterações por guardar"' : ''}>${a.r}${a.n !== undefined ? ` <span class="crm-aba-n">${a.n}</span>` : ''}</button>`).join('')}</div>`;
+    alvo.querySelectorAll('[data-aba-btn]').forEach(b => b.addEventListener('click', () => { this.mostrarAbaOp(b.dataset.abaBtn); this.corpo().scrollTop = 0; }));
+    alvo.querySelectorAll('[data-aba-ir]').forEach(b => b.addEventListener('click', () => { this.mostrarAbaOp(b.dataset.abaIr); this.corpo().scrollTop = 0; }));
+    this.mostrarAbaOp(this._abaOp ? this._abaOp.aba : 'resumo');
+  },
   // Cabeçalho + abas (volta a desenhar-se sempre que algo que mostra muda: propostas, atividade, projeto).
   renderTopoOp(opId) {
     const op = this.idx.op.get(opId), alvo = this.corpo().querySelector('#opTopo');
@@ -2145,25 +2163,19 @@ const Crm = {
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'propostas', r: cand ? 'Candidaturas' : 'Propostas', n: nProp }, { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
     if (op.projeto_id || ganha) abas.push({ k: 'projeto', r: ganha ? 'Ganho e projeto' : 'Projeto' });
     const sujo = !!this.corpo().querySelector('#opFicha [data-crm-campos] > .barra-guardar.form-alterado');
-    const icone = { alerta: '⚠', aviso: '●', info: 'ℹ' };
     const fechoPassou = cat === 'aberta' && op.data_prevista_fecho && op.data_prevista_fecho < this.hoje();
-    alvo.innerHTML = `<div class="crm-ficha-cab">
+    this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_OP, cab: `
         <span class="crm-ficha-conta"><b>${escapeHtml(conta ? conta.nome : '—')}</b>${contacto ? ` · ${escapeHtml(contacto.nome)}` : ''}</span>
         <span class="crm-badge crm-etapa-${cat}" title="Etapa">${escapeHtml(etapa ? etapa.nome : '—')}</span>
         <span title="Valor estimado"><b>${this.euro(op.valor_estimado)}</b></span>
         <span class="${fechoPassou ? 'crm-atrasada' : ''}" title="Data prevista de fecho">📅 ${op.data_prevista_fecho ? this.data(op.data_prevista_fecho) : 'sem data de fecho'}</span>
         <span title="Responsável comercial">👤 ${escapeHtml(op.responsavel_id ? this._primeiroNome(op.responsavel_id) : 'sem responsável')}</span>
         <button type="button" class="btn btn-sm crm-barra-fim" id="opCopiarLigacao" title="Copia o endereço desta oportunidade para enviares a um colega (precisa de sessão iniciada e acesso ao CRM)">🔗 Copiar ligação</button>
-      </div>
-      ${avisos.length ? `<div class="crm-ficha-avisos">${avisos.map(a => `<button type="button" class="crm-aviso crm-aviso-${a.nivel}" data-aba-ir="${a.aba}" title="Ir para a aba ${escapeAttr(this.ABAS_OP[a.aba] || '')}">${icone[a.nivel]} ${escapeHtml(a.texto)}</button>`).join('')}</div>` : ''}
-      <div class="crm-abas" role="tablist">${abas.map(a => `<button type="button" role="tab" class="crm-aba-btn${a.k === 'resumo' && sujo ? ' tem-alt' : ''}${a.alerta ? ' crm-aba-alerta' : ''}" data-aba-btn="${a.k}"${a.k === 'resumo' && sujo ? ' title="Há alterações por guardar"' : ''}>${a.r}${a.n !== undefined ? ` <span class="crm-aba-n">${a.n}</span>` : ''}</button>`).join('')}</div>`;
-    alvo.querySelectorAll('[data-aba-btn]').forEach(b => b.addEventListener('click', () => { this.mostrarAbaOp(b.dataset.abaBtn); this.corpo().scrollTop = 0; }));
-    alvo.querySelectorAll('[data-aba-ir]').forEach(b => b.addEventListener('click', () => { this.mostrarAbaOp(b.dataset.abaIr); this.corpo().scrollTop = 0; }));
+      ` });
     alvo.querySelector('#opCopiarLigacao').addEventListener('click', () => this.copiar(this.ligacaoDaOportunidade(op.id), 'Ligação copiada.'));
-    this.mostrarAbaOp(this._abaOp ? this._abaOp.aba : 'resumo');
   },
   mostrarAbaOp(aba) {
-    const ficha = this.corpo().querySelector('#opFicha, #ctFicha');
+    const ficha = this.corpo().querySelector('.crm-fichaop');
     if (!ficha) return;
     if (!ficha.querySelector(`[data-aba-btn="${aba}"]`)) aba = 'resumo';   // a aba deixou de existir (ex.: projeto desligado)
     if (this._abaOp) { this._abaOp.aba = aba; this._abasPorOp.set(this._abaOp.id, aba); }
@@ -2192,19 +2204,21 @@ const Crm = {
     if (!raiz) return;
     const op = ctx.opId ? this.idx.op.get(ctx.opId) : null;
     if (ctx.opId && !op) return;
-    const opId = ctx.opId || null, contaId = op ? op.conta_id : ctx.contaId;
+    const doContacto = !!ctx.contactoId, ct0 = doContacto ? this.idx.contacto.get(ctx.contactoId) : null;
+    if (doContacto && !ct0) return;
+    const opId = ctx.opId || null, contaId = op ? op.conta_id : (ct0 ? ct0.conta_id : ctx.contaId);
     raiz.innerHTML = `<div class="crm-ativ-barra">
         <div class="crm-ativ-filtros" data-ativ-filtros></div>
         <div class="crm-ativ-novo">
           <button type="button" class="btn btn-sm" data-sec-acao="nova" data-tipo="interacao">+ Interação</button>
           <button type="button" class="btn btn-sm" data-sec-acao="nova-reuniao">+ Reunião</button>
-          <button type="button" class="btn btn-sm" data-sec-acao="nova" data-tipo="tarefa">+ Follow-up</button>
+          ${doContacto ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="nova" data-tipo="tarefa">+ Follow-up</button>'}
         </div>
       </div>
       <div class="crm-inline"></div>
       <div data-ativ-lista></div>
-      <h4 class="crm-h">Horas comerciais</h4><div data-ativ-horas></div>`;
-    this.secHorasComerciais(raiz.querySelector('[data-ativ-horas]'), opId ? { opId } : { contaId });
+      ${doContacto ? '' : '<h4 class="crm-h">Horas comerciais</h4><div data-ativ-horas></div>'}`;
+    if (!doContacto) this.secHorasComerciais(raiz.querySelector('[data-ativ-horas]'), opId ? { opId } : { contaId });
     const slot = raiz.querySelector('.crm-inline');
     const refrescar = () => { slot.innerHTML = ''; this._listaAtividade(raiz, ctx); this._refrescarTopo(ctx); this.renderAtual(); };
     const formInteracao = i => {
@@ -2222,7 +2236,7 @@ const Crm = {
     };
     raiz._ativAcoes = {
       nova: b => b.dataset.tipo === 'tarefa' ? formTarefa(this.novaTarefa({ opId, contaId }))
-        : formInteracao({ id: null, conta_id: contaId, oportunidade_id: opId, contacto_id: null, tipo: 'reuniao', data: this.hoje(), resumo: '', criado_por: this.meuRecursoId() }),
+        : formInteracao({ id: null, conta_id: contaId, oportunidade_id: opId, contacto_id: ctx.contactoId || null, tipo: 'reuniao', data: this.hoje(), resumo: '', criado_por: this.meuRecursoId() }),
       'nova-reuniao': () => Reunioes.abrirDeFora(null, opId ? { oportunidadeId: opId } : { contaId }),
       editar: b => b.dataset.tipo === 'tarefa' ? formTarefa(this.d.tarefas.find(x => x.id === b.dataset.id)) : formInteracao(this.d.interacoes.find(x => x.id === b.dataset.id)),
       rascunho: b => this.abrirRascunho(b.dataset.id),
@@ -2264,16 +2278,16 @@ const Crm = {
   // Só as listas e os filtros (o formulário que esteja aberto e o resto da aba ficam como estão).
   _listaAtividade(raiz, ctx) {
     const alvo = raiz.querySelector('[data-ativ-lista]'), filtros = raiz.querySelector('[data-ativ-filtros]');
-    if (!alvo || !filtros || (ctx.opId ? !this.idx.op.get(ctx.opId) : !this.idx.conta.get(ctx.contaId))) return;
+    if (!alvo || !filtros || (ctx.opId ? !this.idx.op.get(ctx.opId) : ctx.contactoId ? !this.idx.contacto.get(ctx.contactoId) : !this.idx.conta.get(ctx.contaId))) return;
     const d = this._atividadeDe(ctx), cont = CrmLogica.contarAtividade(d.atividade), f = this._filtroAtiv;
-    filtros.innerHTML = [['tudo', 'Tudo'], ['interacao', 'Interações'], ['reuniao', 'Reuniões'], ['tarefa', 'Follow-ups']]
+    filtros.innerHTML = [['tudo', 'Tudo'], ['interacao', 'Interações'], ['reuniao', 'Reuniões'], ...(ctx.contactoId ? [] : [['tarefa', 'Follow-ups']])]
       .map(([k, r]) => `<button type="button" class="chip-projeto${f === k ? ' ativo' : ''}" data-ativ-filtro="${k}">${r} (${cont[k]})</button>`).join('');
     const porFazer = CrmLogica.filtrarAtividade(d.atividade.porFazer, f), historico = CrmLogica.filtrarAtividade(d.atividade.historico, f);
     const aCarregar = d.reunioes === null && typeof Reunioes !== 'undefined' && !Reunioes.semTabela && !Reunioes.erro && f !== 'interacao' && f !== 'tarefa';
     const vazio = !porFazer.length && !historico.length;
     alvo.innerHTML = `${porFazer.length ? `<h4 class="crm-h${porFazer.some(i => i.atrasada) ? ' crm-atrasada' : ''}">Por fazer (${porFazer.length})</h4><div class="crm-lista">${porFazer.map(i => this.htmlItemAtividade(i, ctx)).join('')}</div>` : ''}
       ${historico.length ? `<h4 class="crm-h">Histórico (${historico.length})</h4><div class="crm-lista">${historico.map(i => this.htmlItemAtividade(i, ctx)).join('')}</div>` : ''}
-      ${vazio ? this.vazioHtml(f === 'tudo' ? 'Ainda sem interações, reuniões nem follow-ups.' : 'Nada deste tipo.') : ''}
+      ${vazio ? this.vazioHtml(f === 'tudo' ? (ctx.contactoId ? 'Ainda sem interações nem reuniões com este contacto.' : 'Ainda sem interações, reuniões nem follow-ups.') : 'Nada deste tipo.') : ''}
       ${aCarregar ? '<p class="hint">A carregar as reuniões…</p>' : ''}`;
     filtros.querySelectorAll('[data-ativ-filtro]').forEach(b => b.addEventListener('click', () => { this._filtroAtiv = b.dataset.ativFiltro; this._listaAtividade(raiz, ctx); }));
     this.ligarAcoes(alvo, raiz._ativAcoes || {});
@@ -2426,20 +2440,14 @@ const Crm = {
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'contactos', r: 'Contactos', n: nContactos }, { k: 'oportunidades', r: 'Oportunidades', n: ops.length },
       { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
     const sujo = !!this.corpo().querySelector('#ctFicha [data-crm-campos] > .barra-guardar.form-alterado');
-    const icone = { alerta: '⚠', aviso: '●', info: 'ℹ' };
     const detalhe = [c.setor, c.dimensao, c.nif ? 'NIF ' + c.nif : '', c.numero_giaf ? 'GIAF ' + c.numero_giaf : ''].filter(Boolean).join(' · ');
-    alvo.innerHTML = `<div class="crm-ficha-cab">
+    this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_CONTA, cab: `
         <span class="crm-ficha-conta"><b>${escapeHtml(c.nome)}</b></span>
         <span class="crm-badge ${c.estado === 'ativo' ? 'crm-etapa-ganha' : c.estado === 'prospeto' ? 'crm-etapa-aberta' : ''}" title="Estado da conta">${escapeHtml(this.ESTADOS_CONTA[c.estado] || c.estado)}</span>
         ${detalhe ? `<span class="hint">${escapeHtml(detalhe)}</span>` : ''}
         <span title="Oportunidades em curso">💼 ${abertas.length ? `${abertas.length} em curso · <b>${this.euro(valorAberto)}</b>` : 'sem oportunidades em curso'}</span>
         <span title="Responsável comercial">👤 ${escapeHtml(c.responsavel_id ? this._primeiroNome(c.responsavel_id) : 'sem responsável')}</span>
-      </div>
-      ${avisos.length ? `<div class="crm-ficha-avisos">${avisos.map(a => `<button type="button" class="crm-aviso crm-aviso-${a.nivel}" data-aba-ir="${a.aba}" title="Ir para a aba ${escapeAttr(this.ABAS_CONTA[a.aba] || '')}">${icone[a.nivel]} ${escapeHtml(a.texto)}</button>`).join('')}</div>` : ''}
-      <div class="crm-abas" role="tablist">${abas.map(a => `<button type="button" role="tab" class="crm-aba-btn${a.k === 'resumo' && sujo ? ' tem-alt' : ''}${a.alerta ? ' crm-aba-alerta' : ''}" data-aba-btn="${a.k}"${a.k === 'resumo' && sujo ? ' title="Há alterações por guardar"' : ''}>${a.r}${a.n !== undefined ? ` <span class="crm-aba-n">${a.n}</span>` : ''}</button>`).join('')}</div>`;
-    alvo.querySelectorAll('[data-aba-btn]').forEach(b => b.addEventListener('click', () => { this.mostrarAbaOp(b.dataset.abaBtn); this.corpo().scrollTop = 0; }));
-    alvo.querySelectorAll('[data-aba-ir]').forEach(b => b.addEventListener('click', () => { this.mostrarAbaOp(b.dataset.abaIr); this.corpo().scrollTop = 0; }));
-    this.mostrarAbaOp(this._abaOp ? this._abaOp.aba : 'resumo');
+      ` });
   },
   // Horas registadas em atividades comerciais associadas a esta oportunidade (ou a esta conta, incluindo as só com o cliente).
   secHorasComerciais(raiz, ctx) {
@@ -2640,13 +2648,64 @@ const Crm = {
     const c = id ? this.idx.contacto.get(id) : this.novoContacto(contaPre);
     if (id && !c) return;
     if (!id && !this.d.contas.length) { App.toast('Cria primeiro uma conta.'); return; }
-    this.abrir(id ? `Contacto — ${c.nome}` : 'Novo contacto', this.htmlFormContacto(c, !!contaPre) +
-      this.botoesForm(!!id, id ? '<button type="button" class="btn" data-acao-form="exportar" title="Descarrega os dados deste contacto (RGPD)">Exportar dados</button>' : ''), false,
+    const formHtml = this.htmlFormContacto(c, !!contaPre) +
+      this.botoesForm(!!id, id ? '<button type="button" class="btn" data-acao-form="exportar" title="Descarrega os dados deste contacto (RGPD)">Exportar dados</button>' : '');
+    // Já criado: cabeçalho fixo + abas (o formulário é a aba Resumo). Novo: só o formulário.
+    if (id && !(this._abaOp && this._abaOp.id === id)) this._abaOp = { id, aba: (this._voltando && this._abasPorOp.get(id)) || 'resumo' };
+    const html = id ? `<div class="crm-fichaop" id="cnFicha"><div class="crm-ficha-topo" id="cnTopo"></div>
+        <div class="crm-aba-painel" data-aba-painel="resumo">${formHtml}</div><div id="cnSecoes"></div></div>` : formHtml;
+    this.abrir(id ? `Contacto — ${c.nome}` : 'Novo contacto', html, !!id,
       id ? { chave: 'contacto:' + id, rotulo: `Contacto — ${c.nome}`, reabrir: () => this.abrirContacto(id) } : null);
     const m = this.corpo();
-    this.ligarFormContacto(m, c, () => { this.fecharOuVoltar(); this.renderAtual(); });
+    // O formulário é só o do painel Resumo (os formulários inline da aba Atividade têm os seus próprios botões e campos).
+    this.ligarFormContacto(m.querySelector('[data-aba-painel="resumo"]') || m, c, () => { this.fecharOuVoltar(); this.renderAtual(); });
     const bExp = m.querySelector('[data-acao-form="exportar"]');
     if (bExp) bExp.addEventListener('click', () => this.exportarContacto(c));
+    if (id) {
+      const painel = m.querySelector('[data-aba-painel="resumo"]');
+      ['input', 'change'].forEach(t => painel.addEventListener(t, ev => { if (ev.isTrusted) { const b = m.querySelector('[data-aba-btn="resumo"]'); if (b) { b.classList.add('tem-alt'); b.title = 'Há alterações por guardar'; } } }));
+      this.renderSecoesContacto(id);
+    }
+  },
+  // Abas da ficha do contacto: Resumo (o formulário), Oportunidades em que é o contacto e Atividade (interações e reuniões em que participa).
+  renderSecoesContacto(contactoId) {
+    const raiz = this.corpo().querySelector('#cnSecoes');
+    if (!raiz) return;
+    const painel = (k, corpo) => `<div class="crm-aba-painel" data-aba-painel="${k}" hidden>${corpo}</div>`;
+    raiz.innerHTML = painel('oportunidades', '<div id="cnSecOp"></div>') + painel('atividade', '<div id="cnSecAtiv"></div>');
+    this.secOportunidadesDoContacto(raiz.querySelector('#cnSecOp'), contactoId);
+    this.secAtividade(raiz.querySelector('#cnSecAtiv'), { contactoId });
+    this.renderTopoContacto(contactoId);
+  },
+  secOportunidadesDoContacto(raiz, contactoId) {
+    const ops = this.d.oportunidades.filter(o => o.contacto_id === contactoId);
+    raiz.innerHTML = ops.length ? `<div class="crm-lista">${ops.map(o => {
+      const e = this.idx.etapa.get(o.etapa_id), t = this.idx.tipo.get(o.tipo_id);
+      return `<div class="crm-item crm-item-linha"><span class="crm-item-texto"><b>${escapeHtml(o.titulo)}</b> · ${escapeHtml(t ? t.nome : '')}</span>
+        <span class="hint">${escapeHtml(e ? e.nome : '')} · ${this.euro(o.valor_estimado)}</span>
+        <button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`;
+    }).join('')}</div>` : this.vazioHtml('Este contacto não é o contacto principal de nenhuma oportunidade.');
+    this.ligarAcoes(raiz, { abrir: b => this.abrirOportunidade(b.dataset.id) });
+  },
+  renderTopoContacto(contactoId) {
+    const c = this.idx.contacto.get(contactoId), alvo = this.corpo().querySelector('#cnTopo');
+    if (!c || !alvo) return;
+    const conta = this.idx.conta.get(c.conta_id);
+    const dados = this._atividadeDe({ contactoId }), cont = CrmLogica.contarAtividade(dados.atividade);
+    const nOps = this.d.oportunidades.filter(o => o.contacto_id === contactoId).length;
+    const avisos = CrmLogica.avisosDoContacto({ email: c.email, telefone: c.telefone, consentimentoRgpd: c.consentimento_rgpd, interacoes: dados.interacoes, reunioes: dados.reunioes, hojeISO: this.hoje() });
+    const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'oportunidades', r: 'Oportunidades', n: nOps }, { k: 'atividade', r: 'Atividade', n: cont.tudo }];
+    const sujo = !!this.corpo().querySelector('#cnFicha [data-aba-painel="resumo"] > .barra-guardar.form-alterado');
+    this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_CONTACTO, cab: `
+        <span class="crm-ficha-conta"><b>${escapeHtml(c.nome)}</b>${c.cargo ? ` · ${escapeHtml(c.cargo)}` : ''}</span>
+        ${conta ? `<button type="button" class="btn btn-sm" id="cnVerConta" title="Abrir a ficha da conta">🏢 ${escapeHtml(conta.nome)}</button>` : ''}
+        ${c.papel_decisao ? `<span class="crm-badge" title="Papel na decisão">${escapeHtml(this.PAPEIS_DECISAO[c.papel_decisao] || '')}</span>` : ''}
+        ${c.email ? `<span title="Email">✉ ${escapeHtml(c.email)}</span>` : ''}
+        ${c.telefone ? `<span title="Telefone">☎ ${escapeHtml(c.telefone)}</span>` : ''}
+        ${c.consentimento_rgpd ? '<span class="hint" title="Consentimento RGPD para contacto comercial">✔ RGPD</span>' : ''}
+      ` });
+    const bConta = alvo.querySelector('#cnVerConta');
+    if (bConta) bConta.addEventListener('click', () => this.abrirConta(c.conta_id));
   },
   secContactos(raiz, contaId) {
     const lista = this.d.contactos.filter(c => c.conta_id === contaId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));

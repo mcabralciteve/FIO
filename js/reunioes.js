@@ -127,6 +127,7 @@ const Reunioes = {
     if (conta) { this.atual.conta_id = conta.id; if (!this.atual.cliente) this.atual.cliente = conta.nome; }
     if (op) { this.atual.oportunidade_id = op.id; this.atual.oportunidade_titulo = op.titulo; }
     this.original = JSON.stringify(this.atual); // nova e ainda por tocar: sem alterações
+    this._abaReu = null;
     this.abrirEditor();
   },
   // A partir de outro ecrã (ficha do cliente/oportunidade): abre uma reunião, ou começa uma nova já ligada, no separador Reuniões.
@@ -230,6 +231,7 @@ const Reunioes = {
     this.atual = this.clonar(r);
     this.atual.notas = this.L.notasParaEditor(this.atual.notas); // notas antigas (texto simples) → HTML, sem contar como alteração
     this.original = JSON.stringify(this.atual);
+    this._abaReu = null;
     this.abrirEditor();
   },
   async abrirEditor() {
@@ -449,23 +451,59 @@ const Reunioes = {
         ${ed ? '' : '<span class="hint">Só podes ler esta reunião (não és quem a criou nem gere o projeto).</span>'}
         <span class="crm-barra-fim">${ed ? '<span class="reu-barra-estado" id="reuBarraEstado" role="status"></span><button type="button" class="btn btn-primary" data-reu-acao="guardar" data-guardar title="Guardar (Ctrl+S)">Guardar</button>' : ''}
           ${ed && r.id ? '<button type="button" class="btn btn-danger" data-reu-acao="eliminar">Eliminar</button>' : ''}</span>
+        ${this._htmlAbasReu()}
       </div>
       <p class="hint" style="margin:0 0 10px">${meta}</p>
-      ${secao('reuSecId', 'Identificação', this.secIdentificacao())}
-      ${secao('reuSecPart', 'Participantes', this.secParticipantes())}
-      <div class="card reu-card"><h4 class="crm-h">Ordem de trabalhos e notas</h4>
+      ${this._painelReu('geral', secao('reuSecId', 'Identificação', this.secIdentificacao()) + secao('reuSecPart', 'Participantes', this.secParticipantes()))}
+      ${this._painelReu('notas', `<div class="card reu-card"><h4 class="crm-h">Ordem de trabalhos e notas</h4>
         <label>Ordem de trabalhos <textarea data-reu-f="ordem_trabalhos" rows="3" placeholder="Um ponto por linha"${d}>${escapeHtml(r.ordem_trabalhos)}</textarea></label>
-        <div class="reu-rt-campo"><span class="reu-rt-rotulo">Notas / assuntos tratados</span>${this.editorNotas()}</div></div>
-      ${secao('reuSecPontos', 'Decisões e ações', this.secPontos())}
-      ${secao('reuSecFich', 'Documentos', this.secFicheiros())}
-      ${secao('reuSecAta', 'Ata', this.secAta())}`;
+        <div class="reu-rt-campo"><span class="reu-rt-rotulo">Notas / assuntos tratados</span>${this.editorNotas()}</div></div>`)}
+      ${this._painelReu('pontos', secao('reuSecPontos', 'Decisões e ações', this.secPontos()))}
+      ${this._painelReu('docs', secao('reuSecFich', 'Documentos', this.secFicheiros()) + secao('reuSecAta', 'Ata', this.secAta()))}`;
     this.ligar(this.corpo());
     this.atualizarBarra();
+    this.mostrarAbaReu(this._abaReu.aba);
+  },
+  // ---------- Abas do editor: Geral, Notas, Decisões e ações, Documentos e ata ----------
+  _abaReu: null,   // { aba } da reunião aberta (apaga-se ao abrir outra)
+  ABAS_REU: { geral: 'Geral', notas: 'Notas', pontos: 'Decisões e ações', docs: 'Documentos e ata' },
+  _painelReu(k, html) { return `<div class="reu-aba-painel" data-reu-painel="${k}">${html}</div>`; },
+  _htmlAbasReu() {
+    if (!this._abaReu) this._abaReu = { aba: 'geral' };
+    return `<div class="crm-abas reu-abas" role="tablist">${Object.entries(this.ABAS_REU).map(([k, rot]) => `<button type="button" role="tab" class="crm-aba-btn" data-reu-aba="${k}">${rot}<span class="crm-aba-n" data-reu-aba-n="${k}"></span></button>`).join('')}</div>`;
+  },
+  mostrarAbaReu(aba) {
+    const corpo = this.corpo();
+    if (!corpo || !this.ABAS_REU[aba]) aba = 'geral';
+    this._abaReu = { aba };
+    corpo.querySelectorAll('[data-reu-aba]').forEach(b => { const on = b.dataset.reuAba === aba; b.classList.toggle('ativo', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    corpo.querySelectorAll('[data-reu-painel]').forEach(p => { p.hidden = p.dataset.reuPainel !== aba; });
+  },
+  // Os números das abas acompanham o que se vai escrevendo (a ação por fechar põe a aba a vermelho).
+  atualizarAbasReu() {
+    const r = this.atual;
+    if (!r) return;
+    const n = (k, txt, alerta) => {
+      const el = document.querySelector(`[data-reu-aba-n="${k}"]`);
+      if (!el) return;
+      el.textContent = txt; el.style.display = txt ? '' : 'none'; el.parentElement.classList.toggle('crm-aba-alerta', !!alerta);
+    };
+    const res = this.L.resumoPontos(r), nPart = (r.participantes || []).length, nPontos = (r.pontos || []).length, nDocs = (r.ficheiros || []).length;
+    n('geral', nPart ? String(nPart) : '');
+    n('pontos', nPontos ? String(nPontos) : '', res.acoesPorFechar > 0);
+    n('docs', [nDocs ? nDocs + ' doc.' : '', r.ata_versao ? 'ata v' + r.ata_versao : ''].filter(Boolean).join(' · '));
+  },
+  // Uma falha de validação leva à aba onde está o campo em causa.
+  _irParaErro(msg) {
+    const m = String(msg || '');
+    const aba = /título|data e a hora|duração/i.test(m) ? 'geral' : /decisão ou ação/i.test(m) ? 'pontos' : /ficheiro|ligação/i.test(m) ? 'docs' : null;
+    if (aba && this.corpo()) this.mostrarAbaReu(aba);
   },
   // A barra presa ao topo do editor diz de que reunião se trata e se há alterações por guardar.
   atualizarBarra() {
     const r = this.atual, nome = document.getElementById('reuBarraNome'), estado = document.getElementById('reuBarraEstado');
     if (!r) return;
+    this.atualizarAbasReu();
     if (nome) { nome.textContent = r.titulo || ''; nome.title = r.titulo || ''; }
     if (!estado) return;
     const porGuardar = this.sujo();
@@ -513,6 +551,8 @@ const Reunioes = {
     raiz.addEventListener('click', ev => {
       const cmd = ev.target.closest('[data-reu-cmd]');
       if (cmd && raiz.contains(cmd)) { ev.preventDefault(); this.comandoRt(cmd.dataset.reuCmd, cmd.dataset.arg); this.atualizarBarra(); return; }
+      const ab = ev.target.closest('[data-reu-aba]');
+      if (ab && raiz.contains(ab)) { ev.preventDefault(); this.mostrarAbaReu(ab.dataset.reuAba); return; }
       const el = ev.target.closest('[data-reu-acao]');
       if (el && raiz.contains(el)) { ev.preventDefault(); this.acao(el.dataset.reuAcao, el); this.atualizarBarra(); }
     });
@@ -744,7 +784,7 @@ const Reunioes = {
     this._aGuardar = true;
     document.querySelectorAll('#reunioesCorpo button[data-reu-acao]').forEach(b => { b.disabled = true; });
     try { await fn(); return true; }
-    catch (err) { App.toast(err.message || String(err)); return false; }
+    catch (err) { this._irParaErro(err.message); App.toast(err.message || String(err)); return false; }
     finally { this._aGuardar = false; if (this.atual && this.corpo()) this.redesenharNoMesmoSitio(); }
   },
   guardarComAviso() {
@@ -869,7 +909,7 @@ const Reunioes = {
     const r = this.atual;
     if (rascunho) {
       const erros = this.L.validar(r);
-      if (erros.length) { App.toast(erros[0]); return; }
+      if (erros.length) { this._irParaErro(erros[0]); App.toast(erros[0]); return; }
     }
     try {
       const meta = rascunho ? { rascunho: true } : { versao: r.ata_versao, emitidaEm: r.ata_emitida_em, emitidaPor: r.ata_emitida_por };
@@ -882,7 +922,7 @@ const Reunioes = {
     const r = this.atual;
     if (!this.podeEditarAtual()) return;
     const erros = this.L.validar(r);
-    if (erros.length) { App.toast(erros[0]); return; }
+    if (erros.length) { this._irParaErro(erros[0]); App.toast(erros[0]); return; }
     const versao = r.ata_versao + 1;
     if (!confirm(`Emitir a ata (versão ${versao})? A reunião é gravada e o Word é descarregado.${r.estado === 'agendada' ? '\n\nA reunião ainda está como "Agendada" — passa-a para "Realizada"?' : ''}`)) return;
     if (r.estado === 'agendada' && confirm('Marcar a reunião como "Realizada"?')) r.estado = 'realizada';

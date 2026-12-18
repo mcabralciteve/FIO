@@ -1387,6 +1387,8 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .reu-barra-estado{font-size:12px;color:var(--cinza-500);white-space:nowrap;}
 .reu-barra-estado.por-guardar{color:#b45309;font-weight:700;}
 #tab-reunioes .pagina{scroll-padding-top:70px;}
+.reu-abas{flex:1 0 100%;margin:2px -4px -6px;}
+.reu-aba-painel[hidden]{display:none;}
 .reu-card{margin-bottom:12px;max-width:980px;}
 .reu-card .crm-h{margin-top:0;}
 .reu-card label{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;font-size:12px;color:var(--cinza-500);}

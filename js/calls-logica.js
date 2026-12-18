@@ -177,6 +177,19 @@ const CallsLogica = {
     });
     return r;
   },
+  // O que precisa de atenção numa call (mesmo formato dos avisos das fichas do CRM: { nivel, aba, texto }).
+  // dados: { estado ('prevista' | 'aberta' | 'fechada' | 'arquivada'), diasParaFecho (null sem data), nTemas, porDecidir (empresas compatíveis sem decisão) }
+  avisosDaCall(d) {
+    const av = [], n = d.porDecidir || 0;
+    if (d.estado === 'fechada') av.push({ nivel: 'info', aba: 'resumo', texto: 'Esta call já fechou' });
+    else if (d.estado !== 'arquivada' && d.diasParaFecho != null && d.diasParaFecho <= this.DIAS_URGENTE) {
+      av.push({ nivel: d.diasParaFecho <= 7 ? 'alerta' : 'aviso', aba: 'resumo', texto: d.diasParaFecho <= 0 ? 'Fecha hoje' : `Fecha em ${d.diasParaFecho} dia${d.diasParaFecho === 1 ? '' : 's'}` });
+    }
+    if (!d.nTemas) av.push({ nivel: 'aviso', aba: 'resumo', texto: 'Sem temas: o radar só encontra empresas que a refiram pelo nome' });
+    if (n && d.estado !== 'fechada' && d.estado !== 'arquivada') av.push({ nivel: 'info', aba: 'radar', texto: `${n} empresa${n === 1 ? '' : 's'} compatíve${n === 1 ? 'l' : 'is'} por contactar` });
+    const ordem = { alerta: 0, aviso: 1, info: 2 };
+    return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
+  },
   filtrar(calls, f, ctx) {
     f = f || {}; ctx = ctx || {};
     const palavras = this.norm(f.texto).split(' ').filter(Boolean);
