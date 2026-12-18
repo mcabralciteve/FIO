@@ -1500,14 +1500,14 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .reu-topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
 .reu-topo-titulo{font-size:15px;}
 /* Barra do editor de uma reunião: fica presa ao topo enquanto se escreve (quem desliza é a ".pagina", com 20px de margem em cima). */
-.reu-barra{position:sticky;top:-20px;z-index:4;max-width:980px;padding:10px 12px;background:var(--branco);border:1px solid var(--cinza-200);border-radius:var(--radius);box-shadow:var(--shadow);}
+.reu-barra{position:sticky;top:-20px;z-index:4;padding:10px 12px;background:var(--branco);border:1px solid var(--cinza-200);border-radius:var(--radius);box-shadow:var(--shadow);}
 .reu-barra-nome{flex:1 1 80px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cinza-500);}
 .reu-barra-estado{font-size:12px;color:var(--cinza-500);white-space:nowrap;}
 .reu-barra-estado.por-guardar{color:#b45309;font-weight:700;}
 #tab-reunioes .pagina{scroll-padding-top:70px;}
 .reu-abas{flex:1 0 100%;margin:2px -4px -6px;}
 .reu-aba-painel[hidden]{display:none;}
-.reu-card{margin-bottom:12px;max-width:980px;}
+.reu-card{margin-bottom:12px;}
 .reu-card .crm-h{margin-top:0;}
 .reu-card label{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;font-size:12px;color:var(--cinza-500);}
 .reu-card textarea{width:100%;box-sizing:border-box;resize:vertical;}
@@ -1707,7 +1707,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 /* ---------- Páginas e listas do CRM (padrão "Empresas" do design system) ----------
    Título de página maior; filtros + tabela dentro de um único cartão; cabeçalho de tabela
    cinzento sem maiúsculas; linhas mais folgadas com realce ao passar. Só aspeto: o HTML é o de sempre. */
-.pagina{padding:24px 32px;max-width:1500px;width:100%;margin:0 auto;}
+.pagina{padding:24px 32px;max-width:none;width:100%;margin:0;}
 .pagina-head h2{font-size:24px;font-weight:600;letter-spacing:-.02em;}
 .pagina-sub{font-size:13px;margin:2px 0 20px;}
 #crmContasCorpo,#crmContactosCorpo{background:var(--branco);border:1px solid var(--cinza-200);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
@@ -1806,7 +1806,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 .crm-card-conta{font-size:12.5px;margin-bottom:8px;}
 .crm-card-linha{font-size:13px;font-variant-numeric:tabular-nums;}
 .crm-card-sub{font-size:12px;margin-top:6px;}
-@media (min-width:761px){.crm-coluna{flex:0 0 280px;min-width:280px;}}
+@media (min-width:761px){.crm-quadro{overflow-x:hidden;}.crm-coluna{flex:1 1 0;min-width:0;}}
 .crm-ficha-stats .crm-trunc{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .crm-ficha-stats dd .btn-sm{font-weight:600;}
 
@@ -1868,11 +1868,9 @@ td,th,.kpi,[class*="total"]{font-variant-numeric:tabular-nums;}
   #crmContasCorpo .tabela-crud th:nth-child(8),#crmContasCorpo .tabela-crud td:nth-child(8){display:none;}
 }
 
-/* O scroll da página fica encostado ao lado direito do ecrã: a ".pagina" ocupa toda a largura e o
-   limite de 1500px do conteúdo passa a ser feito por padding lateral (antes era max-width + margin auto,
-   o que deixava a barra de scroll a meio do ecrã em ecrãs largos). */
-.pagina{max-width:none;width:100%;margin:0;padding-left:max(24px,calc((100% - 1500px)/2 + 24px));padding-right:max(24px,calc((100% - 1500px)/2 + 24px));}
-@media (min-width:1500px){.pagina{padding-left:max(32px,calc((100% - 1500px)/2 + 32px));padding-right:max(32px,calc((100% - 1500px)/2 + 32px));}}
+/* A ".pagina" ocupa toda a largura do ecrã, sem limite de largura: só uma margem lateral fixa. */
+.pagina{max-width:none;width:100%;margin:0;padding-left:24px;padding-right:24px;}
+@media (max-width:760px){.pagina{padding-left:16px;padding-right:16px;}}
 
 /* O botão de abrir o menu só existe na gaveta (ecrã estreito). A regra ".btn-icon{display:inline-flex}"
    mais acima ganhava à que o escondia, por isso aparecia no ecrã largo sem fazer nada. */
