@@ -1,5 +1,5 @@
 -- ============================================================================
--- GestorProjetos — esquema da base de dados (Supabase / Postgres)
+-- FIO — esquema da base de dados (Supabase / Postgres)
 -- ============================================================================
 -- Como aplicar: Supabase Dashboard -> SQL Editor -> New query -> cola este
 -- ficheiro inteiro -> Run. Pode ser corrido de novo em segurança (usa

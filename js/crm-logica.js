@@ -1098,7 +1098,7 @@ const CrmLogica = {
   },
 
   // ---------- Ligação direta a uma oportunidade ----------
-  // "…/GestorProjetos/#oportunidade=<id>": leva à ficha depois do login. Só se aceita um id com o formato exato (o "#" também
+  // "…/FIO/#oportunidade=<id>": leva à ficha depois do login. Só se aceita um id com o formato exato (o "#" também
   // é usado pelo Supabase na recuperação de password e pelo lembrete do orcprev — nada disso pode ser confundido).
   ligacaoOportunidade(base, id) { return id ? `${String(base || '').replace(/#.*$/, '')}#oportunidade=${id}` : ''; },
   idDaLigacaoOportunidade(hash) {

@@ -3,7 +3,7 @@
 // tabela nova entra sozinha. Aqui confere-se o que veio, junta-se tudo num .zip com um Excel para leitura e avalia-se o estado
 // do backup automático (as cópias diárias que ficam no Supabase).
 const Backup = {
-  ENDERECO_CODIGO: 'https://github.com/mcabralciteve/GestorProjetos/archive/refs/heads/main.zip',
+  ENDERECO_CODIGO: 'https://github.com/mcabralciteve/FIO/archive/refs/heads/main.zip',
   LIMITE_CELULA: 32767,   // máximo de carateres numa célula do Excel
   ATRASO_HORAS: 26,       // o automático corre uma vez por dia: mais do que isto sem ficheiro novo é sinal de falha
   PARTES: [['diario', 'Dados'], ['estrutura', 'Estrutura'], ['contas', 'Contas de login'], ['codigo', 'Código da aplicação']],
