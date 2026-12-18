@@ -116,6 +116,88 @@ test('cargos distintos, sem repetir por maiúsculas e sem vazios', () => {
   assert.deepEqual(P.cargosDistintos(s.recursos), ['Consultor', 'Estagiário', 'Gestor']);
 });
 
+const comCargos = () => {
+  const s = estado();
+  s.cargos = [{ id: 'k1', nome: 'Consultor' }, { id: 'k2', nome: 'Gestor' }];
+  s.recursos = [
+    { id: 'a', nome: 'Ana', papel: 'Consultor', cargoId: 'k1', equipaId: 'e1' },
+    { id: 'b', nome: 'Bruno', papel: 'Consultor', cargoId: 'k1', equipaId: 'e1', ativo: false },
+    { id: 'c', nome: 'Carla', papel: 'Gestor', cargoId: 'k2', equipaId: 'e2' },
+    { id: 'd', nome: 'Duarte', papel: 'Texto antigo', cargoId: null, equipaId: 'e2' }
+  ];
+  return s;
+};
+
+test('contagem de pessoas por cargo (só quem ainda está na empresa) e filtro por cargo', () => {
+  const s = comCargos();
+  const c = P.contagensOrganizacao(s, HOJE);
+  assert.equal(c.cargos, 2);
+  assert.deepEqual(c.porCargo, { k1: 1, k2: 1 });
+  assert.deepEqual(P.filtrarPessoas(s, s.recursos, { cargoId: 'k1' }, HOJE).map(r => r.id), ['a', 'b']);
+  assert.deepEqual(P.filtrarPessoas(s, s.recursos, { cargoId: '__sem' }, HOJE).map(r => r.id), ['d']);
+});
+
+test('nomes de cargo: vazio e repetido (sem distinguir maiúsculas/acentos) não passam', () => {
+  const s = comCargos();
+  assert.ok(P.nomeCargoInvalido(s, '  '));
+  assert.ok(P.nomeCargoInvalido(s, 'consultor'));
+  assert.equal(P.nomeCargoInvalido(s, 'Consultor', 'k1'), '');   // o próprio cargo não conta
+  assert.equal(P.nomeCargoInvalido(s, 'Técnico'), '');
+  assert.equal(P.nomeNovoCargo(s), 'Novo cargo');
+  s.cargos.push({ id: 'k3', nome: 'Novo cargo' });
+  assert.equal(P.nomeNovoCargo(s), 'Novo cargo 2');
+});
+
+test('renomear um cargo acerta o texto das pessoas que o têm; nome repetido é recusado', () => {
+  const s = comCargos();
+  assert.equal(P.renomearCargo(s, 'k1', ' Consultor Sénior '), '');
+  assert.equal(s.cargos[0].nome, 'Consultor Sénior');
+  assert.deepEqual(s.recursos.map(r => r.papel), ['Consultor Sénior', 'Consultor Sénior', 'Gestor', 'Texto antigo']);
+  assert.ok(P.renomearCargo(s, 'k1', 'gestor'));
+  assert.equal(s.cargos[0].nome, 'Consultor Sénior');
+  assert.ok(P.renomearCargo(s, 'nao-existe', 'X'));
+});
+
+test('atribuir cargo liga a pessoa e o texto; tirar o cargo limpa os dois; sem escolha numa pessoa só com texto não mexe', () => {
+  const s = comCargos();
+  const d = s.recursos[3];
+  P.atribuirCargo(s, d, 'k2');
+  assert.deepEqual([d.cargoId, d.papel], ['k2', 'Gestor']);
+  P.atribuirCargo(s, d, '');
+  assert.deepEqual([d.cargoId, d.papel], [null, '']);
+});
+
+test('eliminar um cargo deixa as pessoas sem cargo e diz quantas', () => {
+  const s = comCargos();
+  assert.equal(P.removerCargo(s, 'k1'), 2);
+  assert.deepEqual(s.cargos.map(c => c.id), ['k2']);
+  assert.deepEqual(s.recursos.map(r => [r.cargoId, r.papel]), [[null, ''], [null, ''], ['k2', 'Gestor'], [null, 'Texto antigo']]);
+});
+
+test('preço de custo de base do cargo: sugere-se só a quem ainda não tem custo', () => {
+  const s = comCargos();
+  s.cargos[0].precoCusto = 16;
+  s.cargos[1].precoCusto = null;
+  assert.equal(P.precoBaseDoCargo(s, 'k1'), 16);
+  assert.equal(P.precoBaseDoCargo(s, 'k2'), null);
+  assert.equal(P.precoBaseDoCargo(s, ''), null);
+  assert.equal(P.custoSugerido(s, { precoCusto: 0 }, 'k1'), 16);
+  assert.equal(P.custoSugerido(s, { precoCusto: '' }, 'k1'), 16);
+  assert.equal(P.custoSugerido(s, { precoCusto: 23 }, 'k1'), null);   // já tem custo: não se mexe
+  assert.equal(P.custoSugerido(s, { precoCusto: 0 }, 'k2'), null);    // cargo sem preço de base
+  s.cargos[1].precoCusto = 0;
+  assert.equal(P.precoBaseDoCargo(s, 'k2'), 0);
+});
+
+test('cargo da pessoa: o da lista ou, se ainda não tem, o texto que tinha; pesquisa de cargos', () => {
+  const s = comCargos();
+  assert.equal(P.cargoDaPessoa(s, s.recursos[2]), 'Gestor');
+  assert.equal(P.cargoDaPessoa(s, s.recursos[3]), 'Texto antigo');
+  assert.equal(P.cargoDaPessoa(s, null), '');
+  assert.deepEqual(P.filtrarCargos(s.cargos, { texto: 'GES' }).map(c => c.id), ['k2']);
+  assert.equal(P.filtrarCargos(s.cargos, {}).length, 2);
+});
+
 test('estado sem listas não rebenta', () => {
   const c = P.contagensOrganizacao({}, HOJE);
   assert.equal(c.pessoas, 0);

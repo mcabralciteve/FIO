@@ -42,7 +42,7 @@ const DateUtil = {
 
 const App = {
   STORAGE_KEY: 'gp_state_v2',
-  state: { departamentos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null },
+  state: { departamentos: [], cargos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null },
   zoom: 14,
   // O mapa de Gantt só se desenha quando a pessoa o pede (preferência deste browser): a lista de tarefas é o que mais se usa e o mapa
   // é a parte mais pesada de um projeto longo.
@@ -268,6 +268,7 @@ const App = {
       corpoTabelaRecursosCentral: document.getElementById('corpoTabelaRecursosCentral'),
       corpoTabelaEquipas: document.getElementById('corpoTabelaEquipas'),
       corpoTabelaDepartamentos: document.getElementById('corpoTabelaDepartamentos'),
+      corpoTabelaCargos: document.getElementById('corpoTabelaCargos'),
       corpoTabelaFeriados: document.getElementById('corpoTabelaFeriados'),
       corpoTabelaAusencias: document.getElementById('corpoTabelaAusencias'),
       btnEquipasCap: document.getElementById('btnEquipasCap'),
@@ -743,11 +744,12 @@ const App = {
     if (this.els.btnRefazer) this.els.btnRefazer.disabled = !this.redoStack.length;
   },
   estadoVazio() {
-    return { departamentos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null };
+    return { departamentos: [], cargos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null };
   },
   normalizarEstado() {
     // Compatibilidade com estados guardados antes da introdução de Equipas / Registos de horas.
     if (!this.state.departamentos) this.state.departamentos = [];
+    if (!this.state.cargos) this.state.cargos = [];
     this.state.departamentos.forEach(d => { if (d.diretorId === undefined) d.diretorId = null; });
     if (!this.state.equipas) this.state.equipas = [];
     this.state.equipas.forEach(eq => {
@@ -2689,6 +2691,11 @@ const App = {
     const novo = !existente;
     const r = existente || Object.assign(this.novoRecursoObj('', '', 0, 0, null, ''), { nome: '' }); // novoRecursoObj poria 'Recurso' num nome vazio e saltava a validação
     const perfil = existente ? this.state.utilizadores.find(u => u.recursoId === r.id) : null;
+    // Cargo: lista central (supabase/cargos.sql). Sem ela, continua o texto livre de sempre.
+    const comCargos = typeof Sync !== 'undefined' && Sync.temCargos === true;
+    const cargoAtualId = comCargos ? (r.cargoId || ((this.state.cargos.find(c => PessoasLogica._norm(c.nome) === PessoasLogica._norm(r.papel)) || {}).id) || '') : '';
+    const opcoesCargos = '<option value="">Sem cargo</option>' + [...this.state.cargos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.nome)}</option>`).join('');
+    const cargoSoTexto = comCargos && r.papel && !cargoAtualId ? r.papel : '';
     const opcoesEquipas = '<option value="">Sem equipa</option>' + this.state.equipas.map(eq => `<option value="${escapeAttr(eq.id)}">${escapeHtml(eq.nome)}</option>`).join('');
     // Nível no CRM (só o Administrador o muda). Quem é diretor ou líder tem sempre acesso: escolhe-se só entre ver e editar.
     const crmVia = existente ? PessoasLogica.acessoCrm(r, this.state) : null;
@@ -2703,13 +2710,16 @@ const App = {
       </label>
       <div class="row-2">
         <label>Email <input type="text" id="pessoaEmail" value="${escapeAttr(r.email || '')}" placeholder="email@exemplo.com" autocomplete="off" spellcheck="false"></label>
-        <label>Cargo <input type="text" id="pessoaPapel" value="${escapeAttr(r.papel || '')}" autocomplete="off"></label>
+        ${comCargos
+          ? `<label>Cargo <select id="pessoaCargo">${opcoesCargos}</select>${cargoSoTexto ? `<span class="hint">Cargo atual (texto antigo): ${escapeHtml(cargoSoTexto)} — escolhe um da lista.</span>` : ''}</label>`
+          : `<label>Cargo <input type="text" id="pessoaPapel" value="${escapeAttr(r.papel || '')}" autocomplete="off"></label>`}
       </div>
       <label>Equipa <select id="pessoaEquipa">${opcoesEquipas}</select></label>
       <div class="row-2">
         <label>Preço custo (€/h) <input type="number" id="pessoaCusto" min="0" step="0.5" value="${r.precoCusto}"></label>
         <label>Preço venda (€/h) <input type="number" id="pessoaVenda" min="0" step="0.5" value="${r.precoVenda}"></label>
       </div>
+      <p class="hint" style="margin:0;" id="pessoaCustoBase" hidden></p>
       <p class="hint" style="margin:0;">Margem bruta: <b id="pessoaMargem"></b></p>
       ${perfil ? `<label>Acesso à plataforma
         <select id="pessoaAcesso"><option value="user" ${perfil.papel === 'user' ? 'selected' : ''}>Utilizador</option><option value="admin" ${perfil.papel === 'admin' ? 'selected' : ''}>Administrador</option></select>
@@ -2734,6 +2744,8 @@ const App = {
     const inpNome = q('#pessoaNome'), inpEmail = q('#pessoaEmail'), inpCusto = q('#pessoaCusto'), inpVenda = q('#pessoaVenda');
     const msg = q('#pessoaMsg');
     q('#pessoaEquipa').value = r.equipaId || '';
+    const selCargo = q('#pessoaCargo');
+    if (selCargo) selCargo.value = cargoAtualId;
     this.bloquearPreenchimentoAutomatico(inpNome);
     this.bloquearPreenchimentoAutomatico(inpEmail);
     const erro = (t, campo) => { msg.style.color = 'var(--vermelho)'; msg.textContent = t; if (campo) campo.focus(); };
@@ -2744,6 +2756,24 @@ const App = {
     inpCusto.addEventListener('input', margem);
     inpVenda.addEventListener('input', margem);
     margem();
+    // Preço de custo de base do cargo: preenche-se sozinho só se a pessoa ainda não tem custo; se já tem outro, fica a sugestão.
+    const notaBase = q('#pessoaCustoBase');
+    const mostrarBase = () => {
+      const base = selCargo ? PessoasLogica.precoBaseDoCargo(this.state, selCargo.value) : null;
+      const custo = parseFloat(inpCusto.value) || 0;
+      if (base === null || custo === base) { notaBase.hidden = true; notaBase.innerHTML = ''; return; }
+      notaBase.hidden = false;
+      notaBase.innerHTML = `Custo de base deste cargo: <b>${base} €/h</b> <button type="button" class="btn btn-sm" id="btnUsarCustoBase">Usar</button>`;
+      q('#btnUsarCustoBase').addEventListener('click', () => { inpCusto.value = base; margem(); mostrarBase(); });
+    };
+    if (selCargo) {
+      selCargo.addEventListener('change', () => {
+        const sug = PessoasLogica.custoSugerido(this.state, { precoCusto: parseFloat(inpCusto.value) || 0 }, selCargo.value);
+        if (sug !== null) { inpCusto.value = sug; margem(); }
+        mostrarBase();
+      });
+      if (!novo) mostrarBase();
+    }
     inpNome.focus();
     q('#btnPessoaCancelar').addEventListener('click', () => this.fecharModal());
     q('#btnPessoaGuardar').addEventListener('click', async () => {
@@ -2758,7 +2788,11 @@ const App = {
       if (existente && equipaId !== (r.equipaId || null)) this.registarMudancaEquipa(r, equipaId);
       r.nome = nome;
       r.email = email;
-      r.papel = q('#pessoaPapel').value.trim();
+      if (selCargo) {
+        // Cargo da lista: guarda-se o id e o nome (texto "papel"). Pessoa só com texto antigo que não escolheu nada: não se mexe.
+        if (selCargo.value) PessoasLogica.atribuirCargo(this.state, r, selCargo.value);
+        else if (r.cargoId || cargoAtualId) PessoasLogica.atribuirCargo(this.state, r, '');
+      } else r.papel = q('#pessoaPapel').value.trim();
       r.equipaId = equipaId;
       r.precoCusto = parseFloat(inpCusto.value) || 0;
       r.precoVenda = parseFloat(inpVenda.value) || 0;
@@ -4857,6 +4891,7 @@ const App = {
     Object.entries(this.REFEITAS_AO_ABRIR).forEach(([aba, fns]) => { if (aba === this.abaAtiva) fns.forEach(f => this[f]()); });
     this.renderTabelaRecursosCentral();
     this.renderTabelaDepartamentos();
+    this.renderTabelaCargos();
     this.renderTabelaEquipas();
     this.renderTabelaTiposTrabalho();
     this.renderTabelaFeriados();
@@ -6278,11 +6313,11 @@ const App = {
   // (editar, alocações, saída, eliminar…). "Ver pessoas/equipas" filtra a lista seguinte. A seleção guarda-se pelo id, por isso
   // sobrevive a quando as tabelas são redesenhadas; se a linha desaparecer (eliminada, filtrada), deixa de haver seleção.
   abaOrg: 'pessoas',
-  selOrg: { pessoas: null, equipas: null, departamentos: null },
-  filtroOrg: { pessoas: {}, equipas: {}, departamentos: {} },
-  CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos' },
+  selOrg: { pessoas: null, equipas: null, departamentos: null, cargos: null },
+  filtroOrg: { pessoas: {}, equipas: {}, departamentos: {}, cargos: {} },
+  CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos', cargos: 'corpoTabelaCargos' },
   _dadosOrg(tipo) {
-    return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos }[tipo] || [];
+    return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos, cargos: this.state.cargos }[tipo] || [];
   },
   _selecionadoOrg(tipo) {
     const id = this.selOrg[tipo];
@@ -6298,6 +6333,7 @@ const App = {
   renderOrgTipo(tipo) {
     if (tipo === 'pessoas') this.renderTabelaRecursosCentral();
     else if (tipo === 'equipas') this.renderTabelaEquipas();
+    else if (tipo === 'cargos') this.renderTabelaCargos();
     else this.renderTabelaDepartamentos();
   },
   // Tira dos filtros o que já não existe (equipa/departamento eliminados, cargo que ninguém tem) ou deixou de fazer sentido
@@ -6310,7 +6346,7 @@ const App = {
       const e = equipas.find(x => x.id === f.equipaId);
       if (!e || (f.departamentoId && e.departamentoId !== f.departamentoId)) delete f.equipaId;
     }
-    if (f.cargo && !PessoasLogica.cargosDistintos(this.state.recursos).some(c => PessoasLogica._norm(c) === PessoasLogica._norm(f.cargo))) delete f.cargo;
+    if (f.cargoId && f.cargoId !== '__sem' && !this.state.cargos.some(c => c.id === f.cargoId)) delete f.cargoId;
     if (g.departamentoId && g.departamentoId !== '__sem' && !deps.some(d => d.id === g.departamentoId)) delete g.departamentoId;
   },
   // Controlos de filtro de cada aba: opções que dependem dos dados, valor atual, "A mostrar X de Y" e "Limpar filtros".
@@ -6328,12 +6364,13 @@ const App = {
       pessoas: {
         departamentoId: opcoes(deps, 'Todos'),
         equipaId: opcoes(equipasDoFiltro.concat([['__sem', '— sem equipa —']]), 'Todas'),
-        cargo: opcoes(PessoasLogica.cargosDistintos(this.state.recursos).map(c => [c, c]), 'Todos')
+        cargoId: opcoes([...this.state.cargos].sort(porNome).map(c => [c.id, c.nome]).concat([['__sem', '— sem cargo —']]), 'Todos')
       },
       equipas: { departamentoId: opcoes(deps.concat([['__sem', '— sem departamento —']]), 'Todos') },
-      departamentos: {}
+      departamentos: {},
+      cargos: {}
     };
-    ['pessoas', 'equipas', 'departamentos'].forEach(tipo => {
+    ['pessoas', 'equipas', 'departamentos', 'cargos'].forEach(tipo => {
       const cx = raiz.querySelector(`[data-pes-filtros="${tipo}"]`);
       if (!cx) return;
       const f = this.filtroOrg[tipo];
@@ -6355,9 +6392,14 @@ const App = {
     raiz.querySelectorAll('[data-pes-n]').forEach(el => { el.textContent = c[el.dataset.pesN]; });
     // Colunas "Pessoas"/"Equipas" das listas: atualizam-se aqui, sem redesenhar a tabela (não se perde o campo em que se está a escrever).
     raiz.querySelectorAll('[data-cont]').forEach(td => { td.textContent = (c[td.dataset.cont] || {})[td.dataset.cid] || 0; });
+    // Sem a tabela de cargos (supabase/cargos.sql por correr) não há aba Cargos nem filtro por cargo.
+    const comCargos = typeof Sync !== 'undefined' && Sync.temCargos === true;
+    if (!comCargos && this.abaOrg === 'cargos') this.abaOrg = 'pessoas';
+    raiz.querySelectorAll('[data-pes-aba="cargos"]').forEach(b => { b.hidden = !comCargos; });
+    raiz.querySelectorAll('[data-pes-f="cargoId"]').forEach(el => { if (el.parentElement) el.parentElement.hidden = !comCargos; });
     raiz.querySelectorAll('[data-pes-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.pesAba === this.abaOrg));
     raiz.querySelectorAll('[data-pes-painel]').forEach(p => { p.hidden = p.dataset.pesPainel !== this.abaOrg; });
-    ['pessoas', 'equipas', 'departamentos'].forEach(tipo => {
+    ['pessoas', 'equipas', 'departamentos', 'cargos'].forEach(tipo => {
       if (this.selOrg[tipo] && !this._selecionadoOrg(tipo)) this.selOrg[tipo] = null;
       // Selecionada mas escondida pelo filtro: já não se vê, por isso também não se mantém.
       const corpo = document.getElementById(this.CORPO_ORG[tipo]);
@@ -6392,6 +6434,10 @@ const App = {
       if (qual === 'editar') focarNome();
       else if (qual === 'pessoas') { this.filtroOrg.pessoas = { equipaId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
       else if (qual === 'eliminar') this.eliminarEquipa(sel.id);
+    } else if (tipo === 'cargos') {
+      if (qual === 'editar') focarNome();
+      else if (qual === 'pessoas') { this.filtroOrg.pessoas = { cargoId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
+      else if (qual === 'eliminar') this.eliminarCargo(sel.id);
     } else if (tipo === 'departamentos') {
       if (qual === 'editar') focarNome();
       else if (qual === 'equipas') { this.filtroOrg.equipas = { departamentoId: sel.id }; this.abaOrg = 'equipas'; this.renderTabelaEquipas(); }
@@ -6494,6 +6540,67 @@ const App = {
     });
     if (!departamentos.length && this.state.departamentos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhum departamento com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
+  },
+
+  // Cargos (lista central; cada pessoa aponta para um). O preço de custo de base é só um ponto de partida: sugere-se ao dar o
+  // cargo a uma pessoa que ainda não tem custo; o custo de cada pessoa continua a ser o dela.
+  renderTabelaCargos() {
+    const tbody = this.els.corpoTabelaCargos;
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    this._sanearFiltrosOrg();
+    const cargos = PessoasLogica.filtrarCargos([...this.state.cargos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), this.filtroOrg.cargos);
+    cargos.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.dataset.id = c.id;
+      if (this.selOrg.cargos === c.id) tr.classList.add('linha-selecionada');
+      const base = c.precoCusto === null || c.precoCusto === undefined ? '' : c.precoCusto;
+      tr.innerHTML = `
+        <td><input type="text" value="${escapeAttr(c.nome)}" data-campo="nome"></td>
+        <td><input type="number" min="0" step="0.5" value="${escapeAttr(base)}" data-campo="precoCusto" placeholder="—" style="width:110px;"></td>
+        <td data-cont="porCargo" data-cid="${escapeAttr(c.id)}">0</td>`;
+      tr.querySelectorAll('[data-campo]').forEach(inp => {
+        inp.addEventListener('change', (e) => this.atualizarCargo(c.id, inp.dataset.campo, e.target.value));
+      });
+      tbody.appendChild(tr);
+    });
+    if (!cargos.length && this.state.cargos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="3">Nenhum cargo com estes filtros.</td></tr>';
+    this.atualizarOrganizacao();
+  },
+  adicionarCargo() {
+    const c = { id: crypto.randomUUID(), nome: PessoasLogica.nomeNovoCargo(this.state), ordem: 0, precoCusto: null };
+    this.state.cargos.push(c);
+    this.filtroOrg.cargos = {};
+    this.selOrg.cargos = c.id;
+    this.persist();
+    this.renderTabelaCargos();
+    this.renderTabelaRecursosCentral();
+    this.acaoOrg('cargos:editar');
+  },
+  atualizarCargo(id, campo, valor) {
+    const c = this.state.cargos.find(x => x.id === id);
+    if (!c) return;
+    if (campo === 'nome') {
+      const erro = PessoasLogica.renomearCargo(this.state, id, valor);
+      if (erro) { this.toast(erro); this.renderTabelaCargos(); return; }
+    } else if (campo === 'precoCusto') {
+      const n = valor === '' ? null : Number(valor);
+      if (n !== null && !(n >= 0)) { this.toast('O preço de custo tem de ser um número igual ou superior a zero.'); this.renderTabelaCargos(); return; }
+      c.precoCusto = n;
+    }
+    this.persist();
+    this.renderTabelaRecursosCentral();
+    this.renderTabelaCargos();
+  },
+  eliminarCargo(id) {
+    const c = this.state.cargos.find(x => x.id === id);
+    if (!c) return;
+    const n = this.state.recursos.filter(r => r.cargoId === id).length;
+    if (!confirm(n ? `Eliminar o cargo "${c.nome}"? ${n === 1 ? 'A pessoa que o tem fica' : `As ${n} pessoas que o têm ficam`} sem cargo.` : `Eliminar o cargo "${c.nome}"?`)) return;
+    PessoasLogica.removerCargo(this.state, id);
+    this.persist();
+    this.renderTabelaCargos();
+    this.renderTabelaRecursosCentral();
   },
 
   renderTabelaTiposTrabalho() {
@@ -13318,6 +13425,7 @@ const App = {
     document.getElementById('btnAddRecursoTab').addEventListener('click', () => this.adicionarRecurso());
     document.getElementById('btnAddDepartamento').addEventListener('click', () => this.adicionarDepartamento());
     document.getElementById('btnAddEquipa').addEventListener('click', () => this.adicionarEquipa());
+    document.getElementById('btnAddCargo').addEventListener('click', () => this.adicionarCargo());
     this.ligarOrganizacao();   // abas Pessoas/Equipas/Departamentos e ações sobre a linha selecionada
     document.getElementById('btnAddFeriado').addEventListener('click', () => this.adicionarFeriado());
     document.getElementById('btnAddAusencia').addEventListener('click', () => this.adicionarAusencia());

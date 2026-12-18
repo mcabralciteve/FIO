@@ -330,14 +330,17 @@ const PessoasLogica = {
   // das equipas do departamento.
   contagensOrganizacao(estado, hojeISO) {
     const ativas = (estado.recursos || []).filter(r => !this.estaInativo(r, hojeISO));
-    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {};
-    ativas.forEach(r => { if (r.equipaId) porEquipa[r.equipaId] = (porEquipa[r.equipaId] || 0) + 1; });
+    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {};
+    ativas.forEach(r => {
+      if (r.equipaId) porEquipa[r.equipaId] = (porEquipa[r.equipaId] || 0) + 1;
+      if (r.cargoId) porCargo[r.cargoId] = (porCargo[r.cargoId] || 0) + 1;
+    });
     (estado.equipas || []).forEach(eq => {
       if (!eq.departamentoId) return;
       equipasPorDep[eq.departamentoId] = (equipasPorDep[eq.departamentoId] || 0) + 1;
       pessoasPorDep[eq.departamentoId] = (pessoasPorDep[eq.departamentoId] || 0) + (porEquipa[eq.id] || 0);
     });
-    return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, porEquipa, equipasPorDep, pessoasPorDep };
+    return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, cargos: (estado.cargos || []).length, porEquipa, equipasPorDep, pessoasPorDep, porCargo };
   },
   // Filtros das listas (Configurações → Pessoas). Todos opcionais e combinados com "e"; valor vazio = sem filtro.
   // Pessoas: texto (nome ou email, sem acentos nem maiúsculas), departamentoId, equipaId ('__sem' = sem equipa), cargo,
@@ -353,6 +356,7 @@ const PessoasLogica = {
       if (texto && !this._norm(r.nome).includes(texto) && !this._norm(r.email).includes(texto)) return false;
       if (equipasDoDep && !(r.equipaId && equipasDoDep.has(r.equipaId))) return false;
       if (f.equipaId === '__sem' ? !!r.equipaId : (f.equipaId && r.equipaId !== f.equipaId)) return false;
+      if (f.cargoId === '__sem' ? !!r.cargoId : (f.cargoId && r.cargoId !== f.cargoId)) return false;
       if (cargo && this._norm(r.papel) !== cargo) return false;
       if (f.acesso) {
         const perfil = (estado.utilizadores || []).find(u => u.recursoId === r.id);
@@ -380,6 +384,65 @@ const PessoasLogica = {
   filtrarDepartamentos(departamentos, filtro) {
     const texto = this._norm((filtro || {}).texto);
     return texto ? departamentos.filter(d => this._norm(d.nome).includes(texto)) : departamentos;
+  },
+  filtrarCargos(cargos, filtro) {
+    const texto = this._norm((filtro || {}).texto);
+    return texto ? cargos.filter(c => this._norm(c.nome).includes(texto)) : cargos;
+  },
+  // ---- Cargos (lista central; cada pessoa aponta para um: cargoId) ----
+  // "papel" (texto) é a cópia do nome do cargo que a app mantém em cada pessoa, para tudo o que já o mostra continuar igual.
+  // Nomes únicos sem distinguir maiúsculas nem espaços nas pontas (a base de dados tem o mesmo índice único).
+  nomeCargoInvalido(estado, nome, ignorarId) {
+    const n = this._norm(nome);
+    if (!n) return 'O nome do cargo não pode ficar vazio.';
+    if ((estado.cargos || []).some(c => c.id !== ignorarId && this._norm(c.nome) === n)) return 'Já existe um cargo com esse nome.';
+    return '';
+  },
+  // "Novo cargo", "Novo cargo 2"… o primeiro nome livre.
+  nomeNovoCargo(estado) {
+    let n = 1, nome = 'Novo cargo';
+    while (this.nomeCargoInvalido(estado, nome)) { n += 1; nome = 'Novo cargo ' + n; }
+    return nome;
+  },
+  // Muda o nome e acerta o texto "papel" das pessoas desse cargo. Devolve '' se correu bem, senão o motivo.
+  renomearCargo(estado, id, nome) {
+    const c = (estado.cargos || []).find(x => x.id === id);
+    if (!c) return 'Cargo não encontrado.';
+    const limpo = String(nome || '').trim();
+    const erro = this.nomeCargoInvalido(estado, limpo, id);
+    if (erro) return erro;
+    c.nome = limpo;
+    (estado.recursos || []).forEach(r => { if (r.cargoId === id) r.papel = limpo; });
+    return '';
+  },
+  // Dá um cargo a uma pessoa (ou tira-o, com cargoId vazio): cargoId e o texto "papel" andam juntos.
+  atribuirCargo(estado, recurso, cargoId) {
+    const c = cargoId ? (estado.cargos || []).find(x => x.id === cargoId) : null;
+    recurso.cargoId = c ? c.id : null;
+    if (c) recurso.papel = c.nome; else if (!cargoId) recurso.papel = '';
+  },
+  // Preço de custo de base do cargo (€/h) ou null se não tiver.
+  precoBaseDoCargo(estado, cargoId) {
+    const c = cargoId ? (estado.cargos || []).find(x => x.id === cargoId) : null;
+    return c && c.precoCusto !== null && c.precoCusto !== undefined && c.precoCusto !== '' && Number(c.precoCusto) >= 0 ? Number(c.precoCusto) : null;
+  },
+  // Ao dar um cargo a uma pessoa: o custo de base só é sugerido para quem ainda não tem custo (0 ou vazio). Quem já tem
+  // um custo seu mantém-no — o custo é de cada pessoa; o do cargo é só o ponto de partida. Devolve o valor a sugerir ou null.
+  custoSugerido(estado, recurso, cargoId) {
+    const base = this.precoBaseDoCargo(estado, cargoId);
+    return base !== null && !(Number(recurso && recurso.precoCusto) > 0) ? base : null;
+  },
+  // Elimina o cargo; as pessoas ficam sem cargo. Devolve quantas pessoas ficaram sem cargo.
+  removerCargo(estado, id) {
+    let n = 0;
+    (estado.recursos || []).forEach(r => { if (r.cargoId === id) { r.cargoId = null; r.papel = ''; n += 1; } });
+    estado.cargos = (estado.cargos || []).filter(c => c.id !== id);
+    return n;
+  },
+  // Cargo da pessoa para mostrar: o da lista, ou o texto que tinha (pessoas ainda sem cargo na lista).
+  cargoDaPessoa(estado, r) {
+    const c = r && r.cargoId ? (estado.cargos || []).find(x => x.id === r.cargoId) : null;
+    return c ? c.nome : String((r && r.papel) || '');
   },
   // Cargos distintos das pessoas (para o filtro "Cargo"), por ordem alfabética.
   cargosDistintos(recursos) {
