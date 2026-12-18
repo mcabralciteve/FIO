@@ -65,7 +65,7 @@ const OrcExport = {
     const O = OrcLogica;
     ctx = ctx || {};
     const calc = O.calcOrcamento(orc), pc = O.propostaCliente(orc), par = { aluguer_saida: orc.aluguer_saida, custo_km: orc.custo_km };
-    const fin = O.porFinanciamento(orc);
+    const fin = O.porFinanciamento(orc), acad = O.ehAcademia(orc);
     const r2 = v => O.arred(v), pct = v => O.arred(v * 100) / 100;   // percentagem como fração (o Excel mostra 12,5%)
     const AZUL = '1F3A5F', CLARO = 'E8EEF5', EUR = '#,##0.00 "€"', PCT = '0.0%';
     const base = { borda: 'modelo' };
@@ -96,14 +96,19 @@ const OrcExport = {
     const resumo = [...faixa('ORÇAMENTO INTERNO', sub, 9), ...bloco];
     if (fin) resumo.push({ celulas: [{ v: 'Taxa de financiamento:', e: { negrito: true } }, N(O.n(orc.taxa_financiamento) / 100, { formato: PCT, alinha: 'left', colspan: 2 })] },
       { celulas: [{ v: 'Ocupação prevista:', e: { negrito: true } }, N(O.taxaAlocacao(orc) / 100, { formato: PCT, alinha: 'left', colspan: 2 })] });
-    else resumo.push({ celulas: [{ v: 'Aluguer por saída:', e: { negrito: true } }, D(orc.aluguer_saida, { alinha: 'left', colspan: 2 })] },
+    else if (!acad) resumo.push({ celulas: [{ v: 'Aluguer por saída:', e: { negrito: true } }, D(orc.aluguer_saida, { alinha: 'left', colspan: 2 })] },
       { celulas: [{ v: 'Custo por km:', e: { negrito: true } }, D(orc.custo_km, { alinha: 'left', colspan: 2 })] });
-    resumo.push({}, titulo(fin ? 'Custo, receita e margem por área' : 'Preço e margem por área'));
+    resumo.push({}, titulo(fin ? 'Custo, receita e margem por área' : acad ? 'Ações de formação' : 'Preço e margem por área'));
     if (fin) {
       const cols = [{ h: 'Área' }, { h: 'Custo orçamentado', d: 1 }, { h: 'Receita prevista', d: 1 }, { h: 'Custo real previsto', d: 1 }, { h: 'Margem (€)', d: 1 }, { h: 'Margem (%)', d: 1 }];
       resumo.push(cabecalho(cols));
       calc.areas.forEach(a => resumo.push({ celulas: [T(a.area.nome, { negrito: true }), D(a.custo), D(a.precoFinal), D(a.custoReal), D(a.margem), P(a.margemPct)] }));
       resumo.push({ celulas: [T('TOTAL', TOT), D(calc.custo, TOT), D(calc.total, TOT), D(calc.custoReal, TOT), D(calc.margem, TOT), P(calc.margemPct, TOT)] });
+    } else if (acad) {
+      const acoes = orc.areas.flatMap(a => (a.linhas || []).filter(l => l.seccao === 'acao')), cc = l => l.dados.calc || {};
+      resumo.push(cabecalho([{ h: 'Ação' }, { h: 'Custo total', d: 1 }, { h: 'Preço final', d: 1 }, { h: 'Margem (€)', d: 1 }, { h: 'Margem (%)', d: 1 }, { h: 'Estado' }]));
+      acoes.forEach(l => resumo.push({ celulas: [T(l.descricao || 'Ação sem nome', { negrito: true }), D(cc(l).custo), D(cc(l).final), D(cc(l).margem), P(cc(l).margemPct), T(({ viavel: 'Viável', rever: 'Rever', critica: 'Crítica' })[cc(l).estado] || '—')] }));
+      resumo.push({ celulas: [T('TOTAL', TOT), D(acoes.reduce((s, l) => s + O.n(cc(l).custo), 0), TOT), D(calc.total, TOT), D(calc.margem, TOT), P(calc.margemPct, TOT), T('', TOT)] });
     } else {
       const cols = [{ h: 'Área' }, { h: 'Horas vendáveis', d: 1 }, { h: 'Produtos', d: 1 }, { h: 'Despesas de deslocação', d: 1 }, { h: 'Consumíveis', d: 1 }, { h: 'Custos específicos', d: 1 }, { h: 'Preço final', d: 1 }, { h: 'Margem (€)', d: 1 }, { h: 'Margem (%)', d: 1 }];
       resumo.push(cabecalho(cols));
@@ -125,7 +130,7 @@ const OrcExport = {
     const custo = l => { const c = O.custoLinha(l, par); return r2(c.horas + c.outros); };   // horas × custo/hora + despesas, materiais, produtos
     orc.areas.forEach(area => {
       const linhas = [...faixa(`ORÇAMENTO INTERNO — ${area.nome || 'Área'}`, `${ctx.cliente || ''}${ctx.projeto ? ' | ' + ctx.projeto : ''} | v${orc.versao}`, 14)];
-      O.SECCOES.forEach(sec => {
+      O.seccoesDe(orc).forEach(sec => {
         const ls = (area.linhas || []).filter(l => l.seccao === sec.k);
         if (!ls.length) return;
         linhas.push(titulo(sec.rotulo));
@@ -156,7 +161,7 @@ const OrcExport = {
       });
       const a = calc.areas.find(x => x.area === area) || {};
       const linhaTot = (rot, cel, forte) => ({ celulas: [T(rot, Object.assign({ negrito: true }, forte ? TOT : {})), Object.assign(cel, { e: Object.assign({}, cel.e, forte ? TOT : { negrito: true }) })] });
-      linhas.push(titulo('Totais da área'), linhaTot('Custos específicos do departamento', D(O.n(area.custos_especificos))));
+      linhas.push(titulo(acad ? 'Total' : 'Totais da área'), ...(acad ? [] : [linhaTot('Custos específicos do departamento', D(O.n(area.custos_especificos)))]));
       if (fin) linhas.push(linhaTot('Custo orçamentado da área', D(a.custo || 0)), linhaTot(`Receita prevista (financiamento ${O.n(orc.taxa_financiamento)}%)`, D(a.precoFinal || 0), true), linhaTot(`Custo real previsto (ocupação ${O.taxaAlocacao(orc)}%)`, D(a.custoReal || 0)));
       else linhas.push(linhaTot('PREÇO FINAL DA ÁREA', D(a.precoFinal || 0), true));
       linhas.push(linhaTot('Margem (€)', D(a.margem || 0)), linhaTot('Margem (%)', P(a.margemPct || 0)));

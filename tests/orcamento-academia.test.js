@@ -76,6 +76,14 @@ test('atualizar copia o resultado para a ação (snapshot) e lê-se de dados.cal
 });
 
 // ---- integração no orçamento ----
+test('a Academia é um tipo de orçamento à parte: só mostra ações; os serviços não mostram a secção de ações', () => {
+  const sec = o => O.seccoesDe(o).map(s => s.k);
+  assert.deepEqual(sec({ modelo: 'academia', areas: [] }), ['acao']);
+  assert.deepEqual(sec({ modelo: 'servicos', areas: [] }), ['consultoria', 'formacao', 'deslocacao', 'consumivel', 'produto']);
+  assert.ok(sec({ areas: [{ linhas: [{ seccao: 'acao' }] }] }).includes('acao'), 'ações já existentes não ficam escondidas');
+  assert.ok(O.verificar({ modelo: 'academia', areas: [{ nome: 'A', linhas: [] }] }).erros.some(e => /ação de formação/.test(e)));
+});
+
 const acao = (desc, extra) => { const l = { id: desc, seccao: 'acao', descricao: desc, dados: Object.assign(A.acaoNova(), { trainer: 'Formador interno — Gestor', trainerHours: 10, hours: 10, trainees: 12, monitorRate: 90, room: 'Sala Teórica', roomHours: 10, travel: 'Sim', km: 80 }, extra) }; A.atualizar(l, ctx); return l; };
 const orc = linhas => ({ id: 'o', versao: 1, estado: 'rascunho', aluguer_saida: 45, custo_km: 0.16, areas: [{ id: 'a1', nome: 'Academia', custos_especificos: 0, linhas }] });
 

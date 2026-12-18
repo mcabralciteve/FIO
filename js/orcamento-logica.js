@@ -23,6 +23,15 @@ const OrcLogica = {
     { k: 'produto', rotulo: 'Produtos' },
     { k: 'acao', rotulo: 'Ações de formação (Academia)' }
   ],
+  // Dois tipos de orçamento: o dos serviços (folha do DTD: 5 secções por área, ou I&D quando há taxa de financiamento) e o da
+  // Academia (ações de formação, preço a partir do custo). Não se misturam: cada orçamento é de um tipo (orc.modelo).
+  ehAcademia(orc) { return !!orc && orc.modelo === 'academia'; },
+  // Um orçamento com ações (sem ser da Academia) continua a mostrá-las, para nada ficar escondido.
+  seccoesDe(orc) {
+    if (this.ehAcademia(orc)) return this.SECCOES.filter(s => s.k === 'acao');
+    const temAcao = ((orc && orc.areas) || []).some(a => (a.linhas || []).some(l => l.seccao === 'acao'));
+    return this.SECCOES.filter(s => s.k !== 'acao' || temAcao);
+  },
   ESTADOS: { rascunho: 'Rascunho', enviado: 'Enviado', validado: 'Validado', rejeitado: 'Rejeitado' },
   // Áreas de serviço da vista do cliente (as 5 linhas do "Âmbito e Investimento"); são também as rubricas
   // sobre as quais se preverá faturar.
@@ -265,7 +274,8 @@ const OrcLogica = {
   // Problemas que impedem enviar/validar (erros) e coisas a rever (avisos).
   verificar(orc) {
     const erros = [], avisos = [];
-    if (!(orc.areas || []).length) erros.push('Acrescenta pelo menos uma área (departamento).');
+    if (this.ehAcademia(orc)) { if (!(orc.areas || []).some(a => (a.linhas || []).some(l => l.seccao === 'acao'))) erros.push('Acrescenta pelo menos uma ação de formação.'); }
+    else if (!(orc.areas || []).length) erros.push('Acrescenta pelo menos uma área (departamento).');
     const calc = this.calcOrcamento(orc);
     if (!(calc.total > 0)) erros.push('O orçamento tem preço final 0 €.');
     (orc.areas || []).forEach(a => (a.linhas || []).forEach(l => {
