@@ -470,6 +470,7 @@ const Crm = {
       'importar-contactos': () => this.abrirImportacao('contactos'),
       'importar-oportunidades': () => this.abrirImportacao('oportunidades'),
       'exportar-oportunidades': () => this.exportarOportunidades(),
+      'novo-orcamento': () => this.novoOrcamento(),
       'contas-projetos': () => this.abrirContasDosProjetos(),
       'duplicados': () => this.abrirDuplicados()
     };
@@ -541,6 +542,7 @@ const Crm = {
         <button type="button" class="ib${f.vista === 'quadro' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="quadro" data-tip="Quadro: colunas por etapa, arrasta os cartões" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
         <button type="button" class="ib${f.vista === 'calendario' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="calendario" data-tip="Calendário: oportunidades pela data prevista de fecho, arrasta para mudar o dia" aria-label="Vista em calendário">${Icones.svg('calendar-event')}</button>
         <button type="button" class="ib${f.vista === 'lista' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="lista" data-tip="Lista editável" aria-label="Vista em lista">${Icones.svg('list')}</button>
+        <button type="button" class="ib" data-crm-acao="novo-orcamento" data-tip="Começar por um orçamento: cria a oportunidade e a proposta sozinho; o cliente e o nome associam-se depois" aria-label="Novo orçamento">${Icones.svg('calculator')}</button>
         <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
         <button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Criar uma oportunidade" aria-label="Nova oportunidade">${Icones.svg('plus')}<span>Nova oportunidade</span></button>
@@ -611,6 +613,17 @@ const Crm = {
       App.toast('Erro ao gerar o Excel: ' + err.message);
     }
   },
+  // ---------- Orçamento primeiro ----------
+  // "Novo orçamento": abre o editor já ligado a uma oportunidade e proposta que SÓ se criam ao guardar (se fechares sem guardar,
+  // não fica nada). A conta e o nome da oportunidade associam-se no próprio orçamento, agora ou mais tarde.
+  novoOrcamento() {
+    if (typeof Orc === 'undefined' || Orc.indisponivel) { App.toast(Orc && Orc.indisponivel ? Orc.indisponivel : 'A Orçamentação não está disponível.'); return; }
+    if (!this.podeEditar()) { App.toast('Só podes consultar o CRM.'); return; }
+    const tipos = this.tiposAtivos();
+    if (!tipos.length) { App.toast('Ainda não há tipos de oportunidade.'); return; }
+    const f = this.filtros.op, tipo = this.idx.tipo.get(f.tipoId) || CrmLogica.tipoPorDefeito(tipos);
+    Orc.novoSemOportunidade(tipo.id);
+  },
   // ---------- Calendário de fechos previstos ----------
   MESES: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
   calMes() { return this._calMes || (this._calMes = this.hoje().slice(0, 7)); },
@@ -629,7 +642,7 @@ const Crm = {
     const dica = [op.titulo, conta && conta.nome, this.euro(op.valor_estimado) + (etapa ? ' · ' + etapa.nome : ''),
       this._primeiroNome(op.responsavel_id), op.data_prevista_fecho ? 'Fecho previsto: ' + this.data(op.data_prevista_fecho) : 'Sem data de fecho'].filter(Boolean).join('\n');
     return `<div class="crm-cal-op${atrasada ? ' atrasada' : ''}" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}" title="${escapeAttr(dica)}">
-      <b>${escapeHtml(op.titulo)}</b><span>${escapeHtml(conta ? conta.nome : '—')} · ${this.euro(op.valor_estimado)}</span></div>`;
+      <b>${escapeHtml(op.titulo)}</b><span>${escapeHtml(conta ? conta.nome : (op.conta_id ? '—' : 'Sem cliente'))} · ${this.euro(op.valor_estimado)}</span></div>`;
   },
   htmlCalendario() {
     const hoje = this.hoje(), ym = this.calMes();
@@ -729,7 +742,7 @@ const Crm = {
     }).join('');
     return `<div class="crm-card" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">
       <div class="crm-card-titulo">${escapeHtml(op.titulo)}${this.avisoProvaGanho(op)}</div>
-      <div class="crm-card-conta">${escapeHtml(conta ? conta.nome : '—')}</div>
+      <div class="crm-card-conta">${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</div>
       <div class="crm-card-linha crm-card-valor"><b>${this.euro(op.valor_estimado)}</b>${refs ? `<span class="crm-card-props">${refs}</span>` : ''}</div>
       <div class="crm-card-linha crm-card-sub">
         <span class="${atrasada ? 'crm-atrasada' : ''}" title="Data prevista de fecho">${op.data_prevista_fecho ? '📅 ' + this.data(op.data_prevista_fecho) : 'sem data'}</span>
@@ -783,7 +796,7 @@ const Crm = {
       const dicaIni = op.inicio_previsto ? 'Início previsto do trabalho' : `Em branco: o trabalho começa em ${ini.mes} (${def.apos} mês(es) depois do fecho previsto)`;
       return `<tr data-op-linha="${id}">
         <td class="crm-col-fixa"><input type="text" data-op-ed="titulo" data-id="${id}" value="${escapeAttr(op.titulo)}" style="min-width:230px;font-weight:600;"></td>
-        <td><select data-op-ed="conta_id" data-id="${id}" data-lazy="contas" style="min-width:210px;"><option value="${escapeAttr(op.conta_id)}" selected>${escapeHtml(conta ? conta.nome : '—')}</option></select></td>
+        <td><select data-op-ed="conta_id" data-id="${id}" data-lazy="contas" style="min-width:210px;"><option value="${escapeAttr(op.conta_id || '')}" selected>${escapeHtml(conta ? conta.nome : (op.conta_id ? '—' : '— Sem cliente —'))}</option></select></td>
         <td>${escapeHtml(tipo ? tipo.nome : '—')}</td>
         <td><select data-op-ed="etapa_id" data-id="${id}" style="min-width:170px;">${optEtapa(op)}</select>${this.avisoProvaGanho(op)}</td>
         <td><input type="number" min="0" step="any" data-op-ed="valor_estimado" data-id="${id}" value="${Number(op.valor_estimado) || 0}" style="width:100px;text-align:right;"${this.valorPorOrcamento(op) !== null ? ' readonly title="Vem do orçamento da proposta — altera-se no orçamento."' : ''}></td>
@@ -816,7 +829,7 @@ const Crm = {
     }
     const patch = {};
     if (campo === 'titulo') { if (!v.trim()) { App.toast('O título não pode ficar vazio.'); c.value = op.titulo; return; } patch.titulo = v.trim(); }
-    else if (campo === 'conta_id') { if (!v) { c.value = op.conta_id; return; } patch.conta_id = v; patch.contacto_id = null; }
+    else if (campo === 'conta_id') { if (!v) { c.value = op.conta_id || ''; return; } patch.conta_id = v; patch.contacto_id = null; }
     else if (campo === 'valor_estimado') patch.valor_estimado = Math.max(0, Number(v) || 0);
     else if (campo === 'data_prevista_fecho') patch.data_prevista_fecho = v || null;
     else if (campo === 'inicio_previsto') patch.inicio_previsto = v ? v + '-01' : null;
@@ -1036,6 +1049,7 @@ const Crm = {
   async criarProjetoDaOportunidade(opId) {
     const op = this.idx.op.get(opId);
     if (!op || !this.souAdmin()) return;
+    if (!op.conta_id) { App.toast('Associa primeiro o cliente (conta) a esta oportunidade.'); return; }
     const conta = this.idx.conta.get(op.conta_id);
     const vigente = CrmLogica.propostaVigente(this.d.propostas, op.id);
     // Com um orçamento validado, o projeto nasce com o seu valor e horas e guarda uma cópia (rubricas) para a faturação.
@@ -1575,7 +1589,7 @@ const Crm = {
     const tipoId = m.querySelector('#opTipo').value;
     const etapaId = m.querySelector('#opEtapa').value;
     if (!titulo) { msg.textContent = 'O título é obrigatório.'; return; }
-    if (!contaId) { msg.textContent = 'Escolhe a conta.'; return; }
+    if (!contaId && !(op && !op.conta_id)) { msg.textContent = 'Escolhe a conta.'; return; }   // uma oportunidade nascida de um orçamento pode ficar sem conta até ser associada
     const etapa = this.idx.etapa.get(etapaId);
     if (!etapa) { msg.textContent = 'Escolhe a etapa.'; return; }
     // Passar a Ganha pede o comprovativo (janela própria, como no quadro): grava-se tudo o resto com a etapa que tinha e a janela abre a seguir.
@@ -1593,7 +1607,7 @@ const Crm = {
     if (refTexto && !refGiaf) { msg.textContent = 'A referência GIAF tem o formato AAAA/NNN (ex.: 2026/829).'; return; }
     const base = op || { id: null, call_id: (pre && pre.call_id) || null };
     const novo = Object.assign({}, base, {
-      conta_id: contaId, contacto_id: m.querySelector('#opContacto').value || null, tipo_id: tipoId, etapa_id: etapaGravar.id, titulo,
+      conta_id: contaId || null, contacto_id: m.querySelector('#opContacto').value || null, tipo_id: tipoId, etapa_id: etapaGravar.id, titulo,
       descricao: m.querySelector('#opDescricao').value.trim(), valor_estimado: Number(m.querySelector('#opValor').value) || 0,
       data_prevista_fecho: m.querySelector('#opFecho').value || null, responsavel_id: m.querySelector('#opResp').value || null,
       origem: m.querySelector('#opOrigem').value.trim(), referencia_giaf: refGiaf,
@@ -2223,14 +2237,14 @@ const Crm = {
     const dados = this._atividadeOp(op), cont = CrmLogica.contarAtividade(dados.atividade);
     const nProp = this.d.propostas.filter(p => p.oportunidade_id === op.id).length;
     const avisos = CrmLogica.avisosDaOp({ categoria: cat, fechoISO: op.data_prevista_fecho, tarefas: dados.tarefas, interacoes: dados.interacoes, reunioes: dados.reunioes,
-      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, ehCandidatura: cand, hojeISO: this.hoje() });
+      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
     const ganha = cat === 'ganha';
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'propostas', r: cand ? 'Candidaturas' : 'Propostas', n: nProp }, { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
     if (op.projeto_id || ganha) abas.push({ k: 'projeto', r: ganha ? 'Ganho e projeto' : 'Projeto' });
     const sujo = !!this.corpo().querySelector('#opFicha [data-crm-campos] > .barra-guardar.form-alterado');
     const fechoPassou = cat === 'aberta' && op.data_prevista_fecho && op.data_prevista_fecho < this.hoje();
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_OP, cab: `
-        <span class="crm-ficha-conta"><b>${escapeHtml(conta ? conta.nome : '—')}</b>${contacto ? ` · ${escapeHtml(contacto.nome)}` : ''}</span>
+        <span class="crm-ficha-conta"><b>${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</b>${contacto ? ` · ${escapeHtml(contacto.nome)}` : ''}</span>
         <span class="crm-badge crm-etapa-${cat}" title="Etapa">${escapeHtml(etapa ? etapa.nome : '—')}</span>
         <span title="Valor estimado"><b>${this.euro(op.valor_estimado)}</b></span>
         <span class="${fechoPassou ? 'crm-atrasada' : ''}" title="Data prevista de fecho">📅 ${op.data_prevista_fecho ? this.data(op.data_prevista_fecho) : 'sem data de fecho'}</span>

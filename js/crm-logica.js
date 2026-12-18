@@ -1156,6 +1156,7 @@ const CrmLogica = {
         if (!ultimo) av.push({ nivel: 'aviso', aba: 'atividade', texto: 'Ainda sem nenhuma interação ou reunião registada' });
         else if (this.diasEntre(ultimo, hoje) >= 30) av.push({ nivel: 'aviso', aba: 'atividade', texto: `Sem contacto há ${this.diasEntre(ultimo, hoje)} dias` });
       }
+      if (d.semConta) av.push({ nivel: 'aviso', aba: 'resumo', texto: 'Ainda sem cliente: associa a conta antes de enviar a proposta' });
       if (!d.nPropostas) av.push({ nivel: 'info', aba: 'propostas', texto: `Ainda sem ${d.ehCandidatura ? 'candidatura' : 'proposta'}` });
     } else if (d.categoria === 'ganha') {
       if (d.estadoProva === 'excecao') av.push({ nivel: 'alerta', aba: 'projeto', texto: 'Ganha por exceção, sem comprovativo' });
