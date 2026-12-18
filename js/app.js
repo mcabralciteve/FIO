@@ -6225,8 +6225,9 @@ const App = {
   renderTabelaRecursosCentral() {
     const tbody = this.els.corpoTabelaRecursosCentral;
     tbody.innerHTML = '';
+    this._sanearFiltrosOrg();
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
-    const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas), (r, campo) => {
+    const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas, DateUtil.todayISO()), (r, campo) => {
       switch (campo) {
         case 'email': return (r.email || '').toLowerCase();
         case 'papel': return (r.papel || '').toLowerCase();
@@ -6268,6 +6269,7 @@ const App = {
         <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>`;
       tbody.appendChild(tr);
     });
+    if (!recursos.length && this.state.recursos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="11">Nenhuma pessoa com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
 
@@ -6277,7 +6279,7 @@ const App = {
   // sobrevive a quando as tabelas são redesenhadas; se a linha desaparecer (eliminada, filtrada), deixa de haver seleção.
   abaOrg: 'pessoas',
   selOrg: { pessoas: null, equipas: null, departamentos: null },
-  filtroOrg: { pessoas: {}, equipas: {} },
+  filtroOrg: { pessoas: {}, equipas: {}, departamentos: {} },
   CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos' },
   _dadosOrg(tipo) {
     return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos }[tipo] || [];
@@ -6292,14 +6294,58 @@ const App = {
     if (corpo) corpo.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('linha-selecionada', tr.dataset.id === id));
     this.atualizarOrganizacao();
   },
-  // Texto do filtro ativo ("Equipa: DCS") — vazio se não houver.
-  _textoFiltroOrg(tipo) {
-    const f = this.filtroOrg[tipo] || {};
-    const eq = f.equipaId && this.state.equipas.find(x => x.id === f.equipaId);
-    const dep = f.departamentoId && this.state.departamentos.find(x => x.id === f.departamentoId);
-    if (eq) return 'Equipa: ' + eq.nome;
-    if (dep) return 'Departamento: ' + dep.nome;
-    return '';
+  // Redesenha a lista de um tipo (depois de mudar um filtro).
+  renderOrgTipo(tipo) {
+    if (tipo === 'pessoas') this.renderTabelaRecursosCentral();
+    else if (tipo === 'equipas') this.renderTabelaEquipas();
+    else this.renderTabelaDepartamentos();
+  },
+  // Tira dos filtros o que já não existe (equipa/departamento eliminados, cargo que ninguém tem) ou deixou de fazer sentido
+  // (equipa que não é do departamento escolhido), para os controlos nunca ficarem com um valor que não está nas opções.
+  _sanearFiltrosOrg() {
+    const f = this.filtroOrg.pessoas, g = this.filtroOrg.equipas;
+    const equipas = this.state.equipas, deps = this.state.departamentos;
+    if (f.departamentoId && !deps.some(d => d.id === f.departamentoId)) delete f.departamentoId;
+    if (f.equipaId && f.equipaId !== '__sem') {
+      const e = equipas.find(x => x.id === f.equipaId);
+      if (!e || (f.departamentoId && e.departamentoId !== f.departamentoId)) delete f.equipaId;
+    }
+    if (f.cargo && !PessoasLogica.cargosDistintos(this.state.recursos).some(c => PessoasLogica._norm(c) === PessoasLogica._norm(f.cargo))) delete f.cargo;
+    if (g.departamentoId && g.departamentoId !== '__sem' && !deps.some(d => d.id === g.departamentoId)) delete g.departamentoId;
+  },
+  // Controlos de filtro de cada aba: opções que dependem dos dados, valor atual, "A mostrar X de Y" e "Limpar filtros".
+  atualizarFiltrosOrg(raiz) {
+    const opcoes = (pares, vazio) => `<option value="">${vazio}</option>` + pares.map(([v, t]) => `<option value="${escapeAttr(v)}">${escapeHtml(t)}</option>`).join('');
+    const poe = (el, html, valor) => {
+      if (html !== null && el._html !== html) { el.innerHTML = html; el._html = html; }
+      if (el.value !== (valor || '')) el.value = valor || '';
+    };
+    const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt');
+    const deps = [...this.state.departamentos].sort(porNome).map(d => [d.id, d.nome]);
+    const fp = this.filtroOrg.pessoas, fe = this.filtroOrg.equipas;
+    const equipasDoFiltro = this.state.equipas.filter(eq => !fp.departamentoId || eq.departamentoId === fp.departamentoId).sort(porNome).map(e => [e.id, e.nome]);
+    const html = {
+      pessoas: {
+        departamentoId: opcoes(deps, 'Todos'),
+        equipaId: opcoes(equipasDoFiltro.concat([['__sem', '— sem equipa —']]), 'Todas'),
+        cargo: opcoes(PessoasLogica.cargosDistintos(this.state.recursos).map(c => [c, c]), 'Todos')
+      },
+      equipas: { departamentoId: opcoes(deps.concat([['__sem', '— sem departamento —']]), 'Todos') },
+      departamentos: {}
+    };
+    ['pessoas', 'equipas', 'departamentos'].forEach(tipo => {
+      const cx = raiz.querySelector(`[data-pes-filtros="${tipo}"]`);
+      if (!cx) return;
+      const f = this.filtroOrg[tipo];
+      cx.querySelectorAll('[data-pes-f]').forEach(el => poe(el, el.tagName === 'SELECT' ? (html[tipo][el.dataset.pesF] ?? null) : null, f[el.dataset.pesF]));
+      const filtrado = Object.values(f).some(Boolean);
+      const limpar = cx.querySelector('[data-pes-limpar]');
+      if (limpar) limpar.disabled = !filtrado;
+      const corpo = document.getElementById(this.CORPO_ORG[tipo]);
+      const mostrar = corpo ? corpo.querySelectorAll('tr[data-id]').length : 0;
+      const cont = cx.querySelector('[data-pes-contagem]');
+      if (cont) cont.textContent = filtrado ? `A mostrar ${mostrar} de ${this._dadosOrg(tipo).length}` : '';
+    });
   },
   // Põe a barra em dia: aba ativa, contagens, nome da linha selecionada, botões ligados/desligados e filtros.
   atualizarOrganizacao() {
@@ -6325,13 +6371,7 @@ const App = {
     const pSel = this._selecionadoOrg('pessoas');
     const bSaida = raiz.querySelector('[data-pes-acao="pessoas:saida"]');
     if (bSaida) bSaida.textContent = pSel && PessoasLogica.estado(pSel, DateUtil.todayISO()) !== 'ativo' ? '🚪 Saída / reativar' : '🚪 Saída';
-    ['pessoas', 'equipas'].forEach(tipo => {
-      const el = raiz.querySelector(`[data-pes-filtro="${tipo}"]`);
-      if (!el) return;
-      const t = this._textoFiltroOrg(tipo);
-      el.hidden = !t;
-      el.innerHTML = t ? `A mostrar — ${escapeHtml(t)} <button type="button" class="btn-icon" data-pes-limpar="${tipo}" title="Mostrar todas" aria-label="Limpar filtro">✕</button>` : '';
-    });
+    this.atualizarFiltrosOrg(raiz);
   },
   irParaAbaOrg(aba) { this.abaOrg = aba; this.atualizarOrganizacao(); },
   acaoOrg(acao) {
@@ -6377,13 +6417,24 @@ const App = {
       if (limpar) {
         const tipo = limpar.dataset.pesLimpar;
         this.filtroOrg[tipo] = {};
-        if (tipo === 'pessoas') this.renderTabelaRecursosCentral(); else this.renderTabelaEquipas();
+        this.renderOrgTipo(tipo);
         return;
       }
       selecionarDaLinha(ev);
     });
     // Também seleciona ao entrar num campo da linha (Tab), não só ao clicar.
     raiz.addEventListener('focusin', selecionarDaLinha);
+    // Filtros de cada aba: pesquisa (escreve-se) e listas (escolhe-se); combinam-se entre si.
+    const aoFiltrar = (ev) => {
+      const campo = ev.target.closest && ev.target.closest('[data-pes-f]');
+      const caixa = campo && campo.closest('[data-pes-filtros]');
+      if (!caixa) return;
+      const tipo = caixa.dataset.pesFiltros, f = this.filtroOrg[tipo];
+      if (campo.value) f[campo.dataset.pesF] = campo.value; else delete f[campo.dataset.pesF];
+      this.renderOrgTipo(tipo);
+    };
+    raiz.addEventListener('input', (ev) => { if (ev.target.matches('input[data-pes-f]')) aoFiltrar(ev); });
+    raiz.addEventListener('change', (ev) => { if (ev.target.matches('select[data-pes-f]')) aoFiltrar(ev); });
     // Pessoas: duplo clique na linha abre a ficha (como antes).
     document.getElementById(this.CORPO_ORG.pessoas).addEventListener('dblclick', (ev) => {
       const tr = ev.target.closest('tr[data-id]');
@@ -6395,6 +6446,7 @@ const App = {
     const tbody = this.els.corpoTabelaEquipas;
     if (!tbody) return;
     tbody.innerHTML = '';
+    this._sanearFiltrosOrg();
     const equipas = this.aplicarOrdenacaoTabela('tabelaEquipas', PessoasLogica.filtrarEquipas(this.state.equipas, this.filtroOrg.equipas), (eq) => eq.nome.toLowerCase());
     // Team Leader é um <select> de recursos (não texto livre) — dá para usar em permissões (ver
     // App.souLiderDe/recursosDaMinhaLideranca): um team leader vê os registos de horas e os pedidos
@@ -6417,13 +6469,15 @@ const App = {
       });
       tbody.appendChild(tr);
     });
+    if (!equipas.length && this.state.equipas.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhuma equipa com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
   renderTabelaDepartamentos() {
     const tbody = this.els.corpoTabelaDepartamentos;
     if (!tbody) return;
     tbody.innerHTML = '';
-    [...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(d => {
+    const departamentos = PessoasLogica.filtrarDepartamentos([...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), this.filtroOrg.departamentos);
+    departamentos.forEach(d => {
       const tr = document.createElement('tr');
       tr.dataset.id = d.id;
       if (this.selOrg.departamentos === d.id) tr.classList.add('linha-selecionada');
@@ -6438,6 +6492,7 @@ const App = {
       });
       tbody.appendChild(tr);
     });
+    if (!departamentos.length && this.state.departamentos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhum departamento com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
 

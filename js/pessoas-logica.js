@@ -339,20 +339,53 @@ const PessoasLogica = {
     });
     return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, porEquipa, equipasPorDep, pessoasPorDep };
   },
-  // Filtro da lista de pessoas ("Ver pessoas" numa equipa ou num departamento): { equipaId } ou { departamentoId }.
-  // Mostra também quem já saiu (a lista é completa); sem filtro devolve tudo.
-  filtrarPessoas(estado, recursos, filtro) {
+  // Filtros das listas (Configurações → Pessoas). Todos opcionais e combinados com "e"; valor vazio = sem filtro.
+  // Pessoas: texto (nome ou email, sem acentos nem maiúsculas), departamentoId, equipaId ('__sem' = sem equipa), cargo,
+  // acesso ('admin' | 'utilizador' | 'sem-conta'), crm ('editar' | 'ver' | 'sem'), estado ('na-empresa' = ativa ou a sair |
+  // 'ativo' | 'a-sair' | 'inativo'). Quem já saiu aparece se o filtro de estado o permitir (sem filtro, aparece).
+  _norm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); },
+  filtrarPessoas(estado, recursos, filtro, hojeISO) {
     const f = filtro || {};
-    if (f.equipaId) return recursos.filter(r => r.equipaId === f.equipaId);
-    if (f.departamentoId) {
-      const equipas = new Set((estado.equipas || []).filter(eq => eq.departamentoId === f.departamentoId).map(eq => eq.id));
-      return recursos.filter(r => r.equipaId && equipas.has(r.equipaId));
-    }
-    return recursos;
+    const texto = this._norm(f.texto);
+    const equipasDoDep = f.departamentoId ? new Set((estado.equipas || []).filter(eq => eq.departamentoId === f.departamentoId).map(eq => eq.id)) : null;
+    const cargo = this._norm(f.cargo);
+    return recursos.filter(r => {
+      if (texto && !this._norm(r.nome).includes(texto) && !this._norm(r.email).includes(texto)) return false;
+      if (equipasDoDep && !(r.equipaId && equipasDoDep.has(r.equipaId))) return false;
+      if (f.equipaId === '__sem' ? !!r.equipaId : (f.equipaId && r.equipaId !== f.equipaId)) return false;
+      if (cargo && this._norm(r.papel) !== cargo) return false;
+      if (f.acesso) {
+        const perfil = (estado.utilizadores || []).find(u => u.recursoId === r.id);
+        const acesso = perfil ? (perfil.papel === 'admin' ? 'admin' : 'utilizador') : 'sem-conta';
+        if (acesso !== f.acesso) return false;
+      }
+      if (f.crm && (this.nivelCrm(r, estado) || 'sem') !== f.crm) return false;
+      if (f.estado) {
+        const e = this.estado(r, hojeISO);
+        if (f.estado === 'na-empresa' ? e === 'inativo' : e !== f.estado) return false;
+      }
+      return true;
+    });
   },
+  // Equipas: texto (nome) e departamentoId ('__sem' = sem departamento). Departamentos: texto (nome).
   filtrarEquipas(equipas, filtro) {
     const f = filtro || {};
-    return f.departamentoId ? equipas.filter(eq => eq.departamentoId === f.departamentoId) : equipas;
+    const texto = this._norm(f.texto);
+    return equipas.filter(eq => {
+      if (texto && !this._norm(eq.nome).includes(texto)) return false;
+      if (f.departamentoId === '__sem' ? !!eq.departamentoId : (f.departamentoId && eq.departamentoId !== f.departamentoId)) return false;
+      return true;
+    });
+  },
+  filtrarDepartamentos(departamentos, filtro) {
+    const texto = this._norm((filtro || {}).texto);
+    return texto ? departamentos.filter(d => this._norm(d.nome).includes(texto)) : departamentos;
+  },
+  // Cargos distintos das pessoas (para o filtro "Cargo"), por ordem alfabética.
+  cargosDistintos(recursos) {
+    const vistos = new Map();
+    (recursos || []).forEach(r => { const c = String(r.papel || '').trim(); if (c && !vistos.has(this._norm(c))) vistos.set(this._norm(c), c); });
+    return [...vistos.values()].sort((a, b) => a.localeCompare(b, 'pt'));
   }
 };
 if (typeof module !== 'undefined') module.exports = PessoasLogica;

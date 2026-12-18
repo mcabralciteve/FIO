@@ -51,6 +51,71 @@ test('filtrar equipas por departamento', () => {
   assert.equal(P.filtrarEquipas(s.equipas, {}).length, 3);
 });
 
+const pessoas = () => {
+  const s = estado();
+  s.recursos = [
+    { id: 'a', nome: 'André Azevedo', email: 'aazevedo@citeve.pt', papel: 'Consultor', equipaId: 'e1', crmAcesso: true },
+    { id: 'b', nome: 'Bruno', email: 'b@x.pt', papel: 'consultor', equipaId: 'e1', ativo: false },
+    { id: 'c', nome: 'Carla', email: 'c@x.pt', papel: 'Gestor', equipaId: 'e2', dataSaida: '2027-01-31', crmAcesso: true, crmSoVer: true },
+    { id: 'e', nome: 'Eva', email: 'eva@x.pt', papel: 'Estagiário', equipaId: 'e3' },
+    { id: 'f', nome: 'Filipe', email: 'f@x.pt', papel: '', equipaId: null }
+  ];
+  s.utilizadores = [{ recursoId: 'a', papel: 'admin' }, { recursoId: 'e', papel: 'user' }];
+  return s;
+};
+const ids = (s, f) => P.filtrarPessoas(s, s.recursos, f, HOJE).map(r => r.id);
+
+test('pesquisa de pessoas por nome ou email, sem acentos nem maiúsculas', () => {
+  const s = pessoas();
+  assert.deepEqual(ids(s, { texto: 'andre' }), ['a']);
+  assert.deepEqual(ids(s, { texto: 'ANDRÉ' }), ['a']);
+  assert.deepEqual(ids(s, { texto: 'x.pt' }), ['b', 'c', 'e', 'f']);
+  assert.deepEqual(ids(s, { texto: '  ' }), ['a', 'b', 'c', 'e', 'f']);
+});
+
+test('filtros de pessoas por departamento, equipa (incluindo sem equipa) e cargo', () => {
+  const s = pessoas();
+  assert.deepEqual(ids(s, { departamentoId: 'd1' }), ['a', 'b', 'c']);
+  assert.deepEqual(ids(s, { departamentoId: 'd1', equipaId: 'e2' }), ['c']);
+  assert.deepEqual(ids(s, { departamentoId: 'd1', equipaId: 'e3' }), []);       // a equipa não é do departamento
+  assert.deepEqual(ids(s, { equipaId: '__sem' }), ['f']);
+  assert.deepEqual(ids(s, { cargo: 'CONSULTOR' }), ['a', 'b']);
+});
+
+test('filtros de pessoas por acesso, CRM e estado', () => {
+  const s = pessoas();
+  assert.deepEqual(ids(s, { acesso: 'admin' }), ['a']);
+  assert.deepEqual(ids(s, { acesso: 'utilizador' }), ['e']);
+  assert.deepEqual(ids(s, { acesso: 'sem-conta' }), ['b', 'c', 'f']);
+  assert.deepEqual(ids(s, { crm: 'editar' }), ['a']);
+  assert.deepEqual(ids(s, { crm: 'ver' }), ['c']);
+  assert.deepEqual(ids(s, { crm: 'sem' }), ['b', 'e', 'f']);
+  assert.deepEqual(ids(s, { estado: 'inativo' }), ['b']);
+  assert.deepEqual(ids(s, { estado: 'a-sair' }), ['c']);
+  assert.deepEqual(ids(s, { estado: 'ativo' }), ['a', 'e', 'f']);
+  assert.deepEqual(ids(s, { estado: 'na-empresa' }), ['a', 'c', 'e', 'f']);
+});
+
+test('os filtros combinam-se com "e"', () => {
+  const s = pessoas();
+  assert.deepEqual(ids(s, { departamentoId: 'd1', estado: 'na-empresa', crm: 'ver' }), ['c']);
+  assert.deepEqual(ids(s, { texto: 'eva', acesso: 'admin' }), []);
+});
+
+test('pesquisa de equipas e departamentos; equipas sem departamento', () => {
+  const s = estado();
+  assert.deepEqual(P.filtrarEquipas(s.equipas, { texto: 'dc' }).map(e => e.id), ['e1']);
+  assert.deepEqual(P.filtrarEquipas(s.equipas, { departamentoId: '__sem' }).map(e => e.id), ['e3']);
+  assert.deepEqual(P.filtrarEquipas(s.equipas, { texto: 'r', departamentoId: 'd1' }).map(e => e.id), ['e2']);
+  assert.deepEqual(P.filtrarDepartamentos(s.departamentos, { texto: 'OUT' }).map(d => d.id), ['d2']);
+  assert.equal(P.filtrarDepartamentos(s.departamentos, {}).length, 2);
+});
+
+test('cargos distintos, sem repetir por maiúsculas e sem vazios', () => {
+  const s = pessoas();
+  assert.deepEqual(P.cargosDistintos(s.recursos), ['Consultor', 'Estagiário', 'Gestor']);
+});
+
 test('estado sem listas não rebenta', () => {
   const c = P.contagensOrganizacao({}, HOJE);
   assert.equal(c.pessoas, 0);

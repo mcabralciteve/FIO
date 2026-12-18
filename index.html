@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261218g">
+<link rel="stylesheet" href="css/style.css?v=20261218h">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -631,9 +631,19 @@
       <button type="button" class="btn btn-sm" data-pes-acao="pessoas:alocacoes" title="Ver projetos, atividades e datas em que este consultor está alocado">📅 Alocações</button>
       <button type="button" class="btn btn-sm" data-pes-acao="pessoas:saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">🚪 Saída</button>
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="pessoas:eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">🗑 Eliminar</button>
-      <span class="pes-filtro" data-pes-filtro="pessoas" hidden></span>
     </div>
     <p class="pagina-sub">Lista central de pessoas, partilhada por todos os projetos — os mesmos dados de custo/alocação usados no Gantt e na Capacidade. Quem cria conta na plataforma aparece aqui automaticamente (ligado pelo email); define aqui o "Acesso" de quem já tem conta (Administrador/Utilizador) e, na coluna "CRM", quem mais tem acesso ao módulo Comercial (além de administradores, diretores e líderes de equipa) e pode ser responsável por oportunidades. Margem bruta calculada automaticamente.</p>
+    <div class="pes-filtros" data-pes-filtros="pessoas">
+      <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar por nome ou email…" aria-label="Pesquisar pessoas">
+      <label>Departamento <select data-pes-f="departamentoId"></select></label>
+      <label>Equipa <select data-pes-f="equipaId"></select></label>
+      <label>Cargo <select data-pes-f="cargo"></select></label>
+      <label>Acesso <select data-pes-f="acesso"><option value="">Todos</option><option value="admin">Administrador</option><option value="utilizador">Utilizador</option><option value="sem-conta">Sem conta</option></select></label>
+      <label>CRM <select data-pes-f="crm"><option value="">Todos</option><option value="editar">Editar</option><option value="ver">Só ver</option><option value="sem">Sem acesso</option></select></label>
+      <label>Estado <select data-pes-f="estado"><option value="">Todos</option><option value="na-empresa">Ativas ou a sair</option><option value="ativo">Ativas</option><option value="a-sair">A sair</option><option value="inativo">Inativas</option></select></label>
+      <button type="button" class="btn btn-sm" data-pes-limpar="pessoas">Limpar filtros</button>
+      <span class="pes-contagem" data-pes-contagem="pessoas"></span>
+    </div>
     <div class="table-scroll">
       <table class="tabela-crud" id="tabelaRecursosCentral">
         <thead>
@@ -667,6 +677,11 @@
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="departamentos:eliminar" title="Eliminar o departamento (as equipas ficam sem departamento)">🗑 Eliminar</button>
     </div>
     <p class="pagina-sub">Um departamento agrupa várias equipas/unidades. O Diretor tem acesso total (consulta e edição) a tudo o que é do seu departamento — projetos, equipas e recursos — tal como um Administrador, mas só dentro dele. O nome e o Diretor mudam-se na própria linha.</p>
+    <div class="pes-filtros" data-pes-filtros="departamentos">
+      <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar departamento…" aria-label="Pesquisar departamentos">
+      <button type="button" class="btn btn-sm" data-pes-limpar="departamentos">Limpar filtros</button>
+      <span class="pes-contagem" data-pes-contagem="departamentos"></span>
+    </div>
     <div class="table-scroll" style="max-width:640px;">
       <table class="tabela-crud" id="tabelaDepartamentos">
         <thead><tr>
@@ -688,9 +703,14 @@
       <button type="button" class="btn btn-sm btn-primary" data-pes-acao="equipas:editar" title="Editar o nome da equipa selecionada">✏ Editar</button>
       <button type="button" class="btn btn-sm" data-pes-acao="equipas:pessoas" title="Ver as pessoas desta equipa">👥 Ver pessoas</button>
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="equipas:eliminar" title="Eliminar a equipa (as pessoas ficam sem equipa)">🗑 Eliminar</button>
-      <span class="pes-filtro" data-pes-filtro="equipas" hidden></span>
     </div>
     <p class="pagina-sub">Equipas ("unidades") disponíveis para classificar os consultores (ex.: DCS, ROB, DPC, DEV, DAT, Cliente, Parceiro) — ficheiro central. Cada unidade pertence a um único Departamento. O Team Leader tem acesso à gestão de horas, alocações, capacidade, férias e viaturas dos elementos da sua equipa, em qualquer projeto em que estejam envolvidos — mas só pode editar um projeto se também for formalmente o seu Gestor.</p>
+    <div class="pes-filtros" data-pes-filtros="equipas">
+      <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar equipa…" aria-label="Pesquisar equipas">
+      <label>Departamento <select data-pes-f="departamentoId"></select></label>
+      <button type="button" class="btn btn-sm" data-pes-limpar="equipas">Limpar filtros</button>
+      <span class="pes-contagem" data-pes-contagem="equipas"></span>
+    </div>
     <div class="table-scroll" style="max-width:720px;">
       <table class="tabela-crud" id="tabelaEquipas">
         <thead><tr>
@@ -1652,7 +1672,7 @@
 <script src="js/orcamento-envio.js?v=20261012a"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
 <script src="js/orcamentos.js?v=20261218c"></script>
-<script src="js/pessoas-logica.js?v=20261218a"></script>
+<script src="js/pessoas-logica.js?v=20261218b"></script>
 <script src="js/icones.js?v=20261218a"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
@@ -1677,6 +1697,6 @@
 <script src="js/reunioes.js?v=20261218a"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261218a"></script>
+<script src="js/app.js?v=20261218b"></script>
 </body>
 </html>
