@@ -11960,6 +11960,7 @@ const App = {
     const bVoltar = document.getElementById('modalVoltar');
     if (bVoltar) bVoltar.style.display = 'none'; // só as janelas do CRM o mostram (Crm.abrir), quando há para onde voltar
     this.els.modal.classList.toggle('modal-largo', !!(opts && opts.largo));
+    this.els.modalBackdrop.classList.toggle('como-painel', !!(opts && opts.painel)); // janelas do CRM: painel lateral à direita
     this.els.modal.classList.remove('modal-orc');
     this.els.modal.style.transform = ''; // recomeça centrado, mesmo que o anterior tenha sido arrastado
     this.els.modalBackdrop.classList.add('aberto');
@@ -12068,6 +12069,7 @@ const App = {
     let arrastando = false, startX = 0, startY = 0, origX = 0, origY = 0;
     header.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return; // não interfere com o "" de fechar
+      if (this.els.modalBackdrop.classList.contains('como-painel')) return; // o painel lateral fica encostado à direita
       arrastando = true;
       startX = e.clientX; startY = e.clientY;
       const atual = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(modal.style.transform || '');

@@ -219,10 +219,11 @@ const Crm = {
   // cima, a atual fica na pilha e aparece o botão "← Voltar a…" no cabeçalho; sem "vista" (janelas novas, editores,
   // diálogos) a janela não se guarda, mas guarda a que estava por baixo.
   pilha: [], vistaAtual: null, _voltando: false,
-  abrir(titulo, html, largo, vista) {
+  // "curto": diálogo pequeno (ex.: Perdida/Ganha) que fica ao centro; o resto abre como painel lateral à direita.
+  abrir(titulo, html, largo, vista, curto) {
     this.fecharPorCima();
     if (!this._voltando) this.pilha = Navegacao.aoAbrir(this.pilha, this.vistaAberta(), vista || null);
-    App.abrirModal(titulo, html, { largo: !!largo });
+    App.abrirModal(titulo, html, { largo: !!largo, painel: !curto });
     this.vistaAtual = vista ? Object.assign({}, vista, { titulo }) : null;
     this.mostrarVoltar();
     if (typeof CrmSoVer !== 'undefined') CrmSoVer.observar(this.corpo());
@@ -804,7 +805,7 @@ const Crm = {
         <select id="crmPerdaMotivo">${this.opcoes(motivos, '', m => m.nome, 'Seleciona…')}</select></label>
       <label>Notas <textarea id="crmPerdaNotas" rows="3" placeholder="O que aconteceu? (opcional)"></textarea></label>
       <span id="crmPerdaMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
-      <button class="btn btn-primary" id="crmPerdaOk" style="margin-top:10px;">Marcar como perdida</button>`);
+      <button class="btn btn-primary" id="crmPerdaOk" style="margin-top:10px;">Marcar como perdida</button>`, false, null, true);
     const m = this.corpo();
     m.querySelector('#crmPerdaOk').addEventListener('click', async () => {
       const motivoId = m.querySelector('#crmPerdaMotivo').value;
@@ -829,7 +830,7 @@ const Crm = {
         ? `<label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;margin-top:8px;"><input type="checkbox" id="crmGanhaProjeto" checked> Criar já o projeto a partir desta oportunidade</label>`
         : `<p class="hint">${op.projeto_id ? 'Esta oportunidade já tem um projeto associado.' : 'O projeto é criado pelo Administrador (botão "Criar projeto" na oportunidade).'}</p>`}
       <span id="crmGanhaMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
-      <button class="btn btn-primary" id="crmGanhaOk" style="margin-top:10px;">Marcar como ganha</button>`, true);
+      <button class="btn btn-primary" id="crmGanhaOk" style="margin-top:10px;">Marcar como ganha</button>`, true, null, true);
     const m = this.corpo();
     const lerProva = this.ligarProvaGanho(m, op);
     m.querySelector('#crmGanhaOk').addEventListener('click', async () => {
@@ -2883,10 +2884,11 @@ const Crm = {
   // ============================ Fase 2: Dashboard comercial ============================
   // Barras horizontais em CSS. Cada linha: { rotulo, valor, valor2 (opcional, camada mais clara por
   // baixo, ex.: valor total vs ponderado), texto, cor }. A escala é a do maior valor do conjunto.
-  htmlBarras(linhas, vazio) {
+  // empilhar: rótulo e texto numa linha, barra por baixo (para textos longos em cartões estreitos).
+  htmlBarras(linhas, vazio, empilhar) {
     if (!linhas.length) return this.vazioHtml(vazio || 'Sem dados.');
     const max = Math.max(...linhas.map(l => Math.max(l.valor || 0, l.valor2 || 0)), 1);
-    return `<div class="crm-barras">${linhas.map(l => `<div class="crm-barra-linha">
+    return `<div class="crm-barras${empilhar ? ' crm-barras-empilhadas' : ''}">${linhas.map(l => `<div class="crm-barra-linha">
       <span class="crm-barra-rotulo" title="${escapeAttr(l.rotulo)}">${escapeHtml(l.rotulo)}</span>
       <span class="crm-barra-pista">
         ${l.valor2 != null ? `<i class="crm-barra-fundo" style="width:${Math.max(1, (l.valor2 / max) * 100)}%"></i>` : ''}
@@ -2974,7 +2976,7 @@ const Crm = {
         <section class="crm-painel"><h3>Motivos de perda <span class="hint">(${rotuloPer})</span></h3>${this.htmlBarras(motivos, 'Sem perdas neste período.')}</section>
         <section class="crm-painel"><h3>Ganhas sem projeto <span class="hint">(falta passar à execução)</span></h3>${this.htmlGanhasSemProjeto(ops)}</section>
         <section class="crm-painel"><h3>Ganhas sem comprovativo <span class="hint">(passadas por exceção: falta o documento)</span></h3>${this.htmlGanhasSemComprovativo(ops)}</section>
-        <section class="crm-painel"><h3>Do ganho à entrega <span class="hint">(faturado vs vendido, ganhas ${rotuloPer})</span></h3>${(() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.') + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()}</section>
+        <section class="crm-painel"><h3>Do ganho à entrega <span class="hint">(faturado vs vendido, ganhas ${rotuloPer})</span></h3>${(() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()}</section>
         <section class="crm-painel crm-painel-largo"><h3>A precisar de atenção</h3>${botaoFechos}${listaRisco}</section>
       </div>`;
   },
