@@ -299,7 +299,7 @@ const Calls = {
       </div>
       <div class="int-temas-campo"><span class="rotulo-campo">Temas <span class="nota">(é por eles que se encontram as empresas)</span></span>
         <div class="int-temas">${temas.length ? temas.map(t => `<label class="chip-projeto int-tema${(c.tema_ids || []).includes(t.id) ? ' ativo' : ''}"><input type="checkbox" data-cf-tema value="${escapeAttr(t.id)}"${(c.tema_ids || []).includes(t.id) ? ' checked' : ''}${dis}>${escapeHtml(t.nome)}</label>`).join('') : '<span class="hint">Ainda não há temas (Configurações → Funil CRM).</span>'}</div></div>
-      <label>Ligação para o aviso <span class="call-link"><input type="url" data-cf="ligacao" value="${escapeAttr(c.ligacao)}" placeholder="https://…"${dis}>${url ? `<a class="btn btn-sm" href="${escapeAttr(url)}" target="_blank" rel="noopener">Abrir ↗</a>` : ''}</span></label>
+      <label>Ligação para o aviso <span class="call-link"><input type="url" data-cf="ligacao" value="${escapeAttr(c.ligacao)}" placeholder="https://…"${dis}>${url ? `<a class="btn btn-sm" href="${escapeAttr(url)}" target="_blank" rel="noopener">Abrir ${Icones.svg('external-link', 14)}</a>` : ''}</span></label>
       <label>Resumo <textarea data-cf="resumo" rows="3" placeholder="Objetivo do aviso, o que financia, quem pode concorrer…"${dis}>${escapeHtml(c.resumo)}</textarea></label>
       <label>Notas internas <textarea data-cf="notas" rows="2"${dis}>${escapeHtml(c.notas)}</textarea></label>
       ${so ? '' : `<div class="crm-acoes-form barra-guardar">

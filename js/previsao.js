@@ -527,7 +527,7 @@ const Previsao = {
       <tr class="secao"><td colspan="${nm + 2}">RECONHECIMENTO (trabalho feito)</td></tr>
       ${temPassado ? linhaSerie('Realizado (horas registadas)', recR, this.COR_REAL, false) : ''}
       ${temFuturo ? linhaSerie('Contratado previsto (backlog) <span class="prev-tag">100%</span>', recC, '42,110,166', false) : ''}
-      ${tot(semHoras) > 49 ? `<tr class="acum"><td title="Já incluído na linha do contratado: backlog sem horas previstas no Gantt, repartido pelos dias úteis que faltam até ao fim de cada projeto">↳ do qual sem horas no Gantt</td>${meses.map(m => `<td class="${this.classeMes(m)}">${this.k(semHoras[m])}</td>`).join('')}<td>${this.k(tot(semHoras))}</td></tr>` : ''}
+      ${tot(semHoras) > 49 ? `<tr class="acum"><td title="Já incluído na linha do contratado: backlog sem horas previstas no Gantt, repartido pelos dias úteis que faltam até ao fim de cada projeto">${Icones.svg('corner-down-right', 14)} do qual sem horas no Gantt</td>${meses.map(m => `<td class="${this.classeMes(m)}">${this.k(semHoras[m])}</td>`).join('')}<td>${this.k(tot(semHoras))}</td></tr>` : ''}
       ${comOps && temFuturo ? linhaSerie(`Oportunidades <span class="prev-tag p">${rotuloOps}</span>`, recP, '224,123,57', true) : ''}
       ${linhaTotal('Total reconhecimento', recT)}
       ${linhaAcum(acRec)}

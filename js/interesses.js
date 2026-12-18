@@ -448,7 +448,7 @@ const Interesses = {
       <div class="crm-funil-head"><b>Temas de I&D</b><span class="hint">Classificam os interesses de I&D dos clientes (e, mais tarde, as calls). Um tema em uso não se elimina: desativa-se.</span></div>
       <table class="tabela-crud crm-funil-tab"><thead><tr><th></th><th>Tema</th><th>Ativo</th><th>Interesses</th><th></th></tr></thead><tbody>
         ${temas.map((t, k) => { const usos = this.L().usosDoTema(this.d.interesses, t.id); return `<tr>
-          <td class="crm-ord"><button type="button" class="btn-icon" data-int-tema-mover="-1" data-id="${escapeAttr(t.id)}"${k === 0 ? ' disabled' : ''} title="Subir">↑</button><button type="button" class="btn-icon" data-int-tema-mover="1" data-id="${escapeAttr(t.id)}"${k === temas.length - 1 ? ' disabled' : ''} title="Descer">↓</button></td>
+          <td class="crm-ord"><button type="button" class="btn-icon" data-int-tema-mover="-1" data-id="${escapeAttr(t.id)}"${k === 0 ? ' disabled' : ''} title="Subir">${Icones.svg('arrow-up', 14)}</button><button type="button" class="btn-icon" data-int-tema-mover="1" data-id="${escapeAttr(t.id)}"${k === temas.length - 1 ? ' disabled' : ''} title="Descer">${Icones.svg('arrow-down', 14)}</button></td>
           <td><input type="text" data-int-tema-campo="nome" data-id="${escapeAttr(t.id)}" value="${escapeAttr(t.nome)}" style="min-width:320px;"></td>
           <td><input type="checkbox" data-int-tema-campo="ativo" data-id="${escapeAttr(t.id)}"${t.ativo !== false ? ' checked' : ''}></td>
           <td>${usos}</td>

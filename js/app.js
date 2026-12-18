@@ -3163,13 +3163,13 @@ const App = {
         '<p class="hint" style="margin-top:10px;">Nada disto é alterado automaticamente. Tarefas e next steps passam para outra pessoa projeto a projeto (botões abaixo); projetos que gere e liderança de equipa/departamento passam para outra pessoa com os botões abaixo.</p>';
     const cargosHtml = (pend.projetosGeridos.length || pend.equipasLideradas.length || pend.departamentosDirigidos.length)
       ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
-          ${pend.projetosGeridos.length ? '<button class="btn btn-sm" id="btnSaidaGestor">↔ Escolher novo Gestor dos projetos…</button>' : ''}
-          ${pend.equipasLideradas.length || pend.departamentosDirigidos.length ? '<button class="btn btn-sm" id="btnSaidaLideranca">↔ Indicar novo líder / diretor…</button>' : ''}
+          ${pend.projetosGeridos.length ? '<button class="btn btn-sm" id="btnSaidaGestor">' + Icones.svg('arrows-exchange', 14) + ' Escolher novo Gestor dos projetos…</button>' : ''}
+          ${pend.equipasLideradas.length || pend.departamentosDirigidos.length ? '<button class="btn btn-sm" id="btnSaidaLideranca">' + Icones.svg('arrows-exchange', 14) + ' Indicar novo líder / diretor…</button>' : ''}
         </div>` : '';
     const projsComTrabalho = [...new Map([...pend.tarefas, ...pend.nextSteps].map(x => [x.projetoId, x])).values()];
     const substHtml = projsComTrabalho.length
       ? `<div style="margin:10px 0;"><b>Passar o trabalho por fazer para outra pessoa</b> <span class="hint">(só o que falta; o já registado fica com ${escapeHtml(r.nome)})</span>
-          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${projsComTrabalho.map(x => `<button class="btn btn-sm" data-subst-proj="${escapeAttr(x.projetoId)}" style="text-align:left;">↔ ${escapeHtml(rotuloProj(x))}</button>`).join('')}</div></div>` : '';
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${projsComTrabalho.map(x => `<button class="btn btn-sm" data-subst-proj="${escapeAttr(x.projetoId)}" style="text-align:left;">${Icones.svg('arrows-exchange', 14)} ${escapeHtml(rotuloProj(x))}</button>`).join('')}</div></div>` : '';
     const estadoTxt = PessoasLogica.rotuloEstado(r, hoje);
     const html = `
       <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(r.nome)}</b> — estado atual: ${escapeHtml(estadoTxt)}.</p>
@@ -4566,10 +4566,10 @@ const App = {
         return `<tr class="linha-projeto-port">
           <td colspan="4">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-              <span><span class="toggle-filhos" data-toggle-projeto="${p.id}">${colapsado ? '▶' : '▼'}</span> ${escapeHtml(p.idInterno || '')} — ${escapeHtml(p.nome)}${p.cliente ? ` (${escapeHtml(p.cliente)})` : ''}</span>
+              <span><span class="toggle-filhos" data-toggle-projeto="${p.id}">${Icones.svg(colapsado ? 'chevron-right' : 'chevron-down', 14)}</span> ${escapeHtml(p.idInterno || '')} — ${escapeHtml(p.nome)}${p.cliente ? ` (${escapeHtml(p.cliente)})` : ''}</span>
               <span class="port-mover">
-                <button type="button" class="btn-icon" data-mover-projeto="${p.id}" data-dir="-1" title="Mover projeto para cima">↑</button>
-                <button type="button" class="btn-icon" data-mover-projeto="${p.id}" data-dir="1" title="Mover projeto para baixo">↓</button>
+                <button type="button" class="btn-icon" data-mover-projeto="${p.id}" data-dir="-1" title="Mover projeto para cima">${Icones.svg('arrow-up', 14)}</button>
+                <button type="button" class="btn-icon" data-mover-projeto="${p.id}" data-dir="1" title="Mover projeto para baixo">${Icones.svg('arrow-down', 14)}</button>
               </span>
             </div>
           </td>
@@ -5000,7 +5000,7 @@ const App = {
       <label style="display:flex;gap:8px;align-items:center;padding:5px 12px;font-size:12.5px;cursor:pointer;">
         <input type="checkbox" data-widget="${w.key}" ${ocultos.has(w.key) ? '' : 'checked'}> ${escapeHtml(w.label)}
       </label>`).join('');
-    this.els.painelPersonalizarDashboard.insertAdjacentHTML('beforeend', '<div style="padding:6px 12px 2px;font-size:12px;border-top:1px solid var(--cinza-200);margin-top:4px;"><a href="#" data-dash-repor-ordem="1">↺ Repor a ordem dos cartões</a><div class="hint" style="margin:2px 0 0;">Arrasta a pega ⠿ de um cartão para o mudar de sítio.</div></div>');
+    this.els.painelPersonalizarDashboard.insertAdjacentHTML('beforeend', '<div style="padding:6px 12px 2px;font-size:12px;border-top:1px solid var(--cinza-200);margin-top:4px;"><a href="#" data-dash-repor-ordem="1">' + Icones.svg('refresh', 14) + ' Repor a ordem dos cartões</a><div class="hint" style="margin:2px 0 0;">Arrasta a pega ' + Icones.svg('grip-vertical', 14) + ' de um cartão para o mudar de sítio.</div></div>');
     const reporOrdem = this.els.painelPersonalizarDashboard.querySelector('[data-dash-repor-ordem]');
     if (reporOrdem) reporOrdem.addEventListener('click', (ev) => { ev.preventDefault(); this.reporOrdemDashboard(); });
     this.els.painelPersonalizarDashboard.querySelectorAll('input[data-widget]').forEach(chk => {
@@ -5088,7 +5088,7 @@ const App = {
   // onde saltar e qual destacar.
   cartaoDashboard(titulo, corpoHtml, extraHead, key) {
     return `<div class="dash-cartao"${key ? ` data-cartao="${key}"` : ''}>
-      <div class="dash-cartao-head"><h3>${titulo}</h3>${extraHead || ''}${key ? '<button type="button" class="dash-arrastar" title="Arrasta para mudar a ordem dos cartões (ou usa as setas do teclado)" aria-label="Mudar a posição deste cartão">⠿</button>' : ''}</div>
+      <div class="dash-cartao-head"><h3>${titulo}</h3>${extraHead || ''}${key ? '<button type="button" class="dash-arrastar" title="Arrasta para mudar a ordem dos cartões (ou usa as setas do teclado)" aria-label="Mudar a posição deste cartão">' + Icones.svg('grip-vertical', 16) + '</button>' : ''}</div>
       <div class="dash-cartao-corpo">${corpoHtml}</div>
     </div>`;
   },
@@ -5909,7 +5909,7 @@ const App = {
     if (ver) {
       const c = typeof CrmLogica !== 'undefined' ? CrmLogica.tipoCaminho(link) : { tipo: link ? 'caminho' : 'vazio', texto: link, href: link };
       ver.innerHTML = c.tipo === 'vazio' ? '<span class="hint">Ainda sem proposta registada neste projeto.</span>'
-        : c.tipo === 'url' ? `<a href="${escapeAttr(c.href)}" target="_blank" rel="noopener noreferrer">Abrir proposta adjudicada ↗</a>`
+        : c.tipo === 'url' ? `<a href="${escapeAttr(c.href)}" target="_blank" rel="noopener noreferrer">Abrir proposta adjudicada ${Icones.svg('external-link', 14)}</a>`
         : `<span>${escapeHtml(c.texto)}</span> <button type="button" class="btn btn-sm" data-dp-copiar="${escapeAttr(c.texto)}">Copiar</button>`;
     }
     if (editar && inp) {
@@ -6040,7 +6040,7 @@ const App = {
         const estado = PessoasLogica.estado(r, hoje);
         const badge = estado === 'ativo' ? '' : ` <span class="badge-estado-pessoa ${estado}">${escapeHtml(PessoasLogica.rotuloEstado(r, hoje))}</span>`;
         const botao = pode && estado !== 'ativo' && trabalhoAqui(r.id)
-          ? ` <button class="btn btn-sm" data-substituir="${escapeAttr(r.id)}" title="Passar o trabalho por fazer desta pessoa para outra">↔ Substituir</button>` : '';
+          ? ` <button class="btn btn-sm" data-substituir="${escapeAttr(r.id)}" title="Passar o trabalho por fazer desta pessoa para outra">${Icones.svg('arrows-exchange', 14)} Substituir</button>` : '';
         return `<span class="chip">${escapeHtml(r.nome)}${badge}</span>${botao}`;
       }).join(' ')
       : 'Ainda sem consultores — associa consultores às tarefas no Gantt.';
@@ -6418,7 +6418,7 @@ const App = {
     painel.innerHTML = `<label class="multi-op"><input type="checkbox" data-eq="" ${sel.size === 0 ? 'checked' : ''}> <b>Todas</b></label>`
       + this.state.equipas.map(eq => `<label class="multi-op"><input type="checkbox" data-eq="${escapeAttr(String(eq.id))}" ${sel.has(String(eq.id)) ? 'checked' : ''}> ${escapeHtml(eq.nome)}</label>`).join('');
     const nomes = this.state.equipas.filter(eq => sel.has(String(eq.id))).map(eq => eq.nome);
-    btn.textContent = 'Equipas: ' + (!nomes.length ? 'todas' : nomes.length <= 2 ? nomes.join(', ') : nomes.length + ' selecionadas') + ' ▾';
+    btn.innerHTML = escapeHtml('Equipas: ' + (!nomes.length ? 'todas' : nomes.length <= 2 ? nomes.join(', ') : nomes.length + ' selecionadas')) + ' ' + Icones.svg('chevron-down', 14);
   },
 
   // ---------- Tab: Feriados & Ausências ----------
@@ -7427,7 +7427,7 @@ const App = {
     const criarLinha = (cls, rotulo, titulo, celulas) => {
       const tr = document.createElement('tr');
       tr.className = cls;
-      tr.innerHTML = `<th title="${escapeAttr(titulo)}">${escapeHtml(rotulo)}</th>${celulas.join('')}`;
+      tr.innerHTML = `<th title="${escapeAttr(titulo)}">${Array.isArray(rotulo) ? Icones.svg(rotulo[0], 14) + ' ' + escapeHtml(rotulo[1]) : escapeHtml(rotulo)}</th>${celulas.join('')}`;
       trs.push(tr);
     };
     const celulaProj = (h, i, m, oQue) => {
@@ -7531,10 +7531,10 @@ const App = {
       const celulasTransicao = (valores, dica) => meses.map((m, i) => passado(i)
         ? `<td class="occ-transicao" title="${escapeAttr(`${m.label}: mês já passado, não transita nada.`)}">—</td>`
         : `<td class="occ-transicao" title="${escapeAttr(`${m.label}: ${Math.round(valores[i])}h ${dica}`)}">${horasFmt(valores[i])}</td>`);
-      criarLinha('cap-transicao', '↳ Transitadas do mês anterior', 'Horas que o mês anterior não coube na capacidade e passam para este mês. ' + AVISO, celulasTransicao(harm.entrada, 'transitadas do mês anterior.'));
+      criarLinha('cap-transicao', ['corner-down-right', 'Transitadas do mês anterior'], 'Horas que o mês anterior não coube na capacidade e passam para este mês. ' + AVISO, celulasTransicao(harm.entrada, 'transitadas do mês anterior.'));
       criarLinha('cap-total cap-total-proj cap-harmonizado', 'Total + projeção (harmonizado)',
         'O total com projeções, mas com o que excede a capacidade da equipa a transitar para o mês seguinte (e assim sucessivamente): pedido + transitadas − a transitar = o que fica no mês. ' + AVISO, celulasHarm);
-      criarLinha('cap-transicao', '↴ A transitar para o mês seguinte', 'Horas que não cabem na capacidade deste mês e passam para o seguinte. No último mês mostrado, é o excesso que ainda fica por alocar. ' + AVISO, celulasTransicao(harm.transita, 'a transitar para o mês seguinte.'));
+      criarLinha('cap-transicao', ['corner-right-down', 'A transitar para o mês seguinte'], 'Horas que não cabem na capacidade deste mês e passam para o seguinte. No último mês mostrado, é o excesso que ainda fica por alocar. ' + AVISO, celulasTransicao(harm.transita, 'a transitar para o mês seguinte.'));
       harm.desde = primeiro < 0 ? meses.length : primeiro;
       if (this._projecaoCap) this._projecaoCap.harm = harm;
     }
@@ -10496,7 +10496,7 @@ const App = {
         <td title="${escapeAttr(pp.descricao)}"><div class="passo-descricao"><button type="button" class="btn-icon" data-acao="abrir-passo" title="${podeEditar ? 'Editar este next step e ver a tarefa ligada' : 'Ver este next step e a tarefa ligada'}" aria-label="Abrir next step">${podeEditar ? '' : ''}</button>${podeEditar ? `<input type="text" value="${escapeAttr(pp.descricao)}" data-campo="descricao" style="min-width:180px">` : `<span>${escapeHtml(pp.descricao)}</span>`}</div></td>
         <td>${podeEditar ? `<select data-campo="pontoSituacaoId">${opcoesSessaoLinha}</select>` : escapeHtml(sessao ? DateUtil.formatShort(DateUtil.parseISO(sessao.data)) : '—')}</td>
         <td title="${escapeAttr(pp.tarefaId && this.tarefaPorId(p, pp.tarefaId) ? this.rotuloTarefaComPai(p, this.tarefaPorId(p, pp.tarefaId)) : 'Sem tarefa ligada')}">${podeEditar ? `<select data-campo="tarefaId">${opcoesTarefa}</select>` : escapeHtml((tarefasFolha.find(t => t.id === pp.tarefaId) || {}).nome || '—')}
-          ${podePromover ? '<button type="button" class="btn btn-sm" data-acao="promover" style="margin-top:4px;" title="Cria uma tarefa nova no Gantt deste projeto a partir deste next step (nome, responsável e data prevista já vêm preenchidos)">↳ Promover a Tarefa</button>' : ''}</td>
+          ${podePromover ? '<button type="button" class="btn btn-sm" data-acao="promover" style="margin-top:4px;" title="Cria uma tarefa nova no Gantt deste projeto a partir deste next step (nome, responsável e data prevista já vêm preenchidos)">' + Icones.svg('corner-down-right', 14) + ' Promover a Tarefa</button>' : ''}</td>
         <td>${podeEditar ? `<select data-campo="responsavelId">${opcoesResponsavel}</select>` : escapeHtml((consultores.find(r => r.id === pp.responsavelId) || {}).nome || '—')}</td>
         <td>${temHoras
           ? `${podeEditar ? `<input type="number" min="0" step="0.5" value="${horasPrevistas}" data-acao="horas-previstas" style="width:56px">` : escapeHtml(String(horasPrevistas))}h / ${horasReais.toFixed(1)}h`
@@ -10610,8 +10610,8 @@ const App = {
       const celulas = {
         nome: `<td class="col-nome">
           <div class="nome-cell" style="padding-left:${nivel * 16}px">
-            ${(podeEditar && !filtrado) ? `<span class="linha-handle" title="Arrastar para mover (e indentar/promover, conforme a posição)">⠿</span>` : ''}
-            <span class="toggle-filhos">${filhos ? (this.colapsadas.has(t.id) ? '▶' : '▼') : ''}</span>
+            ${(podeEditar && !filtrado) ? `<span class="linha-handle" title="Arrastar para mover (e indentar/promover, conforme a posição)">${Icones.svg('grip-vertical', 12)}</span>` : ''}
+            <span class="toggle-filhos">${filhos ? Icones.svg(this.colapsadas.has(t.id) ? 'chevron-right' : 'chevron-down', 14) : ''}</span>
             <input type="text" value="${escapeAttr(t.nome)}" data-campo="nome" ${podeEditar ? '' : 'disabled'}
               style="${t.negrito ? 'font-weight:700;' : ''}${t.italico ? 'font-style:italic;' : ''}${t.cor ? 'color:' + escapeAttr(t.cor) + ';' : ''}">
             ${this.marcaProximosPassos(p, t)}
@@ -11445,7 +11445,7 @@ const App = {
       <div class="cal-topbar" style="margin-bottom:6px;">
         <button type="button" class="btn btn-sm" id="orcSemAnt">‹</button>
         <strong id="orcSemLabel"></strong>
-        <button type="button" class="btn btn-sm" id="orcSemSeg">›</button>
+        <button type="button" class="btn btn-sm" id="orcSemSeg" aria-label="Semana seguinte">${Icones.svg('chevron-right', 14)}</button>
         <span style="margin-left:auto;font-size:12.5px;" id="orcSemPessoa"></span>
       </div>
       <div id="orcSemCorpo"></div>
@@ -11994,7 +11994,7 @@ const App = {
     if (!wrap || !btn) return;
     const r = this.retornos[this.retornos.length - 1];
     wrap.style.display = r ? '' : 'none';
-    if (r) { btn.textContent = '↩ Voltar a ' + Navegacao.curto(r.rotulo, 36); btn.title = 'Voltar a ' + r.rotulo; }
+    if (r) { btn.innerHTML = Icones.svg('arrow-back-up', 14) + ' Voltar a ' + escapeHtml(Navegacao.curto(r.rotulo, 36)); btn.title = 'Voltar a ' + r.rotulo; }
   },
   voltarRetorno() {
     const r = this.retornos.pop();
@@ -12555,7 +12555,7 @@ const App = {
       }).join('');
     }
     const ultimo = this.retornos[this.retornos.length - 1];
-    const voltar = ultimo && typeof ultimo.acao === 'function' ? `<button type="button" class="btn btn-sm" data-foco-voltar>↩ ${escapeHtml(Navegacao.curto(ultimo.rotulo, 40))}</button>` : '';
+    const voltar = ultimo && typeof ultimo.acao === 'function' ? `<button type="button" class="btn btn-sm" data-foco-voltar>${Icones.svg('arrow-back-up', 14)} ${escapeHtml(Navegacao.curto(ultimo.rotulo, 40))}</button>` : '';
     el.innerHTML = `<div class="gantt-foco-cab"><b>${Icones.svg('target', 14)} ${escapeHtml(t.nome)}</b> · ${escapeHtml(r.nome)} <span class="spacer"></span>${voltar}<button type="button" class="btn btn-sm" data-foco-fechar title="Fechar este aviso">${Icones.svg('x', 14)}</button></div>${corpo}`;
     el.style.display = '';
     this.ligarAcoesAlocacao(el, () => this.mostrarFocoGantt(foco), foco.recursoId);
@@ -12640,11 +12640,11 @@ const App = {
   rotuloDisponibilidade(resultado) {
     if (resultado.nivel === 'critico') {
       const temAusencia = resultado.diasIndisponivel > 0;
-      if (temAusencia) return { texto: '● Ausente / sobre-alocado', classe: 'critico' };
-      return { texto: '● Sobre-alocado', classe: 'critico' };
+      if (temAusencia) return { texto: Icones.svg('point-filled', 14) + ' Ausente / sobre-alocado', classe: 'critico' };
+      return { texto: Icones.svg('point-filled', 14) + ' Sobre-alocado', classe: 'critico' };
     }
-    if (resultado.nivel === 'aviso') return { texto: `● Perto do limite (${Math.round(resultado.pct * 100)}%)`, classe: 'aviso' };
-    return { texto: '● Livre', classe: 'ok' };
+    if (resultado.nivel === 'aviso') return { texto: `${Icones.svg('point-filled', 14)} Perto do limite (${Math.round(resultado.pct * 100)}%)`, classe: 'aviso' };
+    return { texto: Icones.svg('point-filled', 14) + ' Livre', classe: 'ok' };
   },
   // Monta o <label> de UM consultor na lista do modal "Associar consultores" — usado tanto para
   // montar o modal inteiro (na primeira abertura) como para atualizar só esta linha depois (ver

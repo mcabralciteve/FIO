@@ -80,11 +80,18 @@ const Icones = {
     'plus-circle': ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M9 12h6", "M12 9v6"],
     'info-circle': ["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 9h.01", "M11 12h1v4h1"],
     'door-exit': ["M13 12v.01", "M3 21h18", "M5 21v-16a2 2 0 0 1 2 -2h7.5m2.5 10.5v7.5", "M14 7h7m-3 -3l3 3l-3 3"],
+    'grip-vertical': ['M9 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M9 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M9 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M15 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M15 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0', 'M15 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0'],
+    'external-link': ['M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6', 'M11 13l9 -9', 'M15 4h5v5'],
+    'corner-right-down': ['M6 6h6a3 3 0 0 1 3 3v10l-4 -4m8 0l-4 4'],
+    'point-filled': ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0 -8z'],
   },
+  // Ícones desenhados a cheio (sem traço).
+  CHEIOS: ['point-filled'],
   svg(nome, tam) {
     const caminhos = this.CAMINHOS[nome];
     if (!caminhos) return '';
     const t = tam || 18;
+    if (this.CHEIOS.includes(nome)) return `<svg class="ico" width="${t}" height="${t}" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">${caminhos.map(d => `<path d="${d}"/>`).join('')}</svg>`;
     return `<svg class="ico" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${caminhos.map(d => `<path d="${d}"/>`).join('')}</svg>`;
   },
   // Põe o ícone em cada elemento [data-icone] da raiz (uma só vez por elemento).

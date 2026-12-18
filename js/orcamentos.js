@@ -293,7 +293,7 @@ const Orc = {
         <button type="button" class="btn" data-orc-acao="excel-interno" title="Orçamento completo para uso interno: custos, valores/hora, margens por linha e por área. Nunca o envies ao cliente.">${Icones.svg('download', 14)} Orçamento interno (Excel)</button>
         ${PastaLocal.suportado() ? '<button type="button" class="btn" data-orc-acao="pasta-clientes" title="Escolhe, uma vez neste computador, a pasta CLIENTES sincronizada do SharePoint/OneDrive, para o Excel ser guardado na pasta de cada proposta">' + Icones.svg('folder', 14) + ' Pasta CLIENTES…</button>' : ''}
         <button type="button" class="btn" data-orc-acao="word" title="Preenche a capa e os honorários do modelo de proposta DG015 (Word)">${Icones.svg('file-text', 14)} Proposta Word (DG015)</button>
-        <button type="button" class="btn" data-orc-acao="voltar">← Voltar à ${Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
+        <button type="button" class="btn" data-orc-acao="voltar">${Icones.svg('arrow-back-up', 14)} Voltar à ${Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
         ${editavel && !o._novo ? '<button type="button" class="btn btn-danger" data-orc-acao="eliminar">Eliminar</button>' : ''}
       </div>`;
   },
@@ -597,7 +597,7 @@ const Orc = {
       <label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="envTeste"> Só um <b>teste para mim</b> (email para ${escapeHtml((meu && meu.email) || 'o meu endereço')}; não copia para o SharePoint nem muda o estado)</label>
       ${avisos.length ? `<ul class="orc-avisos">${avisos.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>` : ''}
       <p id="envMsg" class="hint" style="margin:8px 0;"></p>
-      <div class="crm-acoes-form"><button type="button" class="btn btn-primary" id="envEnviar">${Icones.svg('mail', 14)} Enviar</button><button type="button" class="btn" id="envVoltar">← Voltar ao orçamento</button></div>`, true);
+      <div class="crm-acoes-form"><button type="button" class="btn btn-primary" id="envEnviar">${Icones.svg('mail', 14)} Enviar</button><button type="button" class="btn" id="envVoltar">${Icones.svg('arrow-back-up', 14)} Voltar ao orçamento</button></div>`, true);
     const m = Crm.corpo(), msg = m.querySelector('#envMsg');
     m.querySelector('#envVoltar').addEventListener('click', () => this.reabrirEditor());
     m.querySelector('#envWord').addEventListener('change', ev => { if (!modeloWord) m.querySelector('#envWordModelo').style.display = ev.target.checked ? '' : 'none'; });
@@ -669,7 +669,7 @@ const Orc = {
       ok('Orçamento marcado como enviado, proposta com a data de envio e interação registada na conta.');
     } catch (err) { aviso(`O email foi enviado, mas não consegui registar tudo no CRM: ${this.msgErro(err)}`); }
     Crm.corpo().innerHTML = `<h4 class="crm-h" style="margin-top:0;">Proposta enviada</h4>${linhas.join('')}${url ? `<p style="margin:8px 0;"><a href="${escapeAttr(url)}" target="_blank" rel="noopener">${Icones.svg('folder', 14)} Abrir a pasta no SharePoint</a></p>` : ''}
-      <div class="crm-acoes-form"><button type="button" class="btn btn-primary" id="envFechar">← Voltar ao orçamento</button></div>`;
+      <div class="crm-acoes-form"><button type="button" class="btn btn-primary" id="envFechar">${Icones.svg('arrow-back-up', 14)} Voltar ao orçamento</button></div>`;
     Crm.corpo().querySelector('#envFechar').addEventListener('click', () => this.reabrirEditor());
   },
 
@@ -699,7 +699,7 @@ const Orc = {
       <div id="wordEscolher" style="${guardado ? 'display:none;' : ''}"><label>Ficheiro do modelo (DG015_Rev07_Proposta.docx) <input type="file" id="wordFicheiro" accept=".docx"></label>
         <label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="wordGuardar" checked> Guardar o modelo neste computador (só neste browser — não vai para o servidor)</label></div>
       <p id="wordMsg" class="hint" style="margin:6px 0;"></p>
-      <div class="crm-acoes-form"><button type="button" class="btn btn-primary" id="wordGerar">Gerar proposta (Word)</button><button type="button" class="btn" id="wordVoltar">← Voltar ao orçamento</button></div>`, true);
+      <div class="crm-acoes-form"><button type="button" class="btn btn-primary" id="wordGerar">Gerar proposta (Word)</button><button type="button" class="btn" id="wordVoltar">${Icones.svg('arrow-back-up', 14)} Voltar ao orçamento</button></div>`, true);
     const m = Crm.corpo(), msg = m.querySelector('#wordMsg');
     m.querySelector('#wordVoltar').addEventListener('click', () => this.reabrirEditor());
     const outro = m.querySelector('#wordOutro'), esq = m.querySelector('#wordEsquecer');

@@ -238,7 +238,8 @@ const Crm = {
     if (!b) return;
     const t = this.pilha[this.pilha.length - 1];
     if (!t) { b.style.display = 'none'; return; }
-    b.textContent = '← ' + Navegacao.curto(t.rotulo, 32);
+    b.textContent = ' ' + Navegacao.curto(t.rotulo, 32);
+    if (b.insertAdjacentHTML) b.insertAdjacentHTML('afterbegin', Icones.svg('arrow-back-up', 14));
     b.title = 'Voltar a ' + t.rotulo;
     b.style.display = '';
   },
@@ -292,7 +293,7 @@ const Crm = {
   caminhoHtml(caminho) {
     const c = CrmLogica.tipoCaminho(caminho);
     if (c.tipo === 'vazio') return '<span class="hint">—</span>';
-    if (c.tipo === 'url') return `<a href="${escapeAttr(c.href)}" target="_blank" rel="noopener noreferrer">Abrir documento ↗</a>`;
+    if (c.tipo === 'url') return `<a href="${escapeAttr(c.href)}" target="_blank" rel="noopener noreferrer">Abrir documento ${Icones.svg('external-link', 14)}</a>`;
     return `<span class="crm-caminho" title="${escapeAttr(c.texto)}">${escapeHtml(c.texto)}</span> <button type="button" class="btn btn-sm" data-crm-acao="copiar" data-texto="${escapeAttr(c.texto)}">Copiar</button>`;
   },
   async copiar(texto, aviso) {
@@ -1211,7 +1212,7 @@ const Crm = {
     const celulaData = (p, i) => {
       if (!editaData) return `<span data-pf-data="${i}">${escapeHtml(dataISO(p) ? this.data(dataISO(p)) : '—')}</span>`;
       return `<input type="date" data-pf="data" data-pf-data="${i}" data-i="${i}" value="${escapeAttr(dataISO(p))}" aria-label="Data de faturação" title="Data de faturação — podes escrever outra">
-        <button type="button" class="btn btn-sm" data-pf-auto="${i}" title="Voltar à data calculada pelo marco"${p.marco && p.dataFixa ? '' : ' style="display:none;"'}>↺</button>`;
+        <button type="button" class="btn btn-sm" data-pf-auto="${i}" title="Voltar à data calculada pelo marco"${p.marco && p.dataFixa ? '' : ' style="display:none;"'}>${Icones.svg('refresh', 14)}</button>`;
     };
     const somaPct = () => plano.reduce((s, p) => s + (Number(p.pct) || 0), 0);
     const atraso = opts.atraso === undefined ? 1 : opts.atraso;
@@ -1243,7 +1244,7 @@ const Crm = {
           <td><button type="button" class="btn btn-sm" data-pf-del="${i}" title="Remover">${Icones.svg('x', 14)}</button></td></tr>`).join('')}</tbody></table>` : ''}
         <button type="button" class="btn btn-sm" data-pf-add>+ Fatura</button>
         <span class="hint" data-pf-nota style="margin-left:8px;"></span>
-        <p class="hint" style="margin:6px 0 0;">${ajuda}${editaData ? ' Podes escrever outra data; ↺ volta à calculada.' : ''}</p>`;
+        <p class="hint" style="margin:6px 0 0;">${ajuda}${editaData ? ' Podes escrever outra data; ' + Icones.svg('refresh', 14) + ' volta à calculada.' : ''}</p>`;
       atualizarNota();
       raiz.querySelectorAll('[data-pf]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
         const p = plano[Number(el.dataset.i)], campo = el.dataset.pf;
@@ -1995,7 +1996,7 @@ const Crm = {
       <details class="hint" style="margin:6px 0;"><summary>O que o Claude viu</summary><ul style="margin:4px 0 0 18px;">${(d.usado || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></details>
       <div class="row-2" style="align-items:end;">
         <label><span class="rotulo-campo">Indicações para refazer <span class="nota">(opcional)</span></span><input type="text" data-r="indic" placeholder="Ex.: mais informal; propõe uma chamada na próxima semana"></label>
-        <div><button type="button" class="btn" data-r-acao="refazer">↻ Refazer</button></div>
+        <div><button type="button" class="btn" data-r-acao="refazer">${Icones.svg('refresh', 14)} Refazer</button></div>
       </div>
       <span data-msg class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
       <div class="crm-acoes-form">
@@ -2150,7 +2151,7 @@ const Crm = {
   // Desenha o cabeçalho fixo de uma ficha com abas: linha de identificação (cab, HTML), avisos clicáveis, e as abas.
   // abas: [{ k, r, n?, alerta? }]; nomes: { aba: rótulo } (para o título dos avisos); sujo: o Resumo tem alterações por guardar.
   _pintarTopo(alvo, { cab, avisos, abas, nomes, sujo }) {
-    const icone = { alerta: Icones.svg('alert-triangle', 14), aviso: '●', info: Icones.svg('info-circle', 14) };
+    const icone = { alerta: Icones.svg('alert-triangle', 14), aviso: Icones.svg('point-filled', 14), info: Icones.svg('info-circle', 14) };
     alvo.innerHTML = `<div class="crm-ficha-cab">${cab}</div>
       ${avisos.length ? `<div class="crm-ficha-avisos">${avisos.map(a => `<button type="button" class="crm-aviso crm-aviso-${a.nivel}" data-aba-ir="${a.aba}" title="Ir para a aba ${escapeAttr(nomes[a.aba] || '')}">${icone[a.nivel]} ${escapeHtml(a.texto)}</button>`).join('')}</div>` : ''}
       <div class="crm-abas" role="tablist">${abas.map(a => `<button type="button" role="tab" class="crm-aba-btn${a.k === 'resumo' && sujo ? ' tem-alt' : ''}${a.alerta ? ' crm-aba-alerta' : ''}" data-aba-btn="${a.k}"${a.k === 'resumo' && sujo ? ' title="Há alterações por guardar"' : ''}>${a.r}${a.n !== undefined ? ` <span class="crm-aba-n">${a.n}</span>` : ''}</button>`).join('')}</div>`;
@@ -2565,7 +2566,7 @@ const Crm = {
   htmlSite(site) {
     if (!site) return '';
     const url = /^https?:\/\//i.test(site) ? site : (/^[^\s:]+\.[^\s]+$/.test(site) ? 'https://' + site : '');
-    return url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site)} ↗</a>` : escapeHtml(site);
+    return url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site)} ${Icones.svg('external-link', 14)}</a>` : escapeHtml(site);
   },
   verContaPorCima(contaId, aoMudar) {
     const c = this.idx.conta.get(contaId);
@@ -2613,7 +2614,7 @@ const Crm = {
         ['Notas', escapeHtml(c.notas || '')]
       ])}
       <div class="crm-acoes-form">
-        ${voltarConta ? '<button type="button" class="btn" data-ficha="voltar">← Voltar à conta</button>' : ''}
+        ${voltarConta ? '<button type="button" class="btn" data-ficha="voltar">'+Icones.svg('arrow-back-up', 14)+' Voltar à conta</button>' : ''}
         <button type="button" class="btn" data-ficha="editar">Editar contacto</button>
         <button type="button" class="btn" data-ficha="fechar">Fechar</button>
       </div>`);
@@ -2790,7 +2791,7 @@ const Crm = {
           <h4 class="crm-h">Etapas</h4>
           <table class="tabela-crud crm-funil-tab"><thead><tr><th></th><th>Nome</th><th>Probabilidade %</th><th>Categoria</th><th>Ativa</th><th>Oport.</th><th></th></tr></thead><tbody>
             ${etapas.map((e, i) => `<tr>
-              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="1" ${i === etapas.length - 1 ? 'disabled' : ''} title="Descer">↓</button></td>
+              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Subir">${Icones.svg('arrow-up', 14)}</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="1" ${i === etapas.length - 1 ? 'disabled' : ''} title="Descer">${Icones.svg('arrow-down', 14)}</button></td>
               <td><input type="text" data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="nome" value="${escapeAttr(e.nome)}"></td>
               <td><input type="number" min="0" max="100" step="1" style="width:70px" data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="probabilidade" value="${Number(e.probabilidade) || 0}"${e.categoria !== 'aberta' ? ' disabled title="Ganha = 100%, perdida = 0%"' : ''}></td>
               <td><select data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="categoria">${[['aberta', 'Em curso'], ['ganha', 'Ganha'], ['perdida', 'Perdida']].map(([k, v]) => `<option value="${k}"${e.categoria === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -2802,7 +2803,7 @@ const Crm = {
           <h4 class="crm-h">Motivos de perda</h4>
           <table class="tabela-crud crm-funil-tab"><tbody>
             ${motivos.map((mo, i) => `<tr>
-              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="1" ${i === motivos.length - 1 ? 'disabled' : ''}>↓</button></td>
+              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>${Icones.svg('arrow-up', 14)}</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="1" ${i === motivos.length - 1 ? 'disabled' : ''}>${Icones.svg('arrow-down', 14)}</button></td>
               <td><input type="text" data-funil="motivos" data-id="${escapeAttr(mo.id)}" data-campo="nome" value="${escapeAttr(mo.nome)}"></td>
               <td><label class="zoom-label" style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" data-funil="motivos" data-id="${escapeAttr(mo.id)}" data-campo="ativo"${mo.ativo !== false ? ' checked' : ''}> Ativo</label></td>
               <td>${usos('oportunidades', 'motivo_perda_id', mo.id)} usos</td>

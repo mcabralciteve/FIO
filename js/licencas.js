@@ -168,7 +168,7 @@ const Licencas = {
     const eur = v => this.L.eur(v), sub = this.L.ehSubscricao(l);
     const sit = this.L.situacaoRenovacao(l, hoje, 30), prox = this.L.proximaRenovacao(l, hoje), dias = this.L.diasParaRenovacao(l, hoje);
     const txtRen = l.data_renovacao
-      ? `${this.L.formatarData(prox)}${l.estado === 'ativa' && dias != null ? ` <span class="hint">(${dias < 0 ? `há ${-dias} d` : dias === 0 ? 'hoje' : `em ${dias} d`})</span>` : ''}${l.renovacao_automatica && sub ? ' <span class="hint" title="Renovação automática">↻</span>' : ''}`
+      ? `${this.L.formatarData(prox)}${l.estado === 'ativa' && dias != null ? ` <span class="hint">(${dias < 0 ? `há ${-dias} d` : dias === 0 ? 'hoje' : `em ${dias} d`})</span>` : ''}${l.renovacao_automatica && sub ? ' <span class="hint" title="Renovação automática">' + Icones.svg('repeat', 14) + '</span>' : ''}`
       : '—';
     const nPer = sub ? (l.periodicidade === 'mensal' ? '/mês' : '/ano') : ' (único)';
     const proj = this.rotuloProjeto(l);

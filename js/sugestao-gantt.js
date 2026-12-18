@@ -29,7 +29,7 @@ const SugestaoGantt = {
         <ul>
           <li>Se este trabalho já está planeado, fica tudo em duplicado.</li>
           <li>As horas das tarefas novas somam-se às alocações e à capacidade.</li>
-          <li>O ↶ Desfazer retira-as de uma vez, mas só enquanto não fizeres mais de 5 alterações nem recarregares a página.</li>
+          <li>O ${Icones.svg('arrow-back-up', 14)} Desfazer retira-as de uma vez, mas só enquanto não fizeres mais de 5 alterações nem recarregares a página.</li>
         </ul>
       </div>
       <div class="sg-botoes">
@@ -241,7 +241,7 @@ const SugestaoGantt = {
         <thead><tr><th></th><th>#</th><th>Tarefa</th><th>Início</th><th>Dias úteis</th><th>Fim</th><th>Pessoas e horas</th><th>Depois de</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
       <div class="sg-botoes">
-        <button type="button" class="btn" id="sgVoltar">← Voltar ao pedido</button>
+        <button type="button" class="btn" id="sgVoltar">${Icones.svg('arrow-back-up', 14)} Voltar ao pedido</button>
         <button type="button" class="btn btn-primary" id="sgCriar"${v.erros.length || !n ? ' disabled' : ''}>Criar ${n} tarefa(s) no Gantt</button>
       </div>`;
     raiz.querySelector('#sgVoltar').addEventListener('click', () => this.renderPedido());

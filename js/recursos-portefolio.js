@@ -102,7 +102,7 @@ const RecursosPortefolio = {
       const aberta = this.abertas.has(g.chave);
       const sub = aberta ? g.projetos.map(p => `<tr class="rpf-proj"><td class="rp-nome"><a href="#" data-abrir-projeto="${escapeAttr(p.id)}" title="Abrir este projeto no Gantt">${esc(p.nome)}</a>${p.estado === 'Concluído' || p.estado === 'Cancelado' ? ` <span class="rp-papel" style="margin:0">${esc(p.estado)}</span>` : ''}</td>${cels(p.total, false)}</tr>`).join('') : '';
       const extra = this.agrupar === 'equipa' && g.pessoas ? `<div class="rp-papel">${g.pessoas} ${g.pessoas === 1 ? 'pessoa' : 'pessoas'}</div>` : '';
-      return `<tr data-grupo="${escapeAttr(g.chave)}" class="rp-linha${aberta ? ' aberta' : ''}"><td class="rp-nome"><span class="rp-seta">${aberta ? '▾' : '▸'}</span> <b>${esc(g.nome)}</b>${extra}</td>${cels(g.total, true)}</tr>${sub}`;
+      return `<tr data-grupo="${escapeAttr(g.chave)}" class="rp-linha${aberta ? ' aberta' : ''}"><td class="rp-nome"><span class="rp-seta">${Icones.svg(aberta ? 'chevron-down' : 'chevron-right', 14)}</span> <b>${esc(g.nome)}</b>${extra}</td>${cels(g.total, true)}</tr>${sub}`;
     }).join('');
     const total = `<tr class="rp-total"><td class="rp-nome">Total</td>${cels(r.total.total, true)}</tr>`;
     return `<div class="table-scroll"><table class="rp-tabela rpf-tabela"><thead>${cab}</thead><tbody>${corpo}${total}</tbody></table></div>
@@ -126,7 +126,7 @@ const RecursosPortefolio = {
     const corpo = r.grupos.map(g => {
       const aberta = this.abertas.has(g.chave);
       const sub = aberta ? g.projetos.map(p => `<tr class="rpf-proj"><td class="rp-nome"><a href="#" data-abrir-projeto="${escapeAttr(p.id)}" title="Abrir este projeto no Gantt">${esc(p.nome)}</a></td>${r.meses.map(m => celula(p.celulas[m])).join('')}<td class="rp-tot">${fmt(somaLinha(p.celulas))}</td></tr>`).join('') : '';
-      return `<tr data-grupo="${escapeAttr(g.chave)}" class="rp-linha${aberta ? ' aberta' : ''}"><td class="rp-nome"><span class="rp-seta">${aberta ? '▾' : '▸'}</span> <b>${esc(g.nome)}</b></td>${r.meses.map(m => celula(g.celulas[m])).join('')}<td class="rp-tot"><b>${fmt(somaLinha(g.celulas))}</b></td></tr>${sub}`;
+      return `<tr data-grupo="${escapeAttr(g.chave)}" class="rp-linha${aberta ? ' aberta' : ''}"><td class="rp-nome"><span class="rp-seta">${Icones.svg(aberta ? 'chevron-down' : 'chevron-right', 14)}</span> <b>${esc(g.nome)}</b></td>${r.meses.map(m => celula(g.celulas[m])).join('')}<td class="rp-tot"><b>${fmt(somaLinha(g.celulas))}</b></td></tr>${sub}`;
     }).join('');
     const total = `<tr class="rp-total"><td class="rp-nome">Total</td>${r.meses.map(m => celula(r.total.celulas[m])).join('')}<td class="rp-tot">${fmt(somaLinha(r.total.celulas))}</td></tr>`;
     return `<div class="table-scroll"><table class="rp-tabela rp-mes rpf-tabela"><thead>${cab}</thead><tbody>${corpo}${total}</tbody></table></div>

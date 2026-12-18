@@ -445,7 +445,7 @@ const Reunioes = {
     const meta = r.id ? `Criada por ${escapeHtml(r.criado_por_nome || '—')} em ${escapeHtml(this.L.formatarDataHora(r.criado_em))}${r.atualizado_em && r.atualizado_em !== r.criado_em ? ` · última edição por ${escapeHtml(r.atualizado_por_nome || '—')} em ${escapeHtml(this.L.formatarDataHora(r.atualizado_em))}` : ''}` : 'Reunião nova (ainda não gravada).';
     const secao = (id, titulo, html) => `<div class="card reu-card"><h4 class="crm-h">${titulo}</h4><div id="${id}">${html}</div></div>`;
     this.corpo().innerHTML = `<div class="reu-topo reu-barra">
-        <button type="button" class="btn btn-sm" data-reu-acao="voltar">← Reuniões</button>
+        <button type="button" class="btn btn-sm" data-reu-acao="voltar">${Icones.svg('arrow-back-up', 14)} Reuniões</button>
         <b class="reu-topo-titulo">${r.id ? 'Reunião' : 'Nova reunião'}</b>
         <span class="reu-barra-nome" id="reuBarraNome"></span>
         ${ed ? '' : '<span class="hint">Só podes ler esta reunião (não és quem a criou nem gere o projeto).</span>'}
@@ -507,7 +507,7 @@ const Reunioes = {
     if (nome) { nome.textContent = r.titulo || ''; nome.title = r.titulo || ''; }
     if (!estado) return;
     const porGuardar = this.sujo();
-    estado.textContent = porGuardar ? '● Alterações por guardar' : (r.id ? 'Guardada' : '');
+    estado.innerHTML = porGuardar ? Icones.svg('point-filled', 14) + ' Alterações por guardar' : (r.id ? 'Guardada' : '');
     estado.classList.toggle('por-guardar', porGuardar);
   },
   // Volta a desenhar o editor depois de uma gravação sem tirar a pessoa de onde estava a escrever (posição no ecrã, campo e cursor).

@@ -62,7 +62,7 @@
       <button type="button" class="auth-link" id="btnRecOutro">Pedir outro código</button>
     </form>
     <p id="authMsg" class="calc-line" style="border:none;padding:8px 0 0;" role="status"></p>
-    <button type="button" class="auth-link" id="btnRecVoltar" style="display:none;">← Voltar a entrar</button>
+    <button type="button" class="auth-link" id="btnRecVoltar" style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg> Voltar a entrar</button>
     <p class="hint" id="authSemConta" style="text-align:center;margin-top:10px;">Ainda não tens conta? Pede-a ao Administrador.</p>
     <p class="auth-rodape">Plataforma de Gestão do DTD · <span class="app-versao"></span></p>
   </div>
@@ -764,7 +764,7 @@
     <div class="cal-topbar">
       <button type="button" class="btn btn-sm" id="btnAlocMesAnt">‹</button>
       <button type="button" class="btn btn-sm" id="btnAlocHoje">Hoje</button>
-      <button type="button" class="btn btn-sm" id="btnAlocMesSeg">›</button>
+      <button type="button" class="btn btn-sm" id="btnAlocMesSeg" aria-label="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
       <strong id="alocMesLabel"></strong>
     </div>
     <div id="calendarioAlocacoes" class="calendario-registos"></div>
@@ -788,7 +788,7 @@
       <div class="pagina-titulo"><h2>Capacidade &amp; Alocação</h2><p class="pagina-sub" id="infoCapParcial" hidden></p></div>
       <div class="cap-filtros">
         <div class="multi-filtro">
-          <button type="button" class="btn btn-sm" id="btnEquipasCap" aria-haspopup="true">Equipas: todas ▾</button>
+          <button type="button" class="btn btn-sm" id="btnEquipasCap" aria-haspopup="true">Equipas: todas <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg></button>
           <div class="multi-painel" id="painelEquipasCap" hidden></div>
         </div>
         <label class="zoom-label">Horas de:
@@ -818,15 +818,15 @@
           </select>
         </label>
         <label class="zoom-label" id="lblMesInicioCap">A partir de:
-          <button id="btnCapMesAnt" class="btn btn-sm" title="Mês anterior">◀</button>
+          <button id="btnCapMesAnt" class="btn btn-sm" title="Mês anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <input type="month" id="selMesInicioCap" autocomplete="off">
-          <button id="btnCapMesSeg" class="btn btn-sm" title="Mês seguinte">▶</button>
+          <button id="btnCapMesSeg" class="btn btn-sm" title="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
           <button id="btnCapHoje" class="btn btn-sm" title="Voltar ao mês atual">Hoje</button>
         </label>
         <label class="zoom-label" id="lblAnoCap" style="display:none;">Ano:
-          <button id="btnCapAnoAnt" class="btn btn-sm" title="Ano anterior">◀</button>
+          <button id="btnCapAnoAnt" class="btn btn-sm" title="Ano anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <input type="number" id="selAnoCap" min="2000" max="2100" step="1" style="width:80px;">
-          <button id="btnCapAnoSeg" class="btn btn-sm" title="Ano seguinte">▶</button>
+          <button id="btnCapAnoSeg" class="btn btn-sm" title="Ano seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
           <button id="btnCapAnoHoje" class="btn btn-sm" title="Voltar ao ano atual">Este ano</button>
         </label>
         <button type="button" id="btnCapExportar" class="ib ib-pri" data-icone="upload" data-tip="Exportar para Excel o que está no ecrã (equipas, tipo de horas e período)" aria-label="Exportar para Excel"><span>Excel</span></button>
@@ -914,7 +914,7 @@
       <div class="cal-topbar">
         <button type="button" class="btn btn-sm" id="btnEquipaAusMesAnt">‹</button>
         <button type="button" class="btn btn-sm" id="btnEquipaAusHoje">Hoje</button>
-        <button type="button" class="btn btn-sm" id="btnEquipaAusMesSeg">›</button>
+        <button type="button" class="btn btn-sm" id="btnEquipaAusMesSeg" aria-label="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
         <strong id="equipaAusMesLabel"></strong>
       </div>
       <div id="calendarioEquipaAusencias" class="calendario-registos"></div>
@@ -927,9 +927,9 @@
         <label class="zoom-label">Área <select id="fCalAusEquipa"><option value="">Todas</option></select></label>
         <label class="zoom-label">Colaborador <select id="selPessoaCalFerias"></select></label>
         <label class="zoom-label">
-          <button type="button" class="btn-icon" id="btnAnoFeriasAnterior" title="Ano anterior">◀</button>
+          <button type="button" class="btn-icon" id="btnAnoFeriasAnterior" title="Ano anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <b id="calFeriasAnoLabel" style="margin:0 6px;">—</b>
-          <button type="button" class="btn-icon" id="btnAnoFeriasSeguinte" title="Ano seguinte">▶</button>
+          <button type="button" class="btn-icon" id="btnAnoFeriasSeguinte" title="Ano seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
         </label>
         <label class="zoom-label">Tipo <select id="fCalAusTipo"><option value="">Todos</option><option>Férias</option><option>Baixa</option><option>Formação</option><option>Outro</option></select></label>
         <label class="zoom-label">Estado <select id="fCalAusEstado"><option value="">Aprovadas e em aprovação</option><option value="aprovada">Aprovadas</option><option value="pendente">Em aprovação</option><option value="rejeitada">Rejeitadas</option></select></label>
@@ -1605,29 +1605,29 @@
 <script src="js/analise-financeira.js?v=20261216j"></script>
 <script src="js/crm-logica.js?v=20261218a"></script>
 <script src="js/crm-so-ver.js?v=20261214f"></script>
-<script src="js/crm.js?v=20261218g"></script>
+<script src="js/crm.js?v=20261218ic"></script>
 <script src="js/interesses-logica.js?v=20261210a"></script>
-<script src="js/interesses.js?v=20261218a"></script>
+<script src="js/interesses.js?v=20261218ic"></script>
 <script src="js/calls-logica.js?v=20261218a"></script>
-<script src="js/calls.js?v=20261218a"></script>
+<script src="js/calls.js?v=20261218ic"></script>
 <script src="js/orcamento-logica.js?v=20261216k"></script>
 <script src="js/orcamento-export.js?v=20261217b"></script>
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261012a"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orcamentos.js?v=20261218a"></script>
+<script src="js/orcamentos.js?v=20261218ic"></script>
 <script src="js/pessoas-logica.js?v=20261207b"></script>
-<script src="js/icones.js?v=20261218b"></script>
+<script src="js/icones.js?v=20261218ic"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
-<script src="js/sugestao-gantt.js?v=20261218a"></script>
+<script src="js/sugestao-gantt.js?v=20261218ic"></script>
 <script src="js/recursos-projeto-logica.js?v=20261217e"></script>
-<script src="js/recursos-projeto.js?v=20261218a"></script>
-<script src="js/recursos-portefolio.js?v=20261217e"></script>
+<script src="js/recursos-projeto.js?v=20261218ic"></script>
+<script src="js/recursos-portefolio.js?v=20261218ic"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261216i"></script>
-<script src="js/previsao.js?v=20261218a"></script>
+<script src="js/previsao.js?v=20261218ic"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261218a"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
@@ -1638,12 +1638,12 @@
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
 <script src="js/capacidade-comercial.js?v=20261105b"></script>
 <script src="js/capacidade-excel.js?v=20261106a"></script>
-<script src="js/reunioes.js?v=20261218b"></script>
+<script src="js/reunioes.js?v=20261218ic"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
-<script src="js/licencas.js?v=20261218b"></script>
+<script src="js/licencas.js?v=20261218ic"></script>
 <script src="js/pesquisa-logica.js?v=20261218a"></script>
 <script src="js/pesquisa.js?v=20261218a"></script>
 <script src="js/menu-lateral.js?v=20261218c"></script>
-<script src="js/app.js?v=20261218d"></script>
+<script src="js/app.js?v=20261218ic"></script>
 </body>
 </html>
