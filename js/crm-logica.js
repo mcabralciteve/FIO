@@ -1135,6 +1135,12 @@ const CrmLogica = {
     todos.forEach(i => { c[i.tipo]++; });
     return c;
   },
+  // A data (AAAA-MM-DD) do último contacto — interação ou reunião não cancelada, até hoje — ou '' se nunca houve.
+  _ultimoContacto(interacoes, reunioes, hojeISO) {
+    const datas = (interacoes || []).map(i => String(i.data || '').slice(0, 10))
+      .concat((reunioes || []).filter(r => r.estado !== 'cancelada').map(r => String(r.data_hora || '').slice(0, 10))).filter(x => x && x <= hojeISO).sort();
+    return datas[datas.length - 1] || '';
+  },
   // O que precisa de atenção numa oportunidade, como avisos { nivel: 'alerta' | 'aviso' | 'info', texto, aba } (os mais graves primeiro).
   // dados: { categoria ('aberta'|'ganha'|'perdida'), fechoISO, tarefas, interacoes, reunioes (null = por carregar), nPropostas,
   //          estadoProva (ver estadoProvaGanho), temProjeto, ehCandidatura, hojeISO }
@@ -1146,9 +1152,7 @@ const CrmLogica = {
       if (d.fechoISO && d.fechoISO < hoje) av.push({ nivel: 'alerta', aba: 'resumo', texto: `A data prevista de fecho (${this.data(d.fechoISO)}) já passou` });
       if (!pendentes.length) av.push({ nivel: 'aviso', aba: 'atividade', texto: 'Sem próximo passo: não há nenhum follow-up por fazer' });
       if (d.reunioes) {   // só se sabe o último contacto quando as reuniões já carregaram
-        const datas = (d.interacoes || []).map(i => String(i.data || '').slice(0, 10))
-          .concat(d.reunioes.filter(r => r.estado !== 'cancelada').map(r => String(r.data_hora || '').slice(0, 10))).filter(x => x && x <= hoje).sort();
-        const ultimo = datas[datas.length - 1];
+        const ultimo = this._ultimoContacto(d.interacoes, d.reunioes, hoje);
         if (!ultimo) av.push({ nivel: 'aviso', aba: 'atividade', texto: 'Ainda sem nenhuma interação ou reunião registada' });
         else if (this.diasEntre(ultimo, hoje) >= 30) av.push({ nivel: 'aviso', aba: 'atividade', texto: `Sem contacto há ${this.diasEntre(ultimo, hoje)} dias` });
       }
@@ -1157,6 +1161,25 @@ const CrmLogica = {
       if (d.estadoProva === 'excecao') av.push({ nivel: 'alerta', aba: 'projeto', texto: 'Ganha por exceção, sem comprovativo' });
       else if (d.estadoProva === 'anterior') av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Sem comprovativo do ganho registado' });
       if (!d.temProjeto) av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Ganha e ainda sem projeto' });
+    }
+    const ordem = { alerta: 0, aviso: 1, info: 2 };
+    return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
+  },
+
+  // O que precisa de atenção numa conta (mesmo formato de avisosDaOp; as contas inativas não têm avisos de acompanhamento).
+  // dados: { estado ('prospeto' | 'ativo' | 'inativo'), nContactos, tarefas, interacoes, reunioes (null = por carregar), nOpsAbertas, hojeISO }
+  avisosDaConta(d) {
+    const av = [], hoje = d.hojeISO, pendentes = (d.tarefas || []).filter(t => !t.concluida);
+    const atrasadas = pendentes.filter(t => t.data_limite && t.data_limite < hoje).length;
+    if (atrasadas) av.push({ nivel: 'alerta', aba: 'atividade', texto: `${atrasadas} follow-up${atrasadas === 1 ? '' : 's'} em atraso` });
+    if (!d.nContactos) av.push({ nivel: 'aviso', aba: 'contactos', texto: 'Sem contactos registados' });
+    if (d.estado !== 'inativo') {
+      if (d.reunioes) {
+        const ultimo = this._ultimoContacto(d.interacoes, d.reunioes, hoje);
+        if (!ultimo) av.push({ nivel: 'aviso', aba: 'atividade', texto: 'Ainda sem nenhuma interação ou reunião registada' });
+        else if (this.diasEntre(ultimo, hoje) >= 60) av.push({ nivel: 'aviso', aba: 'atividade', texto: `Sem contacto há ${this.diasEntre(ultimo, hoje)} dias` });
+      }
+      if (!d.nOpsAbertas) av.push({ nivel: 'info', aba: 'oportunidades', texto: 'Sem oportunidades em curso' });
     }
     const ordem = { alerta: 0, aviso: 1, info: 2 };
     return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);

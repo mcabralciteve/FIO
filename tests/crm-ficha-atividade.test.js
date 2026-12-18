@@ -69,3 +69,23 @@ test('avisos: ganha — comprovativo e projeto; as perdidas não têm avisos', (
   assert.deepEqual(L.avisosDaOp(Object.assign(base(), { categoria: 'ganha', estadoProva: 'ok', temProjeto: true, tarefas: [] })), []);
   assert.deepEqual(L.avisosDaOp(Object.assign(base(), { categoria: 'perdida', tarefas: [] })), []);
 });
+
+const contaBase = () => ({ estado: 'ativo', nContactos: 2, tarefas: [tar('t', '2026-12-30')], interacoes: [inter('i', '2026-12-10')], reunioes: [], nOpsAbertas: 1, hojeISO: HOJE });
+
+test('avisos da conta: em dia não tem avisos', () => {
+  assert.deepEqual(L.avisosDaConta(contaBase()), []);
+});
+
+test('avisos da conta: atraso, sem contactos, sem contacto há 60 dias, sem oportunidades', () => {
+  const av = L.avisosDaConta(Object.assign(contaBase(), { tarefas: [tar('t', '2026-12-01')], nContactos: 0, interacoes: [inter('i', '2026-10-01')], nOpsAbertas: 0 }));
+  assert.deepEqual(av.map(a => a.nivel + ':' + a.aba), ['alerta:atividade', 'aviso:contactos', 'aviso:atividade', 'info:oportunidades']);
+  assert.match(av[2].texto, /Sem contacto há 78 dias/);
+  // 59 dias ainda não avisa; com as reuniões por carregar também não
+  assert.deepEqual(L.avisosDaConta(Object.assign(contaBase(), { interacoes: [inter('i', '2026-10-21')] })), []);
+  assert.deepEqual(L.avisosDaConta(Object.assign(contaBase(), { interacoes: [], reunioes: null })), []);
+});
+
+test('avisos da conta: as inativas só avisam de atrasos e de falta de contactos', () => {
+  const av = L.avisosDaConta(Object.assign(contaBase(), { estado: 'inativo', interacoes: [], nOpsAbertas: 0, nContactos: 0 }));
+  assert.deepEqual(av.map(a => a.aba), ['contactos']);
+});
