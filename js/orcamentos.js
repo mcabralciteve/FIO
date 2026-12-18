@@ -222,9 +222,16 @@ const Orc = {
     const l = (t, v, cls) => `<div class="orc-res-linha ${cls || ''}"><span>${t}</span><b data-res="${t}">${v}</b></div>`;
     if (E.porFinanciamento(o)) {
       const fin = E.n(o.taxa_financiamento), aloc = E.taxaAlocacao(o), pct = v => `${v.toLocaleString('pt-PT')}%`;
+      // Várias áreas: um bloco por área (a área aberta fica destacada), para ver o valor de cada uma sem mudar de aba
+      const porArea = cc => `<div class="orc-res"><h4 class="crm-h" style="margin-top:0;">Por área</h4>${cc.areas.map(x => `<div class="orc-res-area${a && x.area.id === a.area.id ? ' ativa' : ''}">
+          <div class="orc-res-nome">${escapeHtml(x.area.nome || 'Área')}</div>
+          <div class="orc-res-linha"><span>Receita prevista</span><b>${E.euro(x.precoFinal)}</b></div>
+          <div class="orc-res-linha orc-res-sub"><span>Custo orçamentado</span><span>${E.euro(x.custo)}</span></div>
+          <div class="orc-res-linha orc-res-sub"><span>Custo real previsto</span><span>${E.euro(x.custoReal)}</span></div>
+          <div class="orc-res-linha orc-res-sub"><span>Margem</span><span>${E.euro(x.margem)} · ${E.pct(x.margemPct)}</span></div></div>`).join('')}</div>`;
       const quadro = x => `${l('Custo orçamentado', E.euro(x.custo))}${l(`Receita prevista (financiamento ${pct(fin)})`, E.euro(x.precoFinal !== undefined ? x.precoFinal : x.total), 'orc-res-total')}
         ${l(`Custo real previsto (ocupação ${pct(aloc)})`, E.euro(x.custoReal))}${l('Margem prevista (€ / %)', `${E.euro(x.margem)} · ${E.pct(x.margemPct)}`, 'orc-res-sub')}`;
-      return `${a ? `<div class="orc-res"><h4 class="crm-h" style="margin-top:0;">${escapeHtml(a.area.nome || 'Área')}</h4>${quadro(a)}</div>` : ''}
+      return `${c.areas.length > 1 ? porArea(c) : a ? `<div class="orc-res"><h4 class="crm-h" style="margin-top:0;">${escapeHtml(a.area.nome || 'Área')}</h4>${quadro(a)}</div>` : ''}
         <div class="orc-res orc-res-geral"><h4 class="crm-h" style="margin-top:0;">Previsão do I&amp;D (${c.areas.length} área${c.areas.length === 1 ? '' : 's'})</h4>${quadro(c)}</div>`;
     }
     return `${a ? `<div class="orc-res"><h4 class="crm-h" style="margin-top:0;">${escapeHtml(a.area.nome || 'Área')}</h4>
