@@ -27,6 +27,7 @@ const SugestaoGanttLogica = (() => {
       const d = l.dados || {};
       let horas = 0, detalhe = '';
       if (l.seccao === 'consultoria' || l.seccao === 'deslocacao') horas = numero(d.horas);
+      else if (l.seccao === 'acao') { horas = numero((d.calc || {}).horas); detalhe = 'ação de formação (formador, coordenação e apoio)'; }
       else if (l.seccao === 'formacao') {
         horas = numero(d.horas_sessao) + numero(d.horas_prep);
         detalhe = `${numero(d.horas_prep)} h de preparação + ${numero(d.horas_sessao)} h de sessão`;

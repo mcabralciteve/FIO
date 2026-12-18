@@ -3,10 +3,12 @@
 // Orçamentação — DTD" (5 secções por área). Cálculos em js/orcamento-logica.js (testado); Excel em js/orcamento-export.js.
 // Como o resto do CRM, fala diretamente com as tabelas crm_* (RLS: Administrador, Diretores e Team Leaders) e só quando
 // alguém abre uma proposta; o valor/hora de cada consultor vem das Pessoas (preço de venda/custo) e fica COPIADO para a linha.
+const n0 = v => Number(v) || 0;
 const Orc = {
   d: { resumos: [], carregado: false },
   PADRAO: { aluguer_saida: 45, custo_km: 0.16, validade_dias: 30, sharepoint_url: '' },
   parametros: null,
+  academia: null,       // matriz de custos, parâmetros e listas da Academia (ver carregarAcademia)
   indisponivel: null,
   atual: null,          // orçamento aberto no editor (objeto completo, com áreas e linhas)
   areaAtiva: null,
@@ -30,7 +32,7 @@ const Orc = {
       this.d.resumos = data || []; this.d.carregado = true; this.indisponivel = null;
     } catch (err) { this.indisponivel = this.msgErro(err); this.d.resumos = []; }
   },
-  limpar() { this.d = { resumos: [], carregado: false }; this.parametros = null; this.atual = null; this.proposta = null; },
+  limpar() { this.d = { resumos: [], carregado: false }; this.parametros = null; this.academia = null; this.atual = null; this.proposta = null; },
   async carregarParametros(forcar) {
     if (this.parametros && !forcar) return this.parametros;
     try {
@@ -40,6 +42,23 @@ const Orc = {
     } catch (err) { this.parametros = Object.assign({}, this.PADRAO); }
     return this.parametros;
   },
+  // Matriz de custos e parâmetros comerciais da Academia (supabase/orcamentos_academia.sql). Sem eles o resto do orçamento funciona na mesma.
+  async carregarAcademia(forcar) {
+    if (this.academia && !forcar) return this.academia;
+    const a = { matriz: [], parametros: Object.assign({}, OrcAcademia.PARAMETROS_PADRAO), listas: Object.assign({}, OrcAcademia.LISTAS_PADRAO), indisponivel: null };
+    try {
+      const [m, p] = await Promise.all([
+        supabaseClient.from('crm_orc_academia_matriz').select('*').order('ordem'),
+        supabaseClient.from('crm_orc_academia_param').select('*').eq('id', 1).maybeSingle()]);
+      if (m.error) throw m.error;
+      if (p.error) throw p.error;
+      a.matriz = (m.data || []).map(r => Object.assign({}, r, { valor: Number(r.valor) || 0 }));
+      if (p.data) { Object.assign(a.parametros, p.data.parametros || {}); Object.assign(a.listas, p.data.listas || {}); }
+      if (!a.matriz.length) a.indisponivel = 'A matriz de custos da Academia ainda está vazia — o administrador preenche-a em Configurações → Orçamentação.';
+    } catch (err) { a.indisponivel = 'A Academia ainda não está instalada na base de dados (falta correr supabase/orcamentos_academia.sql no Supabase).'; }
+    return (this.academia = a);
+  },
+  ctxAcademia() { const a = this.academia || { matriz: [], parametros: OrcAcademia.PARAMETROS_PADRAO }; return { matriz: a.matriz, parametros: a.parametros }; },
   async carregarCompleto(id) {
     const { data: o, error } = await supabaseClient.from('crm_orcamentos').select('*').eq('id', id).single();
     if (error) throw error;
@@ -112,6 +131,7 @@ const Orc = {
   async novo(proposta) {
     try {
       const par = await this.carregarParametros();
+      await this.carregarAcademia();
       const versao = OrcLogica.proximaVersao(this.d.resumos, proposta.id);
       const meu = App.state.recursos.find(r => r.id === Crm.meuRecursoId());
       const equipa = meu && meu.equipaId ? App.state.equipas.find(e => e.id === meu.equipaId) : null;
@@ -128,6 +148,7 @@ const Orc = {
   async novoSemOportunidade(tipoId) {
     try {
       const par = await this.carregarParametros();
+      await this.carregarAcademia();
       const meuId = Crm.meuRecursoId(), meu = App.state.recursos.find(r => r.id === meuId);
       const equipa = meu && meu.equipaId ? App.state.equipas.find(e => e.id === meu.equipaId) : null;
       const etapa = CrmLogica.etapasDoTipo(Crm.d.etapas, tipoId).find(e => e.categoria === 'aberta');
@@ -182,6 +203,7 @@ const Orc = {
   async abrir(id, proposta) {
     try {
       App.mostrarCarregamento('A abrir o orçamento…');
+      await this.carregarAcademia();
       const o = await this.carregarCompleto(id);
       this.mostrar(o, proposta, false);
     } catch (err) { App.toast(this.msgErro(err)); } finally { App.esconderCarregamento(); }
@@ -190,7 +212,8 @@ const Orc = {
     return { id: crypto.randomUUID(), equipa_id: equipa ? equipa.id : null, nome: equipa ? equipa.nome : '', ordem, custos_especificos: 0, linhas: [] };
   },
   linhaNova(seccao, area) {
-    const l = { id: crypto.randomUUID(), seccao, ordem: 0, descricao: '', recurso_id: null, dados: OrcLogica.dadosNovos(seccao) };
+    const l = { id: crypto.randomUUID(), seccao, ordem: 0, descricao: '', recurso_id: null, dados: seccao === 'acao' ? OrcAcademia.acaoNova() : OrcLogica.dadosNovos(seccao) };
+    if (seccao === 'acao') OrcAcademia.atualizar(l, this.ctxAcademia());
     return l;
   },
 
@@ -243,7 +266,84 @@ const Orc = {
     return `<input type="number" step="any" min="0" class="orc-num" style="width:${larg || 70}px" data-orc="linha|${area.id}|${linha.id}|${campo}" value="${valor === 0 || valor === undefined || valor === null ? '' : escapeAttr(String(valor))}" placeholder="0"${extra || ''}>`;
   },
   calc(area, linha, campo, texto) { return `<span data-calc="${linha.id}|${campo}">${texto}</span>`; },
+  // ---------- Ações de formação (Academia) ----------
+  // Cada ação é um cartão: o preço parte do custo (formador + espaço + materiais… + custos gerais) e da margem pretendida.
+  // O resultado do cálculo fica copiado na ação (dados.calc): o que se vê num orçamento fechado nunca muda com a matriz.
+  nomesDa(familia, categoria) { return ((this.academia || {}).matriz || []).filter(r => r.ativo !== false && r.familia === familia && (!categoria || r.categoria === categoria)).map(r => r.nome); },
+  optLista(lista, atual, vazio) {
+    const l = lista.slice(); if (atual && !l.includes(atual)) l.push(atual);
+    return `${vazio !== undefined ? `<option value="">${escapeHtml(vazio)}</option>` : ''}${l.map(x => `<option value="${escapeAttr(x)}"${x === atual ? ' selected' : ''}>${escapeHtml(x)}</option>`).join('')}`;
+  },
+  htmlAcaoRes(l) {
+    const E = OrcLogica, c = (l.dados || {}).calc;
+    if (!c) return '<p class="hint">Sem cálculo ainda.</p>';
+    const m = v => E.euro(v), li = (t, v, cls) => `<div class="orc-res-linha ${cls || ''}"><span>${t}</span><b>${v}</b></div>`;
+    const k = c.custos || {}, d = l.dados;
+    const custos = [['Formador', k.formador], ['Sala', k.sala], ['Material pedagógico', k.material], ['E-learning', k.elearning], ['Conteúdos', k.conteudos], ['Coordenação pedagógica', k.coordenacao],
+      ['Apoio administrativo', k.administrativo], ['Deslocação', k.deslocacao], ['Custos reais', k.reais], ['Extras da matriz', k.extras]].filter(x => x[1]).map(x => li(x[0], m(x[1]), 'orc-res-sub')).join('');
+    const estado = OrcAcademia.rotuloEstado(c.estado);
+    const rub = E.RUBRICAS.filter(r => c.rubricas && c.rubricas[r.k]).map(r => li(r.rotulo, m(c.rubricas[r.k]), 'orc-res-sub')).join('');
+    return `<div class="orc-acao-res">
+      <div><h5>Custos</h5>${custos || '<p class="hint">Sem custos.</p>'}${li('Custo direto', m(c.direto))}${li('Custos gerais', m(c.gerais), 'orc-res-sub')}${li('Custo total', m(c.custo), 'orc-res-total')}</div>
+      <div><h5>Preço</h5>${li('Mínimo', m(c.minimo), 'orc-res-sub')}${li('Recomendado', m(c.recomendado), 'orc-res-sub')}${li('Premium', m(c.premium), 'orc-res-sub')}
+        ${li('Monitoria', `${m(c.monitoria)}${c.monitoriaFixada ? '' : ' (automática)'}`, 'orc-res-sub')}${li('Preço final ao cliente', m(c.final), 'orc-res-total')}
+        ${li('Margem', `${m(c.margem)} · ${E.pct(c.margemPct)} <span class="orc-acao-estado orc-acao-${c.estado || 'nd'}">${estado}</span>`)}
+        ${n0(d.trainees) > 0 ? li('Por formando', m(c.final / n0(d.trainees)), 'orc-res-sub') : ''}${n0(d.hours) > 0 ? li('Por hora de formação', m(c.final / n0(d.hours)), 'orc-res-sub') : ''}</div>
+      <div><h5>Rubricas da proposta</h5>${rub || '<p class="hint">—</p>'}</div></div>`;
+  },
+  htmlAcoes(area, secao, editavel, orc) {
+    const E = OrcLogica, ac = this.academia || { matriz: [], listas: OrcAcademia.LISTAS_PADRAO }, lst = ac.listas;
+    if (E.porFinanciamento(orc)) return '';
+    const linhas = area.linhas.filter(l => l.seccao === 'acao'), dis = editavel ? '' : ' disabled';
+    const id = (l, campo) => `data-orc="acao|${area.id}|${l.id}|${campo}"`;
+    const num = (l, campo, rot, o) => { o = o || {}; const v = l.dados[campo], mostrar = o.pct ? (v ? Math.round(v * 10000) / 100 : '') : (v === 0 || v === null || v === undefined ? '' : v);
+      return `<label>${rot}<input type="number" step="any" min="0" class="orc-num" ${id(l, campo)} data-k="${o.pct ? 'p' : o.nul ? 'z' : 'n'}" value="${escapeAttr(String(mostrar))}" placeholder="${o.ph || '0'}"${dis}></label>`; };
+    const sel = (l, campo, rot, lista, vazio) => `<label>${rot}<select ${id(l, campo)} data-k="s"${dis}>${this.optLista(lista, l.dados[campo], vazio)}</select></label>`;
+    const sn = (l, campo, rot) => sel(l, campo, rot, ['Sim', 'Não']);
+    const NA = OrcAcademia.NAO_APLICAVEL, corpo = l => {
+      const d = l.dados, matrizOpt = (ac.matriz || []).filter(r => r.ativo !== false);
+      const familias = [...new Set(matrizOpt.map(r => r.familia))];
+      const extras = (d.extras || []).map((x, i) => {
+        const r = (ac.matriz || []).find(y => y.codigo === x.code), real = r && r.unidade === 'custo real';
+        const ex = (this.academia && OrcAcademia.calcAcao(d, this.ctxAcademia()).extraLines || [])[i];
+        return `<div class="orc-acao-extra"><select data-orc="acaoex|${area.id}|${l.id}|${i}.code"${dis}>${familias.map(f => `<optgroup label="${escapeAttr(f)}">${matrizOpt.filter(y => y.familia === f).map(y => `<option value="${escapeAttr(y.codigo)}"${y.codigo === x.code ? ' selected' : ''}>${escapeHtml(y.nome)} (${escapeHtml(y.unidade)}${y.unidade === 'custo real' ? '' : ' · ' + E.euro(y.valor)})</option>`).join('')}</optgroup>`).join('')}${r ? '' : `<option value="${escapeAttr(x.code)}" selected>${escapeHtml(x.code)}</option>`}</select>
+          <input type="number" step="any" min="0" class="orc-num" style="width:64px" title="Quantidade" data-orc="acaoex|${area.id}|${l.id}|${i}.qty" value="${escapeAttr(String(x.qty || ''))}" placeholder="1"${dis}>
+          ${real ? `<input type="number" step="any" min="0" class="orc-num" style="width:90px" title="Custo real (€)" data-orc="acaoex|${area.id}|${l.id}|${i}.override" value="${x.override ? escapeAttr(String(x.override)) : ''}" placeholder="custo real €"${dis}>` : ''}
+          <span class="hint">${ex ? E.euro(ex.total) : ''}</span>${editavel ? `<button type="button" class="btn-icon" title="Remover" data-orc-acao="rm-extra|${area.id}|${l.id}|${i}">🗑</button>` : ''}</div>`;
+      }).join('');
+      return `<fieldset><legend>Ação</legend><div class="orc-acao-grid">
+          ${sel(l, 'area', 'Área temática', lst.areas, '—')}${sel(l, 'modality', 'Modalidade', lst.modalidades, '—')}${sel(l, 'location', 'Local', lst.locais, '—')}
+          ${num(l, 'hours', 'Horas de formação')}${num(l, 'sessions', 'Sessões')}${num(l, 'trainees', 'Formandos')}</div></fieldset>
+        <fieldset><legend>Formador e monitoria</legend><div class="orc-acao-grid">
+          ${sel(l, 'trainer', 'Formador', this.nomesDa('Recursos humanos', 'Formador'), '—')}${num(l, 'trainerHours', 'Horas do formador')}
+          ${num(l, 'monitorRate', 'Monitoria ao cliente (€/h)', { nul: 1, ph: 'automática' })}${num(l, 'custoInternoFormador', 'Custo interno do formador (€/h)', { nul: 1, ph: 'da matriz' })}</div></fieldset>
+        <fieldset><legend>Espaço, materiais e plataforma</legend><div class="orc-acao-grid">
+          ${sel(l, 'room', 'Sala', [NA, ...this.nomesDa('Espaços')])}${num(l, 'roomHours', 'Horas de sala')}${sel(l, 'material', 'Material pedagógico', [NA, ...this.nomesDa('Materiais pedagógicos')])}
+          ${sel(l, 'elearning', 'E-learning', lst.niveisElearning)}${sel(l, 'contentPackage', 'Conteúdos', lst.pacotesConteudos)}
+          ${d.contentPackage === 'Personalizado' ? num(l, 'contentCustomCost', 'Custo dos conteúdos (€)') : (d.contentPackage && d.contentPackage !== NA ? num(l, 'contentQty', 'Pacotes') : '')}</div></fieldset>
+        <fieldset><legend>Coordenação, deslocação e custos reais</legend><div class="orc-acao-grid">
+          ${sn(l, 'coordination', 'Coordenação pedagógica')}${sn(l, 'admin', 'Apoio administrativo')}${sn(l, 'travel', 'Deslocação')}
+          ${d.travel === 'Sim' ? `${num(l, 'km', 'Km')}${num(l, 'meals', 'Refeições')}${num(l, 'nights', 'Noites')}${num(l, 'parking', 'Portagens/estac. (€)')}` : ''}
+          ${num(l, 'externalServices', 'Serviços externos (€)')}${num(l, 'licenses', 'Licenças (€)')}${num(l, 'labTests', 'Ensaios (€)')}${num(l, 'consumables', 'Consumíveis (€)')}</div></fieldset>
+        <fieldset><legend>Extras da matriz</legend>${extras || '<p class="hint" style="margin:0 0 4px;">Estúdio, régie, técnicos, equipamentos, pós-produção… (opcional).</p>'}
+          ${editavel ? `<button type="button" class="btn btn-sm" data-orc-acao="add-extra|${area.id}|${l.id}">+ Extra</button>` : ''}</fieldset>
+        <fieldset><legend>Preço</legend><div class="orc-acao-grid">${num(l, 'discount', 'Desconto (%)', { pct: 1 })}${num(l, 'manualFinalPrice', 'Preço final manual (€)', { ph: 'automático' })}</div>
+          <label>Notas<textarea rows="2" ${id(l, 'notes')} data-k="s"${dis}>${escapeHtml(d.notes || '')}</textarea></label></fieldset>
+        <div data-acao-res="${l.id}">${this.htmlAcaoRes(l)}</div>`;
+    };
+    const cartoes = linhas.map(l => {
+      const c = l.dados.calc || {};
+      return `<details class="orc-acao" open data-acao-id="${l.id}"><summary><input type="text" class="orc-txt" data-orc="linha|${area.id}|${l.id}|descricao" value="${escapeAttr(l.descricao || '')}" placeholder="Designação da ação, ex.: Excel avançado — turma 1"${dis} onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()">
+        <span class="orc-acao-sum" data-acao-sum="${l.id}">${E.euro(c.final)} · ${E.pct(c.margemPct)} <span class="orc-acao-estado orc-acao-${c.estado || 'nd'}">${OrcAcademia.rotuloEstado(c.estado)}</span></span>
+        ${editavel ? `<button type="button" class="btn-icon" title="Remover ação" data-orc-acao="rm-linha|${area.id}|${l.id}">🗑</button>` : ''}</summary>${corpo(l)}</details>`;
+    }).join('');
+    if (!linhas.length && !editavel) return '';
+    return `<h4 class="crm-h">${secao.rotulo}</h4>
+      ${ac.indisponivel ? `<p class="hint" style="color:var(--vermelho)">${escapeHtml(ac.indisponivel)}</p>` : ''}${cartoes || '<p class="hint">Sem ações. Cada ação calcula o preço a partir dos custos (formador, sala, materiais, deslocação…) e da margem pretendida.</p>'}
+      ${editavel && !ac.indisponivel ? `<button type="button" class="btn btn-sm" data-orc-acao="add-linha|${area.id}|acao">+ Ação de formação</button>` : ''}`;
+  },
   htmlSeccao(area, secao, editavel, orc) {
+    if (secao.k === 'acao') return this.htmlAcoes(area, secao, editavel, orc);
     const E = OrcLogica, d = l => l.dados, linhas = area.linhas.filter(l => l.seccao === secao.k);
     const dis = editavel ? '' : ' disabled';
     const txt = (l, ph) => `<input type="text" class="orc-txt" data-orc="linha|${area.id}|${l.id}|descricao" value="${escapeAttr(l.descricao || '')}" placeholder="${ph}"${dis}>`;
@@ -404,6 +504,7 @@ const Orc = {
       const [tipo, a, l, campo] = c.dataset.orc.split('|');
       const o = this.atual;
       if (tipo === 'op') { (this.edOp = this.edOp || {})[a] = c.value; this.marcarSujo(); return; }   // nome / cliente da oportunidade
+      if (tipo === 'acao' || tipo === 'acaoex') { if (c.tagName !== 'SELECT') this.editarAcao(c); return; }
       if (tipo === 'cab') { o[a] = a === 'validade_dias' ? (parseInt(c.value, 10) || 30) : (/^taxa_/.test(a) ? (c.value === '' ? null : Math.min(Number(c.value), a === 'taxa_alocacao' ? 100 : 200)) : c.value); }
       else if (tipo === 'area') { const ar = o.areas.find(x => x.id === a); if (ar) ar[l] = c.value === '' ? 0 : Number(c.value); }
       else if (tipo === 'linha') {
@@ -431,6 +532,7 @@ const Orc = {
     corpo.addEventListener('change', ev => {
       const c = ev.target.closest('[data-orc]');
       if (!c || !this.atual) return;
+      if (/^acao(ex)?\|/.test(c.dataset.orc) && c.tagName === 'SELECT' && OrcLogica.editavel(this.atual)) { this.editarAcao(c); const repor = App.guardarSitio(App.els.modalCorpo); this.render(); repor(); return; }
       if (c.dataset.orc === 'cab|taxa_alocacao' && this.podeMudarOcupacao(this.atual)) { this.mudarOcupacaoAdjudicada(c); return; }
       if (!OrcLogica.editavel(this.atual)) return;
       const [tipo, a, l] = c.dataset.orc.split('|');
@@ -453,10 +555,12 @@ const Orc = {
     corpo.addEventListener('click', ev => {
       const b = ev.target.closest('[data-orc-acao]');
       if (!b || !this.atual) return;
-      const [acao, x, y] = b.dataset.orcAcao.split('|');
+      const [acao, x, y, z] = b.dataset.orcAcao.split('|');
       const o = this.atual;
       if (acao === 'aba') { this.areaAtiva = x; this.render(); }
       else if (acao === 'add-linha') { const ar = o.areas.find(z => z.id === x); const ln = this.linhaNova(y, ar); ar.linhas.push(ln); this.marcarSujo(); this.render(); }
+      else if (acao === 'add-extra') { const ln = o.areas.find(q => q.id === x).linhas.find(q => q.id === y); const m = this.academia.matriz.find(r => r.ativo !== false); (ln.dados.extras = ln.dados.extras || []).push({ code: m ? m.codigo : '', qty: 1, override: 0 }); OrcAcademia.atualizar(ln, this.ctxAcademia()); this.marcarSujo(); this.render(); }
+      else if (acao === 'rm-extra') { const ln = o.areas.find(q => q.id === x).linhas.find(q => q.id === y); ln.dados.extras.splice(Number(z), 1); OrcAcademia.atualizar(ln, this.ctxAcademia()); this.marcarSujo(); this.render(); }
       else if (acao === 'rm-linha') { const ar = o.areas.find(z => z.id === x); ar.linhas = ar.linhas.filter(z => z.id !== y); this.marcarSujo(); this.render(); }
       else if (acao === 'rm-area') { if (confirm('Remover esta área e todas as suas linhas?')) { o.areas = o.areas.filter(z => z.id !== x); this.areaAtiva = (o.areas[0] || {}).id || null; this.marcarSujo(); this.render(); } }
       else if (acao === 'guardar') this.guardar();
@@ -490,16 +594,33 @@ const Orc = {
       return true;
     } catch (err) { App.toast(this.msgErro(err)); return false; }
   },
+  // Uma alteração num campo de uma ação (ou num dos seus extras): grava o valor, recalcula e atualiza só os números (sem perder o foco).
+  editarAcao(c) {
+    const [tipo, a, l, campo] = c.dataset.orc.split('|'), o = this.atual;
+    const ln = (o.areas.find(x => x.id === a) || { linhas: [] }).linhas.find(x => x.id === l);
+    if (!ln) return;
+    const k = c.dataset.k, v = c.value, d = ln.dados;
+    const valor = k === 'n' ? (v === '' ? 0 : Number(v)) : k === 'z' ? (v === '' ? null : Number(v)) : k === 'p' ? (v === '' ? 0 : Number(v) / 100) : v;
+    if (tipo === 'acaoex') { const [i, f] = campo.split('.'), x = (d.extras || [])[Number(i)]; if (!x) return; x[f] = f === 'code' ? v : (v === '' ? 0 : Number(v)); }
+    else d[campo] = valor;
+    OrcAcademia.atualizar(ln, this.ctxAcademia());
+    this.marcarSujo();
+    const res = document.querySelector(`[data-acao-res="${l}"]`); if (res) res.innerHTML = this.htmlAcaoRes(ln);
+    const sum = document.querySelector(`[data-acao-sum="${l}"]`);
+    if (sum) { const cc = d.calc; sum.innerHTML = `${OrcLogica.euro(cc.final)} · ${OrcLogica.pct(cc.margemPct)} <span class="orc-acao-estado orc-acao-${cc.estado || 'nd'}">${OrcAcademia.rotuloEstado(cc.estado)}</span>`; }
+    this.atualizarCalculos();
+  },
   atualizarTarifas() {
     const o = this.atual;
     let n = 0;
     o.areas.forEach(a => a.linhas.forEach(l => {
+      if (l.seccao === 'acao') { OrcAcademia.atualizar(l, this.ctxAcademia()); n++; return; }
       const r = App.state.recursos.find(x => x.id === l.recurso_id), equipaId = !l.recurso_id && (l.dados || {}).perfil;
       const perfil = equipaId ? this.perfilDaEquipa(equipaId) : null;
       if (r) { OrcLogica.aplicarConsultor(l, r, this.ehCandidatura()); n++; } else if (perfil) { OrcLogica.aplicarPerfil(l, equipaId, perfil, this.ehCandidatura()); n++; }
     }));
     this.marcarSujo(); this.render();
-    App.toast(n ? `Valores/hora atualizados em ${n} linha(s) — guarda para os manter.` : 'Nenhuma linha tem consultor ou perfil escolhido.');
+    App.toast(n ? `Valores/hora e custos da matriz atualizados em ${n} linha(s) — guarda para os manter.` : 'Nenhuma linha tem consultor, perfil ou ação para atualizar.');
   },
   async mudarEstado(para) {
     const o = this.atual, E = OrcLogica;
@@ -824,7 +945,9 @@ const Orc = {
       <label style="max-width:900px;margin-top:8px;"><span class="rotulo-campo">Link da pasta CLIENTES no SharePoint <span class="nota">(as propostas ficam em CLIENTES / nome do cliente / proposta)</span></span>
         <input type="text" data-orc-par-txt="sharepoint_url" value="${escapeAttr(p.sharepoint_url || '')}" placeholder="https://citeve2.sharepoint.com/…" spellcheck="false"></label>
       <span class="hint" id="orcSpMsg"></span><br>
-      <span class="hint" id="orcParMsg"></span>`;
+      <span class="hint" id="orcParMsg"></span>
+      <div id="orcAcademiaCfg"></div>`;
+    this.renderAcademiaCfg(el.querySelector('#orcAcademiaCfg'));
     const mostrarSp = () => {
       const el2 = el.querySelector('#orcSpMsg'), l = OrcEnvio.lerLinkSharePoint(el.querySelector('[data-orc-par-txt]').value);
       el2.style.color = ''; el2.textContent = l ? `Site ${l.sitio} · biblioteca "${l.biblioteca}" · pasta ${l.pasta.join('/') || '(raiz)'}` : (el.querySelector('[data-orc-par-txt]').value.trim() ? 'Não reconheço este link (tem de ser um link de uma pasta do SharePoint).' : 'Sem link: os ficheiros não são copiados para o SharePoint.');
@@ -853,5 +976,47 @@ const Orc = {
         msg.textContent = 'Guardado.'; msg.style.color = 'var(--verde)';
       } catch (err) { msg.textContent = this.msgErro(err); msg.style.color = 'var(--vermelho)'; }
     }));
+  },
+
+  // Academia: matriz de custos e parâmetros comerciais (só o administrador as altera). As ações já guardadas mantêm o seu cálculo;
+  // um rascunho só volta a usar a matriz quando se mexe numa ação ou se carrega em "Atualizar valores/hora".
+  async renderAcademiaCfg(el) {
+    if (!el) return;
+    const a = await this.carregarAcademia(true), souAdmin = Crm.souAdmin(), dis = souAdmin ? '' : ' disabled';
+    if (!a.matriz.length && a.indisponivel) { el.innerHTML = `<h3 style="margin:22px 0 4px;">Academia — matriz de custos</h3><p class="hint" style="color:var(--vermelho)">${escapeHtml(a.indisponivel)}</p>`; return; }
+    const P = a.parametros, pct = k => Math.round(OrcAcademia.n(P[k]) * 10000) / 100;
+    const camposPar = [['minMargin', 'Margem mínima (%)', 1], ['recommendedMargin', 'Margem recomendada (%)', 1], ['premiumMargin', 'Margem premium (%)', 1], ['maxDiscount', 'Desconto máximo (%)', 1],
+      ['generalCostsPct', 'Custos gerais (% dos custos diretos)', 1], ['coordinationPct', 'Coordenação pedagógica (% das horas de formação)', 1], ['adminHours', 'Apoio administrativo (horas por ação)', 0]];
+    const familias = [...new Set(a.matriz.map(r => r.familia))];
+    el.innerHTML = `<h3 style="margin:22px 0 4px;">Academia — matriz de custos e parâmetros</h3>
+      <p class="pagina-sub" style="margin:0 0 8px;">O preço de uma ação da Academia parte do custo: formador, sala, materiais, deslocação… (valores da matriz) mais os custos gerais, e daí a margem pretendida. ${souAdmin ? 'Mudar estes valores <b>não altera</b> ações já guardadas: um rascunho usa os novos valores quando se mexe na ação ou em «Atualizar valores/hora».' : 'Só o administrador os altera.'}</p>
+      <div class="row-2" style="max-width:760px;">${camposPar.map(([k, rot, ehPct]) => `<label>${rot} <input type="number" step="any" min="0" data-ac-par="${k}" data-pct="${ehPct}" value="${escapeAttr(ehPct ? pct(k) : P[k])}"${dis}></label>`).join('')}</div>
+      <span class="hint" id="orcAcMsg"></span>
+      <div class="table-scroll"><table class="tabela-crud orc-tab" style="max-width:900px;"><thead><tr><th>Item</th><th>Unidade</th><th>Valor (€)</th><th>Ativo</th><th>Código</th></tr></thead><tbody>
+        ${familias.map(f => `<tr><td colspan="5"><b>${escapeHtml(f)}</b></td></tr>${a.matriz.filter(r => r.familia === f).map(r => `<tr><td>${escapeHtml(r.nome)}${r.notas ? ` <span class="hint">${escapeHtml(r.notas)}</span>` : ''}</td><td>${escapeHtml(r.unidade)}</td>
+          <td>${r.unidade === 'custo real' ? '<span class="hint">escrito em cada ação</span>' : `<input type="number" step="any" min="0" class="orc-num" style="width:90px" data-ac-valor="${escapeAttr(r.codigo)}" value="${escapeAttr(r.valor)}"${dis}>`}</td>
+          <td><input type="checkbox" data-ac-ativo="${escapeAttr(r.codigo)}"${r.ativo !== false ? ' checked' : ''}${dis}></td><td class="hint">${escapeHtml(r.codigo)}</td></tr>`).join('')}`).join('')}
+      </tbody></table></div>`;
+    if (!souAdmin) return;
+    const msg = el.querySelector('#orcAcMsg'), ok = t => { msg.textContent = t; msg.style.color = 'var(--verde)'; }, erro = t => { msg.textContent = t; msg.style.color = 'var(--vermelho)'; };
+    el.querySelectorAll('[data-ac-par]').forEach(i => i.addEventListener('change', async () => {
+      const v = Number(i.value);
+      if (!(v >= 0) || (i.dataset.pct === '1' && v > 99)) { erro('Valor inválido.'); return; }
+      const parametros = Object.assign({}, a.parametros, { [i.dataset.acPar]: i.dataset.pct === '1' ? Math.round(v * 100) / 10000 : v });
+      try {
+        const { error } = await supabaseClient.from('crm_orc_academia_param').upsert({ id: 1, parametros, atualizado_em: new Date().toISOString() });
+        if (error) throw error;
+        a.parametros = parametros; ok('Guardado.');
+      } catch (err) { erro(this.msgErro(err)); }
+    }));
+    const gravar = async (codigo, patch) => {
+      try {
+        const { error } = await supabaseClient.from('crm_orc_academia_matriz').update(Object.assign({ atualizado_em: new Date().toISOString() }, patch)).eq('codigo', codigo);
+        if (error) throw error;
+        Object.assign(a.matriz.find(r => r.codigo === codigo) || {}, patch); ok('Guardado.');
+      } catch (err) { erro(this.msgErro(err)); }
+    };
+    el.querySelectorAll('[data-ac-valor]').forEach(i => i.addEventListener('change', () => { const v = Number(i.value); if (!(v >= 0) || i.value === '') { erro('Valor inválido.'); return; } gravar(i.dataset.acValor, { valor: v }); }));
+    el.querySelectorAll('[data-ac-ativo]').forEach(i => i.addEventListener('change', () => gravar(i.dataset.acAtivo, { ativo: i.checked })));
   }
 };

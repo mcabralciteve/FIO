@@ -12,13 +12,16 @@
 //   deslocacao:  { saidas, km, portagens, refeicoes, estadias, outros, horas, valor_hora, custo_hora }
 //   consumivel:  { valor }
 //   produto:     { quantidade, preco_custo, preco_venda, desconto }   (desconto em %)
+//   acao:        ação de formação da Academia (ver js/orcamento-academia.js): os campos do formulário mais "calc", o resultado do cálculo
+//                COPIADO ({ final, custo, margem, rubricas: {consultoria,…}, horas… }). É de "calc" que as contas daqui leem.
 const OrcLogica = {
   SECCOES: [
     { k: 'consultoria', rotulo: 'Horas de consultoria / trabalho' },
     { k: 'formacao', rotulo: 'Horas de formação (com preparação)' },
     { k: 'deslocacao', rotulo: 'Deslocações' },
     { k: 'consumivel', rotulo: 'Consumíveis' },
-    { k: 'produto', rotulo: 'Produtos' }
+    { k: 'produto', rotulo: 'Produtos' },
+    { k: 'acao', rotulo: 'Ações de formação (Academia)' }
   ],
   ESTADOS: { rascunho: 'Rascunho', enviado: 'Enviado', validado: 'Validado', rejeitado: 'Rejeitado' },
   // Áreas de serviço da vista do cliente (as 5 linhas do "Âmbito e Investimento"); são também as rubricas
@@ -63,6 +66,11 @@ const OrcLogica = {
         const custo = q * pc, venda = q * pvFinal;
         return { pvFinal, custo, valor: venda, margem: venda - custo, margemPct: venda ? (venda - custo) / venda : 0, margemNominalPct: pv ? (pv - pc) / pv : 0 };
       }
+      case 'acao': {
+        // O preço da ação parte do custo (não é horas × valor/hora): o resultado vem copiado em dados.calc e reparte-se pelas rubricas.
+        const c = d.calc || {}, r = c.rubricas || {};
+        return { valor: n(c.final), margem: n(c.margem), custo: n(c.custo), rubricas: { consultoria: n(r.consultoria), formacao: n(r.formacao), deslocacoes: n(r.deslocacoes), consumiveis: n(r.consumiveis), produtos: n(r.produtos) } };
+      }
       default: return { valor: 0, margem: 0 };
     }
   },
@@ -81,6 +89,7 @@ const OrcLogica = {
       case 'deslocacao': return { horas: n(d.horas) * n(d.custo_hora), outros: this.calcLinha(linha, params).despesas };
       case 'consumivel': return { horas: 0, outros: n(d.valor) };
       case 'produto': return { horas: 0, outros: n(d.quantidade) * n(d.preco_custo) };
+      case 'acao': return { horas: 0, outros: n((d.calc || {}).custo) };
       default: return { horas: 0, outros: 0 };
     }
   },
@@ -108,7 +117,8 @@ const OrcLogica = {
   // ---------- Uma área (um "separador" da folha) ----------
   calcArea(area, params) {
     if (this.porFinanciamento(params)) return this.calcAreaFinanciada(area, params);
-    const t = { consultoria: 0, formacao: 0, deslocacaoHoras: 0, despesas: 0, consumiveis: 0, produtos: 0, margemHoras: 0, margemProdutos: 0 };
+    const t = { consultoria: 0, formacao: 0, deslocacaoHoras: 0, despesas: 0, consumiveis: 0, produtos: 0, margemHoras: 0, margemProdutos: 0, margemAcoes: 0 };
+    let acoesForaDaBase = 0;     // da ação, o que cai em despesas e consumíveis (fora da base da margem, como nas outras secções)
     (area.linhas || []).forEach(l => {
       const c = this.calcLinha(l, params);
       if (l.seccao === 'consultoria') { t.consultoria += c.valor; t.margemHoras += c.margem; }
@@ -116,12 +126,17 @@ const OrcLogica = {
       else if (l.seccao === 'deslocacao') { t.deslocacaoHoras += c.valorHoras; t.despesas += c.despesas; t.margemHoras += c.margemHoras; }
       else if (l.seccao === 'consumivel') t.consumiveis += c.valor;
       else if (l.seccao === 'produto') { t.produtos += c.valor; t.margemProdutos += c.margem; }
+      else if (l.seccao === 'acao') {
+        const r = c.rubricas;
+        t.consultoria += r.consultoria; t.formacao += r.formacao; t.despesas += r.deslocacoes; t.consumiveis += r.consumiveis; t.produtos += r.produtos;
+        t.margemAcoes += c.margem; acoesForaDaBase += r.deslocacoes + r.consumiveis;
+      }
     });
     const custosEspecificos = this.n(area.custos_especificos);
     const horasVendaveis = t.consultoria + t.formacao + t.deslocacaoHoras;
     const precoFinal = horasVendaveis + t.produtos + t.despesas + t.consumiveis + custosEspecificos;
-    const margem = t.margemHoras + t.margemProdutos;
-    const baseMargem = horasVendaveis + t.produtos;
+    const margem = t.margemHoras + t.margemProdutos + t.margemAcoes;
+    const baseMargem = horasVendaveis + t.produtos + acoesForaDaBase;
     return {
       ...t, custosEspecificos, horasVendaveis, precoFinal, margem, margemPct: baseMargem ? margem / baseMargem : 0,
       margemHorasPct: horasVendaveis ? t.margemHoras / horasVendaveis : 0, margemProdutosPct: t.produtos ? t.margemProdutos / t.produtos : 0,
@@ -163,11 +178,11 @@ const OrcLogica = {
     const investimento = {};
     this.RUBRICAS.forEach(r => { investimento[r.k] = this.arred(inv[r.k]); });
     const total = this.arred(Object.values(investimento).reduce((s, v) => s + v, 0));
-    const lista = (seccao) => (orc.areas || []).flatMap(a => (a.linhas || []).filter(l => l.seccao === seccao && String(l.descricao || '').trim()).map(l => String(l.descricao).trim()));
+    const lista = (...seccoes) => (orc.areas || []).flatMap(a => (a.linhas || []).filter(l => seccoes.includes(l.seccao) && String(l.descricao || '').trim()).map(l => String(l.descricao).trim()));
     return {
       investimento, total,
       porArea: calc.areas.map(a => ({ nome: a.area.nome || '—', total: this.arred(a.precoFinal) })),
-      escopo: { consultoria: lista('consultoria'), formacao: lista('formacao'), produtos: lista('produto') }
+      escopo: { consultoria: lista('consultoria'), formacao: lista('formacao', 'acao'), produtos: lista('produto') }
     };
   },
 
@@ -178,7 +193,7 @@ const OrcLogica = {
       consultoria: { horas: 0, valor_hora: 0, custo_hora: 0 }, formacao: { horas_sessao: 0, horas_prep: 0, valor_hora: 0, custo_hora: 0 },
       deslocacao: { saidas: 0, km: 0, portagens: 0, refeicoes: 0, estadias: 0, outros: 0, horas: 0, valor_hora: 0, custo_hora: 0 },
       consumivel: { valor: 0 }, produto: { quantidade: 1, preco_custo: 0, preco_venda: 0, desconto: 0 }
-    }[seccao] || {};
+    }[seccao] || {};   // 'acao': os campos vêm de OrcAcademia.acaoNova() (ver Orc.linhaNova)
   },
   // aoCusto (candidaturas de I&D): a linha vale o custo, porque o financiamento é sobre os custos com pessoal.
   aplicarConsultor(linha, recurso, aoCusto) {
@@ -238,6 +253,14 @@ const OrcLogica = {
       if (['consultoria', 'formacao'].includes(l.seccao) && !this.n(fin ? d.custo_hora : d.valor_hora)) avisos.push(`${a.nome}: "${l.descricao || this.rotuloSeccao(l.seccao)}" sem ${fin ? 'custo' : 'valor'}/hora.`);
       if (l.seccao === 'consultoria' && !this.n(d.horas)) avisos.push(`${a.nome}: "${l.descricao || 'consultoria'}" sem horas.`);
       if (l.seccao === 'produto' && this.n(d.preco_venda) < this.n(d.preco_custo)) avisos.push(`${a.nome}: "${l.descricao || 'produto'}" vende abaixo do custo.`);
+      if (l.seccao === 'acao') {
+        const c = d.calc || {}, nome = `${a.nome}: ação "${l.descricao || 'sem nome'}"`;
+        if (!this.n(c.final)) avisos.push(`${nome} sem preço (falta o formador, as horas ou o custo).`);
+        else if (c.estado === 'critica') avisos.push(`${nome} com margem abaixo do mínimo (${this.pct(c.margemPct)}).`);
+        else if (c.estado === 'rever') avisos.push(`${nome} com margem abaixo da recomendada (${this.pct(c.margemPct)}).`);
+        if (c.descontoAcimaDoMaximo) avisos.push(`${nome} com desconto acima do máximo permitido.`);
+        if (c.precoManualAbaixoDaMonitoria) avisos.push(`${nome}: o preço manual é inferior à monitoria — foi ignorado.`);
+      }
     }));
     return { erros, avisos };
   },
@@ -247,7 +270,7 @@ const OrcLogica = {
   duplicar(orc, gerarId, versao) {
     return {
       ...orc, id: gerarId(), versao, estado: 'rascunho', validado_em: null, criado_em: null, atualizado_em: null,
-      areas: (orc.areas || []).map(a => ({ ...a, id: gerarId(), linhas: (a.linhas || []).map(l => ({ ...l, id: gerarId(), dados: { ...(l.dados || {}) } })) }))
+      areas: (orc.areas || []).map(a => ({ ...a, id: gerarId(), linhas: (a.linhas || []).map(l => ({ ...l, id: gerarId(), dados: JSON.parse(JSON.stringify(l.dados || {})) })) }))
     };
   },
 
@@ -260,6 +283,7 @@ const OrcLogica = {
       if (l.seccao === 'consultoria') h += this.n(d.horas);
       else if (l.seccao === 'formacao') h += this.n(d.horas_sessao) + this.n(d.horas_prep);
       else if (l.seccao === 'deslocacao') h += this.n(d.horas);
+      else if (l.seccao === 'acao') h += this.n((d.calc || {}).horas);
     }));
     return h;
   },

@@ -138,6 +138,13 @@ const OrcExport = {
         } else if (sec.k === 'deslocacao') {
           linhas.push(cabecalho([{ h: 'Motivo' }, { h: 'Consultor' }, { h: 'Saídas', d: 1 }, { h: 'Km', d: 1 }, { h: 'Portagens', d: 1 }, { h: 'Refeições', d: 1 }, { h: 'Estadias', d: 1 }, { h: 'Outros', d: 1 }, { h: 'Horas desloc.', d: 1 }, { h: 'Valor/hora', d: 1 }, { h: 'Despesas', d: 1 }, { h: 'Custo horas', d: 1 }, { h: 'Margem horas', d: 1 }, { h: 'Custo total', d: 1 }]));
           ls.forEach(l => { const c = O.calcLinha(l, par), d = l.dados; linhas.push({ celulas: [T(l.descricao), T(consultor(l)), N(O.n(d.saidas)), N(O.n(d.km)), D(O.n(d.portagens)), D(O.n(d.refeicoes)), D(O.n(d.estadias)), D(O.n(d.outros)), N(O.n(d.horas)), D(O.n(d.valor_hora)), D(r2(c.despesas)), D(r2(c.valorHoras)), D(r2(c.margemHoras)), D(custo(l))] }); });
+        } else if (sec.k === 'acao') {
+          linhas.push(cabecalho([{ h: 'Ação' }, { h: 'Formador' }, { h: 'Formandos', d: 1 }, { h: 'Custo formador', d: 1 }, { h: 'Sala', d: 1 }, { h: 'Material', d: 1 }, { h: 'E-learning', d: 1 }, { h: 'Conteúdos', d: 1 }, { h: 'Coordenação', d: 1 }, { h: 'Apoio adm.', d: 1 }, { h: 'Deslocação', d: 1 }, { h: 'Custos reais', d: 1 }, { h: 'Extras', d: 1 }, { h: 'Custos gerais', d: 1 }, { h: 'Custo total', d: 1 }, { h: 'Preço mínimo', d: 1 }, { h: 'Preço recomendado', d: 1 }, { h: 'Preço final', d: 1 }, { h: 'Margem (€)', d: 1 }, { h: 'Margem (%)', d: 1 }, { h: 'Estado' }]));
+          ls.forEach(l => {
+            const d = l.dados || {}, c = d.calc || {}, k = c.custos || {};
+            linhas.push({ celulas: [T(l.descricao), T(d.trainer || ''), N(O.n(d.trainees)), D(k.formador), D(k.sala), D(k.material), D(k.elearning), D(k.conteudos), D(k.coordenacao), D(k.administrativo), D(k.deslocacao), D(k.reais), D(k.extras), D(k.gerais), D(c.custo),
+              D(c.minimo), D(c.recomendado), D(c.final), D(c.margem), P(c.margemPct), T(({ viavel: 'Viável', rever: 'Rever', critica: 'Crítica' })[c.estado] || '—')] });
+          });
         } else if (sec.k === 'consumivel') {
           linhas.push(cabecalho([{ h: 'Descrição' }, { h: 'Valor', d: 1 }]));
           ls.forEach(l => linhas.push({ celulas: [T(l.descricao), D(O.n(l.dados.valor))] }));
@@ -153,7 +160,7 @@ const OrcExport = {
       if (fin) linhas.push(linhaTot('Custo orçamentado da área', D(a.custo || 0)), linhaTot(`Receita prevista (financiamento ${O.n(orc.taxa_financiamento)}%)`, D(a.precoFinal || 0), true), linhaTot(`Custo real previsto (ocupação ${O.taxaAlocacao(orc)}%)`, D(a.custoReal || 0)));
       else linhas.push(linhaTot('PREÇO FINAL DA ÁREA', D(a.precoFinal || 0), true));
       linhas.push(linhaTot('Margem (€)', D(a.margem || 0)), linhaTot('Margem (%)', P(a.margemPct || 0)));
-      folhas.push({ nome: area.nome || 'Área', larguras: [38, 24, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14], paisagem: true, linhas });
+      folhas.push({ nome: area.nome || 'Área', larguras: [38, 24, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 12], paisagem: true, linhas });
     });
     return X.gerarLivro(folhas, JSZip, 'arraybuffer');
   },
