@@ -1106,6 +1106,62 @@ const CrmLogica = {
     return m ? m[1].toLowerCase() : null;
   },
 
+  // ---------- Ficha da oportunidade: atividade e avisos ----------
+  // Junta as interações, as reuniões e os follow-ups de UMA oportunidade em duas listas: "porFazer" (follow-ups pendentes e reuniões
+  // agendadas de hoje em diante — o mais urgente primeiro, os sem data no fim) e "historico" (o que já aconteceu, o mais recente primeiro).
+  // Cada item: { tipo: 'interacao' | 'reuniao' | 'tarefa', id, data (AAAA-MM-DD, '' se não há), ordem, ref (o registo), atrasada? }.
+  // "reunioes" pode ser null (ainda por carregar): então só há interações e follow-ups.
+  atividadeDaOp({ interacoes, reunioes, tarefas, hojeISO }) {
+    const dia = x => String(x || '').slice(0, 10);
+    const porFazer = [], historico = [];
+    (interacoes || []).forEach(i => historico.push({ tipo: 'interacao', id: i.id, data: dia(i.data), ordem: String(i.data || ''), ref: i }));
+    (reunioes || []).forEach(r => {
+      const d = dia(r.data_hora), item = { tipo: 'reuniao', id: r.id, data: d, ordem: String(r.data_hora || ''), ref: r };
+      (r.estado === 'agendada' && d >= hojeISO ? porFazer : historico).push(item);
+    });
+    (tarefas || []).forEach(t => {
+      if (t.concluida) historico.push({ tipo: 'tarefa', id: t.id, data: dia(t.concluida_em) || dia(t.data_limite), ordem: String(t.concluida_em || t.data_limite || ''), ref: t });
+      else porFazer.push({ tipo: 'tarefa', id: t.id, data: t.data_limite || '', ordem: t.data_limite || '', ref: t, atrasada: !!t.data_limite && t.data_limite < hojeISO });
+    });
+    porFazer.sort((a, b) => (!a.ordem) - (!b.ordem) || String(a.ordem).localeCompare(String(b.ordem)));
+    historico.sort((a, b) => String(b.ordem).localeCompare(String(a.ordem)));
+    return { porFazer, historico };
+  },
+  // Só os itens de um tipo ('interacao' | 'reuniao' | 'tarefa'); 'tudo' (ou nada) devolve-os todos.
+  filtrarAtividade(itens, tipo) { return !tipo || tipo === 'tudo' ? itens : itens.filter(i => i.tipo === tipo); },
+  // Contagens para os filtros e para a aba: { tudo, interacao, reuniao, tarefa, atrasadas }.
+  contarAtividade(a) {
+    const todos = a.porFazer.concat(a.historico), c = { tudo: todos.length, interacao: 0, reuniao: 0, tarefa: 0, atrasadas: a.porFazer.filter(i => i.atrasada).length };
+    todos.forEach(i => { c[i.tipo]++; });
+    return c;
+  },
+  // O que precisa de atenção numa oportunidade, como avisos { nivel: 'alerta' | 'aviso' | 'info', texto, aba } (os mais graves primeiro).
+  // dados: { categoria ('aberta'|'ganha'|'perdida'), fechoISO, tarefas, interacoes, reunioes (null = por carregar), nPropostas,
+  //          estadoProva (ver estadoProvaGanho), temProjeto, ehCandidatura, hojeISO }
+  avisosDaOp(d) {
+    const av = [], hoje = d.hojeISO, pendentes = (d.tarefas || []).filter(t => !t.concluida);
+    const atrasadas = pendentes.filter(t => t.data_limite && t.data_limite < hoje).length;
+    if (atrasadas) av.push({ nivel: 'alerta', aba: 'atividade', texto: `${atrasadas} follow-up${atrasadas === 1 ? '' : 's'} em atraso` });
+    if (d.categoria === 'aberta') {
+      if (d.fechoISO && d.fechoISO < hoje) av.push({ nivel: 'alerta', aba: 'resumo', texto: `A data prevista de fecho (${this.data(d.fechoISO)}) já passou` });
+      if (!pendentes.length) av.push({ nivel: 'aviso', aba: 'atividade', texto: 'Sem próximo passo: não há nenhum follow-up por fazer' });
+      if (d.reunioes) {   // só se sabe o último contacto quando as reuniões já carregaram
+        const datas = (d.interacoes || []).map(i => String(i.data || '').slice(0, 10))
+          .concat(d.reunioes.filter(r => r.estado !== 'cancelada').map(r => String(r.data_hora || '').slice(0, 10))).filter(x => x && x <= hoje).sort();
+        const ultimo = datas[datas.length - 1];
+        if (!ultimo) av.push({ nivel: 'aviso', aba: 'atividade', texto: 'Ainda sem nenhuma interação ou reunião registada' });
+        else if (this.diasEntre(ultimo, hoje) >= 30) av.push({ nivel: 'aviso', aba: 'atividade', texto: `Sem contacto há ${this.diasEntre(ultimo, hoje)} dias` });
+      }
+      if (!d.nPropostas) av.push({ nivel: 'info', aba: 'propostas', texto: `Ainda sem ${d.ehCandidatura ? 'candidatura' : 'proposta'}` });
+    } else if (d.categoria === 'ganha') {
+      if (d.estadoProva === 'excecao') av.push({ nivel: 'alerta', aba: 'projeto', texto: 'Ganha por exceção, sem comprovativo' });
+      else if (d.estadoProva === 'anterior') av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Sem comprovativo do ganho registado' });
+      if (!d.temProjeto) av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Ganha e ainda sem projeto' });
+    }
+    const ordem = { alerta: 0, aviso: 1, info: 2 };
+    return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
+  },
+
   // ---------- Formatação ----------
   euro(v) { return (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); },
   data(iso) { return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—'; }
