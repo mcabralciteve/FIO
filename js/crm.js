@@ -469,6 +469,7 @@ const Crm = {
       'importar-contas': () => this.abrirImportacao('contas'),
       'importar-contactos': () => this.abrirImportacao('contactos'),
       'importar-oportunidades': () => this.abrirImportacao('oportunidades'),
+      'exportar-oportunidades': () => this.exportarOportunidades(),
       'contas-projetos': () => this.abrirContasDosProjetos(),
       'duplicados': () => this.abrirDuplicados()
     };
@@ -540,11 +541,75 @@ const Crm = {
         <button type="button" class="ib${f.vista === 'quadro' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="quadro" data-tip="Quadro: colunas por etapa, arrasta os cartões" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
         <button type="button" class="ib${f.vista === 'calendario' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="calendario" data-tip="Calendário: oportunidades pela data prevista de fecho, arrasta para mudar o dia" aria-label="Vista em calendário">${Icones.svg('calendar-event')}</button>
         <button type="button" class="ib${f.vista === 'lista' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="lista" data-tip="Lista editável" aria-label="Vista em lista">${Icones.svg('list')}</button>
+        <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
         <button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Criar uma oportunidade" aria-label="Nova oportunidade">${Icones.svg('plus')}<span>Nova oportunidade</span></button>
       </span>
     </div>`;
     el.innerHTML = kpis + barra + (f.vista === 'quadro' ? this.htmlQuadro() : f.vista === 'calendario' ? this.htmlCalendario() : this.htmlListaOps());
+  },
+  // ---------- Exportar para Excel ----------
+  // Exporta o que está a ser mostrado (tipo, responsável, departamento/área, estado na lista e pesquisa). O ponderado é
+  // fórmula (valor × probabilidade) e o total só soma as oportunidades em curso, como os cartões do topo.
+  async exportarOportunidades() {
+    try {
+      const ops = this.opsFiltradas();
+      if (!ops.length) { App.toast('Não há oportunidades para exportar com estes filtros.'); return; }
+      const X = XlsxEstilo, hoje = this.hoje(), f = this.filtros.op;
+      const propostasPorOp = new Map();
+      this.d.propostas.forEach(p => { if (!propostasPorOp.has(p.oportunidade_id)) propostasPorOp.set(p.oportunidade_id, []); propostasPorOp.get(p.oportunidade_id).push(p.referencia_giaf); });
+      const ctx = {
+        contaPorId: this.idx.conta, tipoPorId: this.idx.tipo, etapaPorId: this.idx.etapa,
+        contactoPorId: new Map(this.d.contactos.map(c => [c.id, c])), motivoPorId: new Map(this.d.motivos.map(m => [m.id, m])),
+        nomeRecurso: id => this.recursoNome(id), nomeEquipa: id => { const e = App.state.equipas.find(x => x.id === id); return e ? e.nome : ''; },
+        projetoPorId: id => App.state.projetos[id] || null, referenciasPropostas: id => propostasPorOp.get(id) || []
+      };
+      const ordemEtapa = o => { const e = this.idx.etapa.get(o.etapa_id), t = this.idx.tipo.get(o.tipo_id); return (t ? t.ordem || 0 : 0) * 1000 + (e ? e.ordem || 0 : 0); };
+      const lista = ops.slice().sort((a, b) => ordemEtapa(a) - ordemEtapa(b) || String(a.data_prevista_fecho || '9').localeCompare(String(b.data_prevista_fecho || '9')))
+        .map(op => CrmLogica.linhaExportOp(op, ctx));
+      const dt = iso => iso ? CrmLogica.data(iso) : '';
+      const cab = ['Referência', 'Título', 'Conta', 'NIF', 'Tipo', 'Etapa', 'Estado', 'Valor (€)', 'Prob.', 'Ponderado (€)', 'Fecho previsto', 'Data de fecho', 'Início previsto', 'Duração (meses)', 'Área responsável', 'Responsável Comercial', 'Contacto', 'Origem', 'Propostas', 'Projeto', 'Motivo da perda', 'Notas da perda', 'Descrição'];
+      const EUR = '#,##0.00 "€"', primeira = 5, ultima = primeira + lista.length - 1;
+      const tipoSel = this.idx.tipo.get(f.tipoId);
+      const linhas = [
+        { altura: 24, celulas: [{ v: 'Oportunidades', e: { negrito: true, tam: 14 }, colspan: 6 }] },
+        { altura: 16, celulas: [{ v: `Exportado em ${CrmLogica.data(hoje)} · ${lista.length} oportunidade(s)${tipoSel && f.vista === 'quadro' ? ' · tipo: ' + tipoSel.nome : ''}${String(f.texto || '').trim() ? ' · pesquisa: ' + f.texto.trim() : ''} · o total só soma as oportunidades em curso`, e: { italico: true, cor: '6B7280' }, colspan: 12 }] },
+        { altura: 8, celulas: [] },
+        { altura: 32, celulas: cab.map(t => ({ v: t, e: { negrito: true, fundo: 'DCE8F3', borda: 'fina', quebra: true, alinha: 'center' } })) }
+      ];
+      lista.forEach((l, i) => {
+        const r = primeira + i, b = { borda: 'fina', fundo: i % 2 ? 'F7F9FC' : null }, dir = Object.assign({ alinha: 'right' }, b);
+        linhas.push({ altura: 18, celulas: [
+          { v: l.referencia, e: b }, { v: l.titulo, e: Object.assign({ negrito: true }, b) }, { v: l.conta, e: b }, { v: l.nif, e: b },
+          { v: l.tipo, e: b }, { v: l.etapa, e: b }, { v: l.estado, e: b },
+          { v: l.valor, e: Object.assign({ formato: EUR }, dir) }, { v: l.prob, e: Object.assign({ formato: '0%' }, dir) },
+          { v: l.valor * l.prob, f: `${X.ref(r, 7)}*${X.ref(r, 8)}`, e: Object.assign({ formato: EUR }, dir) },
+          { v: dt(l.fecho), e: b }, { v: dt(l.dataFecho), e: b }, { v: l.inicio ? `${l.inicio.slice(5, 7)}/${l.inicio.slice(0, 4)}` : '', e: b },
+          { v: l.duracao, e: dir }, { v: l.area, e: b }, { v: l.responsavel, e: b }, { v: l.contacto, e: b }, { v: l.origem, e: b },
+          { v: l.propostas, e: b }, { v: l.projeto, e: b }, { v: l.motivo, e: b }, { v: l.notasPerda, e: b }, { v: l.descricao, e: b }
+        ] });
+      });
+      const emCurso = lista.filter(l => l.estado === 'Em curso'), te = { negrito: true, fundo: 'DCE8F3', borda: 'topo', formato: EUR, alinha: 'right' };
+      const soma = col => `SUMIF(${X.ref(primeira, 6)}:${X.ref(ultima, 6)},"Em curso",${X.ref(primeira, col)}:${X.ref(ultima, col)})`;
+      linhas.push({ altura: 20, celulas: [
+        { v: `Total em curso (${emCurso.length})`, e: { negrito: true, fundo: 'DCE8F3', borda: 'topo' }, colspan: 7 },
+        { v: emCurso.reduce((s, l) => s + l.valor, 0), f: soma(7), e: te }, { v: '', e: { fundo: 'DCE8F3', borda: 'topo' } },
+        { v: emCurso.reduce((s, l) => s + l.valor * l.prob, 0), f: soma(9), e: te }
+      ] });
+      const spec = {
+        nome: 'Oportunidades', paisagem: true,
+        larguras: [14, 38, 30, 12, 14, 18, 12, 14, 7, 14, 12, 12, 11, 10, 18, 20, 22, 16, 22, 34, 22, 30, 40],
+        congelar: { linhas: 4, colunas: 2 },
+        autofiltro: { linha: 4, de: 0, ate: cab.length - 1, ultimaLinha: ultima },
+        linhas
+      };
+      const blob = await XlsxEstilo.gerar(spec, JSZip, 'blob');
+      App.descarregarBlob(blob, CrmLogica.nomeFicheiroExportOps(hoje));
+      App.toast(`${lista.length} oportunidade(s) exportada(s) para Excel.`);
+    } catch (err) {
+      console.error(err);
+      App.toast('Erro ao gerar o Excel: ' + err.message);
+    }
   },
   // ---------- Calendário de fechos previstos ----------
   MESES: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],

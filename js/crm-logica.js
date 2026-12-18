@@ -1200,6 +1200,30 @@ const CrmLogica = {
     return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
   },
 
+  // ---------- Exportação (Excel) ----------
+  ESTADOS_EXPORT: { aberta: 'Em curso', ganha: 'Ganha', perdida: 'Perdida', abandonada: 'Abandonada' },
+  // Uma linha por oportunidade, só com valores simples (texto/números/datas ISO). c traz as pesquisas já prontas:
+  // { contaPorId, tipoPorId, etapaPorId (Maps), contactoPorId (Map), motivoPorId (Map), nomeRecurso(id), nomeEquipa(id), projetoPorId(id), referenciasPropostas(opId) }
+  linhaExportOp(op, c) {
+    const conta = c.contaPorId.get(op.conta_id) || {}, tipo = c.tipoPorId.get(op.tipo_id) || {}, etapa = c.etapaPorId.get(op.etapa_id) || {};
+    const contacto = (c.contactoPorId && c.contactoPorId.get(op.contacto_id)) || {}, motivo = (c.motivoPorId && c.motivoPorId.get(op.motivo_perda_id)) || {};
+    const projeto = op.projeto_id && c.projetoPorId ? c.projetoPorId(op.projeto_id) : null;
+    const resultado = this.resultadoDe(op, c.etapaPorId);
+    return {
+      referencia: op.referencia_giaf || '', titulo: op.titulo || '', conta: conta.nome || '', nif: conta.nif || '',
+      tipo: tipo.nome || '', etapa: etapa.nome || '', estado: this.ESTADOS_EXPORT[resultado] || '',
+      valor: Number(op.valor_estimado) || 0, prob: this.probabilidadeDe(op, c.etapaPorId) / 100,
+      fecho: op.data_prevista_fecho || '', dataFecho: op.data_fecho || '',
+      inicio: op.inicio_previsto ? String(op.inicio_previsto).slice(0, 7) : '', duracao: op.duracao_meses ? Number(op.duracao_meses) : '',
+      area: op.equipa_id ? c.nomeEquipa(op.equipa_id) : '', responsavel: op.responsavel_id ? c.nomeRecurso(op.responsavel_id) : '',
+      contacto: contacto.nome || '', origem: op.origem || '',
+      propostas: (c.referenciasPropostas ? c.referenciasPropostas(op.id) : []).filter(Boolean).join(', '),
+      projeto: projeto ? [projeto.idInterno, projeto.nome].filter(Boolean).join(' — ') : '',
+      motivo: motivo.nome || '', notasPerda: op.motivo_perda_notas || '', descricao: op.descricao || ''
+    };
+  },
+  nomeFicheiroExportOps(hojeISO) { return `Oportunidades_${String(hojeISO || '').replace(/-/g, '')}.xlsx`; },
+
   // ---------- Formatação ----------
   euro(v) { return (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); },
   data(iso) { return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—'; }
