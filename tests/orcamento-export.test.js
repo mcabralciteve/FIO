@@ -59,30 +59,40 @@ test('orçamento interno: Excel com resumo e uma folha por área, com margens (p
   const o = { id: 'o', versao: 2, estado: 'enviado', aluguer_saida: 45, custo_km: 0.16, areas: [
     area('DCS', [linha('consultoria', { horas: 10, valor_hora: 50, custo_hora: 30 }, 'Diagnóstico'), linha('produto', { quantidade: 2, preco_custo: 100, preco_venda: 150, desconto: 10 }, 'Sensor'), linha('deslocacao', { saidas: 1, km: 100, horas: 1, valor_hora: 50, custo_hora: 30 }, 'Visita')], 100),
     area('ROB', [linha('consumivel', { valor: 40 }, 'Material')])] };
-  const buf = E.interno(o, { cliente: 'Alfa', projeto: 'IA', referencia: '2026/829-01', data: '2026-10-09' });
+  const buf = await E.interno(o, { cliente: 'Alfa', projeto: 'IA', referencia: '2026/829-01', data: '2026-10-09' });
   const wb = XLSX.read(buf, { type: 'array' });
   assert.deepEqual(wb.SheetNames, ['Resumo', 'DCS', 'ROB']);
   const resumo = XLSX.utils.sheet_to_json(wb.Sheets.Resumo, { header: 1, defval: '' });
-  assert.equal(resumo[0][0], 'ORÇAMENTO INTERNO — não enviar ao cliente');
+  assert.equal(resumo[0][0], 'ORÇAMENTO INTERNO'); assert.match(resumo[1][0], /Não enviar ao cliente/);
   const total = resumo.find(l => l[0] === 'TOTAL');
   const calc = O.calcOrcamento(o);
-  assert.equal(total[6], O.arred(calc.total)); assert.equal(total[7], O.arred(calc.margem));       // preço final e margem
+  assert.equal(total[6], O.arred(calc.total)); assert.equal(total[7], O.arred(calc.margem)); assert.ok(Math.abs(total[8] - calc.margemPct) < 1e-9);       // preço final e margem
   const dcs = XLSX.utils.sheet_to_json(wb.Sheets.DCS, { header: 1, defval: '' }).flat().join('|');
   assert.match(dcs, /Diagnóstico/); assert.match(dcs, /Sensor/); assert.match(dcs, /Visita/); assert.match(dcs, /PREÇO FINAL DA ÁREA/);
-  assert.match(E.interno(o, {}) && 'ok', /ok/);
+  assert.ok((await E.interno(o, {})).byteLength > 1000);   // sem contexto também funciona
 });
 
-test('orçamento interno: custo por linha e, nos I&D (financiamento), custo orçamentado, receita, custo real e margem da área', () => {
+test('orçamento interno: custo por linha e, nos I&D (financiamento), custo orçamentado, receita, custo real e margem da área', async () => {
   global.XLSX = require('../lib/xlsx.full.min.js'); global.OrcLogica = O;
   const o = { id: 'o', versao: 1, estado: 'rascunho', aluguer_saida: 0, custo_km: 0, taxa_financiamento: 100, taxa_alocacao: 80, areas: [
     area('DCS', [linha('consultoria', { horas: 10, valor_hora: 35, custo_hora: 35 }, 'Workshop')], 0)] };
-  const wb = XLSX.read(E.interno(o, {}), { type: 'array' });
+  const wb = XLSX.read(await E.interno(o, {}), { type: 'array' });
   const dcs = XLSX.utils.sheet_to_json(wb.Sheets.DCS, { header: 1, defval: '' });
   const cab = dcs.find(l => l[0] === 'Descrição'), linhaW = dcs.find(l => l[0] === 'Workshop');
   assert.equal(linhaW[cab.indexOf('Custo')], 350);
   const val = r => (dcs.find(l => String(l[0]).startsWith(r)) || [])[1];
   assert.equal(val('Custo orçamentado da área'), 350);
-  assert.equal(val('RECEITA PREVISTA DA ÁREA'), 350);
+  assert.equal(val('Receita prevista'), 350);
   assert.equal(val('Custo real previsto'), 280);
   assert.equal(val('Margem (€)'), 70);
+});
+
+test('orçamento interno: tem o aspeto do modelo do cliente (faixa azul, Arial, cabeçalhos azuis, totais em azul-claro, euros formatados)', async () => {
+  global.XLSX = require('../lib/xlsx.full.min.js'); global.OrcLogica = O;
+  const o = { id: 'o', versao: 1, estado: 'enviado', aluguer_saida: 45, custo_km: 0.16, areas: [area('DCS', [linha('consultoria', { horas: 10, valor_hora: 50, custo_hora: 30 }, 'Diagnóstico')], 0)] };
+  const zip = await JSZip.loadAsync(await E.interno(o, { cliente: 'Alfa', projeto: 'IA', data: '2026-10-09' }));
+  const estilos = await zip.file('xl/styles.xml').async('string'), folha = await zip.file('xl/worksheets/sheet1.xml').async('string');
+  assert.match(estilos, /1F3A5F/); assert.match(estilos, /E8EEF5/); assert.match(estilos, /BFC9D6/); assert.match(estilos, /Arial/); assert.match(estilos, /#,##0\.00 &quot;€&quot;/);
+  assert.match(folha, /showGridLines="0"/);                  // sem quadrícula, como o modelo
+  assert.match(folha, /<mergeCell ref="A1:I1"\/>/);          // a faixa do título ocupa a largura toda
 });

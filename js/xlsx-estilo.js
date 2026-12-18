@@ -57,7 +57,7 @@ const XlsxEstilo = {
     const lado = (nome, estilo, rgb) => `<${nome} style="${estilo}">${cor(rgb)}</${nome}>`;
     const bordas = reg.bordas.map(b => {
       if (b === 'nenhuma') return '<border><left/><right/><top/><bottom/><diagonal/></border>';
-      const fina = 'D5DBE3';
+      const fina = b === 'modelo' ? 'BFC9D6' : 'D5DBE3';   // 'modelo' = a cor das bordas do modelo da proposta ao cliente
       const topo = b === 'topo' ? lado('top', 'medium', '1F3A5F') : lado('top', 'thin', fina);
       return `<border>${lado('left', 'thin', fina)}${lado('right', 'thin', fina)}${topo}${lado('bottom', 'thin', fina)}<diagonal/></border>`;
     }).join('');
@@ -166,6 +166,45 @@ const XlsxEstilo = {
       + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
       + '</Relationships>');
     zip.file('xl/worksheets/sheet1.xml', folha);
+    zip.file('xl/styles.xml', this._estilosXml(reg));
+    return zip.generateAsync({ type: tipo || 'blob', compression: 'DEFLATE', mimeType: this.MIME });
+  },
+
+  // Vários separadores no mesmo ficheiro (partilham os estilos). specs = [spec, spec, …] com o mesmo formato de "gerar"
+  // (sem autofiltro). Nomes repetidos ou com carateres proibidos são corrigidos.
+  async gerarLivro(specs, JSZipCtor, tipo) {
+    const reg = this._novoRegisto();
+    const folhas = specs.map(sp => this._folhaXml(sp, reg));
+    const usados = [];
+    const nomes = specs.map(sp => {
+      const base = String(sp.nome || 'Folha').replace(/[\\/?*[\]:]/g, '-').slice(0, 31) || 'Folha';
+      let n = base, i = 2;
+      while (usados.includes(n.toLowerCase())) n = `${base.slice(0, 27)}-${i++}`;
+      usados.push(n.toLowerCase());
+      return this._esc(n);
+    });
+    const zip = new JSZipCtor();
+    zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="xml" ContentType="application/xml"/>'
+      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      + folhas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
+      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+      + '</Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+      + '</Relationships>');
+    zip.file('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      + `<sheets>${nomes.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+    zip.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + folhas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+      + `<Relationship Id="rId${folhas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
+      + '</Relationships>');
+    folhas.forEach((x, i) => zip.file(`xl/worksheets/sheet${i + 1}.xml`, x));
     zip.file('xl/styles.xml', this._estilosXml(reg));
     return zip.generateAsync({ type: tipo || 'blob', compression: 'DEFLATE', mimeType: this.MIME });
   }

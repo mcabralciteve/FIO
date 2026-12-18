@@ -519,10 +519,9 @@ const Orc = {
   async exportarExcelInterno() {
     const o = this.atual;
     try {
-      if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
       const { op, conta } = this.contexto();
       const referencia = this.proposta.referencia_giaf || '';
-      const buf = OrcExport.interno(o, { cliente: conta.nome || '', projeto: o.titulo || op.titulo || '', referencia, data: DateUtil.todayISO() });
+      const buf = await OrcExport.interno(o, { cliente: conta.nome || '', projeto: o.titulo || op.titulo || '', referencia, data: DateUtil.todayISO() });
       const nome = OrcEnvio.nomesFicheiros({ cliente: conta.nome, referencia, versao: o.versao }).interno;
       App.descarregarBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nome);
       App.toast(`Orçamento interno descarregado (${nome}). É só para uso interno.`);
@@ -632,7 +631,7 @@ const Orc = {
           anexos.push({ nome: nomes.word, tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: OrcEnvio.base64DeBuffer(await blob.arrayBuffer()) });
         }
         if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
-        const interno = { nome: nomes.interno, tipo: 'application/octet-stream', base64: OrcEnvio.base64DeBuffer(OrcExport.interno(o, { cliente: conta.nome, projeto: titulo, referencia, data: dataHoje })), subpasta: 'Interno' };
+        const interno = { nome: nomes.interno, tipo: 'application/octet-stream', base64: OrcEnvio.base64DeBuffer(await OrcExport.interno(o, { cliente: conta.nome, projeto: titulo, referencia, data: dataHoje })), subpasta: 'Interno' };
         const body = {
           para, cc: ccLista, responderPara: resp && resp.email ? [resp.email] : [], assunto, corpoHtml: OrcEnvio.htmlDoTexto(mensagem), anexos, teste,
           pasta: copiar ? { cliente: conta.nome, proposta: pastaNome, ficheiros: [...anexos, interno] } : null
