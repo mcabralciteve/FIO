@@ -34,7 +34,7 @@ const Crm = {
     crmPropostas: 'crmPropostasCorpo', crmFollowups: 'crmFollowupsCorpo', crmFunil: 'crmFunilCorpo', crmInteresses: 'crmInteressesCorpo', crmCalls: 'crmCallsCorpo'
   },
   ORIGENS: ['Cliente existente', 'Recomendação', 'Evento / feira', 'Prospeção ativa', 'Candidatura / aviso', 'Parceiro', 'Outro'],
-  TIPOS_INTERACAO: { chamada: '📞 Chamada', reuniao: '🤝 Reunião', email: '✉️ Email', visita: '🏢 Visita', outro: '📝 Outro' },
+  TIPOS_INTERACAO: { chamada: 'Chamada', reuniao: 'Reunião', email: 'Email', visita: 'Visita', outro: 'Outro' },
   ESTADOS_PROPOSTA: { rascunho: 'Rascunho', enviada: 'Enviada', aceite: 'Aceite', rejeitada: 'Rejeitada', expirada: 'Expirada' },
   ESTADOS_CONTA: { prospeto: 'Prospeto', ativo: 'Ativo', inativo: 'Inativo' },
   PAPEIS_DECISAO: { '': '—', decisor: 'Decisor', influenciador: 'Influenciador', tecnico: 'Técnico' },
@@ -207,16 +207,23 @@ const Crm = {
   contasOrdenadas() { return this.d.contas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); },
   tiposAtivos() { return this.d.tipos.filter(t => t.ativo !== false).sort(CrmLogica._porOrdem); },
   euro(v) { return CrmLogica.euro(v); },
+  // Avatar redondo com iniciais; "quadrado" para empresas. Decorativo (o nome vem sempre ao lado).
+  avatar(nome, quadrado) { return `<span class="crm-avatar${quadrado ? ' crm-avatar-conta' : ''}" aria-hidden="true">${escapeHtml(CrmLogica.iniciais(nome))}</span>`; },
+  // Célula de nome: avatar + nome em cima + linha secundária (opcional) por baixo.
+  celulaNome(nome, secundaria, quadrado) {
+    return `<div class="crm-nome-cel">${this.avatar(nome, quadrado)}<div class="crm-nome-txt"><b>${escapeHtml(nome)}</b>${secundaria ? `<span>${escapeHtml(secundaria)}</span>` : ''}</div></div>`;
+  },
   data(iso) { return CrmLogica.data(iso); },
   hoje() { return DateUtil.todayISO(); },
   // "vista" (opcional) = {chave, rotulo, reabrir}: torna a janela navegável (ver js/navegacao.js). Ao abrir outra janela por
   // cima, a atual fica na pilha e aparece o botão "← Voltar a…" no cabeçalho; sem "vista" (janelas novas, editores,
   // diálogos) a janela não se guarda, mas guarda a que estava por baixo.
   pilha: [], vistaAtual: null, _voltando: false,
-  abrir(titulo, html, largo, vista) {
+  // "curto": diálogo pequeno (ex.: Perdida/Ganha) que fica ao centro; o resto abre como painel lateral à direita.
+  abrir(titulo, html, largo, vista, curto) {
     this.fecharPorCima();
     if (!this._voltando) this.pilha = Navegacao.aoAbrir(this.pilha, this.vistaAberta(), vista || null);
-    App.abrirModal(titulo, html, { largo: !!largo });
+    App.abrirModal(titulo, html, { largo: !!largo, painel: !curto });
     this.vistaAtual = vista ? Object.assign({}, vista, { titulo }) : null;
     this.mostrarVoltar();
     if (typeof CrmSoVer !== 'undefined') CrmSoVer.observar(this.corpo());
@@ -231,7 +238,8 @@ const Crm = {
     if (!b) return;
     const t = this.pilha[this.pilha.length - 1];
     if (!t) { b.style.display = 'none'; return; }
-    b.textContent = '← ' + Navegacao.curto(t.rotulo, 32);
+    b.textContent = ' ' + Navegacao.curto(t.rotulo, 32);
+    if (b.insertAdjacentHTML) b.insertAdjacentHTML('afterbegin', Icones.svg('arrow-back-up', 14));
     b.title = 'Voltar a ' + t.rotulo;
     b.style.display = '';
   },
@@ -253,14 +261,14 @@ const Crm = {
   aoFecharModal() { this.fecharPorCima(); this.pilha = []; this.vistaAtual = null; this._abaOp = null; this._filtroAtiv = 'tudo'; },
   corpo() { return App.els.modalCorpo; },
   // Janela aberta POR CIMA da atual, sem a substituir — para criar algo a meio de um formulário sem perder o que lá está
-  // preenchido. Há no máximo uma. Devolve o corpo da janela (a "raiz" do formulário); fecha com ✕ ou fecharPorCima().
+  // preenchido. Há no máximo uma. Devolve o corpo da janela (a "raiz" do formulário); fecha com  ou fecharPorCima().
   sobreposta: null,
   abrirPorCima(titulo, html) {
     this.fecharPorCima();
     const fundo = document.createElement('div');
     fundo.className = 'modal-backdrop aberto modal-por-cima';
     fundo.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${escapeAttr(titulo)}">
-      <div class="modal-header"><span>${escapeHtml(titulo)}</span><button type="button" class="btn-icon" data-por-cima-fechar aria-label="Fechar">✕</button></div>
+      <div class="modal-header"><span>${escapeHtml(titulo)}</span><button type="button" class="btn-icon" data-por-cima-fechar aria-label="Fechar">${Icones.svg('x', 14)}</button></div>
       <div class="modal-body">${html}</div></div>`;
     let sujo = false;
     ['input', 'change'].forEach(tipo => fundo.addEventListener(tipo, ev => { if (ev.isTrusted) sujo = true; }));
@@ -285,7 +293,7 @@ const Crm = {
   caminhoHtml(caminho) {
     const c = CrmLogica.tipoCaminho(caminho);
     if (c.tipo === 'vazio') return '<span class="hint">—</span>';
-    if (c.tipo === 'url') return `<a href="${escapeAttr(c.href)}" target="_blank" rel="noopener noreferrer">Abrir documento ↗</a>`;
+    if (c.tipo === 'url') return `<a href="${escapeAttr(c.href)}" target="_blank" rel="noopener noreferrer">Abrir documento ${Icones.svg('external-link', 14)}</a>`;
     return `<span class="crm-caminho" title="${escapeAttr(c.texto)}">${escapeHtml(c.texto)}</span> <button type="button" class="btn btn-sm" data-crm-acao="copiar" data-texto="${escapeAttr(c.texto)}">Copiar</button>`;
   },
   async copiar(texto, aviso) {
@@ -450,6 +458,7 @@ const Crm = {
       'abrir-op': () => this.abrirOportunidade(id),
       'rever-fechos': () => this.abrirRevisaoFechos({ resp: el.dataset.resp }),
       'nova-conta': () => this.abrirConta(null),
+      'filtro-chip': () => { const [g, k] = el.dataset.filtro.split('.'); this.filtros[g][k] = el.dataset.valor; this.renderAtual(); },
       'abrir-conta': () => this.abrirConta(id),
       'novo-contacto': () => this.abrirContacto(null, el.dataset.conta || null),
       'abrir-contacto': () => this.abrirContacto(id),
@@ -726,26 +735,26 @@ const Crm = {
     document.addEventListener('click', ev => { if (this._multiAberto && !(ev.target.closest && ev.target.closest('details.crm-multi'))) fechar(); });
     document.addEventListener('keydown', ev => { if (this._multiAberto && ev.key === 'Escape') fechar(); });
   },
-  // "⚠" ao lado de uma ganha passada por exceção e ainda sem documento (as ganhas antigas não alarmam).
+  // "" ao lado de uma ganha passada por exceção e ainda sem documento (as ganhas antigas não alarmam).
   avisoProvaGanho(op) {
     return CrmLogica.estadoProvaGanho(op, this.idx.etapa) === 'excecao'
-      ? ` <span class="crm-badge" style="color:var(--vermelho);" title="Ganha sem comprovativo${op.ganho_por_nome ? ' — passada por ' + escapeAttr(op.ganho_por_nome) : ''}. Junta a ${this.ehCandidatura(op) ? 'adjudicação ou o contrato' : 'adjudicação, o contrato ou a fatura'} na ficha.">⚠ sem comprovativo</span>` : '';
+      ? ` <span class="crm-badge" style="color:var(--vermelho);" title="Ganha sem comprovativo${op.ganho_por_nome ? ' — passada por ' + escapeAttr(op.ganho_por_nome) : ''}. Junta a ${this.ehCandidatura(op) ? 'adjudicação ou o contrato' : 'adjudicação, o contrato ou a fatura'} na ficha.">${Icones.svg('alert-triangle', 14)} sem comprovativo</span>` : '';
   },
   htmlCardOp(op) {
     const conta = this.idx.conta.get(op.conta_id);
     const cat = CrmLogica.categoriaDe(op, this.idx.etapa);
     const atrasada = cat === 'aberta' && op.data_prevista_fecho && op.data_prevista_fecho < this.hoje();
-    // Referências: uma etiqueta por proposta (📄) ou, se nenhuma proposta a tiver, a da oportunidade (Ref.).
+    // Referências: uma etiqueta por proposta () ou, se nenhuma proposta a tiver, a da oportunidade (Ref.).
     const refs = CrmLogica.referenciasDoCartao(op, this.d.propostas, op.projeto_id ? App.state.projetos[op.projeto_id] : null).map(({ ref, proposta: p }) => {
       const dica = p ? `Proposta v${p.versao || 1} · ${this.ESTADOS_PROPOSTA[p.estado] || p.estado || ''}` : 'Referência GIAF da oportunidade';
-      return `<span class="crm-badge" title="${escapeAttr(dica)}">${p ? '📄' : 'Ref.'} ${escapeHtml(ref || 'sem ref.')}</span>`;
+      return `<span class="crm-badge" title="${escapeAttr(dica)}">${p ? '' : 'Ref.'} ${escapeHtml(ref || 'sem ref.')}</span>`;
     }).join('');
     return `<div class="crm-card" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">
       <div class="crm-card-titulo">${escapeHtml(op.titulo)}${this.avisoProvaGanho(op)}</div>
       <div class="crm-card-conta">${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</div>
       <div class="crm-card-linha crm-card-valor"><b>${this.euro(op.valor_estimado)}</b>${refs ? `<span class="crm-card-props">${refs}</span>` : ''}</div>
       <div class="crm-card-linha crm-card-sub">
-        <span class="${atrasada ? 'crm-atrasada' : ''}" title="Data prevista de fecho">${op.data_prevista_fecho ? '📅 ' + this.data(op.data_prevista_fecho) : 'sem data'}</span>
+        <span class="${atrasada ? 'crm-atrasada' : ''}" title="Data prevista de fecho">${op.data_prevista_fecho ? '' + this.data(op.data_prevista_fecho) : 'sem data'}</span>
         <span>${escapeHtml(this._primeiroNome(op.responsavel_id))}</span>
       </div>
     </div>`;
@@ -875,7 +884,7 @@ const Crm = {
         <select id="crmPerdaMotivo">${this.opcoes(motivos, '', m => m.nome, 'Seleciona…')}</select></label>
       <label>Notas <textarea id="crmPerdaNotas" rows="3" placeholder="O que aconteceu? (opcional)"></textarea></label>
       <span id="crmPerdaMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
-      <button class="btn btn-primary" id="crmPerdaOk" style="margin-top:10px;">Marcar como perdida</button>`);
+      <button class="btn btn-primary" id="crmPerdaOk" style="margin-top:10px;">Marcar como perdida</button>`, false, null, true);
     const m = this.corpo();
     m.querySelector('#crmPerdaOk').addEventListener('click', async () => {
       const motivoId = m.querySelector('#crmPerdaMotivo').value;
@@ -900,7 +909,7 @@ const Crm = {
         ? `<label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;margin-top:8px;"><input type="checkbox" id="crmGanhaProjeto" checked> Criar já o projeto a partir desta oportunidade</label>`
         : `<p class="hint">${op.projeto_id ? 'Esta oportunidade já tem um projeto associado.' : 'O projeto é criado pelo Administrador (botão "Criar projeto" na oportunidade).'}</p>`}
       <span id="crmGanhaMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
-      <button class="btn btn-primary" id="crmGanhaOk" style="margin-top:10px;">Marcar como ganha</button>`, true);
+      <button class="btn btn-primary" id="crmGanhaOk" style="margin-top:10px;">Marcar como ganha</button>`, true, null, true);
     const m = this.corpo();
     const lerProva = this.ligarProvaGanho(m, op);
     m.querySelector('#crmGanhaOk').addEventListener('click', async () => {
@@ -944,7 +953,7 @@ const Crm = {
         <label>Data de emissão <input type="date" id="provaDataFat" value="${escapeAttr(faturas[0] && faturas[0].data ? faturas[0].data : this.hoje())}"></label>
       </div>`}
       <div data-prova-bloco="excecao" style="display:none;margin-top:6px;">
-        <p class="hint" style="margin:0 0 6px;color:var(--vermelho);"><b>⚠ Exceção.</b> A oportunidade fica ganha sem comprovativo, com o teu nome e a data registados, e aparece no painel "Ganhas sem comprovativo" até se juntar o documento.</p>
+        <p class="hint" style="margin:0 0 6px;color:var(--vermelho);"><b>${Icones.svg('alert-triangle', 14)} Exceção.</b> A oportunidade fica ganha sem comprovativo, com o teu nome e a data registados, e aparece no painel "Ganhas sem comprovativo" até se juntar o documento.</p>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Porque é que não há documento? (mín. ${CrmLogica.EXCECAO_MOTIVO_MIN} caracteres)</span> <textarea id="provaMotivo" rows="3" placeholder="Ex.: Cliente confirmou por email a 05/12; contrato assinado a chegar na próxima semana."></textarea></label>
         <label>Para confirmar, escreve o título da oportunidade: <b>${escapeHtml(op.titulo)}</b> <input type="text" id="provaConfirmaTitulo" autocomplete="off"></label>
         <label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="provaAssumo"> Assumo a responsabilidade de a passar a Ganha sem comprovativo.</label>
@@ -1018,11 +1027,11 @@ const Crm = {
     const botao = rotulo => `<button type="button" class="btn btn-sm" data-sec-acao="prova">${rotulo}</button>`;
     let corpo;
     if (estado === 'ok') {
-      corpo = `<div class="crm-item"><b>✔ ${escapeHtml(CrmLogica.PROVAS_GANHO[op.ganho_prova_tipo])}</b> · ${ligacao(op.ganho_prova_ref || '')}${op.ganho_prova_data ? ' · ' + this.data(op.ganho_prova_data) : ''}</div>
+      corpo = `<div class="crm-item"><b>${Icones.svg('check', 14)} ${escapeHtml(CrmLogica.PROVAS_GANHO[op.ganho_prova_tipo])}</b> · ${ligacao(op.ganho_prova_ref || '')}${op.ganho_prova_data ? ' · ' + this.data(op.ganho_prova_data) : ''}</div>
         ${quem}${op.ganho_prova_por_nome && op.ganho_prova_por_nome !== op.ganho_por_nome ? `<p class="hint" style="margin:4px 0;">Comprovativo registado por ${escapeHtml(op.ganho_prova_por_nome)}${op.ganho_prova_em ? ' em ' + quando(op.ganho_prova_em) : ''}.</p>` : ''}
         ${op.ganho_excecao_motivo ? `<p class="hint" style="margin:4px 0;">Tinha sido passada por exceção: «${escapeHtml(op.ganho_excecao_motivo)}»</p>` : ''}${botao('Alterar comprovativo')}`;
     } else if (estado === 'excecao') {
-      corpo = `<div class="crm-item" style="border-left:3px solid var(--vermelho);padding-left:8px;"><b style="color:var(--vermelho);">⚠ Ganha sem comprovativo</b> (exceção)<br><span class="hint">Motivo: «${escapeHtml(op.ganho_excecao_motivo || '')}»</span></div>
+      corpo = `<div class="crm-item" style="border-left:3px solid var(--vermelho);padding-left:8px;"><b style="color:var(--vermelho);">${Icones.svg('alert-triangle', 14)} Ganha sem comprovativo</b> (exceção)<br><span class="hint">Motivo: «${escapeHtml(op.ganho_excecao_motivo || '')}»</span></div>
         ${quem}${botao('Juntar comprovativo')}`;
     } else {
       corpo = `<p class="hint" style="margin:0 0 4px;">Ganha antes de existir esta regra: não tem comprovativo registado.</p>${botao('Juntar comprovativo')}`;
@@ -1282,14 +1291,14 @@ const Crm = {
     const celulaData = (p, i) => {
       if (!editaData) return `<span data-pf-data="${i}">${escapeHtml(dataISO(p) ? this.data(dataISO(p)) : '—')}</span>`;
       return `<input type="date" data-pf="data" data-pf-data="${i}" data-i="${i}" value="${escapeAttr(dataISO(p))}" aria-label="Data de faturação" title="Data de faturação — podes escrever outra">
-        <button type="button" class="btn btn-sm" data-pf-auto="${i}" title="Voltar à data calculada pelo marco"${p.marco && p.dataFixa ? '' : ' style="display:none;"'}>↺</button>`;
+        <button type="button" class="btn btn-sm" data-pf-auto="${i}" title="Voltar à data calculada pelo marco"${p.marco && p.dataFixa ? '' : ' style="display:none;"'}>${Icones.svg('refresh', 14)}</button>`;
     };
     const somaPct = () => plano.reduce((s, p) => s + (Number(p.pct) || 0), 0);
     const atraso = opts.atraso === undefined ? 1 : opts.atraso;
     const atualizarNota = () => {
       const s = somaPct(), nota = raiz.querySelector('[data-pf-nota]');
       if (!nota) return;
-      nota.textContent = !plano.length ? `Sem plano: a faturação acompanha o trabalho, com ${atraso} mês(es) de atraso.` : (s === 100 ? 'Soma 100% ✓' : `A soma é ${s}% (devia dar 100%).`);
+      nota.textContent = !plano.length ? `Sem plano: a faturação acompanha o trabalho, com ${atraso} mês(es) de atraso.` : (s === 100 ? 'Soma 100%' : `A soma é ${s}% (devia dar 100%).`);
       nota.style.color = s > 100 ? 'var(--vermelho)' : '';
     };
     // Só as datas calculadas acompanham o formulário; as escritas à mão ficam como estão.
@@ -1311,10 +1320,10 @@ const Crm = {
             ${p.marco === 'execucao' ? ` <input type="number" data-pf="execPct" data-i="${i}" min="0" max="100" step="1" value="${Number(p.execPct) || 0}" style="width:64px" title="Percentagem de execução do projeto em que se fatura"> %` : ''}</td>
           <td class="crm-plano-data">${celulaData(p, i)}</td>
           <td><input type="number" data-pf="pct" data-i="${i}" min="0" max="100" step="1" value="${p.pct}" style="width:80px"></td>
-          <td><button type="button" class="btn btn-sm" data-pf-del="${i}" title="Remover">✕</button></td></tr>`).join('')}</tbody></table>` : ''}
+          <td><button type="button" class="btn btn-sm" data-pf-del="${i}" title="Remover">${Icones.svg('x', 14)}</button></td></tr>`).join('')}</tbody></table>` : ''}
         <button type="button" class="btn btn-sm" data-pf-add>+ Fatura</button>
         <span class="hint" data-pf-nota style="margin-left:8px;"></span>
-        <p class="hint" style="margin:6px 0 0;">${ajuda}${editaData ? ' Podes escrever outra data; ↺ volta à calculada.' : ''}</p>`;
+        <p class="hint" style="margin:6px 0 0;">${ajuda}${editaData ? ' Podes escrever outra data; ' + Icones.svg('refresh', 14) + ' volta à calculada.' : ''}</p>`;
       atualizarNota();
       raiz.querySelectorAll('[data-pf]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
         const p = plano[Number(el.dataset.i)], campo = el.dataset.pf;
@@ -1491,7 +1500,7 @@ const Crm = {
       </div>
       <label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>
       ${this.htmlPrevisaoOp(o)}
-      ${projNome ? `<p class="hint" style="margin:6px 0;">🔗 Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
+      ${projNome ? `<p class="hint" style="margin:6px 0;">${Icones.svg('link', 14)} Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
       ${o.call_id && typeof Calls !== 'undefined' ? Calls.htmlLigacaoOp(o.call_id) : ''}
       ${op ? this.htmlAutoriaOp(op) : ''}
       <div class="crm-acoes-form barra-guardar">
@@ -1899,7 +1908,7 @@ const Crm = {
         const expirada = p.estado === 'enviada' && p.data_validade && p.data_validade < this.hoje();
         return `<tr>${comOp ? `<td>${escapeHtml(op ? op.titulo : '—')}</td><td>${escapeHtml(c ? c.nome : '—')}</td>` : ''}
           <td>${escapeHtml(p.referencia_giaf || '—')}</td><td>${p.versao}</td><td>${this.origemValorProposta(p) === 'sem orçamento' ? '<span class="hint">sem orçamento</span>' : this.euro(this.valorProposta(p))}</td>
-          <td><span class="crm-estado crm-estado-${p.estado}">${this.ESTADOS_PROPOSTA[p.estado] || p.estado}</span>${expirada ? ' <span class="crm-atrasada" title="Validade ultrapassada">⚠ validade</span>' : ''}</td>
+          <td><span class="crm-estado crm-estado-${p.estado}">${this.ESTADOS_PROPOSTA[p.estado] || p.estado}</span>${expirada ? ' <span class="crm-atrasada" title="Validade ultrapassada">' + Icones.svg('alert-triangle', 14) + ' validade</span>' : ''}</td>
           <td>${this.data(p.data_envio)}</td><td>${this.data(p.data_validade)}</td><td>${this.caminhoHtml(p.caminho_documento)}</td>
           <td style="white-space:nowrap">${this.htmlBotaoOrcamento(p, comOp)}<button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Editar</button></td></tr>`;
       }).join('')}</tbody></table></div>`;
@@ -1924,8 +1933,8 @@ const Crm = {
         <div class="crm-kpi"><b>${this.euro(soma('enviada'))}</b><span>enviadas (a aguardar)</span></div>
         <div class="crm-kpi"><b>${this.euro(soma('aceite'))}</b><span>aceites</span></div>
       </div>
+      <div class="crm-chips" role="tablist" aria-label="Estado das propostas">${[['', 'Todas', this.d.propostas.length]].concat(Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => [k, v, this.d.propostas.filter(p => p.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="propostas.estado" data-valor="${k}">${escapeHtml(v)} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>
       <div class="filters crm-barra">
-        <label class="zoom-label">Estado <select data-crm-filtro="propostas.estado"><option value="">Todos</option>${Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => `<option value="${k}"${f.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="propostas.texto" value="${escapeAttr(f.texto)}" placeholder="Referência, oportunidade ou conta…"></label>
         <span class="crm-barra-fim"><button type="button" class="ib ib-pri" data-crm-acao="nova-proposta" data-tip="Criar uma proposta" aria-label="Nova proposta">${Icones.svg('plus')}<span>Nova proposta</span></button></span>
       </div>
@@ -2066,11 +2075,11 @@ const Crm = {
       <details class="hint" style="margin:6px 0;"><summary>O que o Claude viu</summary><ul style="margin:4px 0 0 18px;">${(d.usado || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></details>
       <div class="row-2" style="align-items:end;">
         <label><span class="rotulo-campo">Indicações para refazer <span class="nota">(opcional)</span></span><input type="text" data-r="indic" placeholder="Ex.: mais informal; propõe uma chamada na próxima semana"></label>
-        <div><button type="button" class="btn" data-r-acao="refazer">↻ Refazer</button></div>
+        <div><button type="button" class="btn" data-r-acao="refazer">${Icones.svg('refresh', 14)} Refazer</button></div>
       </div>
       <span data-msg class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
       <div class="crm-acoes-form">
-        <button type="button" class="btn btn-primary" data-r-acao="mail">✉ Abrir no email</button>
+        <button type="button" class="btn btn-primary" data-r-acao="mail">${Icones.svg('mail', 14)} Abrir no email</button>
         <button type="button" class="btn" data-r-acao="copiar">Copiar</button>
         <button type="button" class="btn" data-r-acao="registar" title="Regista um email na conta/oportunidade e marca este follow-up como concluído">Já enviei: registar e concluir</button>
         <button type="button" class="btn" data-r-acao="fechar">Fechar</button>
@@ -2116,7 +2125,7 @@ const Crm = {
         <input type="checkbox" data-sec-acao="concluir" data-id="${escapeAttr(t.id)}"${t.concluida ? ' checked' : ''} title="Marcar como concluída">
         <span class="crm-item-texto">${escapeHtml(t.descricao)}</span>
         <span class="${estado === 'atrasada' ? 'crm-atrasada' : 'hint'}">${t.data_limite ? this.data(t.data_limite) : 'sem data'} · ${escapeHtml(this._primeiroNome(t.responsavel_id))}</span>
-        ${t.concluida ? '' : `<button type="button" class="btn btn-sm" data-sec-acao="rascunho" data-id="${escapeAttr(t.id)}" title="Preparar um rascunho de email ao cliente com o Claude (nada é enviado)">✉ Rascunho</button>`}
+        ${t.concluida ? '' : `<button type="button" class="btn btn-sm" data-sec-acao="rascunho" data-id="${escapeAttr(t.id)}" title="Preparar um rascunho de email ao cliente com o Claude (nada é enviado)">${Icones.svg('mail', 14)} Rascunho</button>`}
         <button type="button" class="btn btn-sm" data-sec-acao="editar" data-id="${escapeAttr(t.id)}">Editar</button></div>`;
     }).join('')}</div>` : this.vazioHtml('Sem follow-ups.')}
       <button type="button" class="btn btn-sm" data-sec-acao="nova">+ Follow-up</button><div class="crm-inline"></div>`;
@@ -2151,7 +2160,7 @@ const Crm = {
     }
     // As ações comerciais decididas em reuniões (por fazer) aparecem aqui, junto dos follow-ups — com a mesma escolha "Os meus / Todos".
     const acoesReunioes = f.estado === 'concluidas' ? '' : Reunioes.htmlAcoesCrm(f.quem === 'todas' ? 'todas' : 'minhas', () => { if (el.isConnected) this.renderFollowups(el); });
-    const rotulos = { atrasada: '⚠ Em atraso', hoje: 'Hoje', proxima: 'Próximos dias', 'sem-data': 'Sem data', concluida: 'Concluídas' };
+    const rotulos = { atrasada: 'Em atraso', hoje: 'Hoje', proxima: 'Próximos dias', 'sem-data': 'Sem data', concluida: 'Concluídas' };
     const blocos = Object.keys(rotulos).filter(k => g[k].length).map(k => `<h4 class="crm-h ${k === 'atrasada' ? 'crm-atrasada' : ''}">${rotulos[k]} (${g[k].length})</h4>
       <div class="crm-lista">${g[k].map(t => {
         const op = t.oportunidade_id && this.idx.op.get(t.oportunidade_id), c = this.idx.conta.get(t.conta_id || (op && op.conta_id));
@@ -2161,15 +2170,16 @@ const Crm = {
             ${op ? ` · <a href="#" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">${escapeHtml(op.titulo)}</a>` : ''}
             ${c ? ` · <a href="#" data-crm-acao="abrir-conta" data-id="${escapeAttr(c.id)}">${escapeHtml(c.nome)}</a>` : ''}</span>
           <span class="${k === 'atrasada' ? 'crm-atrasada' : 'hint'}">${t.data_limite ? this.data(t.data_limite) : 'sem data'} · ${escapeHtml(this._primeiroNome(t.responsavel_id))}</span>
-          ${t.concluida ? '' : `<button type="button" class="btn btn-sm" data-crm-acao="rascunho-tarefa" data-id="${escapeAttr(t.id)}" title="Preparar um rascunho de email ao cliente com o Claude (nada é enviado)">✉ Rascunho</button>`}</div>`;
+          ${t.concluida ? '' : `<button type="button" class="btn btn-sm" data-crm-acao="rascunho-tarefa" data-id="${escapeAttr(t.id)}" title="Preparar um rascunho de email ao cliente com o Claude (nada é enviado)">${Icones.svg('mail', 14)} Rascunho</button>`}</div>`;
       }).join('')}</div>`).join('');
-    el.innerHTML = `<div class="filters crm-barra">
+    const dosMeus = this.d.tarefas.filter(t => f.quem === 'todas' || t.responsavel_id === meu);
+    const chipsEstado = `<div class="crm-chips" role="tablist" aria-label="Estado dos follow-ups">${[['pendentes', 'Pendentes', dosMeus.filter(t => !t.concluida).length], ['concluidas', 'Concluídas', dosMeus.filter(t => t.concluida).length], ['todas', 'Todos', dosMeus.length]].map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="tarefas.estado" data-valor="${k}">${v} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>`;
+    el.innerHTML = `${chipsEstado}<div class="filters crm-barra">
         <label class="zoom-label">De quem <select data-crm-filtro="tarefas.quem"><option value="minhas"${f.quem === 'minhas' ? ' selected' : ''}>Os meus</option><option value="todas"${f.quem === 'todas' ? ' selected' : ''}>Todos</option></select></label>
-        <label class="zoom-label">Estado <select data-crm-filtro="tarefas.estado"><option value="pendentes"${f.estado === 'pendentes' ? ' selected' : ''}>Pendentes</option><option value="concluidas"${f.estado === 'concluidas' ? ' selected' : ''}>Concluídos</option><option value="todas"${f.estado === 'todas' ? ' selected' : ''}>Todos</option></select></label>
         <label class="zoom-label">Ordenar por <select data-crm-filtro="tarefas.ordem">${[['prazo', 'Prazo'], ['descricao', 'Descrição'], ['oportunidade', 'Oportunidade'], ['conta', 'Conta'], ['resp', 'Responsável']].map(([k, v]) => `<option value="${k}"${f.ordem === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="zoom-label">Sentido <select data-crm-filtro="tarefas.dir"><option value="asc"${f.dir === 'asc' ? ' selected' : ''}>Crescente</option><option value="desc"${f.dir === 'desc' ? ' selected' : ''}>Decrescente</option></select></label>
         <span class="crm-barra-fim"><button type="button" class="ib ib-pri" data-crm-acao="nova-tarefa" data-tip="Criar um follow-up" aria-label="Novo follow-up">${Icones.svg('plus')}<span>Novo follow-up</span></button></span>
-      </div>${acoesReunioes}${blocos || (acoesReunioes ? '' : this.vazioHtml('Nada por fazer. 🎉'))}`;
+      </div>${acoesReunioes}${blocos || (acoesReunioes ? '' : this.vazioHtml('Nada por fazer.'))}`;
     // Os "links" são âncoras: não saltar para o topo da página.
     el.querySelectorAll('a[data-crm-acao]').forEach(a => a.addEventListener('click', ev => ev.preventDefault()));
     Reunioes.ligarAcoesCrm(el, () => this.renderFollowups(el));
@@ -2220,7 +2230,7 @@ const Crm = {
   // Desenha o cabeçalho fixo de uma ficha com abas: linha de identificação (cab, HTML), avisos clicáveis, e as abas.
   // abas: [{ k, r, n?, alerta? }]; nomes: { aba: rótulo } (para o título dos avisos); sujo: o Resumo tem alterações por guardar.
   _pintarTopo(alvo, { cab, avisos, abas, nomes, sujo }) {
-    const icone = { alerta: '⚠', aviso: '●', info: 'ℹ' };
+    const icone = { alerta: Icones.svg('alert-triangle', 14), aviso: Icones.svg('point-filled', 14), info: Icones.svg('info-circle', 14) };
     alvo.innerHTML = `<div class="crm-ficha-cab">${cab}</div>
       ${avisos.length ? `<div class="crm-ficha-avisos">${avisos.map(a => `<button type="button" class="crm-aviso crm-aviso-${a.nivel}" data-aba-ir="${a.aba}" title="Ir para a aba ${escapeAttr(nomes[a.aba] || '')}">${icone[a.nivel]} ${escapeHtml(a.texto)}</button>`).join('')}</div>` : ''}
       <div class="crm-abas" role="tablist">${abas.map(a => `<button type="button" role="tab" class="crm-aba-btn${a.k === 'resumo' && sujo ? ' tem-alt' : ''}${a.alerta ? ' crm-aba-alerta' : ''}" data-aba-btn="${a.k}"${a.k === 'resumo' && sujo ? ' title="Há alterações por guardar"' : ''}>${a.r}${a.n !== undefined ? ` <span class="crm-aba-n">${a.n}</span>` : ''}</button>`).join('')}</div>`;
@@ -2244,12 +2254,18 @@ const Crm = {
     const sujo = !!this.corpo().querySelector('#opFicha [data-crm-campos] > .barra-guardar.form-alterado');
     const fechoPassou = cat === 'aberta' && op.data_prevista_fecho && op.data_prevista_fecho < this.hoje();
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_OP, cab: `
-        <span class="crm-ficha-conta"><b>${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</b>${contacto ? ` · ${escapeHtml(contacto.nome)}` : ''}</span>
-        <span class="crm-badge crm-etapa-${cat}" title="Etapa">${escapeHtml(etapa ? etapa.nome : '—')}</span>
-        <span title="Valor estimado"><b>${this.euro(op.valor_estimado)}</b></span>
-        <span class="${fechoPassou ? 'crm-atrasada' : ''}" title="Data prevista de fecho">📅 ${op.data_prevista_fecho ? this.data(op.data_prevista_fecho) : 'sem data de fecho'}</span>
-        <span title="Responsável comercial">👤 ${escapeHtml(op.responsavel_id ? this._primeiroNome(op.responsavel_id) : 'sem responsável')}</span>
-        <button type="button" class="btn btn-sm crm-barra-fim" id="opCopiarLigacao" title="Copia o endereço desta oportunidade para enviares a um colega (precisa de sessão iniciada e acesso ao CRM)">🔗 Copiar ligação</button>
+        <div class="crm-ficha-id">${this.avatar(conta ? conta.nome : '?', true).replace('crm-avatar', 'crm-avatar crm-avatar-lg')}
+          <div class="crm-ficha-id-txt">
+            <span class="crm-ficha-conta"><b>${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</b>
+              <span class="crm-badge crm-etapa-${cat}" title="Etapa">${escapeHtml(etapa ? etapa.nome : '—')}</span></span>
+            ${contacto ? `<span class="hint">${escapeHtml(contacto.nome)}${contacto.cargo ? ' · ' + escapeHtml(contacto.cargo) : ''}</span>` : ''}
+          </div></div>
+        <dl class="crm-ficha-stats">
+          <div title="Valor estimado"><dt>Valor</dt><dd>${this.euro(op.valor_estimado)}</dd></div>
+          <div title="Data prevista de fecho"><dt>Fecho previsto</dt><dd class="${fechoPassou ? 'crm-atrasada' : ''}">${op.data_prevista_fecho ? this.data(op.data_prevista_fecho) : '<span class="crm-sem">sem data</span>'}</dd></div>
+          <div title="Responsável comercial"><dt>Responsável</dt><dd>${escapeHtml(op.responsavel_id ? this._primeiroNome(op.responsavel_id) : 'Sem responsável')}</dd></div>
+          <div><dt>&nbsp;</dt><dd><button type="button" class="btn btn-sm" id="opCopiarLigacao" title="Copia o endereço desta oportunidade para enviares a um colega (precisa de sessão iniciada e acesso ao CRM)">Copiar ligação</button></dd></div>
+        </dl>
       ` });
     alvo.querySelector('#opCopiarLigacao').addEventListener('click', () => this.copiar(this.ligacaoDaOportunidade(op.id), 'Ligação copiada.'));
   },
@@ -2341,7 +2357,7 @@ const Crm = {
     }
     if (it.tipo === 'reuniao') {
       const r = it.ref, res = Reunioes.L.resumoPontos(r);
-      return `<div class="crm-item crm-item-linha"><span class="crm-item-texto">${etiqueta('🗓 Reunião')} <b>${escapeHtml(Reunioes.L.formatarDataHora(r.data_hora))}</b> · ${escapeHtml(r.titulo)}${daOp(r)}
+      return `<div class="crm-item crm-item-linha"><span class="crm-item-texto">${etiqueta('Reunião')} <b>${escapeHtml(Reunioes.L.formatarDataHora(r.data_hora))}</b> · ${escapeHtml(r.titulo)}${daOp(r)}
           <span class="reu-estado reu-estado-${escapeAttr(r.estado)}">${escapeHtml(Reunioes.L.ESTADOS[r.estado] || r.estado)}</span></span>
         <span class="hint">${r.participantes.length} pessoa(s)${res.acoesPorFechar ? ` · ${res.acoesPorFechar} ação(ões) por fechar` : ''}${r.ata_versao ? ` · ata v${r.ata_versao}` : ''}</span>
         <button type="button" class="btn btn-sm" data-sec-acao="abrir-reuniao" data-id="${escapeAttr(r.id)}">Abrir</button></div>`;
@@ -2349,9 +2365,9 @@ const Crm = {
     const t = it.ref;
     return `<div class="crm-item crm-item-linha ${t.concluida ? 'crm-feita' : ''}">
         <input type="checkbox" data-sec-acao="concluir" data-id="${escapeAttr(t.id)}"${t.concluida ? ' checked' : ''} title="Marcar como ${t.concluida ? 'por fazer' : 'concluída'}">
-        <span class="crm-item-texto">${etiqueta('☑ Follow-up')} ${escapeHtml(t.descricao)}${daOp(t)}</span>
+        <span class="crm-item-texto">${etiqueta('Follow-up')} ${escapeHtml(t.descricao)}${daOp(t)}</span>
         <span class="${it.atrasada ? 'crm-atrasada' : 'hint'}">${t.data_limite ? this.data(t.data_limite) : 'sem data'} · ${escapeHtml(this._primeiroNome(t.responsavel_id))}</span>
-        ${t.concluida ? '' : `<button type="button" class="btn btn-sm" data-sec-acao="rascunho" data-id="${escapeAttr(t.id)}" title="Preparar um rascunho de email ao cliente com o Claude (nada é enviado)">✉ Rascunho</button>`}
+        ${t.concluida ? '' : `<button type="button" class="btn btn-sm" data-sec-acao="rascunho" data-id="${escapeAttr(t.id)}" title="Preparar um rascunho de email ao cliente com o Claude (nada é enviado)">${Icones.svg('mail', 14)} Rascunho</button>`}
         <button type="button" class="btn btn-sm" data-sec-acao="editar" data-tipo="tarefa" data-id="${escapeAttr(t.id)}">Editar</button></div>`;
   },
   // Só as listas e os filtros (o formulário que esteja aberto e o resto da aba ficam como estão).
@@ -2403,7 +2419,7 @@ const Crm = {
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contas', 'nome', 'Conta')}${this.th('contas', 'giaf', 'Nº GIAF')}${this.th('contas', 'nif', 'NIF')}${this.th('contas', 'estado', 'Estado')}${this.th('contas', 'setor', 'Setor')}${this.th('contas', 'resp', 'Responsável')}${this.th('contas', 'contactos', 'Contactos')}${this.th('contas', 'opn', 'Oport. em curso')}${this.th('contas', 'valor', 'Valor em curso')}</tr></thead><tbody>
         ${lista.map(c => {
           const ops = this.d.oportunidades.filter(o => o.conta_id === c.id && CrmLogica.categoriaDe(o, this.idx.etapa) === 'aberta');
-          return `<tr class="crm-linha" data-crm-acao="abrir-conta" data-id="${escapeAttr(c.id)}"><td><b>${escapeHtml(c.nome)}</b></td><td>${escapeHtml(c.numero_giaf || '—')}</td><td>${escapeHtml(c.nif || '—')}</td>
+          return `<tr class="crm-linha" data-crm-acao="abrir-conta" data-id="${escapeAttr(c.id)}"><td>${this.celulaNome(c.nome, c.website || '', true)}</td><td>${escapeHtml(c.numero_giaf || '—')}</td><td>${escapeHtml(c.nif || '—')}</td>
             <td><span class="crm-estado crm-estado-${c.estado}">${this.ESTADOS_CONTA[c.estado] || c.estado}</span></td><td>${escapeHtml(c.setor || '—')}</td>
             <td>${escapeHtml(this.recursoNome(c.responsavel_id))}</td><td>${this.d.contactos.filter(x => x.conta_id === c.id).length}</td>
             <td>${ops.length}</td><td>${this.euro(ops.reduce((s, o) => s + (Number(o.valor_estimado) || 0), 0))}</td></tr>`;
@@ -2521,11 +2537,17 @@ const Crm = {
     const sujo = !!this.corpo().querySelector('#ctFicha [data-crm-campos] > .barra-guardar.form-alterado');
     const detalhe = [c.setor, c.dimensao, c.nif ? 'NIF ' + c.nif : '', c.numero_giaf ? 'GIAF ' + c.numero_giaf : ''].filter(Boolean).join(' · ');
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_CONTA, cab: `
-        <span class="crm-ficha-conta"><b>${escapeHtml(c.nome)}</b></span>
-        <span class="crm-badge ${c.estado === 'ativo' ? 'crm-etapa-ganha' : c.estado === 'prospeto' ? 'crm-etapa-aberta' : ''}" title="Estado da conta">${escapeHtml(this.ESTADOS_CONTA[c.estado] || c.estado)}</span>
-        ${detalhe ? `<span class="hint">${escapeHtml(detalhe)}</span>` : ''}
-        <span title="Oportunidades em curso">💼 ${abertas.length ? `${abertas.length} em curso · <b>${this.euro(valorAberto)}</b>` : 'sem oportunidades em curso'}</span>
-        <span title="Responsável comercial">👤 ${escapeHtml(c.responsavel_id ? this._primeiroNome(c.responsavel_id) : 'sem responsável')}</span>
+        <div class="crm-ficha-id">${this.avatar(c.nome, true).replace('crm-avatar', 'crm-avatar crm-avatar-lg')}
+          <div class="crm-ficha-id-txt">
+            <span class="crm-ficha-conta"><b>${escapeHtml(c.nome)}</b>
+              <span class="crm-badge ${c.estado === 'ativo' ? 'crm-etapa-ganha' : c.estado === 'prospeto' ? 'crm-etapa-aberta' : ''}" title="Estado da conta">${escapeHtml(this.ESTADOS_CONTA[c.estado] || c.estado)}</span></span>
+            ${detalhe ? `<span class="hint">${escapeHtml(detalhe)}</span>` : ''}
+          </div></div>
+        <dl class="crm-ficha-stats">
+          <div title="Oportunidades em curso"><dt>Em curso</dt><dd>${abertas.length ? `${abertas.length} · <b>${this.euro(valorAberto)}</b>` : '<span class="crm-sem">—</span>'}</dd></div>
+          <div title="Contactos da conta"><dt>Contactos</dt><dd>${nContactos || '<span class="crm-sem">—</span>'}</dd></div>
+          <div title="Responsável comercial"><dt>Responsável</dt><dd>${escapeHtml(c.responsavel_id ? this._primeiroNome(c.responsavel_id) : 'Sem responsável')}</dd></div>
+        </dl>
       ` });
   },
   // Horas registadas em atividades comerciais associadas a esta oportunidade (ou a esta conta, incluindo as só com o cliente).
@@ -2623,7 +2645,7 @@ const Crm = {
   htmlSite(site) {
     if (!site) return '';
     const url = /^https?:\/\//i.test(site) ? site : (/^[^\s:]+\.[^\s]+$/.test(site) ? 'https://' + site : '');
-    return url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site)} ↗</a>` : escapeHtml(site);
+    return url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(site)} ${Icones.svg('external-link', 14)}</a>` : escapeHtml(site);
   },
   verContaPorCima(contaId, aoMudar) {
     const c = this.idx.conta.get(contaId);
@@ -2671,7 +2693,7 @@ const Crm = {
         ['Notas', escapeHtml(c.notas || '')]
       ])}
       <div class="crm-acoes-form">
-        ${voltarConta ? '<button type="button" class="btn" data-ficha="voltar">← Voltar à conta</button>' : ''}
+        ${voltarConta ? '<button type="button" class="btn" data-ficha="voltar">'+Icones.svg('arrow-back-up', 14)+' Voltar à conta</button>' : ''}
         <button type="button" class="btn" data-ficha="editar">Editar contacto</button>
         <button type="button" class="btn" data-ficha="fechar">Fechar</button>
       </div>`);
@@ -2776,12 +2798,18 @@ const Crm = {
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'oportunidades', r: 'Oportunidades', n: nOps }, { k: 'atividade', r: 'Atividade', n: cont.tudo }];
     const sujo = !!this.corpo().querySelector('#cnFicha [data-aba-painel="resumo"] > .barra-guardar.form-alterado');
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_CONTACTO, cab: `
-        <span class="crm-ficha-conta"><b>${escapeHtml(c.nome)}</b>${c.cargo ? ` · ${escapeHtml(c.cargo)}` : ''}</span>
-        ${conta ? `<button type="button" class="btn btn-sm" id="cnVerConta" title="Abrir a ficha da conta">🏢 ${escapeHtml(conta.nome)}</button>` : ''}
-        ${c.papel_decisao ? `<span class="crm-badge" title="Papel na decisão">${escapeHtml(this.PAPEIS_DECISAO[c.papel_decisao] || '')}</span>` : ''}
-        ${c.email ? `<span title="Email">✉ ${escapeHtml(c.email)}</span>` : ''}
-        ${c.telefone ? `<span title="Telefone">☎ ${escapeHtml(c.telefone)}</span>` : ''}
-        ${c.consentimento_rgpd ? '<span class="hint" title="Consentimento RGPD para contacto comercial">✔ RGPD</span>' : ''}
+        <div class="crm-ficha-id">${this.avatar(c.nome).replace('crm-avatar', 'crm-avatar crm-avatar-lg')}
+          <div class="crm-ficha-id-txt">
+            <span class="crm-ficha-conta"><b>${escapeHtml(c.nome)}</b>
+              ${c.papel_decisao ? `<span class="crm-badge" title="Papel na decisão">${escapeHtml(this.PAPEIS_DECISAO[c.papel_decisao] || '')}</span>` : ''}
+              ${c.consentimento_rgpd ? '<span class="crm-badge crm-etapa-ganha" title="Consentimento RGPD para contacto comercial">RGPD</span>' : ''}</span>
+            ${c.cargo ? `<span class="hint">${escapeHtml(c.cargo)}</span>` : ''}
+          </div></div>
+        <dl class="crm-ficha-stats">
+          ${conta ? `<div><dt>Conta</dt><dd><button type="button" class="btn btn-sm" id="cnVerConta" title="Abrir a ficha da conta">${escapeHtml(conta.nome)}</button></dd></div>` : ''}
+          <div title="Email"><dt>Email</dt><dd class="crm-trunc">${c.email ? escapeHtml(c.email) : '<span class="crm-sem">—</span>'}</dd></div>
+          <div title="Telefone"><dt>Telefone</dt><dd>${c.telefone ? escapeHtml(c.telefone) : '<span class="crm-sem">—</span>'}</dd></div>
+        </dl>
       ` });
     const bConta = alvo.querySelector('#cnVerConta');
     if (bConta) bConta.addEventListener('click', () => this.abrirConta(c.conta_id));
@@ -2814,9 +2842,9 @@ const Crm = {
       </div>
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contactos', 'nome', 'Nome')}${this.th('contactos', 'conta', 'Conta')}${this.th('contactos', 'cargo', 'Cargo')}${this.th('contactos', 'papel', 'Papel')}${this.th('contactos', 'email', 'Email')}${this.th('contactos', 'telefone', 'Telefone')}${this.th('contactos', 'rgpd', 'RGPD')}</tr></thead><tbody>
         ${lista.map(c => { const conta = this.idx.conta.get(c.conta_id); return `<tr class="crm-linha" data-crm-acao="abrir-contacto" data-id="${escapeAttr(c.id)}">
-          <td><b>${escapeHtml(c.nome)}</b></td><td>${escapeHtml(conta ? conta.nome : '—')}</td><td>${escapeHtml(c.cargo || '—')}</td>
+          <td>${this.celulaNome(c.nome, c.email || '')}</td><td>${escapeHtml(conta ? conta.nome : '—')}</td><td>${escapeHtml(c.cargo || '—')}</td>
           <td>${this.PAPEIS_DECISAO[c.papel_decisao] || '—'}</td><td>${escapeHtml(c.email || '—')}</td><td>${escapeHtml(c.telefone || '—')}</td>
-          <td>${c.consentimento_rgpd ? '✔' : '<span class="hint">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
+          <td>${c.consentimento_rgpd ? Icones.svg('check', 14) : '<span class="hint">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
         : this.vazioHtml(this.d.contactos.length ? 'Nenhum contacto com este filtro.' : 'Ainda não há contactos.')}`;
   },
 
@@ -2835,30 +2863,30 @@ const Crm = {
             <label class="zoom-label" style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" data-funil="tipos" data-id="${escapeAttr(t.id)}" data-campo="ativo"${t.ativo !== false ? ' checked' : ''}> Ativo</label>
             <span class="hint">${usos('oportunidades', 'tipo_id', t.id)} oportunidades</span>
             <button type="button" class="btn btn-sm btn-danger" data-crm-acao="funil-apagar-tipo" data-id="${escapeAttr(t.id)}" style="margin-left:auto;"${usos('oportunidades', 'tipo_id', t.id) || tipos.length < 2 ? ' disabled' : ''}
-              title="${usos('oportunidades', 'tipo_id', t.id) ? 'Tem oportunidades — desativa em vez de eliminar.' : (tipos.length < 2 ? 'É o único tipo.' : 'Eliminar este tipo, com as suas etapas e motivos de perda.')}">🗑 Eliminar tipo</button>
+              title="${usos('oportunidades', 'tipo_id', t.id) ? 'Tem oportunidades — desativa em vez de eliminar.' : (tipos.length < 2 ? 'É o único tipo.' : 'Eliminar este tipo, com as suas etapas e motivos de perda.')}">${Icones.svg('trash', 14)} Eliminar tipo</button>
           </div>
-          ${semMotivo ? '<p class="crm-atrasada" style="margin:4px 0;">⚠ Este tipo tem uma etapa "perdida" mas nenhum motivo de perda ativo.</p>' : ''}
+          ${semMotivo ? '<p class="crm-atrasada" style="margin:4px 0;">' + Icones.svg('alert-triangle', 14) + ' Este tipo tem uma etapa "perdida" mas nenhum motivo de perda ativo.</p>' : ''}
           ${this.htmlDefeitosPrevisao(t)}
           <h4 class="crm-h">Etapas</h4>
           <table class="tabela-crud crm-funil-tab"><thead><tr><th></th><th>Nome</th><th>Probabilidade %</th><th>Categoria</th><th>Ativa</th><th>Oport.</th><th></th></tr></thead><tbody>
             ${etapas.map((e, i) => `<tr>
-              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="1" ${i === etapas.length - 1 ? 'disabled' : ''} title="Descer">↓</button></td>
+              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Subir">${Icones.svg('arrow-up', 14)}</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="etapas" data-id="${escapeAttr(e.id)}" data-dir="1" ${i === etapas.length - 1 ? 'disabled' : ''} title="Descer">${Icones.svg('arrow-down', 14)}</button></td>
               <td><input type="text" data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="nome" value="${escapeAttr(e.nome)}"></td>
               <td><input type="number" min="0" max="100" step="1" style="width:70px" data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="probabilidade" value="${Number(e.probabilidade) || 0}"${e.categoria !== 'aberta' ? ' disabled title="Ganha = 100%, perdida = 0%"' : ''}></td>
               <td><select data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="categoria">${[['aberta', 'Em curso'], ['ganha', 'Ganha'], ['perdida', 'Perdida']].map(([k, v]) => `<option value="${k}"${e.categoria === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
               <td><input type="checkbox" data-funil="etapas" data-id="${escapeAttr(e.id)}" data-campo="ativo"${e.ativo !== false ? ' checked' : ''}></td>
               <td>${usos('oportunidades', 'etapa_id', e.id)}</td>
-              <td><button type="button" class="btn-icon" data-crm-acao="funil-apagar" data-chave="etapas" data-id="${escapeAttr(e.id)}" title="Eliminar">🗑</button></td></tr>`).join('')}
+              <td><button type="button" class="btn-icon" data-crm-acao="funil-apagar" data-chave="etapas" data-id="${escapeAttr(e.id)}" title="Eliminar">${Icones.svg('trash', 14)}</button></td></tr>`).join('')}
           </tbody></table>
           <button type="button" class="btn btn-sm" data-crm-acao="funil-novo" data-chave="etapas" data-tipo="${escapeAttr(t.id)}">+ Etapa</button>
           <h4 class="crm-h">Motivos de perda</h4>
           <table class="tabela-crud crm-funil-tab"><tbody>
             ${motivos.map((mo, i) => `<tr>
-              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="1" ${i === motivos.length - 1 ? 'disabled' : ''}>↓</button></td>
+              <td class="crm-ord"><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>${Icones.svg('arrow-up', 14)}</button><button type="button" class="btn-icon" data-crm-acao="funil-mover" data-chave="motivos" data-id="${escapeAttr(mo.id)}" data-dir="1" ${i === motivos.length - 1 ? 'disabled' : ''}>${Icones.svg('arrow-down', 14)}</button></td>
               <td><input type="text" data-funil="motivos" data-id="${escapeAttr(mo.id)}" data-campo="nome" value="${escapeAttr(mo.nome)}"></td>
               <td><label class="zoom-label" style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" data-funil="motivos" data-id="${escapeAttr(mo.id)}" data-campo="ativo"${mo.ativo !== false ? ' checked' : ''}> Ativo</label></td>
               <td>${usos('oportunidades', 'motivo_perda_id', mo.id)} usos</td>
-              <td><button type="button" class="btn-icon" data-crm-acao="funil-apagar" data-chave="motivos" data-id="${escapeAttr(mo.id)}" title="Eliminar">🗑</button></td></tr>`).join('')}
+              <td><button type="button" class="btn-icon" data-crm-acao="funil-apagar" data-chave="motivos" data-id="${escapeAttr(mo.id)}" title="Eliminar">${Icones.svg('trash', 14)}</button></td></tr>`).join('')}
           </tbody></table>
           <button type="button" class="btn btn-sm" data-crm-acao="funil-novo" data-chave="motivos" data-tipo="${escapeAttr(t.id)}">+ Motivo de perda</button>
         </section>`;
@@ -2936,10 +2964,11 @@ const Crm = {
   // ============================ Fase 2: Dashboard comercial ============================
   // Barras horizontais em CSS. Cada linha: { rotulo, valor, valor2 (opcional, camada mais clara por
   // baixo, ex.: valor total vs ponderado), texto, cor }. A escala é a do maior valor do conjunto.
-  htmlBarras(linhas, vazio) {
+  // empilhar: rótulo e texto numa linha, barra por baixo (para textos longos em cartões estreitos).
+  htmlBarras(linhas, vazio, empilhar) {
     if (!linhas.length) return this.vazioHtml(vazio || 'Sem dados.');
     const max = Math.max(...linhas.map(l => Math.max(l.valor || 0, l.valor2 || 0)), 1);
-    return `<div class="crm-barras">${linhas.map(l => `<div class="crm-barra-linha">
+    return `<div class="crm-barras${empilhar ? ' crm-barras-empilhadas' : ''}">${linhas.map(l => `<div class="crm-barra-linha">
       <span class="crm-barra-rotulo" title="${escapeAttr(l.rotulo)}">${escapeHtml(l.rotulo)}</span>
       <span class="crm-barra-pista">
         ${l.valor2 != null ? `<i class="crm-barra-fundo" style="width:${Math.max(1, (l.valor2 / max) * 100)}%"></i>` : ''}
@@ -2996,7 +3025,7 @@ const Crm = {
       return `<div class="crm-item crm-item-linha crm-linha" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">
         <span class="crm-item-texto"><b>${escapeHtml(op.titulo)}</b> · ${escapeHtml(c ? c.nome : '—')}</span>
         <span class="crm-atrasada">${escapeHtml(ms.join(' · '))}</span><span class="hint">${this.euro(op.valor_estimado)} · ${escapeHtml(this._primeiroNome(op.responsavel_id))}</span></div>`;
-    }).join('')}${risco.length > 12 ? `<p class="hint">+ ${risco.length - 12} outras.</p>` : ''}</div>` : this.vazioHtml('Nada a precisar de atenção. 🎉');
+    }).join('')}${risco.length > 12 ? `<p class="hint">+ ${risco.length - 12} outras.</p>` : ''}</div>` : this.vazioHtml('Nada a precisar de atenção.');
 
     // Top 10: oportunidades em curso e clientes, ambos por valor (os filtros de tipo e responsável aplicam-se).
     const topOps = L.topOportunidades(ops, this.idx.etapa, 10);
@@ -3015,7 +3044,7 @@ const Crm = {
 
     // Atalho para pôr em dia, de uma vez, as datas de fecho que já passaram (ver abrirRevisaoFechos).
     const nFechosAtrasados = L.aFechar(ops, this.idx.etapa, hoje, 0).length;
-    const botaoFechos = nFechosAtrasados ? `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-crm-acao="rever-fechos" data-resp="${f.resp === 'meus' ? 'meus' : 'todos'}" title="Abre uma janela com todas estas oportunidades para escolheres a nova data de fecho de cada uma">📅 Rever as datas de fecho (${nFechosAtrasados} ultrapassada${nFechosAtrasados === 1 ? '' : 's'})</button></p>` : '';
+    const botaoFechos = nFechosAtrasados ? `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-crm-acao="rever-fechos" data-resp="${f.resp === 'meus' ? 'meus' : 'todos'}" title="Abre uma janela com todas estas oportunidades para escolheres a nova data de fecho de cada uma">${Icones.svg('calendar-event', 14)} Rever as datas de fecho (${nFechosAtrasados} ultrapassada${nFechosAtrasados === 1 ? '' : 's'})</button></p>` : '';
 
     el.innerHTML = `${barra}${kpis}
       <div class="crm-grelha-dash">
@@ -3027,7 +3056,7 @@ const Crm = {
         <section class="crm-painel"><h3>Motivos de perda <span class="hint">(${rotuloPer})</span></h3>${this.htmlBarras(motivos, 'Sem perdas neste período.')}</section>
         <section class="crm-painel"><h3>Ganhas sem projeto <span class="hint">(falta passar à execução)</span></h3>${this.htmlGanhasSemProjeto(ops)}</section>
         <section class="crm-painel"><h3>Ganhas sem comprovativo <span class="hint">(passadas por exceção: falta o documento)</span></h3>${this.htmlGanhasSemComprovativo(ops)}</section>
-        <section class="crm-painel"><h3>Do ganho à entrega <span class="hint">(faturado vs vendido, ganhas ${rotuloPer})</span></h3>${(() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.') + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()}</section>
+        <section class="crm-painel"><h3>Do ganho à entrega <span class="hint">(faturado vs vendido, ganhas ${rotuloPer})</span></h3>${(() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()}</section>
         <section class="crm-painel crm-painel-largo"><h3>A precisar de atenção</h3>${botaoFechos}${listaRisco}</section>
       </div>`;
   },
@@ -3048,9 +3077,9 @@ const Crm = {
         <span class="dash-linha-sub">${escapeHtml(c ? c.nome : '—')} · ${escapeHtml(e ? e.nome : '')} · ${this.euro(o.valor_estimado)}${o.data_prevista_fecho ? ` · <span class="${atr ? 'crm-atrasada' : ''}">${this.data(o.data_prevista_fecho)}</span>` : ''}</span></div>`; };
     const linhaT = t => { const atr = t.data_limite && t.data_limite < hoje;
       return `<div class="dash-linha dash-linha-link" data-dash-crm="tarefa|${escapeAttr(t.id)}"><span class="dash-linha-principal">${escapeHtml(t.descricao)}</span>
-        <span class="dash-linha-sub"><span class="${atr ? 'crm-atrasada' : ''}">${t.data_limite ? (atr ? '⚠ ' : '') + this.data(t.data_limite) : 'sem data'}</span></span></div>`; };
+        <span class="dash-linha-sub"><span class="${atr ? 'crm-atrasada' : ''}">${t.data_limite ? (atr ? '' : '') + this.data(t.data_limite) : 'sem data'}</span></span></div>`; };
     const nFechos = CrmLogica.aFechar(this.d.oportunidades, this.idx.etapa, hoje, 0, meu).length;
-    const botaoFechos = nFechos && this.podeEditar() ? `<p style="margin:8px 0 0;"><button type="button" class="btn btn-sm" data-dash-crm="rever|meus" title="Escolhe a nova data de fecho das tuas oportunidades com o fecho ultrapassado">📅 Rever as datas de fecho (${nFechos})</button></p>` : '';
+    const botaoFechos = nFechos && this.podeEditar() ? `<p style="margin:8px 0 0;"><button type="button" class="btn btn-sm" data-dash-crm="rever|meus" title="Escolhe a nova data de fecho das tuas oportunidades com o fecho ultrapassado">${Icones.svg('calendar-event', 14)} Rever as datas de fecho (${nFechos})</button></p>` : '';
     return `<p class="dash-sub"><b>Follow-ups</b> (atrasados e próximos 7 dias)</p>${tarefas.length ? tarefas.slice(0, 6).map(linhaT).join('') : '<p class="hint">Nenhum.</p>'}
       <p class="dash-sub" style="margin-top:8px;"><b>As minhas oportunidades em curso</b></p>${ops.length ? ops.slice(0, 5).map(linhaOp).join('') : '<p class="hint">Nenhuma.</p>'}
       ${ops.length > 5 ? `<p class="hint">+ ${ops.length - 5} no separador Oportunidades.</p>` : ''}${botaoFechos}`;
@@ -3099,7 +3128,7 @@ const Crm = {
           <button type="button" class="btn btn-sm" data-rev-todas ${ops.length ? '' : 'disabled'}>Preencher todas</button>
         </div>
         ${ops.length ? `<div class="table-scroll" style="max-height:55vh;"><table class="tabela-crud"><thead><tr><th>Oportunidade</th><th>Etapa</th><th>Valor</th><th>Responsável Comercial</th><th>Fecho previsto</th><th>Nova data de fecho</th></tr></thead><tbody>${linhas}</tbody></table></div>`
-          : '<p class="hint" style="margin:14px 0;">Nenhuma oportunidade nesta situação. 🎉</p>'}
+          : '<p class="hint" style="margin:14px 0;">Nenhuma oportunidade nesta situação.</p>'}
         <div class="barra-guardar sem-estado">
           <button type="button" class="btn btn-primary" data-rev-guardar data-guardar disabled>Guardar datas</button>
           <button type="button" class="btn" data-rev-cancelar>Cancelar</button>
@@ -3181,7 +3210,7 @@ const Crm = {
     this.fecharMenuLigacao();
     const menu = document.createElement('div');
     menu.className = 'crm-menu-ctx';
-    menu.innerHTML = '<button type="button">🔗 Copiar ligação</button>';
+    menu.innerHTML = '<button type="button">' + Icones.svg('link', 14) + ' Copiar ligação</button>';
     menu.firstChild.addEventListener('click', () => { this.fecharMenuLigacao(); this.copiar(this.ligacaoDaOportunidade(id), 'Ligação copiada.'); });
     document.body.appendChild(menu);
     // Fica dentro do ecrã mesmo junto ao canto direito/inferior.
@@ -3264,7 +3293,7 @@ const Crm = {
       const r = this.resumoProjeto(p);
       const validado = typeof Orc !== 'undefined' ? Orc.validadoDaOportunidade(op.id) : null;
       const jaUsa = !!(validado && p.orcamentoBase && p.orcamentoBase.orcamentoId === validado.id);
-      const linhaOrc = validado ? `<p class="hint" style="margin:6px 0;">Orçamento validado: <b>v${validado.versao}</b> (${this.euro(validado.total)}). ${jaUsa ? (p.tipoProjeto === 'id' ? '✔ O projeto usa este orçamento.' : '✔ O projeto usa-o como base da faturação.') : ''}</p>` : '';
+      const linhaOrc = validado ? `<p class="hint" style="margin:6px 0;">Orçamento validado: <b>v${validado.versao}</b> (${this.euro(validado.total)}). ${jaUsa ? (p.tipoProjeto === 'id' ? 'O projeto usa este orçamento.' : 'O projeto usa-o como base da faturação.') : ''}</p>` : '';
       const botaoOrc = validado && !jaUsa && App.possoEditarProjeto(p.id) ? '<button type="button" class="btn btn-sm" data-sec-acao="usar-orc" title="Copia o valor, as horas e as rubricas do orçamento validado para o projeto">Usar este orçamento no projeto</button>' : '';
       raiz.innerHTML = `<div class="crm-item"><div class="crm-item-linha"><span class="crm-item-texto"><b>${escapeHtml(this.rotuloProjeto(p))}</b></span><span class="crm-badge">${escapeHtml(p.estado || '')}</span></div>
         <p class="hint" style="margin:2px 0 6px;">${this.data(p.dataInicio)} a ${this.data(p.dataFim)}${p.gestorId ? ` · Gestor: ${escapeHtml(App.nomesGestoresProjeto(p))}` : ''}</p>${this.htmlNumerosProjeto(r)}</div>
@@ -3335,7 +3364,7 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
   // Dashboard: ganhas ainda sem projeto, e a entrega (faturado vs vendido) das ganhas já com projeto.
   htmlGanhasSemProjeto(ops) {
     const lista = CrmLogica.ganhasSemProjeto(ops, this.idx.etapa);
-    if (!lista.length) return this.vazioHtml('Todas as oportunidades ganhas têm projeto. 👌');
+    if (!lista.length) return this.vazioHtml('Todas as oportunidades ganhas têm projeto.');
     return `<div class="crm-lista">${lista.slice(0, 10).map(o => {
       const c = this.idx.conta.get(o.conta_id);
       return `<div class="crm-item crm-item-linha crm-linha" data-crm-acao="abrir-op" data-id="${escapeAttr(o.id)}">
@@ -3346,7 +3375,7 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
   // Dashboard: as ganhas passadas por exceção — quem as passou, quando e porquê — até se juntar o documento.
   htmlGanhasSemComprovativo(ops) {
     const lista = CrmLogica.ganhasSemComprovativo(ops, this.idx.etapa);
-    if (!lista.length) return this.vazioHtml('Todas as ganhas passaram com comprovativo. 👌');
+    if (!lista.length) return this.vazioHtml('Todas as ganhas passaram com comprovativo.');
     return `<div class="crm-lista">${lista.slice(0, 10).map(o => {
       const c = this.idx.conta.get(o.conta_id);
       return `<div class="crm-item crm-item-linha crm-linha" data-crm-acao="abrir-op" data-id="${escapeAttr(o.id)}" title="${escapeAttr(o.ganho_excecao_motivo || '')}">
@@ -3510,13 +3539,13 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
       alvo.innerHTML = `<h4 class="crm-h">Pré-visualização</h4>
         <div class="crm-kpis"><div class="crm-kpi"><b>${r.novas.length}</b><span>oportunidades a criar</span></div>${opts.atualizarExistentes ? `<div class="crm-kpi"><b>${r.atualizar.length}</b><span>a atualizar</span></div><div class="crm-kpi"><b>${r.iguais}</b><span>já iguais (sem alterações)</span></div>` : ''}<div class="crm-kpi"><b>${r.contasACriar.length}</b><span>contas novas a criar</span></div><div class="crm-kpi"><b>${r.followups}</b><span>follow-ups a criar</span></div><div class="crm-kpi"><b>${r.duplicadas.length}</b><span>duplicadas (ignoradas)</span></div><div class="crm-kpi"><b>${r.semConta.length + r.invalidas.length}</b><span>ignoradas por problemas</span></div></div>
         ${(() => { const g = id => (this.idx.etapa.get(id) || {}).categoria === 'ganha'; const n = r.novas.filter(o => g(o.etapa_id)).length + r.atualizar.filter(u => u.patch.etapa_id && g(u.patch.etapa_id) && !g(u.op.etapa_id)).length;
-          return n ? `<p class="hint" style="color:var(--vermelho);">⚠ ${n} oportunidade(s) entram já ganhas: ficam como "ganha sem comprovativo" (exceção registada em teu nome) até juntares o documento.</p>` : ''; })()}
+          return n ? `<p class="hint" style="color:var(--vermelho);">${Icones.svg('alert-triangle', 14)} ${n} oportunidade(s) entram já ganhas: ficam como "ganha sem comprovativo" (exceção registada em teu nome) até juntares o documento.</p>` : ''; })()}
         ${r.novas.length ? `<div class="table-scroll" style="max-height:220px;"><table class="tabela-crud"><thead><tr><th>Oportunidade</th><th>Conta</th><th>Etapa</th><th>Valor</th><th>Fecho</th></tr></thead><tbody>${r.novas.slice(0, 8).map(o => `<tr><td>${escapeHtml(o.titulo)}</td><td>${escapeHtml(o.conta_id ? (this.idx.conta.get(o.conta_id) || {}).nome : o.conta_ref.nome + ' (nova)')}</td><td>${escapeHtml(nomeEtapa(o.etapa_id))}</td><td>${escapeHtml(this.euro(o.valor_estimado))}</td><td>${escapeHtml(o.data_prevista_fecho || '—')}</td></tr>`).join('')}</tbody></table></div>${r.novas.length > 8 ? `<p class="hint">Amostra das primeiras 8 de ${r.novas.length}.</p>` : ''}` : ''}
         ${r.atualizar.length ? `<h4 class="crm-h">Oportunidades que já existem e vão ser atualizadas</h4>
           <p class="hint" style="margin:0 0 4px;">Desmarca as que não queres tocar. As que reabrem uma oportunidade já ganha/perdida vêm desmarcadas.</p>
           <div class="table-scroll" style="max-height:240px;"><table class="tabela-crud"><thead><tr><th></th><th>Oportunidade</th><th>Alterações</th></tr></thead><tbody>${r.atualizar.map((u, i) => `<tr${u.reabre ? ' style="background:rgba(220,38,38,.08)"' : ''}><td><input type="checkbox" data-imp-upd="${i}"${u.reabre ? '' : ' checked'}></td>
             <td>${escapeHtml(u.titulo)}<br><span class="hint">${escapeHtml((this.idx.conta.get(u.op.conta_id) || {}).nome || '')} · linha ${u.linha}</span></td>
-            <td>${u.mudancas.map(m => escapeHtml(textoMudanca(m))).join('<br>')}${u.reabre ? '<br><b style="color:var(--vermelho)">⚠ reabre uma oportunidade já fechada</b>' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+            <td>${u.mudancas.map(m => escapeHtml(textoMudanca(m))).join('<br>')}${u.reabre ? '<br><b style="color:var(--vermelho)">' + Icones.svg('alert-triangle', 14) + ' reabre uma oportunidade já fechada</b>' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
         ${this.htmlProblemas('Sem conta correspondente', r.semConta, d => `Linha ${d.linha}: ${d.titulo} (conta "${d.conta}" não existe)`)}
         ${this.htmlProblemas('Duplicadas', r.duplicadas, d => `Linha ${d.linha}: ${d.titulo}`)}
         ${this.htmlProblemas('Avisos', r.avisos, d => `Linha ${d.linha}: ${d.motivo}`)}

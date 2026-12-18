@@ -1,5 +1,5 @@
 // Ordem dos cartões do Início (arrastar para reordenar) — regras puras, testadas em tests/dashboard-ordem.test.js.
-// A preferência é só deste browser (como o resto de "⚙ Personalizar"): uma lista de chaves de cartões, pela ordem escolhida.
+// A preferência é só deste browser (como o resto de "Personalizar"): uma lista de chaves de cartões, pela ordem escolhida.
 const DashboardOrdem = {
   // "atuais": chaves dos cartões que existem agora, pela ordem por omissão; "guardada": a ordem escolhida.
   // Os cartões que a pessoa ainda não ordenou (novos, ou que só aparecem por vezes) ficam à frente, para se verem;

@@ -7,8 +7,8 @@
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261218i">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261218mg">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -21,9 +21,15 @@
 <body>
 
 <div id="authGate" class="auth-gate aberto">
+  <aside class="auth-marca" aria-hidden="true">
+    <div class="auth-marca-logo"><span class="auth-marca-icone"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M8 8l8 2"/><path d="M8 12l8 2"/><path d="M8 16l8 2"/></svg></span><span class="auth-marca-nome">FIO</span></div>
+    <p class="auth-marca-titulo">Fluxo Integrado de Operações</p>
+    <p class="auth-marca-texto">Planeamento, horas, faturação e CRM do DTD num só sítio.</p>
+  </aside>
+  <div class="auth-lado">
   <div class="auth-card">
-    <div class="logo" style="font-size:20px;margin-bottom:0;">🧵 FIO <span class="app-versao"></span></div>
-    <p class="hint" style="margin:0 0 6px;">Fluxo Integrado de Operações · Plataforma de Gestão do DTD</p>
+    <div class="auth-logo-mobile"><span class="auth-marca-icone"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M8 8l8 2"/><path d="M8 12l8 2"/><path d="M8 16l8 2"/></svg></span><span class="auth-marca-nome">FIO</span></div>
+    <h1 class="auth-titulo">Bem-vindo</h1>
     <p class="hint" id="authSubtitulo">Inicia sessão para continuar.</p>
     <form id="formAuth">
       <label>Email
@@ -56,8 +62,10 @@
       <button type="button" class="auth-link" id="btnRecOutro">Pedir outro código</button>
     </form>
     <p id="authMsg" class="calc-line" style="border:none;padding:8px 0 0;" role="status"></p>
-    <button type="button" class="auth-link" id="btnRecVoltar" style="display:none;">← Voltar a entrar</button>
+    <button type="button" class="auth-link" id="btnRecVoltar" style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg> Voltar a entrar</button>
     <p class="hint" id="authSemConta" style="text-align:center;margin-top:10px;">Ainda não tens conta? Pede-a ao Administrador.</p>
+    <p class="auth-rodape">Plataforma de Gestão do DTD · <span class="app-versao"></span></p>
+  </div>
   </div>
 </div>
 
@@ -68,37 +76,49 @@
 
 <header class="topbar">
   <div class="topbar-left">
-    <span class="logo" title="FIO — Fluxo Integrado de Operações · Plataforma de Gestão do DTD">🧵 FIO <span class="app-versao"></span></span>
-    <span id="navVoltarWrap" class="nav-voltar" style="display:none;"><button id="btnNavVoltar" type="button" class="btn btn-sm"></button><button id="btnNavVoltarFechar" type="button" class="btn-icon" title="Dispensar este atalho" aria-label="Dispensar este atalho">✕</button></span>
+    <button type="button" class="btn-icon btn-menu-lateral" id="btnMenuLateral" aria-label="Abrir menu" title="Abrir menu" aria-expanded="false"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg></button>
+    <span class="logo" title="FIO — Fluxo Integrado de Operações · Plataforma de Gestão do DTD"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M8 8l8 2"/><path d="M8 12l8 2"/><path d="M8 16l8 2"/></svg> FIO</span>
+    <span id="navVoltarWrap" class="nav-voltar" style="display:none;"><button id="btnNavVoltar" type="button" class="btn btn-sm"></button><button id="btnNavVoltarFechar" type="button" class="btn-icon" title="Dispensar este atalho" aria-label="Dispensar este atalho"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></span>
   </div>
+  <div class="topbar-centro"><button type="button" id="btnPesquisaGlobal" class="pesquisa-falsa" aria-label="Pesquisar (Ctrl K)" title="Pesquisar (Ctrl K)"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg><span>Pesquisar…</span><kbd>Ctrl K</kbd></button></div>
   <div class="topbar-right">
-    <button id="btnAtualizarDados" class="btn btn-sm" title="Recarrega os dados mais recentes da nuvem — usa isto se souberes que alguém (ou tu, diretamente na base de dados) alterou algo entretanto." style="display:none;">🔄 Atualizar</button>
-    <button id="btnAlternarTema" class="btn-icon" title="Alternar tema claro/escuro" style="font-size:17px;">🌙</button>
+    <div class="criar-wrap" id="criarWrap" hidden><button type="button" class="btn btn-primary btn-sm" id="btnCriar" aria-haspopup="true" aria-expanded="false"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Criar</button><div class="criar-menu" id="criarMenu" hidden><button type="button" data-criar="conta"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/><path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/></svg> Conta</button><button type="button" data-criar="contacto"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg> Contacto</button><button type="button" data-criar="oportunidade"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></svg> Oportunidade</button></div></div>
+    
+    <button id="btnAtualizarDados" class="btn btn-sm" title="Recarrega os dados mais recentes da nuvem — usa isto se souberes que alguém (ou tu, diretamente na base de dados) alterou algo entretanto." style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Atualizar</button>
+    <button id="btnAlternarTema" class="btn-icon" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg></button>
     <div class="notif-wrap" id="notifWrap" style="display:none;">
-      <button id="btnNotificacoes" class="btn-icon" title="Notificações" style="font-size:17px;">🔔<span class="notif-badge" id="notifBadge" style="display:none;"></span></button>
+      <button id="btnNotificacoes" class="btn-icon" title="Notificações" aria-label="Notificações"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg><span class="notif-badge" id="notifBadge" style="display:none;"></span></button>
       <div class="conta-menu" id="notifDropdown" style="min-width:280px;max-height:360px;overflow-y:auto;padding:4px 12px;"></div>
-    </div>
-    <div class="conta-menu-wrap" id="contaMenuWrap" style="display:none;">
-      <button id="authUserInfo" class="conta-menu-trigger"></button>
-      <div class="conta-menu" id="contaMenuDropdown">
-        <button id="btnMinhaConta">⚙ Conta</button>
-        <button id="btnSair">⏻ Sair</button>
-      </div>
     </div>
   </div>
 </header>
 
-<nav class="grupos-nav" id="gruposNav">
-  <button class="grupo-btn active" data-grupo="inicio">🏠 Início</button>
-  <button class="grupo-btn" data-grupo="comercial" id="grupoBtnComercial" style="display:none;">💼 Comercial</button>
-  <button class="grupo-btn" data-grupo="planeamento">📅 Planeamento</button>
-  <button class="grupo-btn" data-grupo="equipa" id="grupoBtnEquipa">👥 Equipa</button>
-  <button class="grupo-btn" data-grupo="horas">🕒 Horas</button>
-  <button class="grupo-btn" data-grupo="faturacao" id="grupoBtnFaturacao">💶 Financeiro</button>
-  <button class="grupo-btn" data-grupo="viaturas">🚗 Viaturas</button>
-  <button class="grupo-btn" data-grupo="ativos" id="grupoBtnAtivos" style="display:none;">🗂 Ativos</button>
-  <button class="grupo-btn" data-grupo="configuracoes" id="grupoBtnConfiguracoes">⚙ Configurações</button>
+<div class="menu-fundo" id="menuFundo"></div>
+<nav class="grupos-nav" id="gruposNav" aria-label="Navegação principal">
+  <div class="menu-itens" id="menuItens">
+  <button class="grupo-btn active" data-grupo="inicio" title="Início"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></span><span class="gl">Início</span></button>
+  <button class="grupo-btn" data-grupo="comercial" id="grupoBtnComercial" style="display:none;" title="Comercial"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9"/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"/><path d="M3 13a20 20 0 0 0 18 0"/></svg></span><span class="gl">Comercial</span></button>
+  <button class="grupo-btn" data-grupo="planeamento" title="Planeamento"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg></span><span class="gl">Planeamento</span></button>
+  <button class="grupo-btn" data-grupo="equipa" id="grupoBtnEquipa" title="Equipa"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></span><span class="gl">Equipa</span></button>
+  <button class="grupo-btn" data-grupo="horas" title="Horas"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/></svg></span><span class="gl">Horas</span></button>
+  <button class="grupo-btn" data-grupo="faturacao" id="grupoBtnFaturacao" title="Financeiro"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M17.2 7a6 7 0 1 0 0 10"/><path d="M13 10h-8m0 4h8"/></svg></span><span class="gl">Financeiro</span></button>
+  <button class="grupo-btn" data-grupo="viaturas" title="Viaturas"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/></svg></span><span class="gl">Viaturas</span></button>
+  <button class="grupo-btn" data-grupo="ativos" id="grupoBtnAtivos" style="display:none;" title="Ativos"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg></span><span class="gl">Ativos</span></button>
+  <button class="grupo-btn" data-grupo="configuracoes" id="grupoBtnConfiguracoes" title="Configurações"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6l8 0"/><path d="M16 6l4 0"/><path d="M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 12l2 0"/><path d="M10 12l10 0"/><path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 18l11 0"/><path d="M19 18l1 0"/></svg></span><span class="gl">Configurações</span></button>
+  </div>
+  <div class="menu-rodape">
+  <div class="menu-versao app-versao" title="Versão da aplicação"></div>
+  <button type="button" class="grupo-recolher" id="btnRecolherMenu" aria-label="Recolher menu lateral" title="Recolher menu lateral" aria-expanded="true"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M11 7l-5 5l5 5"/><path d="M17 7l-5 5l5 5"/></svg></span><span class="gl">Recolher</span></button>
+  <div class="conta-menu-wrap menu-conta" id="contaMenuWrap" style="display:none;">
+      <button id="authUserInfo" class="conta-menu-trigger"></button>
+      <div class="conta-menu" id="contaMenuDropdown">
+        <button id="btnMinhaConta"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg> Conta</button>
+        <button id="btnSair"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/></svg> Sair</button>
+      </div>
+    </div>
+  </div>
 </nav>
+<div class="menu-resizer" id="menuResizer" role="separator" aria-orientation="vertical" aria-label="Ajustar largura do menu lateral" title="Arrastar para ajustar a largura do menu (duplo clique repõe)" tabindex="0"></div>
 <nav class="tabs" id="tabsNav">
   <div class="tabs-grupo" data-grupo="comercial">
     <button class="tab-btn" data-tab="crmDashboard">Dashboard</button>
@@ -156,13 +176,12 @@
 <section class="tab-panel active" id="tab-dashboard">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>🏠 Início</h2>
+      <div class="pagina-titulo"><h2>Início</h2><p class="pagina-sub" id="dashboardSaudacao"></p></div>
       <div class="conta-menu-wrap">
-        <button id="btnPersonalizarDashboard" class="btn btn-sm">⚙ Personalizar</button>
+        <button id="btnPersonalizarDashboard" class="btn btn-sm"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6l8 0"/><path d="M16 6l4 0"/><path d="M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 12l2 0"/><path d="M10 12l10 0"/><path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 18l11 0"/><path d="M19 18l1 0"/></svg> Personalizar</button>
         <div class="conta-menu" id="painelPersonalizarDashboard" style="min-width:260px;padding:6px 0;"></div>
       </div>
     </div>
-    <p class="pagina-sub" id="dashboardSaudacao"></p>
     <div id="dashboardGrelha" class="dashboard-grelha"></div>
   </div>
 </section>
@@ -205,7 +224,7 @@
             <input type="checkbox" id="projAtivo"> Ativo
           </label>
         </div>
-        <div class="card-aviso-suspenso" id="projSuspensoAviso" style="display:none;">⏸ Suspenso — ninguém (nem o Gestor) edita ou regista horas aqui enquanto estiver assim. Só o Administrador pode reativar.</div>
+        <div class="card-aviso-suspenso" id="projSuspensoAviso" style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/></svg> Suspenso — ninguém (nem o Gestor) edita ou regista horas aqui enquanto estiver assim. Só o Administrador pode reativar.</div>
         <div class="dp-cab" id="dpCabecalho">
           <div class="dp-cab-nome" id="dpCabNome">—</div>
           <div class="dp-cab-sub" id="dpCabSub"></div>
@@ -281,7 +300,7 @@
             <div class="calc-line">€/hora médio: <b id="projValorHoraMedio">—</b></div>
             <div class="calc-line" id="projFaturacaoLinha">Faturação planeada: <b id="projFaturacaoResumo">—</b></div>
             <div class="calc-line" id="projOrcBaseLinha" style="display:none;">Orçamento base: <b id="projOrcBase">—</b></div>
-            <div class="calc-line" id="projVerFaturacao"><a href="#" data-tab="faturacao" class="link-tab">💶 Ver faturação deste projeto</a></div>
+            <div class="calc-line" id="projVerFaturacao"><a href="#" data-tab="faturacao" class="link-tab"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.2 7a6 7 0 1 0 0 10"/><path d="M13 10h-8m0 4h8"/></svg> Ver faturação deste projeto</a></div>
           </div>
         </details>
 
@@ -312,7 +331,7 @@
                 <input type="text" id="projPropostaLink" placeholder="https://… ou caminho da pasta/ficheiro" autocomplete="off" spellcheck="false">
               </label>
             </div>
-            <div class="calc-line" id="linhaRelatorioHorasProjeto"><a href="#" id="linkRelatorioHorasProjeto">📄 Relatório de horas deste projeto</a></div>
+            <div class="calc-line" id="linhaRelatorioHorasProjeto"><a href="#" id="linkRelatorioHorasProjeto"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 9h1"/><path d="M9 13h6"/><path d="M9 17h6"/></svg> Relatório de horas deste projeto</a></div>
             <div id="cardReunioes" style="display:none;">
               <div class="dp-sub">Reuniões</div>
               <div id="reunioesProjetoCorpo"></div>
@@ -429,13 +448,12 @@
 <section class="tab-panel" id="tab-projetos">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Projetos</h2>
+      <div class="pagina-titulo"><h2>Projetos</h2><p class="pagina-sub">Projetos partilhados por toda a equipa, guardados na base de dados. "Abrir" para editar o Gantt.</p></div>
       <div>
-        <button id="btnMigrarDadosLocais" class="btn btn-sm" style="display:none;border-color:var(--azul);color:var(--azul);" title="Carrega os dados que já estavam neste browser (localStorage) para a base de dados partilhada — só deve ser usado uma vez">☁ Carregar dados locais para a nuvem</button>
+        <button id="btnMigrarDadosLocais" class="btn btn-sm" style="display:none;border-color:var(--azul);color:var(--azul);" title="Carrega os dados que já estavam neste browser (localStorage) para a base de dados partilhada — só deve ser usado uma vez"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.093 5.337 1.255c1.38 1.348 1.84 3.375 1.28 5.2h1.05c2.007 0 3.636 1.575 3.636 3.518c0 1.943 -1.629 3.518 -3.636 3.518h-10.7"/></svg> Carregar dados locais para a nuvem</button>
         <button id="btnNovoProjeto2" class="btn btn-primary btn-sm">+ Novo Projeto</button>
       </div>
     </div>
-    <p class="pagina-sub">Projetos partilhados por toda a equipa, guardados na base de dados. "Abrir" para editar o Gantt.</p>
     <div class="seg-planeamento" id="segProjetos" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
       <label class="zoom-label">Referência <select id="fProjTipoRef"><option value="">Todas</option><option value="giaf">GIAF</option><option value="interno">Interno</option></select></label>
@@ -459,7 +477,7 @@
       <button id="btnLimparFiltrosProjetos" class="btn btn-sm">Limpar filtros</button>
       <span class="spacer"></span>
       <div class="conta-menu-wrap">
-        <button id="btnColunasProjetos" class="btn btn-sm">⚙ Colunas</button>
+        <button id="btnColunasProjetos" class="btn btn-sm"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6l8 0"/><path d="M16 6l4 0"/><path d="M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 12l2 0"/><path d="M10 12l10 0"/><path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 18l11 0"/><path d="M19 18l1 0"/></svg> Colunas</button>
         <div class="conta-menu" id="painelColunasProjetos" style="min-width:210px;padding:6px 0;"></div>
       </div>
     </div>
@@ -497,9 +515,8 @@
 <section class="tab-panel" id="tab-portefolio">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Portefólio de Projetos</h2>
+      <div class="pagina-titulo"><h2>Portefólio de Projetos</h2><p class="pagina-sub">Visão integrada de todos os projetos carregados. <b>Prazo</b> compara % concluído com % do calendário já decorrido. <b>Orçamento</b> compara horas vendidas com horas planeadas no Gantt (ou horas reais registadas, quando existirem).</p></div>
     </div>
-    <p class="pagina-sub">Visão integrada de todos os projetos carregados. <b>Prazo</b> compara % concluído com % do calendário já decorrido. <b>Orçamento</b> compara horas vendidas com horas planeadas no Gantt (ou horas reais registadas, quando existirem).</p>
     <div class="seg-planeamento" id="segPortefolio" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <div class="legend-row" id="statsPortefolio"></div>
     <div class="grid-portfolio" id="gridPortefolio"></div>
@@ -532,10 +549,9 @@
 <section class="tab-panel" id="tab-acompanhamento">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Acompanhamento — <span id="acompanhamentoProjetoNome">—</span></h2>
+      <div class="pagina-titulo"><h2>Acompanhamento — <span id="acompanhamentoProjetoNome">—</span></h2><p class="pagina-sub">Escolhe o Gestor e o projeto; os Next Steps em baixo passam a ser os dessa seleção. O Ponto de Situação só é criado quando clicas em "+ Ponto de Situação" (com a data e o feedback preenchidos aqui).</p></div>
       <button id="btnAddPontoSituacao" class="btn btn-sm">+ Ponto de Situação</button>
     </div>
-    <p class="pagina-sub">Escolhe o Gestor e o projeto; os Next Steps em baixo passam a ser os dessa seleção. O Ponto de Situação só é criado quando clicas em "+ Ponto de Situação" (com a data e o feedback preenchidos aqui).</p>
     <div class="seg-planeamento" id="segAcomp" role="group" aria-label="Tipo de projeto (Serviços ou I&amp;D)"></div>
     <div class="card" style="margin-bottom:16px;">
       <div class="row-2">
@@ -757,63 +773,55 @@
 <!-- ===================== COMERCIAL (CRM) ===================== -->
 <section class="tab-panel" id="tab-crmDashboard">
   <div class="pagina">
-    <div class="pagina-head"><h2>📊 Dashboard comercial</h2></div>
-    <p class="pagina-sub">Pipeline, previsão de fecho, ganhas e perdidas, motivos de perda e o que precisa de atenção. O valor ponderado é o valor de cada oportunidade vezes a probabilidade da sua etapa.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Dashboard comercial</h2><p class="pagina-sub">Pipeline, previsão de fecho, ganhas e perdidas, motivos de perda e o que precisa de atenção. O valor ponderado é o valor de cada oportunidade vezes a probabilidade da sua etapa.</p></div></div>
     <div id="crmDashboardCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmOportunidades">
   <div class="pagina">
-    <div class="pagina-head"><h2>💼 Oportunidades</h2></div>
-    <p class="pagina-sub">Funil comercial por tipo de oportunidade. Arrasta os cartões entre etapas (marcar como perdida pede o motivo; ganha permite criar o projeto). Os valores em € são visíveis a quem tem acesso ao CRM.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Oportunidades</h2><p class="pagina-sub">Funil comercial por tipo de oportunidade. Arrasta os cartões entre etapas (marcar como perdida pede o motivo; ganha permite criar o projeto). Os valores em € são visíveis a quem tem acesso ao CRM.</p></div></div>
     <div id="crmOportunidadesCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmContas">
   <div class="pagina">
-    <div class="pagina-head"><h2>🏢 Contas</h2></div>
-    <p class="pagina-sub">Clientes e potenciais clientes. Abre uma conta para ver os seus contactos, oportunidades, interações e follow-ups.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Contas</h2><p class="pagina-sub">Clientes e potenciais clientes. Abre uma conta para ver os seus contactos, oportunidades, interações e follow-ups.</p></div></div>
     <div id="crmContasCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmContactos">
   <div class="pagina">
-    <div class="pagina-head"><h2>👤 Contactos</h2></div>
-    <p class="pagina-sub">Pessoas de contacto nas contas. Cada contacto pode exportar os seus dados (RGPD).</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Contactos</h2><p class="pagina-sub">Pessoas de contacto nas contas. Cada contacto pode exportar os seus dados (RGPD).</p></div></div>
     <div id="crmContactosCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmPropostas">
   <div class="pagina">
-    <div class="pagina-head"><h2>📄 Propostas</h2></div>
-    <p class="pagina-sub">Registo das propostas (referência e valor vêm do GIAF). O documento fica no OneDrive/SharePoint — aqui guarda-se só a ligação ou o caminho.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Propostas</h2><p class="pagina-sub">Registo das propostas (referência e valor vêm do GIAF). O documento fica no OneDrive/SharePoint — aqui guarda-se só a ligação ou o caminho.</p></div></div>
     <div id="crmPropostasCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmFollowups">
   <div class="pagina">
-    <div class="pagina-head"><h2>✅ Follow-ups</h2></div>
-    <p class="pagina-sub">O que há a fazer junto de clientes e oportunidades. Os teus follow-ups em atraso aparecem no sino.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Follow-ups</h2><p class="pagina-sub">O que há a fazer junto de clientes e oportunidades. Os teus follow-ups em atraso aparecem no sino.</p></div></div>
     <div id="crmFollowupsCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmInteresses">
   <div class="pagina">
-    <div class="pagina-head"><h2>💡 Interesses de I&amp;D</h2></div>
-    <p class="pagina-sub">Empresas que mostraram vontade de fazer I&amp;D, ou que têm uma necessidade e só investem com financiamento. Classificadas por temas, para quando abrir uma call sabermos quem pode encaixar. Qualquer pessoa pode registar um interesse (cartão "Interesses de I&amp;D" no Início).</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Interesses de I&amp;D</h2><p class="pagina-sub">Empresas que mostraram vontade de fazer I&amp;D, ou que têm uma necessidade e só investem com financiamento. Classificadas por temas, para quando abrir uma call sabermos quem pode encaixar. Qualquer pessoa pode registar um interesse (cartão "Interesses de I&amp;D" no Início).</p></div></div>
     <div id="crmInteressesCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmCalls">
   <div class="pagina">
-    <div class="pagina-head"><h2>📣 Calls de financiamento</h2></div>
-    <p class="pagina-sub">Avisos e concursos de I&amp;D, nacionais e europeus. Ao registar uma call, o radar mostra que empresas com interesses de I&amp;D podem encaixar (e porquê), para as contactarmos e propormos a candidatura com o CITEVE.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Calls de financiamento</h2><p class="pagina-sub">Avisos e concursos de I&amp;D, nacionais e europeus. Ao registar uma call, o radar mostra que empresas com interesses de I&amp;D podem encaixar (e porquê), para as contactarmos e propormos a candidatura com o CITEVE.</p></div></div>
     <div id="crmCallsCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmFunil">
   <div class="pagina">
-    <div class="pagina-head"><h2>⚙ Funil CRM</h2></div>
+    <div class="pagina-head"><h2>Funil CRM</h2></div>
     <div id="crmFunilCorpo"></div>
   </div>
 </section>
@@ -822,9 +830,8 @@
 <section class="tab-panel" id="tab-alocacoes">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Alocações</h2>
+      <div class="pagina-titulo"><h2>Alocações</h2><p class="pagina-sub">Vista mensal da alocação planeada de cada pessoa aos projetos — cada barra representa uma tarefa ativa nesse dia, com altura proporcional à média de horas por dia útil (horas atribuídas à tarefa a dividir pelos dias úteis do seu prazo). Clica numa barra para abrir esse projeto no Gantt. Administrador vê toda a equipa; Gestor de Projeto só vê quem está nos seus projetos. Com uma Pessoa escolhida no filtro, o fundo de cada dia mostra também o semáforo de ocupação desse dia (ver legenda).</p></div>
     </div>
-    <p class="pagina-sub">Vista mensal da alocação planeada de cada pessoa aos projetos — cada barra representa uma tarefa ativa nesse dia, com altura proporcional à média de horas por dia útil (horas atribuídas à tarefa a dividir pelos dias úteis do seu prazo). Clica numa barra para abrir esse projeto no Gantt. Administrador vê toda a equipa; Gestor de Projeto só vê quem está nos seus projetos. Com uma Pessoa escolhida no filtro, o fundo de cada dia mostra também o semáforo de ocupação desse dia (ver legenda).</p>
     <div class="legend-row" id="legendaOcupacao"></div>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
       <label class="zoom-label">Departamento <select id="fAlocDept"><option value="">Todos</option></select></label>
@@ -836,7 +843,7 @@
     <div class="cal-topbar">
       <button type="button" class="btn btn-sm" id="btnAlocMesAnt">‹</button>
       <button type="button" class="btn btn-sm" id="btnAlocHoje">Hoje</button>
-      <button type="button" class="btn btn-sm" id="btnAlocMesSeg">›</button>
+      <button type="button" class="btn btn-sm" id="btnAlocMesSeg" aria-label="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
       <strong id="alocMesLabel"></strong>
     </div>
     <div id="calendarioAlocacoes" class="calendario-registos"></div>
@@ -847,9 +854,8 @@
 <section class="tab-panel" id="tab-recursosPortefolio">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Recursos</h2>
+      <div class="pagina-titulo"><h2>Recursos</h2><p class="pagina-sub">Horas, custo, proveito e margem por pessoa ou por equipa, somando vários projetos. Só entram os projetos cujos valores podes ver. Para um projeto só, usa Gantt do Projeto → Recursos.</p></div>
     </div>
-    <p class="pagina-sub">Horas, custo, proveito e margem por pessoa ou por equipa, somando vários projetos. Só entram os projetos cujos valores podes ver. Para um projeto só, usa Gantt do Projeto → Recursos.</p>
     <div id="recursosPortefolioCorpo"></div>
   </div>
 </section>
@@ -858,10 +864,10 @@
 <section class="tab-panel" id="tab-capacidade">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Capacidade &amp; Alocação</h2>
+      <div class="pagina-titulo"><h2>Capacidade &amp; Alocação</h2><p class="pagina-sub" id="infoCapParcial" hidden></p></div>
       <div class="cap-filtros">
         <div class="multi-filtro">
-          <button type="button" class="btn btn-sm" id="btnEquipasCap" aria-haspopup="true">Equipas: todas ▾</button>
+          <button type="button" class="btn btn-sm" id="btnEquipasCap" aria-haspopup="true">Equipas: todas <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg></button>
           <div class="multi-painel" id="painelEquipasCap" hidden></div>
         </div>
         <label class="zoom-label">Horas de:
@@ -891,21 +897,20 @@
           </select>
         </label>
         <label class="zoom-label" id="lblMesInicioCap">A partir de:
-          <button id="btnCapMesAnt" class="btn btn-sm" title="Mês anterior">◀</button>
+          <button id="btnCapMesAnt" class="btn btn-sm" title="Mês anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <input type="month" id="selMesInicioCap" autocomplete="off">
-          <button id="btnCapMesSeg" class="btn btn-sm" title="Mês seguinte">▶</button>
+          <button id="btnCapMesSeg" class="btn btn-sm" title="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
           <button id="btnCapHoje" class="btn btn-sm" title="Voltar ao mês atual">Hoje</button>
         </label>
         <label class="zoom-label" id="lblAnoCap" style="display:none;">Ano:
-          <button id="btnCapAnoAnt" class="btn btn-sm" title="Ano anterior">◀</button>
+          <button id="btnCapAnoAnt" class="btn btn-sm" title="Ano anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <input type="number" id="selAnoCap" min="2000" max="2100" step="1" style="width:80px;">
-          <button id="btnCapAnoSeg" class="btn btn-sm" title="Ano seguinte">▶</button>
+          <button id="btnCapAnoSeg" class="btn btn-sm" title="Ano seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
           <button id="btnCapAnoHoje" class="btn btn-sm" title="Voltar ao ano atual">Este ano</button>
         </label>
         <button type="button" id="btnCapExportar" class="ib ib-pri" data-icone="upload" data-tip="Exportar para Excel o que está no ecrã (equipas, tipo de horas e período)" aria-label="Exportar para Excel"><span>Excel</span></button>
       </div>
     </div>
-    <p class="pagina-sub" id="infoCapParcial" hidden></p>
     <p class="pagina-sub">Alocação = horas nominais das tarefas atribuídas a cada consultor, em todos os projetos carregados. Capacidade = dias úteis × 8h (100% alocáveis a projetos), já a descontar fins de semana, feriados e ausências. Sobre-alocação = mais tarefas atribuídas do que capacidade disponível no mesmo período.</p>
 
     <div class="legend-row" id="legendaCapacidade"></div>
@@ -927,10 +932,9 @@
 <section class="tab-panel" id="tab-feriados">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Feriados</h2>
+      <div class="pagina-titulo"><h2>Feriados</h2><p class="pagina-sub">Datas não úteis para toda a equipa (feriados nacionais/empresa) — ficheiro central.</p></div>
       <button id="btnAddFeriado" class="btn btn-primary btn-sm">+ Feriado</button>
     </div>
-    <p class="pagina-sub">Datas não úteis para toda a equipa (feriados nacionais/empresa) — ficheiro central.</p>
     <div class="table-scroll">
       <table class="tabela-crud" id="tabelaFeriados">
         <thead><tr>
@@ -951,9 +955,9 @@
       <h2>Ausências</h2>
     </div>
     <div class="filters" style="display:flex;gap:8px;margin-bottom:12px;">
-      <button type="button" class="chip-projeto ativo" id="btnModoAusLista">📋 Lista</button>
-      <button type="button" class="chip-projeto" id="btnModoAusEquipa" style="display:none;">📅 Vista de Equipa</button>
-      <button type="button" class="chip-projeto" id="btnModoAusCalendario">🗓 Calendário de Ausências</button>
+      <button type="button" class="chip-projeto ativo" id="btnModoAusLista">Lista</button>
+      <button type="button" class="chip-projeto" id="btnModoAusEquipa" style="display:none;">Vista de Equipa</button>
+      <button type="button" class="chip-projeto" id="btnModoAusCalendario">Calendário de Ausências</button>
     </div>
 
     <div id="ausFiltrosPartilhados" class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
@@ -985,11 +989,11 @@
     </div>
 
     <div id="ausModoEquipa" hidden>
-      <p class="pagina-sub">Ausências da tua equipa/departamento, por dia — a cor identifica a pessoa (a mesma usada nos outros calendários da app); um contorno tracejado com 🟡 assinala um pedido ainda pendente de aprovação.</p>
+      <p class="pagina-sub">Ausências da tua equipa/departamento, por dia — a cor identifica a pessoa (a mesma usada nos outros calendários da app); um contorno tracejado amarelo assinala um pedido ainda pendente de aprovação.</p>
       <div class="cal-topbar">
         <button type="button" class="btn btn-sm" id="btnEquipaAusMesAnt">‹</button>
         <button type="button" class="btn btn-sm" id="btnEquipaAusHoje">Hoje</button>
-        <button type="button" class="btn btn-sm" id="btnEquipaAusMesSeg">›</button>
+        <button type="button" class="btn btn-sm" id="btnEquipaAusMesSeg" aria-label="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
         <strong id="equipaAusMesLabel"></strong>
       </div>
       <div id="calendarioEquipaAusencias" class="calendario-registos"></div>
@@ -1002,9 +1006,9 @@
         <label class="zoom-label">Área <select id="fCalAusEquipa"><option value="">Todas</option></select></label>
         <label class="zoom-label">Colaborador <select id="selPessoaCalFerias"></select></label>
         <label class="zoom-label">
-          <button type="button" class="btn-icon" id="btnAnoFeriasAnterior" title="Ano anterior">◀</button>
+          <button type="button" class="btn-icon" id="btnAnoFeriasAnterior" title="Ano anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <b id="calFeriasAnoLabel" style="margin:0 6px;">—</b>
-          <button type="button" class="btn-icon" id="btnAnoFeriasSeguinte" title="Ano seguinte">▶</button>
+          <button type="button" class="btn-icon" id="btnAnoFeriasSeguinte" title="Ano seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
         </label>
         <label class="zoom-label">Tipo <select id="fCalAusTipo"><option value="">Todos</option><option>Férias</option><option>Baixa</option><option>Formação</option><option>Outro</option></select></label>
         <label class="zoom-label">Estado <select id="fCalAusEstado"><option value="">Aprovadas e em aprovação</option><option value="aprovada">Aprovadas</option><option value="pendente">Em aprovação</option><option value="rejeitada">Rejeitadas</option></select></label>
@@ -1034,7 +1038,7 @@
         <button type="button" class="btn btn-primary" id="btnSubmeterDecisoesFerias" hidden>Submeter decisões</button>
       </div>
       <div id="calendarioFerias" class="ano-ferias-grelha"></div>
-      <p class="hint" style="margin-top:6px;">Um pedido pendente de outra pessoa (que possas decidir) tem um clique próprio: 🟡 por decidir → verde a aprovar → vermelho a rejeitar → 🟡 outra vez.</p>
+      <p class="hint" style="margin-top:6px;">Um pedido pendente de outra pessoa (que possas decidir) tem um clique próprio: amarelo (por decidir) → verde (a aprovar) → vermelho (a rejeitar) → amarelo outra vez.</p>
     </div>
   </div>
 </section>
@@ -1043,10 +1047,9 @@
 <section class="tab-panel" id="tab-tiposTrabalho">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Tipos de Trabalho</h2>
+      <div class="pagina-titulo"><h2>Tipos de Trabalho</h2><p class="pagina-sub">Categorias disponíveis no Registo do Dia, além de "Projeto" (que já existe sempre e não se edita aqui — cada bloco de projeto continua a exigir escolher o projeto/tarefa, como sempre). Desativar um tipo tira-o das opções para registos novos, sem apagar os que já existem.</p></div>
       <button id="btnAddTipoTrabalho" class="btn btn-primary btn-sm">+ Tipo de Trabalho</button>
     </div>
-    <p class="pagina-sub">Categorias disponíveis no Registo do Dia, além de "Projeto" (que já existe sempre e não se edita aqui — cada bloco de projeto continua a exigir escolher o projeto/tarefa, como sempre). Desativar um tipo tira-o das opções para registos novos, sem apagar os que já existem.</p>
     <div class="table-scroll">
       <table class="tabela-crud" id="tabelaTiposTrabalho">
         <thead><tr>
@@ -1069,9 +1072,8 @@
 <section class="tab-panel" id="tab-orcprev">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Correspondência com o orcprev</h2>
+      <div class="pagina-titulo"><h2>Correspondência com o orcprev</h2><p class="pagina-sub">Para as horas irem do Gestor para o orcprev (Registo do Dia → ⇄ orcprev), cada projeto do Gestor tem de corresponder a algo no orcprev: um <b>projeto de I&amp;D</b>, um <b>serviço</b> de consultoria/prototipagem, ou <b>Outras atividades</b> (para serviços que ainda não existem lá). Escreve o nome <i>tal como aparece no orcprev</i> (maiúsculas, acentos e pontuação não importam) ou, nos projetos, o código. Deixar em branco = procura-se um projeto/serviço do orcprev com o mesmo nome que aqui. Se não houver certeza, o importador pergunta antes de enviar — nunca adivinha.</p></div>
     </div>
-    <p class="pagina-sub">Para as horas irem do Gestor para o orcprev (Registo do Dia → ⇄ orcprev), cada projeto do Gestor tem de corresponder a algo no orcprev: um <b>projeto de I&amp;D</b>, um <b>serviço</b> de consultoria/prototipagem, ou <b>Outras atividades</b> (para serviços que ainda não existem lá). Escreve o nome <i>tal como aparece no orcprev</i> (maiúsculas, acentos e pontuação não importam) ou, nos projetos, o código. Deixar em branco = procura-se um projeto/serviço do orcprev com o mesmo nome que aqui. Se não houver certeza, o importador pergunta antes de enviar — nunca adivinha.</p>
     <p id="orcAvisoSql" class="hint" style="color:var(--vermelho);display:none;">Corre primeiro supabase/orcprev_integracao.sql no Supabase para poderes gravar a correspondência.</p>
     <div class="filters" style="display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-bottom:8px;">
       <label class="zoom-label">Procurar <input type="search" id="orcFiltroTexto" placeholder="projeto, cliente ou referência" autocomplete="off"></label>
@@ -1098,9 +1100,8 @@
 <section class="tab-panel" id="tab-definicoes">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>⚙ Definições</h2>
+      <div class="pagina-titulo"><h2>Definições</h2><p class="pagina-sub">Definições gerais da aplicação.</p></div>
     </div>
-    <p class="pagina-sub">Definições gerais da aplicação.</p>
     <div class="card" style="max-width:480px;">
       <h3 style="margin-top:0;">Reserva de Viatura</h3>
       <p class="pagina-sub" style="margin-top:0;">Emails da equipa que trata dos pedidos de reserva de viatura — usados para pré-preencher o destinatário do email aberto a cada pedido.</p>
@@ -1150,12 +1151,12 @@
 
     <div class="card" style="max-width:480px;margin-top:16px;">
       <h3 style="margin-top:0;">Alocações sem horas definidas</h3>
-      <p class="pagina-sub" style="margin-top:0;">Quando um consultor é associado a uma tarefa sem se indicar as horas, a app assume tempo inteiro (dias úteis × 8h), o que gera sobre-alocações falsas (⚠ a vermelho no Gantt), sobretudo em reuniões recorrentes de 1 dia. Esta rotina lista esses casos e deixa-te corrigir um a um, linha a linha, escrevendo as horas reais de cada consultor (nada é alterado em bloco). Cada alteração pode ser desfeita com ↶ Desfazer.</p>
+      <p class="pagina-sub" style="margin-top:0;">Quando um consultor é associado a uma tarefa sem se indicar as horas, a app assume tempo inteiro (dias úteis × 8h), o que gera sobre-alocações falsas (alerta a vermelho no Gantt), sobretudo em reuniões recorrentes de 1 dia. Esta rotina lista esses casos e deixa-te corrigir um a um, linha a linha, escrevendo as horas reais de cada consultor (nada é alterado em bloco). Cada alteração pode ser desfeita com ↶ Desfazer.</p>
       <button class="btn" id="btnAlocSemHoras">Detetar alocações sem horas…</button>
     </div>
 
     <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">💾 Backup</h3>
+      <h3 style="margin-top:0;">Backup</h3>
       <p class="pagina-sub" style="margin-top:0;">Todas as madrugadas fica guardada no Supabase uma cópia dos <b>dados</b>, da <b>estrutura</b> da base de dados, das <b>contas de login</b> e do <b>código</b> da aplicação (os últimos 30 dias e a primeira de cada mês durante um ano).</p>
       <div id="backupEstado" class="backup-estado" aria-live="polite"></div>
       <p class="pagina-sub">Essas cópias ficam no mesmo Supabase: descarrega de vez em quando um backup para fora (OneDrive). O .zip traz a estrutura, as contas (sem passwords), os dados em .sql e em Excel e as instruções. Tem dados confidenciais.</p>
@@ -1172,11 +1173,11 @@
 <section class="tab-panel" id="tab-dia">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>🕒 Registo do Dia</h2>
+      <h2>Registo do Dia</h2>
     </div>
     <div class="filters" style="display:flex;gap:8px;margin-bottom:12px;">
-      <button type="button" class="chip-projeto" id="btnModoDiaPessoal">👤 Vista Individual</button>
-      <button type="button" class="chip-projeto" id="btnModoDiaEquipa">👥 Vista de equipa</button>
+      <button type="button" class="chip-projeto" id="btnModoDiaPessoal">Vista Individual</button>
+      <button type="button" class="chip-projeto" id="btnModoDiaEquipa">Vista de equipa</button>
     </div>
 
     <div id="diaModoPessoal">
@@ -1219,7 +1220,7 @@
 <section class="tab-panel" id="tab-analise">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>📊 Análise de horas</h2>
+      <div class="pagina-titulo"><h2>Análise de horas</h2><p class="pagina-sub">Onde as equipas registam horas — por equipa, pessoa, projeto ou tipo de trabalho. Clica numa barra, fatia ou linha para filtrar por ela: os painéis desdobram-se (clientes, oportunidades, tarefas) conforme o que escolhes. Só leitura; o Administrador vê tudo, um Team Leader/Diretor vê as suas equipas.</p></div>
       <div style="display:flex;gap:8px;align-items:center;">
         <div class="conta-menu-wrap">
           <button type="button" id="btnAnaliseGraficos" class="ib" data-icone="chart-bar" data-tip="Escolhe os gráficos que queres ver" aria-label="Gráficos"></button>
@@ -1228,7 +1229,6 @@
         <button type="button" id="btnAnaliseExportar" class="ib ib-pri" data-icone="upload" data-tip="Exportar registos (Excel)…" aria-label="Exportar registos (Excel)…"><span>Exportar</span></button>
       </div>
     </div>
-    <p class="pagina-sub">Onde as equipas registam horas — por equipa, pessoa, projeto ou tipo de trabalho. Clica numa barra, fatia ou linha para filtrar por ela: os painéis desdobram-se (clientes, oportunidades, tarefas) conforme o que escolhes. Só leitura; o Administrador vê tudo, um Team Leader/Diretor vê as suas equipas.</p>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:6px;">
       <label class="zoom-label">Período <select id="anPeriodo">
         <option value="mes">Este mês</option><option value="mesAnt">Mês anterior</option><option value="trimestre">Este trimestre</option>
@@ -1276,9 +1276,8 @@
 <section class="tab-panel" id="tab-registo">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Registar Horas</h2>
+      <div class="pagina-titulo"><h2>Registar Horas</h2><p class="pagina-sub">Regista aqui as horas diárias por projeto/tarefa, ou noutras atividades que não são de projeto (escolhe o tipo de trabalho) — fica guardado de imediato e é logo visível para toda a equipa, sem precisares de enviar nem reimportar nada.</p></div>
     </div>
-    <p class="pagina-sub">Regista aqui as horas diárias por projeto/tarefa, ou noutras atividades que não são de projeto (escolhe o tipo de trabalho) — fica guardado de imediato e é logo visível para toda a equipa, sem precisares de enviar nem reimportar nada.</p>
 
     <div class="card" style="max-width:640px;">
       <form id="formRegisto">
@@ -1334,7 +1333,7 @@
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
       <label class="zoom-label">Pessoa <select id="fRegPessoa"><option value="">Todas</option></select></label>
       <label class="zoom-label">Projeto <select id="fRegProjeto"><option value="">Todos</option></select></label>
-      <label class="zoom-label">Ligação à tarefa <select id="fRegLigacao"><option value="">Todos os registos</option><option value="auditoria">⚠ Sem tarefa atual (auditoria)</option></select></label>
+      <label class="zoom-label">Ligação à tarefa <select id="fRegLigacao"><option value="">Todos os registos</option><option value="auditoria">Sem tarefa atual (auditoria)</option></select></label>
       <label class="zoom-label">De <input type="date" id="fRegDe"></label>
       <label class="zoom-label">Até <input type="date" id="fRegAte"></label>
       <label class="zoom-label">Pesquisar <input type="text" id="fRegTexto" placeholder="tarefa, notas…"></label>
@@ -1369,10 +1368,9 @@
 <section class="tab-panel" id="tab-faturacao">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>Faturação</h2>
+      <div class="pagina-titulo"><h2>Faturação</h2><p class="pagina-sub">Plano de faturação de cada projeto — quantas faturas, montante ou percentagem de cada uma, e data prevista. Regista aqui também a emissão (data, responsável e o nº da fatura emitida no GIAF). As faturas previstas aparecem identificadas no Gantt do respetivo projeto.</p></div>
       <button type="button" id="btnAddFatura" class="ib ib-pri" data-icone="plus" data-tip="Adiciona ao projeto selecionado no filtro abaixo (ou ao projeto ativo no Gantt, se o filtro estiver em 'Todos')" aria-label="Adicionar fatura"><span>Fatura</span></button>
     </div>
-    <p class="pagina-sub">Plano de faturação de cada projeto — quantas faturas, montante ou percentagem de cada uma, e data prevista. Regista aqui também a emissão (data, responsável e o nº da fatura emitida no GIAF). As faturas previstas aparecem identificadas no Gantt do respetivo projeto.</p>
 
     <div class="legend-row" id="statsFaturacao"></div>
 
@@ -1412,9 +1410,8 @@
 <section class="tab-panel" id="tab-financeiro">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>📈 Acompanhamento Financeiro</h2>
+      <div class="pagina-titulo"><h2>Acompanhamento Financeiro</h2><p class="pagina-sub">Evolução do proveito — Planeado (faturas previstas), Reconhecido (proveito pelo trabalho já feito, horas reais ÷ horas vendidas; no mês da data real de conclusão, o valor vendido inteiro) e Faturado (faturas emitidas). Os projetos de I&amp;D não têm faturação: só entram no Reconhecido. Num I&amp;D com ocupação prevista, cada hora real conta como 1 ÷ ocupação, e a parte de cada equipa segue o custo das horas (horas × custo/hora), não o número de horas. Só leitura, só Administrador. Um projeto só entra aqui se tiver Valor Vendido e Horas Vendidas definidos.</p></div>
     </div>
-    <p class="pagina-sub">Evolução do proveito — Planeado (faturas previstas), Reconhecido (proveito pelo trabalho já feito, horas reais ÷ horas vendidas; no mês da data real de conclusão, o valor vendido inteiro) e Faturado (faturas emitidas). Os projetos de I&amp;D não têm faturação: só entram no Reconhecido. Num I&amp;D com ocupação prevista, cada hora real conta como 1 ÷ ocupação, e a parte de cada equipa segue o custo das horas (horas × custo/hora), não o número de horas. Só leitura, só Administrador. Um projeto só entra aqui se tiver Valor Vendido e Horas Vendidas definidos.</p>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:6px;">
       <label class="zoom-label">Período <select id="finPeriodo">
         <option value="6m">Últimos 6 meses</option><option value="12m">Últimos 12 meses</option>
@@ -1444,10 +1441,9 @@
 <section class="tab-panel" id="tab-previsao">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>🔮 Previsão: reconhecimento, faturação e rentabilidade</h2>
+      <div class="pagina-titulo"><h2>Previsão: reconhecimento, faturação e rentabilidade</h2><p class="pagina-sub">Um ano civil, de janeiro a dezembro: o <b>realizado</b> nos meses já passados (horas registadas e faturas emitidas), realizado mais previsto no mês atual e a <b>previsão</b> nos seguintes — projetos <b>já contratados</b> e, conforme o cenário, <b>oportunidades</b> do CRM ponderadas pela probabilidade da etapa. O previsto do contratado reparte o valor que falta reconhecer pelas horas que faltam no plano de cada projeto (e o que não tem horas, pelo tempo até ao fim do projeto); o das oportunidades, o valor ponderado pela duração prevista. Só leitura. O Administrador vê tudo; um diretor, o seu departamento; um team leader, as suas áreas.</p></div>
       <button type="button" id="btnPrevExportar" class="ib ib-pri" data-icone="upload" data-tip="Exportar o que está no ecrã (ano, cenário e filtros) para Excel" aria-label="Exportar o que está no ecrã (ano, cenário e filtros) para Excel"><span>Exportar</span></button>
     </div>
-    <p class="pagina-sub">Um ano civil, de janeiro a dezembro: o <b>realizado</b> nos meses já passados (horas registadas e faturas emitidas), realizado mais previsto no mês atual e a <b>previsão</b> nos seguintes — projetos <b>já contratados</b> e, conforme o cenário, <b>oportunidades</b> do CRM ponderadas pela probabilidade da etapa. O previsto do contratado reparte o valor que falta reconhecer pelas horas que faltam no plano de cada projeto (e o que não tem horas, pelo tempo até ao fim do projeto); o das oportunidades, o valor ponderado pela duração prevista. Só leitura. O Administrador vê tudo; um diretor, o seu departamento; um team leader, as suas áreas.</p>
     <div id="previsaoCorpo">
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
         <label class="zoom-label">Ano <span class="prev-seg" id="prevAno"></span></label>
@@ -1492,40 +1488,36 @@
 <!-- ===================== TAB: VIATURAS ===================== -->
 <section class="tab-panel" id="tab-reunioes">
   <div class="pagina">
-    <div class="pagina-head"><h2>🗓 Reuniões</h2></div>
-    <p class="pagina-sub">Regista cada reunião com o cliente, o projeto ou a oportunidade, quem esteve presente, as notas, as decisões e ações — e emite a ata em Word.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Reuniões</h2><p class="pagina-sub">Regista cada reunião com o cliente, o projeto ou a oportunidade, quem esteve presente, as notas, as decisões e ações — e emite a ata em Word.</p></div></div>
     <div id="reunioesCorpo"></div>
   </div>
 </section>
 <!-- ===================== TAB: ATIVOS → LICENÇAS ===================== -->
 <section class="tab-panel" id="tab-orcprevEstado">
   <div class="pagina">
-    <div class="pagina-head"><h2>⇄ Horas no orcprev</h2><button type="button" class="btn btn-sm" id="btnOrcprevEstadoAbrir">Copiar semana para o orcprev</button></div>
-    <p class="pagina-sub">O que já foi carregado no orcprev, por semana. Cada pessoa vê as suas horas; quem lidera uma equipa vê também as da sua equipa.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Horas no orcprev</h2><p class="pagina-sub">O que já foi carregado no orcprev, por semana. Cada pessoa vê as suas horas; quem lidera uma equipa vê também as da sua equipa.</p></div><button type="button" class="btn btn-sm" id="btnOrcprevEstadoAbrir">Copiar semana para o orcprev</button></div>
     <div id="orcprevEstadoCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-licencas">
   <div class="pagina">
-    <div class="pagina-head"><h2>🗂 Licenças de software</h2></div>
-    <p class="pagina-sub">Regista as licenças e subscrições de software: valor, a quem pertencem e a que departamento, data de renovação, projeto que as suporta e taxa de financiamento.</p>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Licenças de software</h2><p class="pagina-sub">Regista as licenças e subscrições de software: valor, a quem pertencem e a que departamento, data de renovação, projeto que as suporta e taxa de financiamento.</p></div></div>
     <div id="licencasCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-viaturas">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>🚗 Pedido de Reserva de Viatura</h2>
+      <div class="pagina-titulo"><h2>Pedido de Reserva de Viatura</h2><p class="pagina-sub">Associado a um projeto em que estejas envolvido, ou a uma atividade comercial/interna/outra — ao submeter, o Mapa de Despesas (DFRH-008/12) é gerado automaticamente e é aberto o teu cliente de email com os destinatários e o assunto já preenchidos.</p></div>
     </div>
-    <p class="pagina-sub">Associado a um projeto em que estejas envolvido, ou a uma atividade comercial/interna/outra — ao submeter, o Mapa de Despesas (DFRH-008/12) é gerado automaticamente e é aberto o teu cliente de email com os destinatários e o assunto já preenchidos.</p>
 
-    <div class="card" style="max-width:640px;">
-      <form id="formReservaViatura">
+    <form id="formReservaViatura" class="form-secoes">
         <div id="reservaAlteracaoAviso" class="aviso-alteracao" style="display:none;">
           <span id="reservaAlteracaoTexto"></span>
           <span class="hint">Ao voltar a enviar, o registo no histórico é substituído e o email segue como alteração.</span>
           <button type="button" class="btn btn-sm" id="btnCancelarAlteracaoReserva">Cancelar alteração</button>
         </div>
+        <section class="card form-secao"><h3>Pedido</h3>
         <div class="calc-line" style="border:none;padding:0 0 8px;">Requisitante: <b id="reservaRequisitanteInfo">—</b></div>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Associar a</span>
           <select id="reservaTipoAssociacao" required>
@@ -1563,6 +1555,8 @@
             <input type="text" id="reservaChefia" readonly>
           </label>
         </div>
+        </section>
+        <section class="card form-secao"><h3>Viagem</h3>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Justificação <span class="nota" id="reservaJustificacaoHint"></span></span>
           <textarea id="reservaJustificacao" rows="2" required></textarea>
         </label>
@@ -1579,6 +1573,8 @@
         <label><span class="rotulo-campo"><span class="obrig">*</span> Nº de pessoas que vão na viatura <span class="nota" id="reservaNumPessoasHint">(só tu)</span></span>
           <input type="number" id="reservaNumPessoas" min="1" max="9" step="1" value="1" required>
         </label>
+        </section>
+        <section class="card form-secao"><h3>Datas e horas</h3>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Data do pedido</span>
           <input type="date" id="reservaDataPedido" required>
         </label>
@@ -1598,23 +1594,22 @@
             <input type="time" id="reservaHoraFim" required>
           </label>
         </div>
-        <div class="barra-guardar sem-estado">
+        </section>
+        <div class="barra-guardar barra-sem-fundo sem-estado">
           <span id="reservaMsg" class="calc-line barra-msg"></span>
           <button type="submit" class="btn btn-primary" id="btnReservaViatura">Gerar Excel e Enviar por Email</button>
         </div>
         <p class="hint" style="margin-top:10px;"><span class="obrig">*</span> campo obrigatório</p>
       </form>
-    </div>
   </div>
 </section>
 
 <section class="tab-panel" id="tab-viaturasHistorico">
   <div class="pagina">
     <div class="pagina-head">
-      <h2>🚗 Histórico de Pedidos de Viatura</h2>
+      <div class="pagina-titulo"><h2>Histórico de Pedidos de Viatura</h2><p class="pagina-sub">Os teus pedidos e aqueles em que vais. Quem lidera uma equipa ou gere um projeto vê também os dessa equipa ou projeto. Usa o botão de editar para alterar um pedido já enviado e voltar a enviá-lo.</p></div>
       <button type="button" class="btn btn-primary btn-sm" id="btnNovoPedidoViatura">+ Novo pedido</button>
     </div>
-    <p class="pagina-sub">Os teus pedidos e aqueles em que vais. Quem lidera uma equipa ou gere um projeto vê também os dessa equipa ou projeto. Usa ✏️ para alterar um pedido já enviado e voltar a enviá-lo.</p>
     <div class="filters filtros-historico" id="filtrosReservas">
       <label class="zoom-label">Cliente / Evento <select data-filtro="cliente"></select></label>
       <label class="zoom-label">Projeto / Atividade <select data-filtro="projeto"></select></label>
@@ -1653,7 +1648,7 @@
   <div class="modal" id="modal">
     <div class="modal-header">
       <span class="modal-titulo-wrap"><button id="modalVoltar" type="button" class="btn btn-sm modal-voltar" style="display:none;"></button><span id="modalTitulo">Título</span></span>
-      <button id="modalFechar" class="btn-icon">✕</button>
+      <button id="modalFechar" class="btn-icon"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>
     </div>
     <div class="modal-body" id="modalCorpo"></div>
   </div>
@@ -1672,60 +1667,63 @@
 <script src="lib/supabase.js"></script>
 <script src="lib/jszip.min.js"></script>
 <script src="js/supabase-config.js?v=20260928c"></script>
-<script src="js/auth.js?v=20261207e"></script>
+<script src="js/auth.js?v=20261218mg"></script>
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/reunioes-logica.js?v=20261126a"></script>
 <script src="js/reunioes-ata.js?v=20261111a"></script>
 <script src="js/sync.js?v=20261218a"></script>
-<script src="js/gantt.js?v=20261103a"></script>
+<script src="js/gantt.js?v=20261218mg"></script>
 <script src="js/capacidade.js?v=20261216e"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
 <script src="js/reserva-viatura.js?v=20261130a"></script>
 <script src="js/reserva-clientes.js?v=20261204b"></script>
-<script src="js/reserva-pessoas.js?v=20261207a"></script>
+<script src="js/reserva-pessoas.js?v=20261218mg"></script>
 <script src="js/reserva-historico.js?v=20261207a"></script>
 <script src="js/backup.js?v=20261204a"></script>
 <script src="js/analise-horas.js?v=20261211b"></script>
 <script src="js/analise-financeira.js?v=20261216j"></script>
-<script src="js/crm-logica.js?v=20261218e"></script>
+<script src="js/crm-logica.js?v=20261218mg"></script>
 <script src="js/crm-so-ver.js?v=20261218a"></script>
-<script src="js/crm.js?v=20261218f"></script>
+<script src="js/crm.js?v=20261218mg"></script>
 <script src="js/interesses-logica.js?v=20261210a"></script>
-<script src="js/interesses.js?v=20261211a"></script>
+<script src="js/interesses.js?v=20261218mg"></script>
 <script src="js/calls-logica.js?v=20261218a"></script>
-<script src="js/calls.js?v=20261218a"></script>
+<script src="js/calls.js?v=20261218mg"></script>
 <script src="js/orcamento-logica.js?v=20261218n"></script>
 <script src="js/orcamento-academia.js?v=20261218a"></script>
 <script src="js/orcamento-export.js?v=20261218c"></script>
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261012a"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orcamentos.js?v=20261218e"></script>
+<script src="js/orcamentos.js?v=20261218mg"></script>
 <script src="js/pessoas-logica.js?v=20261218c"></script>
-<script src="js/icones.js?v=20261218a"></script>
+<script src="js/icones.js?v=20261218mg"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
-<script src="js/sugestao-gantt.js?v=20261204a"></script>
+<script src="js/sugestao-gantt.js?v=20261218mg"></script>
 <script src="js/recursos-projeto-logica.js?v=20261217e"></script>
-<script src="js/recursos-projeto.js?v=20261217e"></script>
-<script src="js/recursos-portefolio.js?v=20261217e"></script>
+<script src="js/recursos-projeto.js?v=20261218mg"></script>
+<script src="js/recursos-portefolio.js?v=20261218mg"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261216i"></script>
-<script src="js/previsao.js?v=20261216i"></script>
+<script src="js/previsao.js?v=20261218mg"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
-<script src="js/dashboard-ordem.js?v=20261023a"></script>
+<script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
 <script src="js/intervalo-horas.js?v=20261120a"></script>
 <script src="js/ausencias-calendario.js?v=20261216a"></script>
 <script src="js/orcprev-logica.js?v=20261112e"></script>
-<script src="js/orcprev-estado.js?v=20261120a"></script>
+<script src="js/orcprev-estado.js?v=20261218mg"></script>
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
 <script src="js/capacidade-comercial.js?v=20261105b"></script>
 <script src="js/capacidade-excel.js?v=20261106a"></script>
-<script src="js/reunioes.js?v=20261218a"></script>
+<script src="js/reunioes.js?v=20261218mg"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
-<script src="js/licencas.js?v=20261203a"></script>
-<script src="js/app.js?v=20261218c"></script>
+<script src="js/licencas.js?v=20261218mg"></script>
+<script src="js/pesquisa-logica.js?v=20261218mg"></script>
+<script src="js/pesquisa.js?v=20261218mg"></script>
+<script src="js/menu-lateral.js?v=20261218mg"></script>
+<script src="js/app.js?v=20261218mg"></script>
 </body>
 </html>

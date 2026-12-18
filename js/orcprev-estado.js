@@ -134,9 +134,9 @@ const OrcprevEstado = {
     const dias = estado.diasEmFalta.map(d => this.fmtDia(d)).join(', ');
     const base = 'display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;';
     if (estado.estado === 'vazia') return '<span class="hint">—</span>';
-    if (estado.estado === 'carregada') return `<span style="${base}background:#dcfce7;color:#166534;" title="${escapeAttr(estado.manual ? 'Marcada como lançada à mão' : 'Carregada no orcprev')}${estado.carregadoEm ? ' · ' + escapeAttr(String(estado.carregadoEm).slice(0, 10)) : ''}">✔ ${this.fmtH(estado.totalGestor)} h${estado.manual ? ' (à mão)' : ''}</span>`;
+    if (estado.estado === 'carregada') return `<span style="${base}background:#dcfce7;color:#166534;" title="${escapeAttr(estado.manual ? 'Marcada como lançada à mão' : 'Carregada no orcprev')}${estado.carregadoEm ? ' · ' + escapeAttr(String(estado.carregadoEm).slice(0, 10)) : ''}">${Icones.svg('check', 14)} ${this.fmtH(estado.totalGestor)} h${estado.manual ? ' (à mão)' : ''}</span>`;
     const alterada = estado.estado === 'alterada';
-    return `<span style="${base}background:${alterada ? '#ffedd5' : '#fee2e2'};color:${alterada ? '#9a3412' : '#991b1b'};" title="${escapeAttr((alterada ? 'Mudou depois de carregada. ' : '') + 'Por carregar: ' + dias)}">${alterada ? '⚠' : '⏳'} ${this.fmtH(estado.totalGestor - estado.totalCarregado)} h por carregar</span>${estado.copiada ? '<div class="hint" style="font-size:10.5px;">copiada, por confirmar</div>' : ''}`;
+    return `<span style="${base}background:${alterada ? '#ffedd5' : '#fee2e2'};color:${alterada ? '#9a3412' : '#991b1b'};" title="${escapeAttr((alterada ? 'Mudou depois de carregada. ' : '') + 'Por carregar: ' + dias)}">${alterada ? '' : ''} ${this.fmtH(estado.totalGestor - estado.totalCarregado)} h por carregar</span>${estado.copiada ? '<div class="hint" style="font-size:10.5px;">copiada, por confirmar</div>' : ''}`;
   },
   render() {
     const c = this.corpo();

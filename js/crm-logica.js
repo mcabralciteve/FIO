@@ -1227,6 +1227,14 @@ const CrmLogica = {
 
   // ---------- Formatação ----------
   euro(v) { return (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }); },
+  // Iniciais para o avatar: primeira letra do primeiro e do último nome ("Maria da Silva" -> "MS"). Ignora
+  // espaços a mais, pontuação à volta e partículas; um só nome dá uma letra; vazio dá "?".
+  iniciais(nome) {
+    const partes = String(nome || '').replace(/[,–&()]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!partes.length) return '?';
+    const letra = w => (w.match(/[\p{L}\p{N}]/u) || [''])[0].toUpperCase();
+    return (letra(partes[0]) + (partes.length > 1 ? letra(partes[partes.length - 1]) : '')) || '?';
+  },
   data(iso) { return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—'; }
 };
 if (typeof module !== 'undefined') module.exports = CrmLogica;

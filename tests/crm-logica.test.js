@@ -402,3 +402,14 @@ test('filtro das oportunidades por departamento e área (escolha múltipla)', ()
   assert.deepEqual(C.areasDosDepartamentos(equipas, []).map(e => e.id), ['dcs', 'dsa', 'fin']);
 });
 
+
+test('iniciais: primeira letra do primeiro e do último nome', () => {
+  assert.equal(C.iniciais('Maria da Silva'), 'MS');
+  assert.equal(C.iniciais('  carlos   barbosa  '), 'CB');
+  assert.equal(C.iniciais('Élise Laurent'), 'ÉL');
+  assert.equal(C.iniciais('Farmácia Central de Braga'), 'FB');
+  assert.equal(C.iniciais('Cher'), 'C');
+  assert.equal(C.iniciais('Corre Más Deportes, S.L.'), 'CS');
+  assert.equal(C.iniciais(''), '?');
+  assert.equal(C.iniciais(null), '?');
+});

@@ -29,7 +29,7 @@ const SugestaoGantt = {
         <ul>
           <li>Se este trabalho já está planeado, fica tudo em duplicado.</li>
           <li>As horas das tarefas novas somam-se às alocações e à capacidade.</li>
-          <li>O ↶ Desfazer retira-as de uma vez, mas só enquanto não fizeres mais de 5 alterações nem recarregares a página.</li>
+          <li>O ${Icones.svg('arrow-back-up', 14)} Desfazer retira-as de uma vez, mas só enquanto não fizeres mais de 5 alterações nem recarregares a página.</li>
         </ul>
       </div>
       <div class="sg-botoes">
@@ -212,7 +212,7 @@ const SugestaoGantt = {
       <td class="sg-num">${numeros.get(d) || ''}</td>
       <td><div style="padding-left:${nivel * 16}px;"><input type="text" class="sg-nome" data-k="n:${d}" data-id="${d}" data-c="nome" value="${escapeAttr(t.nome)}" aria-label="Nome da tarefa">
         ${t.notas ? `<div class="hint sg-nota">${escapeHtml(t.notas)}</div>` : ''}</div></td>
-      <td>${item && !resumo ? `<input type="date" data-k="d:${d}" data-id="${d}" data-c="inicio" value="${escapeAttr(item.inicio)}" aria-label="Início">${t.inicioFixo ? `<button type="button" class="sg-link" data-id="${d}" data-a="auto" title="Voltar à data calculada">📌 fixa ×</button>` : ''}` : (item ? SugestaoGanttLogica.dataPt(item.inicio) : '')}</td>
+      <td>${item && !resumo ? `<input type="date" data-k="d:${d}" data-id="${d}" data-c="inicio" value="${escapeAttr(item.inicio)}" aria-label="Início">${t.inicioFixo ? `<button type="button" class="sg-link" data-id="${d}" data-a="auto" title="Voltar à data calculada">${Icones.svg('pin', 14)} fixa ×</button>` : ''}` : (item ? SugestaoGanttLogica.dataPt(item.inicio) : '')}</td>
       <td>${item && !resumo ? (t.todoProjeto ? '<span class="hint">todo o projeto</span>' : `<input type="number" class="sg-dias" min="1" max="520" step="1" data-k="u:${d}" data-id="${d}" data-c="duracao" value="${t.duracao}" aria-label="Duração em dias úteis">`) : ''}</td>
       <td class="sg-data">${item ? SugestaoGanttLogica.dataPt(item.fim) : ''}</td>
       <td>${pessoas}</td>
@@ -241,7 +241,7 @@ const SugestaoGantt = {
         <thead><tr><th></th><th>#</th><th>Tarefa</th><th>Início</th><th>Dias úteis</th><th>Fim</th><th>Pessoas e horas</th><th>Depois de</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
       <div class="sg-botoes">
-        <button type="button" class="btn" id="sgVoltar">← Voltar ao pedido</button>
+        <button type="button" class="btn" id="sgVoltar">${Icones.svg('arrow-back-up', 14)} Voltar ao pedido</button>
         <button type="button" class="btn btn-primary" id="sgCriar"${v.erros.length || !n ? ' disabled' : ''}>Criar ${n} tarefa(s) no Gantt</button>
       </div>`;
     raiz.querySelector('#sgVoltar').addEventListener('click', () => this.renderPedido());
