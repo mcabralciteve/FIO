@@ -2705,8 +2705,6 @@ const App = {
     const crmEditavel = !!existente && this.souAdmin() && crmVia !== 'admin';
     const crmNivel = (existente && PessoasLogica.nivelCrm(r, this.state)) || 'nao';
     const semSqlCrm = typeof Sync !== 'undefined' && Sync.temCrmAcesso === false;
-    // BDT (leads): só o Administrador marca. Sem a coluna (supabase/leads.sql por correr), a caixa fica desativada.
-    const bdtEditavel = !!existente && this.souAdmin(), semSqlBdt = typeof Sync !== 'undefined' && Sync.temBdt === false;
     const opcoesCrm = (crmVia === 'cargo' ? [] : [['nao', 'Sem acesso']]).concat([['ver', 'Só ver — consulta, não altera'], ['editar', 'Editar']])
       .map(([v, t]) => `<option value="${v}"${v === crmNivel ? ' selected' : ''}>${t}</option>`).join('');
     const html = `
@@ -2736,10 +2734,6 @@ const App = {
       ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">' + Icones.svg('check', 14) + ' Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
       ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
         <select id="pessoaCrm"${semSqlCrm ? ' disabled' : ''}>${opcoesCrm}</select>
-      </label>` : ''}
-      ${bdtEditavel ? `<label style="flex-direction:row;align-items:center;gap:8px;">
-        <input type="checkbox" id="pessoaBdt" ${r.bdt ? 'checked' : ''}${semSqlBdt ? ' disabled' : ''}>
-        <span>Pertence ao BDT <span class="hint">${semSqlBdt ? '— corre primeiro supabase/leads.sql no Supabase' : '(vê e regista as Leads, em Comercial → Leads)'}</span></span>
       </label>` : ''}
       ${novo ? '<p class="hint" style="margin:0;">O acesso ao CRM e à plataforma definem-se depois de a pessoa existir (o acesso à plataforma, só quando criar conta).</p>' : ''}
       <div class="barra-guardar">
@@ -2825,11 +2819,6 @@ const App = {
         const acesso = crmVia === 'cargo' ? !!r.crmAcesso : selCrm.value !== 'nao', soVer = selCrm.value === 'ver';
         try { await Sync.definirAcessoCrm(r.id, acesso, soVer); r.crmAcesso = acesso; r.crmSoVer = soVer; }
         catch (err) { erros.push('CRM: ' + err.message); }
-      }
-      const cbBdt = q('#pessoaBdt');
-      if (cbBdt && !cbBdt.disabled && cbBdt.checked !== !!r.bdt) {
-        try { await Sync.definirBdt(r.id, cbBdt.checked); r.bdt = cbBdt.checked; }
-        catch (err) { erros.push('BDT: ' + err.message); }
       }
       this.fecharModal();
       this.renderTudo();
@@ -4938,17 +4927,9 @@ const App = {
     // "Comercial" (CRM): só Administradores, Diretores e Team Leaders — o mesmo critério das regras da
     // base de dados (ver crm_tem_acesso em schema.sql), que é quem realmente protege os dados.
     const verCrm = Crm.podeVer();
-    // Leads (Comercial → Leads): só as pessoas marcadas "Pertence ao BDT" e o Administrador (a base de dados aplica a mesma regra — supabase/leads.sql).
-    // Quem é do BDT mas não tem CRM vê o grupo Comercial só com Leads (e Reuniões): os separadores do CRM ficam escondidos.
-    const verLeads = Leads.podeVer();
-    if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = (verCrm || verLeads) ? '' : 'none';
-    document.querySelectorAll('.tabs-grupo[data-grupo="comercial"] .tab-btn').forEach(b => {
-      const t = b.dataset.tab;
-      if (t === 'leads') b.style.display = verLeads ? '' : 'none';
-      else if (t.startsWith('crm')) b.style.display = verCrm ? '' : 'none';
-    });
-    if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba(verLeads ? 'leads' : 'dashboard');
-    if (!verLeads && this.abaAtiva === 'leads') this.irParaAba('dashboard');
+    // Leads (Comercial → Leads) seguem o acesso ao Comercial: quem vê o CRM vê as Leads (a base de dados aplica a mesma regra — supabase/leads.sql).
+    if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
+    if (!verCrm && this.abaAtiva && (this.abaAtiva.startsWith('crm') || this.abaAtiva === 'leads')) this.irParaAba('dashboard');
     if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
     if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
@@ -6659,9 +6640,7 @@ const App = {
       const rotulo = AcessosLogica.rotuloNivel(x.nivel);
       const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
       if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
-        const opcoes = m.id === 'bdt'
-          ? [['nao', 'Sem acesso'], ['editar', 'Pertence']]
-          : [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']];
+        const opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']];
         const cargo = m.id === 'comercial' && (x.via === 'diretor' || x.via === 'líder de equipa');
         return `<td class="ac-cel" title="${escapeAttr(dica)}"><select class="ac-sel ac-n-${x.nivel}" data-ac-mod="${m.id}" data-ac-rid="${escapeAttr(r.id)}">${opcoes.map(([v, t]) =>
           `<option value="${v}"${v === x.nivel ? ' selected' : ''}${v === 'nao' && cargo ? ' disabled' : ''}>${t}</option>`).join('')}</select></td>`;
@@ -6682,7 +6661,7 @@ const App = {
     }
     this.atualizarFiltrosOrg(document.getElementById('tab-recursos'));
   },
-  // Comercial e BDT gravam-se como na ficha da pessoa (marcas em "recursos", só o Administrador).
+  // Comercial grava-se como na ficha da pessoa (marcas em "recursos", só o Administrador).
   async alterarAcessoModulo(recursoId, modulo, valor) {
     const r = this.state.recursos.find(x => x.id === recursoId);
     if (!r || !this.souAdmin()) return;
@@ -6692,12 +6671,8 @@ const App = {
         if (m.erro) throw new Error(m.erro);
         await Sync.definirAcessoCrm(r.id, m.acesso, m.soVer);
         r.crmAcesso = m.acesso; r.crmSoVer = m.soVer;
-      } else if (modulo === 'bdt') {
-        if (Sync.temBdt === false) throw new Error('A base de dados ainda não tem a marca do BDT — corre primeiro supabase/leads.sql no Supabase.');
-        await Sync.definirBdt(r.id, valor === 'editar');
-        r.bdt = valor === 'editar';
       } else return;
-      this.toast(`${r.nome}: ${AcessosLogica.nomeModulo(modulo)} — ${modulo === 'bdt' ? (r.bdt ? 'pertence ao BDT' : 'sem acesso') : AcessosLogica.rotuloNivel(AcessosLogica.nivelDe(modulo, r, this.state, PessoasLogica).nivel).toLowerCase()}.`);
+      this.toast(`${r.nome}: ${AcessosLogica.nomeModulo(modulo)} — ${AcessosLogica.rotuloNivel(AcessosLogica.nivelDe(modulo, r, this.state, PessoasLogica).nivel).toLowerCase()}.`);
     } catch (err) {
       this.toast(err.message || 'Não foi possível gravar.');
     }
@@ -12300,8 +12275,6 @@ const App = {
   },
   irParaGrupo(grupo) {
     if (this.grupoDaAba(this.abaAtiva) === grupo) return;
-    // Comercial sem CRM (pessoa do BDT): o primeiro separador é Leads.
-    if (grupo === 'comercial' && !Crm.podeVer() && Leads.podeVer()) { this.irParaAba('leads'); return; }
     // "Equipa" está sempre visível (ver aplicarPermissoesUI), mas o primeiro separador por omissão
     // (Alocações) só é para quem gere algo — quem não gere nada entra antes em Ausências (as suas
     // próprias), senão ficava a saltar logo para o Dashboard sem nunca lá chegar.

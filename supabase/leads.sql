@@ -6,20 +6,15 @@
 -- Triagem ("encaminhamento"): sem potencial / para avaliação / oportunidade qualificada. Quem gere o BDT completa
 -- responsável, próxima ação, prazo, estado e resultado, e pode criar a oportunidade no CRM a partir da lead.
 --
--- SÓ ACRESCENTA: 1 coluna em "recursos" (bdt, falso por omissão), 2 tabelas, 3 funções, regras e as listas iniciais
--- (as do ficheiro CITEVE_BDT_Ficha_Interacao_CRM). Não altera dados existentes. Seguro de correr mais de uma vez.
+-- SÓ ACRESCENTA: 2 tabelas, 3 funções, regras e as listas iniciais (as do ficheiro CITEVE_BDT_Ficha_Interacao_CRM).
+-- Não altera dados existentes. Seguro de correr mais de uma vez.
 --
--- ACESSO: só as pessoas marcadas "Pertence ao BDT" (Configurações → Pessoas) e o Administrador. A marca é posta à parte
--- (uma pessoa de cada vez), como o acesso ao CRM, e NÃO faz parte do envio em bloco de "recursos".
+-- ACESSO: quem tem acesso ao Comercial (CRM) — a mesma regra de crm_tem_acesso(). (Uma 1.ª versão usava uma marca "bdt" em
+-- "recursos"; foi abandonada — ver leads_acesso.sql. Em instalações novas a coluna nem chega a existir.)
 -- ============================================================================
-alter table public.recursos add column if not exists bdt boolean not null default false;
-
 create or replace function public.leads_tem_acesso() returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.app_conta_ativa() and exists (
-    select 1 from public.recursos r
-    where r.auth_user_id = auth.uid() and (r.acesso = 'admin' or r.bdt)
-  );
+  select public.crm_tem_acesso();
 $$;
 revoke execute on function public.leads_tem_acesso() from public, anon;
 grant execute on function public.leads_tem_acesso() to authenticated, service_role;

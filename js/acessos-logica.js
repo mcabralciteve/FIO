@@ -1,10 +1,10 @@
 // Acessos por módulo — fase 1: o que cada pessoa tem HOJE em cada módulo, calculado a partir das regras que já existem
-// (papel de Administrador, líder de equipa, diretor de departamento, gestor de projeto, marcas "Acesso ao CRM" e "BDT").
+// (papel de Administrador, líder de equipa, diretor de departamento, gestor de projeto, marca "Acesso ao CRM").
 // Nada aqui altera permissões: serve para ver tudo numa só matriz. Os níveis só se escolhem à mão onde já havia uma marca
-// (Comercial e BDT); nos outros módulos resultam do papel/cargo e passam a escolher-se nas fases seguintes.
+// (Comercial); nos outros módulos resultam do papel/cargo e passam a escolher-se nas fases seguintes.
 // Lógica pura (sem ecrã nem rede) para se poder testar.
 const AcessosLogica = {
-  // Ordem do menu do FIO (mais o BDT, que só aparece a quem pertence).
+  // Ordem do menu do FIO.
   MODULOS: [
     { id: 'comercial', nome: 'Comercial' },
     { id: 'planeamento', nome: 'Planeamento' },
@@ -13,14 +13,13 @@ const AcessosLogica = {
     { id: 'financeiro', nome: 'Financeiro' },
     { id: 'viaturas', nome: 'Viaturas' },
     { id: 'ativos', nome: 'Ativos' },
-    { id: 'configuracoes', nome: 'Configurações' },
-    { id: 'bdt', nome: 'BDT' }
+    { id: 'configuracoes', nome: 'Configurações' }
   ],
   // Do mais baixo para o mais alto.
   NIVEIS: ['nao', 'ver', 'editar', 'gerir'],
   ROTULO_NIVEL: { nao: 'Sem acesso', ver: 'Ver', editar: 'Editar', gerir: 'Gerir' },
   // Módulos cujo nível se pode escolher já (têm uma marca própria na ficha da pessoa).
-  EDITAVEIS: ['comercial', 'bdt'],
+  EDITAVEIS: ['comercial'],
 
   nomeModulo(id) { return (this.MODULOS.find(m => m.id === id) || {}).nome || id; },
   rotuloNivel(n) { return this.ROTULO_NIVEL[n] || ''; },
@@ -62,7 +61,6 @@ const AcessosLogica = {
         return lider ? res('ver', 'líder de equipa') : res('nao', '');
       case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
       case 'configuracoes': return res('nao', '');
-      case 'bdt': return r.bdt ? res('editar', 'atribuído') : res('nao', '');
       default: return res('nao', '');
     }
   },

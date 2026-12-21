@@ -1,6 +1,6 @@
 // Leads do BDT (separador "Comercial → Leads"): contactos úteis e necessidades observadas, antes do funil comercial.
-// Só para quem pertence ao BDT (Configurações → Pessoas → "Pertence ao BDT") e para o Administrador. A base de dados aplica a
-// mesma regra (supabase/leads.sql: leads_tem_acesso); isto só decide o que a interface mostra.
+// Só para quem tem acesso ao Comercial (CRM). A base de dados aplica a mesma regra (supabase/leads.sql: leads_tem_acesso = crm_tem_acesso);
+// isto só decide o que a interface mostra.
 // Fala diretamente com "leads" e "leads_listas", como o resto do CRM. Regras puras em leads-logica.js.
 // Os botões usam data-ld-* (não data-crm-*) de propósito: quem tem o CRM em "Só ver" continua a poder registar leads.
 const Leads = {
@@ -14,8 +14,8 @@ const Leads = {
   hoje() { return DateUtil.todayISO(); },
   eu() { return (App.perfilAtual() || {}).recursoId || null; },
   meuRecurso() { const id = this.eu(); return (id && App.state.recursos.find(r => r.id === id)) || null; },
-  // Quem vê o separador: o Administrador e as pessoas marcadas "Pertence ao BDT".
-  podeVer() { const eu = this.meuRecurso(); return App.souAdmin() || !!(eu && eu.bdt); },
+  // Quem vê o separador: quem tem acesso ao Comercial (CRM).
+  podeVer() { return Crm.podeVer(); },
   podeApagar(l) { return !!l && !!l.id && (App.souAdmin() || l.criado_por === this.eu()); },
 
   // ============================ Dados ============================
@@ -70,9 +70,9 @@ const Leads = {
   sel(lista, valor, vazio) {
     return `<option value="">${vazio || '—'}</option>` + this.opcoes(lista, valor).map(n => `<option value="${escapeAttr(n)}"${n === valor ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
   },
-  // Responsável: as pessoas do BDT (e o Administrador que gere), mais a já escolhida mesmo que tenha saído do BDT.
+  // Responsável: as pessoas com acesso ao Comercial, mais a já escolhida mesmo que entretanto o tenha perdido.
   pessoas(manter) {
-    const ok = r => r.ativo !== false && (r.bdt || r.id === manter);
+    const ok = r => r.ativo !== false && (!!PessoasLogica.acessoCrm(r, App.state) || r.id === manter);
     return App.state.recursos.filter(ok).map(r => ({ id: r.id, nome: r.nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
   htmlEncaminhamento(l) {
@@ -115,7 +115,7 @@ const Leads = {
       <div class="row-3">
         <label><span class="rotulo-campo"><span class="obrig">*</span> Data</span><input type="date" data-ld="data" value="${v('data')}"></label>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Empresa / entidade</span><input type="text" data-ld="empresa_nome" list="ldEmpresas" value="${v('empresa_nome')}" placeholder="Escreve o nome…" autocomplete="off"><datalist id="ldEmpresas"></datalist></label>
-        <label>Código GIAF <span class="nota">(se existir)</span><input type="text" data-ld="codigo_giaf" value="${v('codigo_giaf')}" autocomplete="off"></label>
+        <label><span class="rotulo-campo">Código GIAF <span class="nota">(se existir)</span></span><input type="text" data-ld="codigo_giaf" value="${v('codigo_giaf')}" autocomplete="off"></label>
       </div>
       <div class="row-2">
         <label>Pessoa de contacto <input type="text" data-ld="contacto_nome" value="${v('contacto_nome')}" autocomplete="off"></label>

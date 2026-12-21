@@ -371,14 +371,11 @@ const Sync = {
       // Acesso ao CRM atribuído a esta pessoa (supabase/crm_acesso_pessoas.sql); sem a coluna, ninguém tem a marca.
       crmAcesso: !!r.crm_acesso,
       // CRM em "Só ver" (supabase/crm_so_ver.sql).
-      crmSoVer: !!r.crm_so_ver,
-      // Pertence ao BDT (supabase/leads.sql): vê e regista as Leads. Sem a coluna, ninguém tem a marca.
-      bdt: !!r.bdt
+      crmSoVer: !!r.crm_so_ver
     }));
     this.temInativos = rec.data.length === 0 || 'ativo' in rec.data[0];
     this.temCrmAcesso = rec.data.length === 0 || 'crm_acesso' in rec.data[0];
     this.temCrmSoVer = rec.data.length === 0 || 'crm_so_ver' in rec.data[0];
-    this.temBdt = rec.data.length === 0 || 'bdt' in rec.data[0];
     // "Utilizadores" não é uma tabela à parte — é só os recursos que já têm conta na plataforma
     // (auth_user_id preenchido), vistos com a forma que o resto da app já espera (perfilAtual,
     // seletor de Gestor, etc.).
@@ -559,16 +556,6 @@ const Sync = {
     if (soVer && !this.temCrmSoVer) throw new Error('A base de dados ainda não tem o nível "Só ver" — corre primeiro supabase/crm_so_ver.sql no Supabase.');
     const linha = this.temCrmSoVer ? { crm_acesso: !!acesso, crm_so_ver: !!soVer } : { crm_acesso: !!acesso };
     const { data, error } = await supabaseClient.from('recursos').update(linha).eq('id', recursoId).select('id');
-    if (error) throw error;
-    if (!data || data.length !== 1) throw new Error('Não foi possível gravar (sem permissão ou pessoa já não existe).');
-  },
-
-  // ---------- Pertence ao BDT (Leads) ----------
-  // Como o acesso ao CRM: NÃO faz parte do envio em bloco de "recursos"; escreve-se aqui, uma pessoa de cada vez, por um Administrador.
-  // Quem realmente decide o acesso às leads é a base de dados (leads_tem_acesso).
-  async definirBdt(recursoId, pertence) {
-    if (!this.temBdt) throw new Error('A base de dados ainda não tem a coluna do BDT — corre primeiro supabase/leads.sql no Supabase.');
-    const { data, error } = await supabaseClient.from('recursos').update({ bdt: !!pertence }).eq('id', recursoId).select('id');
     if (error) throw error;
     if (!data || data.length !== 1) throw new Error('Não foi possível gravar (sem permissão ou pessoa já não existe).');
   },
