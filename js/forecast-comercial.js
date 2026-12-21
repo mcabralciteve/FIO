@@ -3,7 +3,7 @@
 // Mesmo âmbito do resto do Financeiro: o Administrador vê tudo; quem dirige ou lidera, as suas áreas (ver Previsao.ambito).
 const ForecastComercial = {
   MESES: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
-  filtros: { periodo: 'ano', tipoId: '', deptId: '', equipaId: '', soMinhas: false, por: 'area' },   // por = como se reparte o forecast: 'area' | 'dept'
+  filtros: { periodo: 'ano', tipoId: '', deptId: '', equipaId: '', soMinhas: false, por: 'area', funilTipoId: '' },   // por = como se reparte o forecast: 'area' | 'dept'
   ligado: false,
 
   podeVer() { return App.podeVerFinanceiro() && Crm.podeVer(); },
@@ -42,6 +42,8 @@ const ForecastComercial = {
       deptDaArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.departamentoId || '' : ''; },
       nomeArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.nome : ''; },
       nomeDept: id => { const d = S.departamentos.find(x => x.id === id); return d ? d.nome : ''; },
+      resultadoDe: op => CrmLogica.resultadoDe(op, Crm.idx.etapa),
+      motivoNome: id => (id && Crm.idx.motivo && Crm.idx.motivo.get(id) ? Crm.idx.motivo.get(id).nome : ''),
       filtros: { tipoId: f.tipoId, deptId: f.deptId, equipaId: f.equipaId, soMinhas: f.soMinhas },
       meuRecursoId: Crm.meuRecursoId()
     };
@@ -123,6 +125,43 @@ const ForecastComercial = {
     return h + `</div>`;
   },
 
+  // Funil de vendas de um tipo de oportunidade: o que está agora em cada etapa em curso, as taxas de passagem (estimadas),
+  // o que se fechou no período e os motivos de perda. O tipo vem do filtro «Tipo» se estiver escolhido; senão, do seletor do cartão.
+  cartaoFunil(contexto) {
+    const f = this.filtros;
+    const tipos = [...Crm.d.tipos].sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+    if (!tipos.length) return '';
+    let tipoId = f.tipoId || f.funilTipoId;
+    if (!tipos.some(t => t.id === tipoId)) tipoId = tipos[0].id;
+    const etapas = CrmLogica.etapasDoTipo(Crm.d.etapas, tipoId).filter(e => e.categoria === 'aberta');
+    const r = ForecastComercialLogica.funil(Crm.d.oportunidades, contexto, tipoId, etapas);
+    const tipoNome = (tipos.find(t => t.id === tipoId) || {}).nome || '';
+    const seletor = f.tipoId ? `<span class="prev-sub">tipo: <b>${escapeHtml(tipoNome)}</b> (filtro acima)</span>`
+      : `<label class="zoom-label" style="flex-direction:row;align-items:center;gap:6px;margin:0;">Tipo <select id="fcFunilTipo">${tipos.map(t => `<option value="${escapeAttr(t.id)}"${t.id === tipoId ? ' selected' : ''}>${escapeHtml(t.nome)}</option>`).join('')}</select></label>`;
+    let h = `<div class="card" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><h3 style="margin:0;">Funil de vendas</h3>${seletor}</div>`;
+    if (!etapas.length) return h + `<p class="prev-sub" style="margin-top:10px;">Este tipo não tem etapas em curso.</p></div>`;
+    const max = Math.max(...r.etapas.map(l => l.n), 1);
+    h += `<div style="margin-top:10px;">` + r.etapas.map(l => {
+      const w = l.n ? Math.max(4, Math.round(l.n / max * 100)) : 0;
+      return `<div style="display:grid;grid-template-columns:150px 1fr 40px;gap:8px;align-items:center;margin-bottom:5px;font-size:12.5px;"><span style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeAttr(l.etapa.nome)}">${escapeHtml(l.etapa.nome)}</span><span style="display:block;background:var(--cinza-100);border-radius:4px;height:18px;"><i style="display:block;height:100%;width:${w}%;background:#2a6ea6;border-radius:4px;"></i></span><b>${l.n}</b></div>`;
+    }).join('') + `</div>`;
+    const pct = v => v === null ? '–' : Math.round(v * 100) + '%';
+    h += `<div class="table-scroll" style="margin-top:10px;"><table class="fc-tabela"><thead><tr><th>Etapa</th><th>Probabilidade</th><th>Em curso</th><th>Bruto</th><th>Ponderado</th><th title="Em curso nesta etapa ou nas seguintes, mais as ganhas">Alcançaram</th><th title="Alcançaram esta etapa ÷ alcançaram a anterior (estimativa)">Passagem</th></tr></thead><tbody>` +
+      r.etapas.map(l => `<tr><td>${escapeHtml(l.etapa.nome)}</td><td>${Math.round(Number(l.etapa.probabilidade) || 0)}%</td><td>${l.n}</td><td>${this.eur(l.bruto)}</td><td>${this.eur(l.ponderado)}</td><td>${l.alcancaram}</td><td>${pct(l.passagem)}</td></tr>`).join('') +
+      `<tr class="fc-total"><td>Total em curso</td><td></td><td>${r.total.n}</td><td>${this.eur(r.total.bruto)}</td><td>${this.eur(r.total.ponderado)}</td><td></td><td></td></tr></tbody></table></div>`;
+    const fe = r.fechadas, periodo = f.periodo === 'ano' ? `em ${contexto.hojeISO.slice(0, 4)}` : 'no período';
+    const kpi = (valor, rot, sub) => `<div class="an-kpi"><b>${valor}</b><span>${rot}</span>${sub ? `<small class="prev-sub">${sub}</small>` : ''}</div>`;
+    h += `<div class="an-kpis" style="margin-top:12px;">` +
+      kpi(pct(fe.conversao), `Taxa de conversão ${periodo}`, `${fe.ganhas.n} ganhas em ${fe.ganhas.n + fe.perdidas.n + fe.abandonadas.n} fechadas`) +
+      kpi(pct(fe.conversaoValor), 'Conversão em valor', `${this.kk(fe.ganhas.valor)} ganhos de ${this.kk(fe.ganhas.valor + fe.perdidas.valor + fe.abandonadas.valor)} fechados`) +
+      kpi(String(fe.perdidas.n), 'Perdidas', `${this.kk(fe.perdidas.valor)} ${periodo}`) +
+      kpi(String(fe.abandonadas.n), 'Abandonadas', `${this.kk(fe.abandonadas.valor)} ${periodo} · contam na conversão`) +
+      `</div>`;
+    if (r.motivos.length) h += `<p class="prev-sub" style="margin-top:10px;"><b>Principais motivos de perda ${periodo}:</b> ${r.motivos.map(m => `${escapeHtml(m.nome)} (${m.n})`).join(' · ')}</p>`;
+    h += `<p class="prev-sub" style="margin-top:8px;">«Alcançaram» e «Passagem» são uma <b>estimativa</b>: a app não guarda o histórico de etapas, por isso conta o que está agora nesta etapa ou numa seguinte, mais as ganhas. As perdidas não entram (não se sabe em que etapa caíram), por isso as taxas tendem a ficar otimistas. A conversão e as perdidas seguem o período escolhido (pela data de fecho); as etapas mostram o que está em curso hoje.</p>`;
+    return h + `</div>`;
+  },
+
   render() {
     const corpo = document.getElementById('forecastCorpo');
     if (!corpo || !this.podeVer()) return;
@@ -155,6 +194,7 @@ const ForecastComercial = {
     h += `<div class="card" style="margin-bottom:14px;"><h3 style="margin-top:0;">Por mês</h3><div class="table-scroll"><table class="fc-tabela"><thead><tr><th>Mês</th><th>Em curso</th><th>Bruto</th><th>Ponderado</th><th>Ganhas</th><th>Ganho</th></tr></thead><tbody>${linhas}
       <tr class="fc-total"><td>Total</td><td>${r.total.n}</td><td>${this.eur(r.total.bruto)}</td><td>${this.eur(r.total.ponderado)}</td><td>${r.ganho.n}</td><td>${this.eur(r.ganho.valor)}</td></tr></tbody></table></div></div>`;
     h += this.cartaoGrupos(r, contexto);
+    h += this.cartaoFunil(contexto);
     if (r.maiores.length) {
       const nomeConta = op => (Crm.idx.conta.get(op.conta_id) || {}).nome || '';
       const etapaNome = op => (Crm.idx.etapa.get(op.etapa_id) || {}).nome || '';
@@ -183,6 +223,7 @@ const ForecastComercial = {
       else if (id === 'fcDept') { f.deptId = ev.target.value; f.equipaId = ''; }
       else if (id === 'fcEquipa') f.equipaId = ev.target.value;
       else if (id === 'fcMinhas') f.soMinhas = ev.target.checked;
+      else if (id === 'fcFunilTipo') f.funilTipoId = ev.target.value;
       else return;
       this.render();
     });

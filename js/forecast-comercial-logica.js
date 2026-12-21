@@ -110,6 +110,55 @@ const ForecastComercialLogica = {
       g.n++; g.bruto += valor; g.ponderado += valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
     });
     return [...grupos.values()].sort((a, b) => (a.sem - b.sem) || b.ponderado - a.ponderado || b.ganho - a.ganho || a.nome.localeCompare(b.nome, 'pt'));
+  },
+
+  // Funil de vendas de UM tipo de oportunidade: quantas estão agora em cada etapa em curso (na ordem do funil), o que se fechou
+  // no período e porquê se perdeu. Só entra o que o âmbito e os filtros de direção, área e «só as que giro» deixam ver
+  // (o filtro de tipo é aqui o próprio `tipoId`; o horizonte só serve para o que se fechou).
+  // etapas: as etapas EM CURSO desse tipo, por ordem do funil ({ id, nome, probabilidade }).
+  // ctx leva ainda resultadoDe(op) → 'aberta'|'ganha'|'perdida'|'abandonada' e motivoNome(id).
+  // Não há histórico de etapas: «alcançaram» conta o que está agora nesta etapa ou numa seguinte, mais as ganhas. As perdidas não
+  // entram (não se sabe em que etapa caíram), pelo que as taxas de passagem tendem a ficar otimistas.
+  funil(ops, ctx, tipoId, etapas) {
+    const ctx2 = Object.assign({}, ctx, { filtros: Object.assign({}, ctx.filtros, { tipoId: '' }) });
+    const de = ctx.meses[0] + '-01', ate = ctx.meses[ctx.meses.length - 1] + '-31';
+    const idx = new Map(etapas.map((e, i) => [e.id, i]));
+    const linhas = etapas.map(e => ({ etapa: e, n: 0, bruto: 0, ponderado: 0, alcancaram: 0, passagem: null }));
+    const fech = { ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 }, abandonadas: { n: 0, valor: 0 }, conversao: null, conversaoValor: null };
+    const motivos = new Map();
+    let ganhasTotal = 0;
+    (ops || []).forEach(op => {
+      if (op.tipo_id !== tipoId || !this.entra(op, ctx2)) return;
+      const res = ctx.resultadoDe(op);
+      const valor = Number(ctx.valorDe(op)) || 0;
+      if (res === 'aberta') {
+        const i = idx.get(op.etapa_id);
+        if (i === undefined) return;
+        const l = linhas[i];
+        l.n++; l.bruto += valor; l.ponderado += valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
+        return;
+      }
+      if (res === 'ganha') ganhasTotal++;
+      const d = op.data_fecho || '';
+      if (d < de || d > ate) return;
+      const alvo = fech[res + 's'];
+      if (!alvo) return;
+      alvo.n++; alvo.valor += valor;
+      if (res === 'perdida') {
+        const k = op.motivo_perda_id || '';
+        if (!motivos.has(k)) motivos.set(k, { id: k, nome: ctx.motivoNome(k) || 'Sem motivo registado', n: 0, valor: 0 });
+        motivos.get(k).n++; motivos.get(k).valor += valor;
+      }
+    });
+    // Alcançaram a etapa i: em curso nela ou nas seguintes, mais as ganhas.
+    let depois = ganhasTotal;
+    for (let i = linhas.length - 1; i >= 0; i--) { depois += linhas[i].n; linhas[i].alcancaram = depois; }
+    linhas.forEach((l, i) => { l.passagem = i > 0 && linhas[i - 1].alcancaram > 0 ? l.alcancaram / linhas[i - 1].alcancaram : null; });
+    const f = fech.ganhas.n + fech.perdidas.n + fech.abandonadas.n, fv = fech.ganhas.valor + fech.perdidas.valor + fech.abandonadas.valor;
+    fech.conversao = f ? fech.ganhas.n / f : null;
+    fech.conversaoValor = fv > 0 ? fech.ganhas.valor / fv : null;
+    const total = linhas.reduce((t, l) => ({ n: t.n + l.n, bruto: t.bruto + l.bruto, ponderado: t.ponderado + l.ponderado }), { n: 0, bruto: 0, ponderado: 0 });
+    return { etapas: linhas, total, fechadas: fech, ganhasTotal, motivos: [...motivos.values()].sort((a, b) => b.n - a.n || b.valor - a.valor).slice(0, 5) };
   }
 };
 if (typeof module !== 'undefined') module.exports = ForecastComercialLogica;

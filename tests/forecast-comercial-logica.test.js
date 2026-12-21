@@ -110,3 +110,48 @@ test('por grupo respeita o âmbito e os filtros', () => {
   const g = F.porGrupo([op('1', { equipa_id: 'a1' }), op('2', { equipa_id: 'a2' }), op('3', { equipa_id: null })], ctx, 'area');
   assert.equal(g.length, 1); assert.equal(g[0].id, 'a1');
 });
+
+test('funil: por etapa em curso, alcançaram, taxas de passagem, fechadas e motivos de perda', () => {
+  const et = { e1: { cat: 'aberta', p: 20 }, e2: { cat: 'aberta', p: 50 }, e3: { cat: 'aberta', p: 80 }, g: { cat: 'ganha', p: 100 }, x: { cat: 'perdida', p: 0 }, ab: { cat: 'perdida', p: 0 } };
+  const ctx = Object.assign({}, base, {
+    categoriaDe: o => et[o.etapa_id].cat,
+    probabilidade: o => et[o.etapa_id].p,
+    resultadoDe: o => o.etapa_id === 'ab' ? 'abandonada' : et[o.etapa_id].cat,
+    motivoNome: id => ({ m1: 'Preço' }[id] || '')
+  });
+  const etapas = [{ id: 'e1', nome: 'Lead' }, { id: 'e2', nome: 'Proposta' }, { id: 'e3', nome: 'Negociação' }];
+  const o = (id, etapa, v, extra) => op(id, Object.assign({ etapa_id: etapa, valor_estimado: v, data_fecho: null }, extra));
+  const ops = [
+    o('1', 'e1', 100), o('2', 'e1', 100), o('3', 'e1', 100), o('4', 'e1', 100),   // 4 em Lead
+    o('5', 'e2', 1000), o('6', 'e2', 1000),                                       // 2 em Proposta
+    o('7', 'e3', 2000),                                                           // 1 em Negociação
+    o('g1', 'g', 5000, { data_fecho: '2026-12-02' }),                             // ganha no período
+    o('g2', 'g', 3000, { data_fecho: '2020-01-02' }),                             // ganha fora do período (conta só nos «alcançaram»)
+    o('p1', 'x', 700, { data_fecho: '2026-12-10', motivo_perda_id: 'm1' }),
+    o('p2', 'x', 300, { data_fecho: '2026-12-11' }),
+    o('a1', 'ab', 50, { data_fecho: '2026-12-12' }),
+    o('t2', 'e1', 999, { tipo_id: 't2' })                                         // outro tipo: fora
+  ];
+  const r = F.funil(ops, ctx, 't1', etapas);
+  assert.deepEqual(r.etapas.map(l => l.n), [4, 2, 1]);
+  assert.equal(r.etapas[1].bruto, 2000); assert.equal(r.etapas[1].ponderado, 1000);
+  assert.equal(r.total.n, 7);
+  assert.deepEqual(r.etapas.map(l => l.alcancaram), [9, 5, 3]);    // 4+2+1+2 ganhas; 2+1+2; 1+2
+  assert.equal(r.etapas[0].passagem, null);
+  assert.equal(r.etapas[1].passagem, 5 / 9); assert.equal(r.etapas[2].passagem, 3 / 5);
+  assert.equal(r.fechadas.ganhas.n, 1); assert.equal(r.fechadas.perdidas.n, 2); assert.equal(r.fechadas.abandonadas.n, 1);
+  assert.equal(r.fechadas.conversao, 1 / 4);
+  assert.equal(r.fechadas.conversaoValor, 5000 / 6050);
+  assert.deepEqual(r.motivos.map(m => [m.nome, m.n]), [['Preço', 1], ['Sem motivo registado', 1]]);
+});
+
+test('funil respeita o âmbito e os filtros (menos o de tipo, que é o próprio tipo)', () => {
+  const et = { e1: { cat: 'aberta', p: 20 } };
+  const ctx = Object.assign({}, base, {
+    categoriaDe: () => 'aberta', probabilidade: () => 20, resultadoDe: () => 'aberta', motivoNome: () => '',
+    ambito: new Set(['a1']), filtros: { tipoId: 'qualquer', soMinhas: true }
+  });
+  const ops = [op('1', { responsavel_id: 'eu' }), op('2', { responsavel_id: 'outro' }), op('3', { equipa_id: 'a2', responsavel_id: 'eu' })];
+  const r = F.funil(ops, ctx, 't1', [{ id: 'e1', nome: 'Lead' }]);
+  assert.equal(r.total.n, 1);
+});
