@@ -140,7 +140,7 @@ test('Ativos: o que gravar ao escolher um nível (exceção, ou apagar a exceç�
   assert.deepEqual(A.excecaoParaGravar('ativos', get('dir'), e, P, 'editar'), { nivel: null });   // diretor já tem editar
   assert.deepEqual(A.excecaoParaGravar('ativos', get('dir'), e, P, 'nao'), { nivel: 'nao' });
   assert.ok(A.excecaoParaGravar('ativos', get('adm'), e, P, 'ver').erro);
-  assert.ok(A.excecaoParaGravar('comercial', get('con'), e, P, 'ver').erro);
+  assert.ok(A.excecaoParaGravar('configuracoes', get('con'), e, P, 'ver').erro);
   assert.ok(A.excecaoParaGravar('ativos', get('con'), e, P, 'xpto').erro);
 });
 
@@ -165,5 +165,28 @@ test('Financeiro: o que gravar (apaga a exceção quando iguala o cargo; admin n
   assert.deepEqual(A.excecaoParaGravar('financeiro', get('lid'), e, P, 'nao'), { nivel: 'nao' });
   assert.deepEqual(A.excecaoParaGravar('financeiro', get('con'), e, P, 'gerir'), { nivel: 'gerir' });
   assert.ok(A.excecaoParaGravar('financeiro', get('adm'), e, P, 'ver').erro);
-  assert.ok(A.excecaoParaGravar('horas', get('con'), e, P, 'ver').erro);
+  assert.ok(A.excecaoParaGravar('configuracoes', get('con'), e, P, 'ver').erro);
+});
+
+test('Gerir por exceção em Equipa, Horas, Planeamento e Viaturas (configurar o módulo)', () => {
+  const e = estado();
+  assert.deepEqual(['planeamento', 'equipa', 'horas', 'viaturas'].map(m => n(e, 'con', m)), ['ver', 'ver', 'editar', 'editar']);
+  e.acessosModulo = [{ recursoId: 'con', modulo: 'horas', nivel: 'gerir' }, { recursoId: 'con', modulo: 'viaturas', nivel: 'gerir' }];
+  assert.deepEqual(['horas', 'viaturas', 'equipa'].map(m => n(e, 'con', m)), ['gerir', 'gerir', 'ver']);
+  assert.equal(nivel(e, 'con', 'horas').via, 'atribuído');
+  const get = id => e.recursos.find(r => r.id === id);
+  assert.deepEqual(A.excecaoParaGravar('horas', get('con'), e, P, 'gerir'), { nivel: 'gerir' });
+  assert.deepEqual(A.excecaoParaGravar('horas', get('con'), e, P, 'editar'), { nivel: null });   // igual ao normal → apaga
+  assert.deepEqual(A.excecaoParaGravar('equipa', get('con'), e, P, 'ver'), { nivel: null });
+  assert.ok(A.excecaoParaGravar('configuracoes', get('con'), e, P, 'gerir').erro);
+});
+
+test('Comercial: só a exceção «Gerir» conta; ver/editar continuam a vir das marcas da ficha', () => {
+  const e = estado();
+  const get = id => e.recursos.find(r => r.id === id);
+  e.acessosModulo = [{ recursoId: 'crm', modulo: 'comercial', nivel: 'gerir' }, { recursoId: 'con', modulo: 'comercial', nivel: 'ver' }];
+  assert.equal(n(e, 'crm', 'comercial'), 'gerir');
+  assert.equal(n(e, 'con', 'comercial'), 'nao');                       // exceção que não é «Gerir» é ignorada
+  assert.deepEqual(A.excecaoParaGravar('comercial', get('crm'), e, P, 'gerir'), { nivel: 'gerir' });
+  assert.deepEqual(A.excecaoParaGravar('comercial', get('crm'), e, P, 'editar'), { nivel: null });
 });

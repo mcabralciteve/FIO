@@ -2869,7 +2869,7 @@ const Crm = {
 
   // ============================ Funil CRM (parâmetros — só Administrador) ============================
   renderFunil(el) {
-    if (!this.souAdmin()) { el.innerHTML = this.vazioHtml('Só o Administrador altera os parâmetros do funil.'); return; }
+    if (!App.podeConfigurarModulo('comercial')) { el.innerHTML = this.vazioHtml('Só quem tem o nível «Gerir» no Comercial altera os parâmetros do funil.'); return; }
     const tipos = this.d.tipos.slice().sort(CrmLogica._porOrdem);
     const usos = (chave, campo, id) => this.d[chave].filter(x => x[campo] === id).length;
     el.innerHTML = `<p class="pagina-sub" style="margin-top:0;">Define, para cada tipo de oportunidade, as etapas do funil (com a probabilidade de fecho de cada uma) e os motivos de perda. As alterações gravam-se logo. A <b>categoria</b> é o que a app usa: "em curso", "ganha" (permite criar o projeto) ou "perdida" (exige motivo) — por isso podes renomear e reordenar etapas à vontade. Exceção: uma etapa "perdida" com <b>Abandon</b> no nome (ex.: "Abandonada") conta como abandonada, à parte das perdidas (na taxa de conversão entra como elas).</p>
@@ -2935,7 +2935,7 @@ const Crm = {
     this.renderAtual();
   },
   async acaoFunil(nome, el) {
-    if (!nome.startsWith('funil-') || !this.souAdmin()) return;
+    if (!nome.startsWith('funil-') || !App.podeConfigurarModulo('comercial')) return;
     const chave = el.dataset.chave;
     try {
       if (nome === 'funil-novo-tipo') {

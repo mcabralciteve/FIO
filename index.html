@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261221y">
+<link rel="stylesheet" href="css/style.css?v=20261221z">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -164,11 +164,11 @@
     <button class="tab-btn" data-tab="licencas" id="tabBtnLicencas">Licenças</button>
   </div>
   <div class="tabs-grupo" data-grupo="configuracoes">
-    <button class="tab-btn" data-tab="recursos">Pessoas</button>
-    <button class="tab-btn" data-tab="tiposTrabalho">Tipos de Trabalho</button>
-    <button class="tab-btn" data-tab="orcprev">ORCPREV</button>
-    <button class="tab-btn" data-tab="crmFunil" id="tabBtnCrmFunil">Funil CRM</button>
-    <button class="tab-btn" data-tab="definicoes">Definições</button>
+    <button class="tab-btn" data-tab="recursos">Pessoas <small class="cfg-tag">Global</small></button>
+    <button class="tab-btn" data-tab="crmFunil" id="tabBtnCrmFunil">Funil CRM <small class="cfg-tag">Comercial</small></button>
+    <button class="tab-btn" data-tab="tiposTrabalho">Tipos de Trabalho <small class="cfg-tag">Horas</small></button>
+    <button class="tab-btn" data-tab="orcprev">ORCPREV <small class="cfg-tag">Horas</small></button>
+    <button class="tab-btn" data-tab="definicoes">Definições <small class="cfg-tag">por módulo</small></button>
   </div>
 </nav>
 
@@ -1127,17 +1127,22 @@
 <section class="tab-panel" id="tab-definicoes">
   <div class="pagina">
     <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Definições</h2><p class="pagina-sub">Definições gerais da aplicação.</p></div>
+      <div class="pagina-titulo"><h2>Definições</h2><p class="pagina-sub">Definições da aplicação, agrupadas por módulo. Cada pessoa vê só as dos módulos onde tem o nível «Gerir».</p></div>
     </div>
-    <div class="card" style="max-width:480px;">
-      <h3 style="margin-top:0;">Reserva de Viatura</h3>
+    <div class="card" style="max-width:480px;" data-cfg-algum="viaturas equipa horas">
+     <div data-cfg-modulo="viaturas">
+      <h3 style="margin-top:0;">Reserva de Viatura <small class="cfg-tag">Viaturas</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Emails da equipa que trata dos pedidos de reserva de viatura — usados para pré-preencher o destinatário do email aberto a cada pedido.</p>
       <label>Email 1 <input type="email" id="defEmail1"></label>
       <label>Email 2 <input type="email" id="defEmail2"></label>
-      <h3>Ausências</h3>
+     </div>
+     <div data-cfg-modulo="equipa">
+      <h3>Ausências <small class="cfg-tag">Equipa</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Email de RH notificado (a par do Team Leader/Diretor da pessoa) sempre que uma ausência é criada, alterada, aprovada, rejeitada ou eliminada.</p>
       <label>Email de RH <input type="email" id="defEmailRH"></label>
-      <h3>Lembretes automáticos por email</h3>
+     </div>
+     <div data-cfg-modulo="horas">
+      <h3>Lembretes automáticos por email <small class="cfg-tag">Horas</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Todos os dias úteis de manhã, cada pessoa com conta que tenha dias por preencher nos últimos 10 dias úteis recebe um email com esses dias. Só funciona depois de a função do servidor estar instalada (ver supabase/functions/lembrete-horas/LEIAME.md); enquanto isto estiver desligado, nada é enviado.</p>
       <label style="flex-direction:row;align-items:center;gap:8px;">
         <input type="checkbox" id="defLembreteHoras"> Enviar lembretes de horas em falta, às
@@ -1150,14 +1155,15 @@
       <p class="pagina-sub" style="margin:0;">Cada pessoa pode desligar estes emails em "A minha conta". O resumo diário tem a sua própria função no servidor (supabase/functions/lembrete-agenda). Hora local de Lisboa; o envio real pode atrasar-se até 10 minutos da hora pedida.</p>
       <label style="flex-direction:row;align-items:center;gap:8px;margin-top:6px;"><input type="checkbox" id="defLembretePiloto"> Modo piloto — só enviar a quem estiver marcado em Pessoas (coluna "Piloto")</label>
       <p class="pagina-sub" style="margin:0;">Útil enquanto a app ainda não está disseminada a toda a gente: liga isto e marca só os colegas do piloto em Configurações → Pessoas — ninguém mais recebe lembretes automáticos, mesmo que os dois interruptores acima estejam ligados. Desliga quando quiseres voltar a enviar a toda a gente.</p>
+     </div>
       <div class="barra-guardar">
         <span id="defMsg" class="calc-line barra-msg"></span>
         <button class="btn btn-primary" id="btnGuardarDefinicoes" data-guardar>Guardar</button>
       </div>
     </div>
 
-    <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">Cores de Ocupação/Alocação</h3>
+    <div class="card" style="max-width:480px;margin-top:16px;" data-cfg-modulo="equipa">
+      <h3 style="margin-top:0;">Cores de Ocupação/Alocação <small class="cfg-tag">Equipa</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Limiares (% da capacidade diária de 8h) que definem as cores usadas em Capacidade, Alocações e nos avisos de sobreposição no Gantt. Abaixo do 1º limiar = subutilizado (amarelo); entre o 1º e o 2º = confortável (verde); entre o 2º e o 3º = perto do limite (laranja); acima do 3º = sobre-alocado (vermelho) — exatamente no 3º (ex.: 100%) ainda é perto do limite.</p>
       <div class="row-2">
         <label>Subutilizado abaixo de (%) <input type="number" id="ocupLimiteBaixo" min="1" max="99" step="1"></label>
@@ -1170,20 +1176,20 @@
       </div>
     </div>
 
-    <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">Auditoria dos códigos de projeto</h3>
+    <div class="card" style="max-width:480px;margin-top:16px;" data-cfg-modulo="planeamento">
+      <h3 style="margin-top:0;">Auditoria dos códigos de projeto <small class="cfg-tag">Planeamento</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Lista, só para leitura, os projetos sem referência, com referência repetida ou fora do formato (GIAF: AAAA/NNN; Interno: INT-AAAA-NNN). Nada é alterado.</p>
       <button class="btn" id="btnAuditoriaCodigos">Auditar códigos…</button>
     </div>
 
-    <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">Alocações sem horas definidas</h3>
+    <div class="card" style="max-width:480px;margin-top:16px;" data-cfg-modulo="equipa">
+      <h3 style="margin-top:0;">Alocações sem horas definidas <small class="cfg-tag">Equipa</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Quando um consultor é associado a uma tarefa sem se indicar as horas, a app assume tempo inteiro (dias úteis × 8h), o que gera sobre-alocações falsas (alerta a vermelho no Gantt), sobretudo em reuniões recorrentes de 1 dia. Esta rotina lista esses casos e deixa-te corrigir um a um, linha a linha, escrevendo as horas reais de cada consultor (nada é alterado em bloco). Cada alteração pode ser desfeita com ↶ Desfazer.</p>
       <button class="btn" id="btnAlocSemHoras">Detetar alocações sem horas…</button>
     </div>
 
-    <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">Backup</h3>
+    <div class="card" style="max-width:480px;margin-top:16px;" data-cfg-modulo="global">
+      <h3 style="margin-top:0;">Backup <small class="cfg-tag">Global</small></h3>
       <p class="pagina-sub" style="margin-top:0;">Todas as madrugadas fica guardada no Supabase uma cópia dos <b>dados</b>, da <b>estrutura</b> da base de dados, das <b>contas de login</b> e do <b>código</b> da aplicação (os últimos 30 dias e a primeira de cada mês durante um ano).</p>
       <div id="backupEstado" class="backup-estado" aria-live="polite"></div>
       <p class="pagina-sub">Essas cópias ficam no mesmo Supabase: descarrega de vez em quando um backup para fora (OneDrive). O .zip traz a estrutura, as contas (sem passwords), os dados em .sql e em Excel e as instruções. Tem dados confidenciais.</p>
@@ -1711,7 +1717,7 @@
 <script src="js/analise-financeira.js?v=20261216j"></script>
 <script src="js/crm-logica.js?v=20261218mg"></script>
 <script src="js/crm-so-ver.js?v=20261221h"></script>
-<script src="js/crm.js?v=20261221i"></script>
+<script src="js/crm.js?v=20261221j"></script>
 <script src="js/crm-catalogos-logica.js?v=20261221g"></script>
 <script src="js/crm-catalogos.js?v=20261221g"></script>
 <script src="js/crm-lead-logica.js?v=20261221h"></script>
@@ -1728,7 +1734,7 @@
 <script src="js/pasta-local.js?v=20261123a"></script>
 <script src="js/orcamentos.js?v=20261218mg2"></script>
 <script src="js/pessoas-logica.js?v=20261218c"></script>
-<script src="js/acessos-logica.js?v=20261221i"></script>
+<script src="js/acessos-logica.js?v=20261221j"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
@@ -1756,6 +1762,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261218mg"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261221i"></script>
+<script src="js/app.js?v=20261221j"></script>
 </body>
 </html>

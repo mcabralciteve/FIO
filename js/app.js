@@ -4940,7 +4940,7 @@ const App = {
     // gente: cada um gere as suas próprias (sujeitas a aprovação — ver
     // App.adicionarAusencia/aprovarAusencia), Team Leader/Diretor gere também as da sua equipa/
     // departamento.
-    if (e.tabBtnFeriados) e.tabBtnFeriados.style.display = admin ? '' : 'none';
+    if (e.tabBtnFeriados) e.tabBtnFeriados.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
     // "Análise" de horas: só Administradores e Team Leaders/Diretores (cada um vê o seu âmbito).
     if (e.tabBtnAnalise) e.tabBtnAnalise.style.display = this.podeVerAnalise() ? '' : 'none';
     if (!this.podeVerAnalise() && this.abaAtiva === 'analise') this.irParaAba('dashboard');
@@ -4952,7 +4952,7 @@ const App = {
     // Previsão: Administrador, diretores (o seu departamento) e team leaders (as suas áreas) — ver Previsao.ambito.
     if (e.tabBtnPrevisao) e.tabBtnPrevisao.style.display = Previsao.podeVer() ? '' : 'none';
     if (!Previsao.podeVer() && this.abaAtiva === 'previsao') this.irParaAba('dashboard');
-    if (e.btnAddFeriado) e.btnAddFeriado.style.display = admin ? '' : 'none';
+    if (e.btnAddFeriado) e.btnAddFeriado.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
     // "Vista de Equipa" (calendário de ausências por dia, colorido por pessoa) só para quem lidera/
     // dirige alguma coisa, ou Admin — para os outros não há aqui equipa nenhuma para ver.
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.style.display = (admin || liderDeAlgo) ? '' : 'none';
@@ -4964,7 +4964,14 @@ const App = {
     if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (gestorFin || Previsao.podeVer() || this.podeVerFinanceiro()) ? '' : 'none';
     const tabFaturacao = document.querySelector('.tab-btn[data-tab="faturacao"]');
     if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';
-    if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = admin ? '' : 'none';
+    // Configurações por módulo: cada separador (e cada bloco das Definições) só aparece a quem tem «Gerir» nesse módulo.
+    const cfgOk = m => this.podeConfigurarModulo(m);
+    const defOk = cfgOk('equipa') || cfgOk('viaturas') || cfgOk('horas') || cfgOk('planeamento');
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), tiposTrabalho: cfgOk('horas'), orcprev: cfgOk('horas'), definicoes: defOk };
+    Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
+    if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = Object.values(cfgTabs).some(Boolean) ? '' : 'none';
+    document.querySelectorAll('[data-cfg-modulo]').forEach(el => { el.style.display = cfgOk(el.dataset.cfgModulo) ? '' : 'none'; });
+    document.querySelectorAll('[data-cfg-algum]').forEach(el => { el.style.display = el.dataset.cfgAlgum.split(' ').some(cfgOk) ? '' : 'none'; });
     // Ativos → Licenças: valores de custo, só Administrador e Diretores (a base de dados aplica a mesma regra — ver supabase/licencas.sql).
     const verLicencas = Licencas.podeVer();
     if (e.grupoBtnAtivos) e.grupoBtnAtivos.style.display = verLicencas ? '' : 'none';
@@ -4979,7 +4986,7 @@ const App = {
       const btn = document.getElementById(id);
       if (btn) btn.style.display = admin ? '' : 'none';
     });
-    if (!admin && ['recursos', 'definicoes', 'tiposTrabalho', 'orcprev', 'feriados', 'crmFunil'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (cfgTabs[this.abaAtiva] === false || (this.abaAtiva === 'feriados' && !cfgOk('equipa'))) this.irParaAba('dashboard');
     // "gestorDeAlgo" já inclui souAdmin() (ver souGestorDeAlgumProjeto) — não precisa de "!admin"
     // à parte em nenhuma destas condições.
     if (!gestorDeAlgo && !liderDeAlgo && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
@@ -6643,7 +6650,14 @@ const App = {
       const rotulo = AcessosLogica.rotuloNivel(x.nivel);
       const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
       if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
-        const opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(m.id === 'financeiro' ? [['gerir', 'Gerir']] : []);
+        let opcoes;
+        if (['planeamento', 'equipa', 'horas', 'viaturas'].includes(m.id)) {
+          // Estes módulos não têm níveis ver/editar a aplicar: a única escolha é dar «Gerir» (configurar o módulo) ou deixar o normal.
+          const padrao = AcessosLogica.nivelDe(m.id, r, Object.assign({}, this.state, { acessosModulo: [] }), PessoasLogica).nivel;
+          opcoes = [[padrao, AcessosLogica.rotuloNivel(padrao) + ' (normal)'], ['gerir', 'Gerir']];
+        } else {
+          opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(['financeiro', 'comercial'].includes(m.id) ? [['gerir', 'Gerir']] : []);
+        }
         const cargo = m.id === 'comercial' && (x.via === 'diretor' || x.via === 'líder de equipa');
         return `<td class="ac-cel" title="${escapeAttr(dica)}"><select class="ac-sel ac-n-${x.nivel}" data-ac-mod="${m.id}" data-ac-rid="${escapeAttr(r.id)}">${opcoes.map(([v, t]) =>
           `<option value="${v}"${v === x.nivel ? ' selected' : ''}${v === 'nao' && cargo ? ' disabled' : ''}>${t}</option>`).join('')}</select></td>`;
@@ -6664,6 +6678,13 @@ const App = {
     }
     this.atualizarFiltrosOrg(document.getElementById('tab-recursos'));
   },
+  // Configurar um módulo (Configurações → …): Administrador ou quem tem o nível «Gerir» nesse módulo. 'global' = só o Administrador
+  // (Pessoas, Departamentos, Equipas, Cargos, Acessos e Backup definem quem pode o quê, por isso não se delegam).
+  podeConfigurarModulo(modulo) {
+    if (this.souAdmin()) return true;
+    if (modulo === 'global' || !modulo) return false;
+    return this.meuNivelModulo(modulo) === 'gerir';
+  },
   // O estado da app + as exceções de acesso por módulo (guardadas à parte, em App.acessosModulo).
   estadoAcessos() { return Object.assign({}, this.state, { acessosModulo: this.acessosModulo || [] }); },
   // O meu nível num módulo (Administrador = gerir; senão regra do cargo + exceção, se houver).
@@ -6678,10 +6699,18 @@ const App = {
     if (!r || !this.souAdmin()) return;
     try {
       if (modulo === 'comercial') {
-        const m = AcessosLogica.marcasComercial(r, this.state, PessoasLogica, valor);
+        // «Gerir» = pode editar + configurar o funil: grava as marcas como «Editar» e a exceção «Gerir» na tabela; qualquer outro nível apaga a exceção.
+        const m = AcessosLogica.marcasComercial(r, this.state, PessoasLogica, valor === 'gerir' ? 'editar' : valor);
         if (m.erro) throw new Error(m.erro);
         await Sync.definirAcessoCrm(r.id, m.acesso, m.soVer);
         r.crmAcesso = m.acesso; r.crmSoVer = m.soVer;
+        const temG = (this.acessosModulo || []).some(a => a.recursoId === r.id && a.modulo === 'comercial');
+        if (valor === 'gerir' || temG) {
+          const novo = valor === 'gerir' ? 'gerir' : null;
+          await Sync.definirAcessoModulo(r.id, 'comercial', novo, this.usuarioAtualId);
+          this.acessosModulo = (this.acessosModulo || []).filter(a => !(a.recursoId === r.id && a.modulo === 'comercial'));
+          if (novo) this.acessosModulo.push({ recursoId: r.id, modulo: 'comercial', nivel: novo });
+        }
       } else if (AcessosLogica.COM_EXCECAO.includes(modulo)) {
         const e = AcessosLogica.excecaoParaGravar(modulo, r, this.estadoAcessos(), PessoasLogica, valor);
         if (e.erro) throw new Error(e.erro);

@@ -20,9 +20,10 @@ const AcessosLogica = {
   ROTULO_NIVEL: { nao: 'Sem acesso', ver: 'Ver', editar: 'Editar', gerir: 'Gerir' },
   // Módulos cujo nível se pode escolher já: Comercial (marca na ficha da pessoa) e Ativos (exceção guardada em
   // `acessos_modulo`, que a base de dados já respeita — supabase/acessos_modulo.sql + acessos_modulo_ativar.sql).
-  EDITAVEIS: ['comercial', 'ativos', 'financeiro'],
-  // Módulos cuja exceção se guarda em `acessos_modulo` (os outros editáveis usam marcas da ficha).
-  COM_EXCECAO: ['ativos', 'financeiro'],
+  EDITAVEIS: ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos'],
+  // Módulos cuja exceção se guarda em `acessos_modulo`. No Comercial só conta a exceção «Gerir» (ver/editar vêm das marcas da ficha);
+  // em Planeamento, Equipa, Horas e Viaturas a exceção serve para dar «Gerir» (configurar o módulo).
+  COM_EXCECAO: ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos'],
 
   nomeModulo(id) { return (this.MODULOS.find(m => m.id === id) || {}).nome || id; },
   rotuloNivel(n) { return this.ROTULO_NIVEL[n] || ''; },
@@ -52,6 +53,8 @@ const AcessosLogica = {
     const editavel = this.EDITAVEIS.includes(modulo);
     const res = (nivel, via) => ({ nivel, via: nivel === 'nao' ? '' : via, editavel });
     if (admin) return res('gerir', 'Administrador');
+    const exG = this.COM_EXCECAO.includes(modulo) ? this.excecaoDe(modulo, r, estado) : null;
+    if (exG && (modulo !== 'comercial' || exG === 'gerir')) return res(exG, 'atribuído');
     switch (modulo) {
       case 'comercial': {
         const via = pessoasLogica.acessoCrm(r, estado);
@@ -65,16 +68,10 @@ const AcessosLogica = {
       case 'horas': return res('editar', 'todos');
       case 'viaturas': return res('editar', 'todos');
       case 'financeiro': {
-        const ex = this.excecaoDe('financeiro', r, estado);
-        if (ex) return res(ex, 'atribuído');
         if (diretor || gestor) return res('editar', diretor ? 'diretor' : 'gestor de projeto');
         return lider ? res('ver', 'líder de equipa') : res('nao', '');
       }
-      case 'ativos': {
-        const ex = this.excecaoDe('ativos', r, estado);
-        if (ex) return res(ex, 'atribuído');
-        return diretor ? res('editar', 'diretor') : res('nao', '');
-      }
+      case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
       case 'configuracoes': return res('nao', '');
       default: return res('nao', '');
     }
@@ -130,6 +127,7 @@ const AcessosLogica = {
     if (!this.COM_EXCECAO.includes(modulo)) return { erro: 'Este módulo ainda não se escolhe aqui.' };
     if (!this.NIVEIS.includes(nivel)) return { erro: 'Nível inválido.' };
     if (this.ehAdmin(r, estado)) return { erro: 'O Administrador tem sempre acesso total.' };
+    if (modulo === 'comercial') return { nivel: nivel === 'gerir' ? 'gerir' : null };   // ver/editar/sem acesso vêm das marcas da ficha
     const padrao = this.nivelDe(modulo, r, Object.assign({}, estado, { acessosModulo: [] }), pessoasLogica).nivel;
     return { nivel: nivel === padrao ? null : nivel };
   },
