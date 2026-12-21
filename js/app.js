@@ -12429,7 +12429,7 @@ const App = {
     if (bVoltar) bVoltar.style.display = 'none'; // só as janelas do CRM o mostram (Crm.abrir), quando há para onde voltar
     this.els.modal.classList.toggle('modal-largo', !!(opts && opts.largo));
     this.els.modalBackdrop.classList.toggle('como-painel', !!(opts && opts.painel)); // janelas do CRM: caixa ao centro de tamanho fixo (ver CSS "Janelas do CRM")
-    this.els.modal.classList.remove('modal-orc');
+    this.els.modal.classList.remove('modal-orc', 'modal-proposta');
     this.els.modal.style.transform = ''; // recomeça centrado, mesmo que o anterior tenha sido arrastado
     this.els.modalBackdrop.classList.add('aberto');
   },

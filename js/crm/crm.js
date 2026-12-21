@@ -1958,6 +1958,7 @@ const Crm = {
     const cand = this.nomeProposta(p.oportunidade_id) === 'candidatura', Nome = cand ? 'Candidatura' : 'Proposta';
     this.abrir(id ? Nome : (cand ? 'Nova candidatura' : 'Nova proposta'), this.htmlFormProposta(p, !!opId) + this.botoesForm(!!id) + (id ? '<h4 class="crm-h">Orçamentos</h4><div id="propOrc"></div>' : ''), false,
       id ? { chave: 'prop:' + id, rotulo: `${Nome} ${p.referencia_giaf || 'v' + p.versao}`, reabrir: () => this.abrirProposta(id) } : null);
+    App.els.modal.classList.add('modal-proposta'); // a proposta tem campos largos (oportunidade, valor, plano de faturação): janela mais larga que um formulário normal
     this.ligarFormProposta(this.corpo(), p, () => this.fecharOuVoltar());
     if (id && typeof Orc !== 'undefined') Orc.secOrcamentos(this.corpo().querySelector('#propOrc'), p);
   },

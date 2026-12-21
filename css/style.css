@@ -2252,6 +2252,7 @@ tr.empty-row td{padding:36px 20px !important;font-size:13.5px;color:var(--cinza-
   border:1px solid var(--cinza-200);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);overflow:hidden;
 }
 .modal-backdrop.como-painel .modal.modal-largo{width:min(960px,100%);height:min(820px,calc(100vh - 48px));}
+.modal-backdrop.como-painel .modal.modal-proposta{width:min(860px,100%);}
 /* Orçamento: tabelas largas — a janela ocupa todo o ecrã disponível (só a margem de 24px à volta). */
 @media (min-width:641px){
   .modal-backdrop.como-painel .modal.modal-largo.modal-orc{width:calc(100vw - 48px);max-width:none;height:calc(100vh - 48px);}
