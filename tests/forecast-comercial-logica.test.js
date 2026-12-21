@@ -75,3 +75,38 @@ test('só as que giro sem identificação não mostra nada; maiores ordenadas pe
   assert.equal(F.calcular(ops, Object.assign({}, base, { meuRecursoId: null, filtros: { soMinhas: true } })).total.n, 0);
   assert.deepEqual(F.calcular(ops, base).maiores.map(m => m.op.id), ['p3', 'p2', 'p1']);
 });
+
+test('por Área e por Direção: reparte o forecast, a soma bate com o total e o grupo «sem» vai para o fim', () => {
+  const ctx = Object.assign({}, base, {
+    nomeArea: id => ({ a1: 'Alfa', a2: 'Beta', a3: 'Gama' }[id]),
+    nomeDept: id => ({ d1: 'Inovação', d2: 'Serviços' }[id])
+  });
+  const ops = [
+    op('1', { equipa_id: 'a1', valor_estimado: 1000, etapa_id: 'e2' }),                       // Alfa (d1): 1000 / 500
+    op('2', { equipa_id: 'a2', valor_estimado: 3000, etapa_id: 'e2', data_prevista_fecho: '2027-02-10' }),   // Beta (d1): 3000 / 1500
+    op('3', { equipa_id: 'a3', valor_estimado: 500, etapa_id: 'e1' }),                        // Gama (d2): 500 / 100
+    op('4', { equipa_id: null, departamento_id: 'd2', valor_estimado: 200, etapa_id: 'e2' }),  // sem área, mas d2
+    op('5', { equipa_id: null, departamento_id: null, valor_estimado: 100, etapa_id: 'e2' }),  // sem nada
+    op('6', { equipa_id: 'a1', etapa_id: 'g', valor_estimado: 700, data_fecho: '2026-12-02', data_prevista_fecho: null }),
+    op('7', { equipa_id: 'a1', valor_estimado: 999, data_prevista_fecho: '2026-12-01' }),     // atrasada: fora
+    op('8', { equipa_id: 'a1', valor_estimado: 999, data_prevista_fecho: '2030-01-01' })      // depois do horizonte: fora
+  ];
+  const area = F.porGrupo(ops, ctx, 'area');
+  assert.deepEqual(area.map(g => g.nome), ['Beta', 'Alfa', 'Gama', 'Sem área']);
+  assert.equal(area.find(g => g.nome === 'Alfa').ganho, 700);
+  const dept = F.porGrupo(ops, ctx, 'dept');
+  assert.deepEqual(dept.map(g => g.nome), ['Inovação', 'Serviços', 'Sem direção']);
+  assert.equal(dept[0].bruto, 4000); assert.equal(dept[0].ponderado, 2000);
+  assert.equal(dept[1].bruto, 700); assert.equal(dept[1].ponderado, 100 + 100);
+  const total = F.calcular(ops, ctx).total;
+  [area, dept].forEach(gs => {
+    assert.equal(gs.reduce((s, g) => s + g.bruto, 0), total.bruto);
+    assert.equal(gs.reduce((s, g) => s + g.ponderado, 0), total.ponderado);
+  });
+});
+
+test('por grupo respeita o âmbito e os filtros', () => {
+  const ctx = Object.assign({}, base, { nomeArea: id => id, nomeDept: id => id, ambito: new Set(['a1']) });
+  const g = F.porGrupo([op('1', { equipa_id: 'a1' }), op('2', { equipa_id: 'a2' }), op('3', { equipa_id: null })], ctx, 'area');
+  assert.equal(g.length, 1); assert.equal(g[0].id, 'a1');
+});

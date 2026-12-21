@@ -3,7 +3,7 @@
 // Mesmo âmbito do resto do Financeiro: o Administrador vê tudo; quem dirige ou lidera, as suas áreas (ver Previsao.ambito).
 const ForecastComercial = {
   MESES: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
-  filtros: { periodo: 'ano', tipoId: '', deptId: '', equipaId: '', soMinhas: false },
+  filtros: { periodo: 'ano', tipoId: '', deptId: '', equipaId: '', soMinhas: false, por: 'area' },   // por = como se reparte o forecast: 'area' | 'dept'
   ligado: false,
 
   podeVer() { return App.podeVerFinanceiro() && Crm.podeVer(); },
@@ -40,6 +40,8 @@ const ForecastComercial = {
       },
       ambito: this.ambito(),
       deptDaArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.departamentoId || '' : ''; },
+      nomeArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.nome : ''; },
+      nomeDept: id => { const d = S.departamentos.find(x => x.id === id); return d ? d.nome : ''; },
       filtros: { tipoId: f.tipoId, deptId: f.deptId, equipaId: f.equipaId, soMinhas: f.soMinhas },
       meuRecursoId: Crm.meuRecursoId()
     };
@@ -86,6 +88,41 @@ const ForecastComercial = {
     return s + '</svg>';
   },
 
+  // Barras horizontais por grupo (Área ou Direção): ganho, ponderado e bruto (a tracejado), à escala do maior valor.
+  graficoGrupos(grupos) {
+    if (!grupos.length) return '';
+    const L = 150, W = 620, pr = 54, lh = 52, pt = 4, n = grupos.length, H = pt + n * lh + 4;
+    const maxV = Math.max(...grupos.flatMap(g => [g.bruto, g.ponderado, g.ganho]), 1);
+    const larg = v => (W - L - pr) * v / maxV;
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="prev-grafico" style="max-height:none;" role="img" aria-label="Forecast por ${this.filtros.por === 'area' ? 'Área' : 'Direção'}"><defs><pattern id="fcHachG" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--branco)"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2a6ea6" stroke-width="2.4"/></pattern></defs>`;
+    grupos.forEach((g, i) => {
+      const y0 = pt + i * lh, nome = g.nome.length > 24 ? g.nome.slice(0, 23) + '…' : g.nome;
+      s += `<text x="${L - 8}" y="${y0 + lh / 2 + 3}" text-anchor="end" class="prev-eixo" style="font-size:11px;"><title>${escapeAttr(g.nome)}</title>${escapeHtml(nome)}</text>`;
+      [[g.ganho, 'fill="var(--verde)"', 'ganho'], [g.ponderado, 'fill="#2a6ea6"', 'ponderado'], [g.bruto, 'fill="url(#fcHachG)" stroke="#2a6ea6"', 'bruto']].forEach(([v, estilo, rot], k) => {
+        const w = larg(v), y = y0 + 4 + k * 14;
+        if (!(w > 0)) return;
+        s += `<rect x="${L}" y="${y}" width="${w}" height="11" ${estilo} rx="2"><title>${escapeAttr(g.nome)} · ${rot} ${this.kk(v)}</title></rect><text x="${L + w + 4}" y="${y + 9}" class="prev-eixo">${(v / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}</text>`;
+      });
+    });
+    return s + '</svg>';
+  },
+
+  cartaoGrupos(r, contexto) {
+    const por = this.filtros.por;
+    const grupos = ForecastComercialLogica.porGrupo(Crm.d.oportunidades, contexto, por);
+    const rot = por === 'area' ? 'Área' : 'Direção';
+    const seg = `<span class="prev-seg" id="fcPor"><button type="button" data-fc-por="area" aria-pressed="${por === 'area'}">Por Área</button><button type="button" data-fc-por="dept" aria-pressed="${por === 'dept'}">Por Direção</button></span>`;
+    let h = `<div class="card" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><h3 style="margin:0;">Forecast por ${rot} (k€)</h3>${seg}</div>`;
+    if (!grupos.length) return h + `<p class="prev-sub" style="margin-top:10px;">Nada a prever neste período.</p></div>`;
+    const tot = r.total.ponderado || 0;
+    h += `<div style="margin-top:8px;">${this.graficoGrupos(grupos)}</div>`;
+    h += `<div class="table-scroll" style="margin-top:10px;"><table class="fc-tabela"><thead><tr><th>${rot}</th><th>Em curso</th><th>Bruto</th><th>Ponderado</th><th>% do ponderado</th><th>Ganhas</th><th>Ganho</th></tr></thead><tbody>` +
+      grupos.map(g => `<tr><td>${escapeHtml(g.nome)}</td><td>${g.n}</td><td>${this.eur(g.bruto)}</td><td>${this.eur(g.ponderado)}</td><td>${tot > 0 ? Math.round(g.ponderado / tot * 100) + '%' : '–'}</td><td>${g.ganhoN}</td><td>${this.eur(g.ganho)}</td></tr>`).join('') +
+      `</tbody></table></div>`;
+    if (grupos.some(g => g.sem)) h += `<p class="prev-sub" style="margin-top:8px;">As oportunidades sem ${por === 'area' ? 'área' : 'direção'} ficam no grupo «Sem ${por === 'area' ? 'área' : 'direção'}»: preenche-a na ficha da oportunidade para entrarem no grupo certo.</p>`;
+    return h + `</div>`;
+  },
+
   render() {
     const corpo = document.getElementById('forecastCorpo');
     if (!corpo || !this.podeVer()) return;
@@ -93,7 +130,8 @@ const ForecastComercial = {
     this.desenharFiltros();
     if (!Crm.carregado) { msg(Crm.erroCarga ? 'Não consegui carregar o CRM. Volta a abrir este separador daqui a pouco.' : 'A carregar as oportunidades…'); return; }
     const hojeISO = DateUtil.todayISO(), ambito = this.ambito();
-    const r = ForecastComercialLogica.calcular(Crm.d.oportunidades, this.contexto(hojeISO));
+    const contexto = this.contexto(hojeISO);
+    const r = ForecastComercialLogica.calcular(Crm.d.oportunidades, contexto);
     const kpi = (valor, rot, sub) => `<div class="an-kpi"><b>${valor}</b><span>${rot}</span>${sub ? `<small class="prev-sub">${sub}</small>` : ''}</div>`;
     const periodo = this.filtros.periodo === 'ano' ? `em ${hojeISO.slice(0, 4)}` : 'no período';
     const conv = r.total.bruto > 0 ? Math.round(r.total.ponderado / r.total.bruto * 100) : 0;
@@ -116,6 +154,7 @@ const ForecastComercial = {
     const linhas = r.meses.map(l => `<tr><td>${this.rotuloMes(l.mes)}/${l.mes.slice(0, 4)}</td><td>${l.n}</td><td>${this.eur(l.bruto)}</td><td>${this.eur(l.ponderado)}</td><td>${l.ganhoN}</td><td>${this.eur(l.ganho)}</td></tr>`).join('');
     h += `<div class="card" style="margin-bottom:14px;"><h3 style="margin-top:0;">Por mês</h3><div class="table-scroll"><table class="fc-tabela"><thead><tr><th>Mês</th><th>Em curso</th><th>Bruto</th><th>Ponderado</th><th>Ganhas</th><th>Ganho</th></tr></thead><tbody>${linhas}
       <tr class="fc-total"><td>Total</td><td>${r.total.n}</td><td>${this.eur(r.total.bruto)}</td><td>${this.eur(r.total.ponderado)}</td><td>${r.ganho.n}</td><td>${this.eur(r.ganho.valor)}</td></tr></tbody></table></div></div>`;
+    h += this.cartaoGrupos(r, contexto);
     if (r.maiores.length) {
       const nomeConta = op => (Crm.idx.conta.get(op.conta_id) || {}).nome || '';
       const etapaNome = op => (Crm.idx.etapa.get(op.etapa_id) || {}).nome || '';
@@ -123,7 +162,13 @@ const ForecastComercial = {
         r.maiores.map(m => `<tr><td><a href="#" data-fc-op="${escapeAttr(m.op.id)}">${escapeHtml(m.op.titulo || '(sem título)')}</a></td><td>${escapeHtml(nomeConta(m.op))}</td><td>${escapeHtml(etapaNome(m.op))}</td><td>${escapeHtml(m.op.data_prevista_fecho || '')}</td><td>${this.eur(m.valor)}</td><td>${this.eur(m.ponderado)}</td></tr>`).join('') +
         `</tbody></table></div></div>`;
     }
-    document.getElementById('fcConteudo').innerHTML = h;
+    // Redesenhar tudo faria o ecrã saltar: guarda e repõe a posição do scroll.
+    const cont = document.getElementById('fcConteudo');
+    let sc = cont.parentElement;
+    while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const topo = sc ? sc.scrollTop : 0;
+    cont.innerHTML = h;
+    if (sc) sc.scrollTop = topo;
   },
 
   ligarEventos() {
@@ -144,6 +189,8 @@ const ForecastComercial = {
     raiz.addEventListener('click', ev => {
       const op = ev.target.closest('[data-fc-op]');
       if (op) { ev.preventDefault(); App.empurrarRetorno({ rotulo: 'Forecast', aba: 'forecast' }); Crm.irPara('op', op.dataset.fcOp); return; }
+      const por = ev.target.closest('[data-fc-por]');
+      if (por) { f.por = por.dataset.fcPor; this.render(); return; }
       const per = ev.target.closest('[data-fc-periodo]');
       if (per) { f.periodo = per.dataset.fcPeriodo; this.render(); return; }
       if (ev.target.closest('#btnFcLimpar')) { Object.assign(f, { tipoId: '', deptId: '', equipaId: '', soMinhas: false }); this.render(); }
