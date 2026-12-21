@@ -545,6 +545,7 @@ const App = {
         this.sessaoAtiva = false;
         this.state = this.estadoVazio();
         this.renderTudo();
+        EstadoLocal.limpar(localStorage);
         await Auth.sair();
         if (Auth.els && Auth.els.msg) { Auth.els.msg.style.color = 'var(--vermelho)'; Auth.els.msg.textContent = 'Esta conta está inativa (a pessoa saiu da empresa). Se é um engano, fala com o Administrador.'; }
         return;
@@ -554,6 +555,8 @@ const App = {
       this.renderProjetoSelect();
       this.renderTudo();
       this.atualizarBotaoMigracao();
+      // Cópias antigas dos dados no browser (de sessões anteriores) deixam de ser precisas: os dados vieram do Supabase.
+      if (EstadoLocal.deveLimparAoEntrar(this._estadoLocalPreLogin, this.state)) EstadoLocal.limpar(localStorage);
       Crm.atualizarContagemFollowups();
       Reunioes.carregarEmFundo();
       Licencas.carregarEmFundo();
@@ -580,6 +583,8 @@ const App = {
       this.state = this.estadoVazio();
       this.renderProjetoSelect();
       this.renderTudo();
+      // No fim, depois de o estado estar vazio: se alguma limpeza acima tiver gravado, não fica nada no computador.
+      EstadoLocal.limpar(localStorage);
     }
   },
   // Mostra o botão de migração só quando há dados locais por subir e a nuvem ainda não tem nada
@@ -626,7 +631,7 @@ const App = {
       if (this.undoStack.length > this.LIMITE_HISTORICO) this.undoStack.shift();
       this.redoStack = [];
     }
-    localStorage.setItem(this.STORAGE_KEY, atual);
+    EstadoLocal.guardar(localStorage, atual, this.sessaoAtiva);   // com sessão não fica cópia no browser (ver js/estado-local-logica.js)
     this._ultimoEstadoPersistido = atual;
     this.atualizarBotoesHistorico();
     this.sincronizarEmSegundoPlano(anterior, atual);
@@ -720,7 +725,7 @@ const App = {
     if (this.redoStack.length > this.LIMITE_HISTORICO) this.redoStack.shift();
     this.state = JSON.parse(anterior);
     this._ultimoEstadoPersistido = anterior;
-    localStorage.setItem(this.STORAGE_KEY, anterior);
+    EstadoLocal.guardar(localStorage, anterior, this.sessaoAtiva);
     this.selecionadaId = null;
     this.selecionadasIds = new Set();
     this.renderProjetoSelect();
@@ -737,7 +742,7 @@ const App = {
     if (this.undoStack.length > this.LIMITE_HISTORICO) this.undoStack.shift();
     this.state = JSON.parse(seguinte);
     this._ultimoEstadoPersistido = seguinte;
-    localStorage.setItem(this.STORAGE_KEY, seguinte);
+    EstadoLocal.guardar(localStorage, seguinte, this.sessaoAtiva);
     this.selecionadaId = null;
     this.selecionadasIds = new Set();
     this.renderProjetoSelect();
@@ -2422,7 +2427,7 @@ const App = {
       <label style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="fmtItalico" ${t.italico ? 'checked' : ''}> Itálico</label>
       <label>Cor do texto
         <div style="display:flex;gap:8px;align-items:center;">
-          <input type="color" id="fmtCor" value="${t.cor || '#12222f'}" style="width:44px;padding:2px;">
+          <input type="color" id="fmtCor" value="${escapeAttr(t.cor || '#12222f')}" style="width:44px;padding:2px;">
           <button class="btn btn-sm" id="fmtLimparCor">Sem cor</button>
         </div>
       </label>`;
@@ -8764,7 +8769,7 @@ const App = {
       const tr = document.createElement('tr');
       const podeEditar = this.possoEditarRegisto(r);
       const tipo = this.tipoTrabalhoPorId(r.tipoTrabalhoId);
-      const tipoHtml = `<span class="tipo-dot" style="background:${tipo.cor}"></span>${escapeHtml(tipo.nome)}`;
+      const tipoHtml = `<span class="tipo-dot" style="background:${escapeAttr(tipo.cor)}"></span>${escapeHtml(tipo.nome)}`;
       if (!podeEditar) {
         tr.innerHTML = `
           <td>${DateUtil.formatShort(DateUtil.parseISO(r.data))}</td>
@@ -9186,7 +9191,7 @@ const App = {
         // Só junta "Projeto — " ao título quando há mesmo um projeto (senão repete o nome do tipo
         // duas vezes seguidas, já que sem projeto o rótulo do bloco É o nome do tipo).
         const titulo = `${r.projetoNome ? r.projetoNome + ' — ' : ''}${tipo.nome}${r.projetoNome ? ' · ' + r.projetoNome : ''}${this.nomeTarefaRegisto(r) ? ' · ' + this.nomeTarefaRegisto(r) : ''} · ${horas}h${r.notas ? ' · ' + r.notas : ''}`;
-        return `<div class="dia-bloco-mini" style="width:${largura}%;background:${tipo.cor}" data-editar-bloco="${r.id}" title="${escapeAttr(titulo)}"></div>`;
+        return `<div class="dia-bloco-mini" style="width:${largura}%;background:${escapeAttr(tipo.cor)}" data-editar-bloco="${r.id}" title="${escapeAttr(titulo)}"></div>`;
       }).join('');
       const ausenciaDoDia = this.ausenciaNoDia(iso, recurso);
       const motivoBloqueio = this.diaBloqueadoRegisto(iso, recurso);
@@ -12080,7 +12085,7 @@ const App = {
       try {
         // ~860KB, só interessa a quem exporta e só nesta ação — ver a nota grande em
         // carregarScript (mesmo padrão já usado no Backup manual).
-        if (typeof XLSX === 'undefined') await this.carregarScript('lib/xlsx.full.min.js');
+        if (typeof XLSX === 'undefined') await this.carregarScript('lib/xlsx.full.min.js?v=0.20.3');
         const linhas = itens.slice().sort((a, b) => a.data.localeCompare(b.data) || a.pessoa.localeCompare(b.pessoa, 'pt')).map(i => {
           const reg = i.registo;
           return {
@@ -12727,7 +12732,7 @@ const App = {
       const { data, error } = await supabaseClient.rpc('backup_completo_admin');
       if (error) throw error;
       const resumo = Backup.conferir(data);
-      if (typeof XLSX === 'undefined') await this.carregarScript('lib/xlsx.full.min.js');
+      if (typeof XLSX === 'undefined') await this.carregarScript('lib/xlsx.full.min.js?v=0.20.3');
       const zip = await Backup.gerarZip(data, resumo, dataStr, JSZip, XLSX);
       this.descarregarBlob(zip, `fio_backup_completo_${dataStr}.zip`);
 

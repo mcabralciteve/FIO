@@ -73,8 +73,8 @@ test('arredondamento por dia mantém o total do dia (0,25 h)', () => {
 
 test('pacote: formato, email em minúsculas, semana', () => {
   const s = L.linhasDaSemana(ctx([reg({ horas: 2 })]));
-  const p = L.pacote({ email: ' Ana@CITEVE.pt ', pessoa: 'Ana', semana: s, geradoEm: 'x' });
-  assert.equal(p.formato, 'gestor-orcprev'); assert.equal(p.versao, 1); assert.equal(p.email, 'ana@citeve.pt');
+  const p = L.pacote({ email: ' Ana@EXEMPLO.pt ', pessoa: 'Ana', semana: s, geradoEm: 'x' });
+  assert.equal(p.formato, 'gestor-orcprev'); assert.equal(p.versao, 1); assert.equal(p.email, 'ana@exemplo.pt');
   assert.deepEqual(p.semana, { inicio: '2026-10-19', fim: '2026-10-25' });
   assert.deepEqual(JSON.parse(L.textoDoPacote(p)), p);
 });

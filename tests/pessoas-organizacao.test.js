@@ -54,7 +54,7 @@ test('filtrar equipas por departamento', () => {
 const pessoas = () => {
   const s = estado();
   s.recursos = [
-    { id: 'a', nome: 'André Azevedo', email: 'aazevedo@citeve.pt', papel: 'Consultor', equipaId: 'e1', crmAcesso: true },
+    { id: 'a', nome: 'André Azevedo', email: 'aazevedo@exemplo.pt', papel: 'Consultor', equipaId: 'e1', crmAcesso: true },
     { id: 'b', nome: 'Bruno', email: 'b@x.pt', papel: 'consultor', equipaId: 'e1', ativo: false },
     { id: 'c', nome: 'Carla', email: 'c@x.pt', papel: 'Gestor', equipaId: 'e2', dataSaida: '2027-01-31', crmAcesso: true, crmSoVer: true },
     { id: 'e', nome: 'Eva', email: 'eva@x.pt', papel: 'Estagiário', equipaId: 'e3' },

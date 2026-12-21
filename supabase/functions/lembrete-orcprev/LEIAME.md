@@ -28,7 +28,7 @@ recebe nada. Respeita o interruptor, "A minha conta" (lembretes desligados) e o 
    ```bash
    curl -H "x-cron-secret: <CRON_SECRET>" "https://<ref>.supabase.co/functions/v1/lembrete-orcprev?dry=1&forcar=1"
    ```
-   Para ver o email de uma pessoa, enviado só para ti: `...?apenas=a.pessoa@citeve.pt&destino=o.teu@email.pt&forcar=1`.
+   Para ver o email de uma pessoa, enviado só para ti: `...?apenas=a.pessoa@exemplo.pt&destino=o.teu@email.pt&forcar=1`.
 4. **Agendar**: corre `agendar_lembrete_orcprev.sql` (nesta pasta) depois de trocar `<ref>` e `<CRON_SECRET>`. O agendamento corre
    **todos os dias** de 10 em 10 minutos; quem decide o dia e a hora do envio é a configuração (o resto das chamadas responde
    "só se envia à …" e termina). Se tiveres um agendamento antigo só às sextas (`*/10 * * * 5`), tem de passar a `*/10 * * * *`

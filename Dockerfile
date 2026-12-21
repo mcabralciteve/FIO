@@ -2,6 +2,7 @@
 FROM nginx:1.27-alpine
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/seguranca-cabecalhos.conf /etc/nginx/snippets/seguranca-cabecalhos.conf
 
 COPY index.html /usr/share/nginx/html/
 COPY css/    /usr/share/nginx/html/css/

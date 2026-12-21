@@ -43,7 +43,7 @@ essa (ver `../lembrete-horas/LEIAME.md`).
 3. **Testar sem enviar** e depois enviando o email de um colega para ti:
    ```bash
    curl.exe -H "x-cron-secret: a-tua-frase" "https://<ref>.supabase.co/functions/v1/lembrete-agenda?dry=1&forcar=1"
-   curl.exe -H "x-cron-secret: a-tua-frase" "https://<ref>.supabase.co/functions/v1/lembrete-agenda?forcar=1&apenas=colega@citeve.pt&destino=o.teu@email.pt"
+   curl.exe -H "x-cron-secret: a-tua-frase" "https://<ref>.supabase.co/functions/v1/lembrete-agenda?forcar=1&apenas=colega@exemplo.pt&destino=o.teu@email.pt"
    ```
 4. **Agendar** com `agendar_lembrete_agenda.sql` (troca `<ref>` e `<CRON_SECRET>` só no SQL Editor)
    — agenda uma verificação de 10 em 10 minutos, não a hora de envio em si (ver a nota grande em

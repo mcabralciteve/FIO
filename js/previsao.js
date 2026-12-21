@@ -677,7 +677,7 @@ const Previsao = {
     const btn = document.getElementById('btnPrevExportar');
     if (btn) btn.disabled = true;
     try {
-      if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
+      if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js?v=0.20.3');
       const hoje = DateUtil.todayISO(), f = this.filtros, S = App.state;
       this.mesHoje = hoje.slice(0, 7);
       const ano = this.anoEscolhido(hoje), meses = PrevisaoLogica.mesesDoAno(ano);

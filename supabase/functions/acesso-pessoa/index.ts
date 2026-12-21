@@ -6,7 +6,7 @@
 // Implantar com --no-verify-jwt (a autenticação é feita no código: segredo da rotina ou sessão de Administrador).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { autorizado, criarDb } from '../_shared/comum.ts';
-import { hojeLisboa, paraSuspenderNaRotina, podeRestaurar, podeRevogar, type RecursoAcesso } from './logica.ts';
+import { administradorAtivo, hojeLisboa, paraSuspenderNaRotina, podeRestaurar, podeRevogar, type RecursoAcesso } from './logica.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -46,8 +46,8 @@ Deno.serve(async (req) => {
   const userDb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false }, global: { headers: { Authorization: auth } } });
   const { data: u } = await userDb.auth.getUser();
   if (!u?.user) return resposta({ erro: 'Sessão inválida — volta a entrar na app.' }, 401);
-  const eu = todos.find((r) => r.auth_user_id === u.user.id);
-  if (!eu || eu.acesso !== 'admin') return resposta({ erro: 'Só um Administrador pode alterar o acesso de uma pessoa.' }, 403);
+  // Tem de ser Administrador e estar ativo (um Administrador que já saiu não mexe no acesso de ninguém).
+  if (!administradorAtivo(todos, u.user.id, hoje)) return resposta({ erro: 'Só um Administrador ativo pode alterar o acesso de uma pessoa.' }, 403);
 
   let pedido: { recurso_id?: string; acao?: string };
   try { pedido = await req.json(); } catch { return resposta({ erro: 'Pedido ilegível.' }, 400); }

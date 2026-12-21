@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../js/crm/crm-logica.js');
 
-const recursos = [{ id: 'R1', nome: 'Milton Cabral', email: 'mcabral@citeve.pt' }, { id: 'R2', nome: 'Ana Sousa', email: 'asousa@citeve.pt' }];
+const recursos = [{ id: 'R1', nome: 'Milton Cabral', email: 'mcabral@exemplo.pt' }, { id: 'R2', nome: 'Ana Sousa', email: 'asousa@exemplo.pt' }];
 const E = (id, tipo, nome, prob, cat) => ({ id, tipo_id: tipo, nome, probabilidade: prob, categoria: cat, ordem: 0, ativo: true });
 const tipos = [{ id: 'T1', nome: 'Projetos de I&D', ativo: true }, { id: 'T2', nome: 'Serviços', ativo: true }];
 const etapas = [

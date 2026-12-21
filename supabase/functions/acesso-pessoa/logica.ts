@@ -15,6 +15,12 @@ function adminsAtivosComConta(todos: RecursoAcesso[], hojeISO: string): RecursoA
   return todos.filter((r) => r.acesso === 'admin' && !!r.auth_user_id && !estaInativo(r, hojeISO));
 }
 
+// Quem pede (pela app) tem de ser Administrador E estar ativo: um Administrador que já saiu, mas cuja conta a rotina diária
+// ainda não suspendeu, não pode mexer no acesso de ninguém.
+export function administradorAtivo(todos: RecursoAcesso[], authUserId: string, hojeISO: string): boolean {
+  return !!authUserId && adminsAtivosComConta(todos, hojeISO).some((r) => r.auth_user_id === authUserId);
+}
+
 export type Decisao = { ok: true; semConta?: boolean } | { ok: false; motivo: string };
 
 // Pedido explícito de um Administrador para suspender o acesso de "alvo".
