@@ -910,8 +910,10 @@ const Orc = {
         }
         if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
         const interno = { nome: nomes.interno, tipo: 'application/octet-stream', base64: OrcEnvio.base64DeBuffer(await OrcExport.interno(o, { cliente: conta.nome, projeto: titulo, referencia, data: dataHoje })), subpasta: 'Interno' };
+        // corpoTexto: a função monta o HTML no servidor (não aceita HTML do browser). corpoHtml só serve à versão
+        // antiga da função, enquanto não for republicada — pode sair depois disso.
         const body = {
-          para, cc: ccLista, responderPara: resp && resp.email ? [resp.email] : [], assunto, corpoHtml: OrcEnvio.htmlDoTexto(mensagem), anexos, teste,
+          para, cc: ccLista, responderPara: resp && resp.email ? [resp.email] : [], assunto, corpoTexto: mensagem, corpoHtml: OrcEnvio.htmlDoTexto(mensagem), anexos, teste,
           pasta: copiar ? { cliente: conta.nome, proposta: pastaNome, ficheiros: [...anexos, interno] } : null
         };
         msg.textContent = teste ? 'A enviar o teste…' : 'A enviar…';

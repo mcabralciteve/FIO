@@ -6,7 +6,7 @@
 // Variáveis: as do lembrete-horas (MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET, MS_SENDER_EMAIL) + as do Supabase (automáticas).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { criarDb, enviarComAnexos, obterTokenGraph } from '../_shared/comum.ts';
-import { copiarParaSharePoint, lerLinkSharePoint, validarPedido, type Chamar, type PedidoEnvio } from './logica.ts';
+import { copiarParaSharePoint, lerLinkSharePoint, prepararEnvio, validarPedido, type Chamar, type PedidoEnvio } from './logica.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -46,13 +46,15 @@ Deno.serve(async (req) => {
 
   // "teste": o email vai só para quem o pediu, com [TESTE] no assunto, e nada é copiado para o SharePoint.
   if (pedido.teste) pedido = { ...pedido, para: [u.user.email ?? ''], cc: [], assunto: `[TESTE] ${pedido.assunto}`, pasta: null };
-  const erros = validarPedido(pedido);
+  const dominioSistema = (Deno.env.get('MS_SENDER_EMAIL') ?? '').split('@')[1] ?? '';
+  const erros = validarPedido(pedido, dominioSistema);
   if (erros.length) return resposta({ erro: erros.join(' ') }, 400);
   if (pedido.verificar) return resposta({ ok: true, verificado: true });     // só valida (sem enviar nem copiar)
 
-  // 2) Email
+  // 2) Email — o HTML é montado aqui a partir do texto, quem envia vai sempre em cópia e o tipo dos anexos vem da extensão.
+  const envio = prepararEnvio(pedido, u.user.email);
   try {
-    await enviarComAnexos({ para: pedido.para, cc: pedido.cc, responderPara: pedido.responderPara, assunto: pedido.assunto, html: pedido.corpoHtml, anexos: pedido.anexos });
+    await enviarComAnexos({ para: envio.para, cc: envio.cc, responderPara: envio.responderPara, assunto: envio.assunto, html: envio.corpoHtml, anexos: envio.anexos });
   } catch (err) {
     return resposta({ erro: `Não consegui enviar o email: ${String((err as Error).message ?? err)}` }, 502);
   }

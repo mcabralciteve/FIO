@@ -12,3 +12,6 @@ Thumbs.db
 # Relatórios de segurança — confidenciais, o repositório é público
 AUDITORIA-SEGURANCA.md
 analise-FIO-*.md
+
+# Backups descarregados da app (dados reais de produção) — nunca vão para o git
+backups/
