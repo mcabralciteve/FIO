@@ -456,7 +456,6 @@ const App = {
       ocupLimiteAlto: document.getElementById('ocupLimiteAlto'),
       ocupLimiteCritico: document.getElementById('ocupLimiteCritico'),
       btnGuardarOcupacao: document.getElementById('btnGuardarOcupacao'),
-      btnAlocSemHoras: document.getElementById('btnAlocSemHoras'),
       ocupMsg: document.getElementById('ocupMsg'),
       btnExportarBackup: document.getElementById('btnExportarBackup'),
       backupMsg: document.getElementById('backupMsg'),
@@ -3632,25 +3631,25 @@ const App = {
     });
     return itens;
   },
-  // Rotina de manutenção (só Administrador — mexe em todos os projetos): lista as alocações sem
-  // horas e deixa corrigir UMA A UMA — nada é alterado em bloco. Cada linha grava logo ao escrever
+  // Rotina de manutenção (só Administrador — mexe em todos os projetos), em Configurações → Equipa → Alocações sem horas: lista as
+  // alocações sem horas e deixa corrigir UMA A UMA — nada é alterado em bloco. Cada linha grava logo ao escrever
   // as horas (ou com "Xh", para confirmar de propósito o tempo inteiro que a app já assume) e sai
-  // da lista; cada gravação é um passo no ↶ Desfazer.
-  abrirModalAlocacoesSemHoras() {
-    if (!this.souAdmin()) return;
+  // da lista; cada gravação é um passo no ↶ Desfazer. Desenha-se dentro da página (raiz), não numa janela.
+  montarAlocacoesSemHoras(raiz) {
+    if (!raiz) return;
+    if (!this.souAdmin()) { raiz.innerHTML = '<p class="hint">Só o Administrador corrige as alocações sem horas (mexe em todos os projetos).</p>'; return; }
     Capacidade.limparCaches();
     this.limparCacheDiasUteisEntre();
-    const html = `
-      <div class="row-2">
-        <label>Filtrar <input type="text" id="asFiltro" placeholder="projeto, cliente, tarefa ou consultor..."></label>
-        <label style="flex-direction:row;align-items:center;gap:8px;align-self:end;">
+    raiz.innerHTML = `
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end;max-width:760px;margin-bottom:8px;">
+        <label style="flex:1;min-width:240px;">Filtrar <input type="text" id="asFiltro" placeholder="projeto, cliente, tarefa ou consultor..."></label>
+        <label style="flex-direction:row;align-items:center;gap:8px;white-space:nowrap;padding-bottom:8px;">
           <input type="checkbox" id="asSoAtivos" checked> Só projetos ativos
         </label>
       </div>
       <p id="asResumo" class="rec-resumo"></p>
       <div id="asLista"></div>`;
-    this.abrirModal('Alocações sem horas definidas', html, { largo: true });
-    const m = this.els.modalCorpo;
+    const m = raiz;
     const filtro = m.querySelector('#asFiltro');
     const chkAtivos = m.querySelector('#asSoAtivos');
     const lista = m.querySelector('#asLista');
@@ -5012,6 +5011,8 @@ const App = {
     // Configurações por módulo: cada separador só aparece a quem tem «Gerir» nesse módulo (Pessoas e Cópias de segurança: só o Administrador).
     const cfgOk = m => this.podeConfigurarModulo(m);
     const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgProjetos: cfgOk('planeamento'), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
+    const subAlocacoes = document.querySelector('#tab-cfgEquipa [data-cfg-sub-btn="alocacoes"]');
+    if (subAlocacoes) subAlocacoes.hidden = !admin;   // corrige alocações em todos os projetos: só o Administrador
     Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
     if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = Object.values(cfgTabs).some(Boolean) ? '' : 'none';
     document.querySelectorAll('[data-cfg-modulo]').forEach(el => { el.style.display = cfgOk(el.dataset.cfgModulo) ? '' : 'none'; });
@@ -12379,7 +12380,7 @@ const App = {
     this.refazerAbaSuja(nome); // o que mudou enquanto este separador estava escondido (ver renderTudo)
     if (nome === 'dashboard') this.renderDashboard();
     if (nome === 'cfgBackup') this.verEstadoBackup();
-    if (nome === 'cfgHoras') this.subAbaCfg('cfgHoras');
+    if (nome === 'cfgHoras' || nome === 'cfgEquipa') this.subAbaCfg(nome);
     if (nome === 'gantt' && this._ganttSegmentoPendente) { this._ganttSegmentoPendente = false; this.renderProjetoSelect(); }
     if (nome === 'gantt') this.renderGanttAtual();
     if (nome === 'dia') { this.renderRegistoDia(); this.renderCalendarioRegisto(); this.centrarHojeCalendario(); }
@@ -12414,10 +12415,12 @@ const App = {
     this._cfgSub = this._cfgSub || {};
     const botoes = [...raiz.querySelectorAll('[data-cfg-sub-btn]')];
     if (!botoes.length) return;
-    sub = sub || this._cfgSub[painel] || botoes[0].dataset.cfgSubBtn;
+    const visiveis = botoes.filter(b => !b.hidden);
+    if (!visiveis.some(b => b.dataset.cfgSubBtn === sub)) sub = visiveis.some(b => b.dataset.cfgSubBtn === this._cfgSub[painel]) ? this._cfgSub[painel] : (visiveis[0] || botoes[0]).dataset.cfgSubBtn;
     this._cfgSub[painel] = sub;
     botoes.forEach(b => { const ativo = b.dataset.cfgSubBtn === sub; b.classList.toggle('ativo', ativo); b.setAttribute('aria-selected', String(ativo)); });
     raiz.querySelectorAll('[data-cfg-sub]').forEach(p => { p.hidden = p.dataset.cfgSub !== sub; });
+    if (painel === 'cfgEquipa' && sub === 'alocacoes') this.montarAlocacoesSemHoras(document.getElementById('asPagina'));
   },
   irParaGrupo(grupo) {
     if (this.grupoDaAba(this.abaAtiva) === grupo) return;
@@ -13813,7 +13816,6 @@ const App = {
       if (painel) this.subAbaCfg(painel.id.replace(/^tab-/, ''), b.dataset.cfgSubBtn);
     });
     if (e.btnGuardarOcupacao) e.btnGuardarOcupacao.addEventListener('click', () => this.guardarLimiaresOcupacao());
-    if (e.btnAlocSemHoras) e.btnAlocSemHoras.addEventListener('click', () => this.abrirModalAlocacoesSemHoras());
     if (e.anKpis) {
       [e.anPeriodo, e.anDe, e.anAte, e.anAgrupar, e.anGran, e.anDept, e.anEquipa, e.anPessoa, e.anTipo, e.anCliente, e.anOportunidade, e.anProjeto]
         .forEach(el => el.addEventListener('change', () => this.aplicarFiltrosAnalise(el)));

@@ -1164,7 +1164,13 @@
 
 <section class="tab-panel" id="tab-cfgEquipa">
   <div class="pagina">
-    <div class="pagina-head"><div class="pagina-titulo"><h2>Equipa</h2><p class="pagina-sub">Ausências, cores de ocupação e verificações das alocações.</p></div></div>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Equipa</h2><p class="pagina-sub">Ausências, cores de ocupação e correção das alocações sem horas.</p></div></div>
+    <div class="crm-abas" role="tablist" style="border-bottom:1px solid var(--contorno);margin-bottom:14px;">
+      <button type="button" class="crm-aba-btn ativo" role="tab" data-cfg-sub-btn="ausencias">Ausências</button>
+      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="ocupacao">Cores de ocupação</button>
+      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="alocacoes" title="Só o Administrador (mexe em todos os projetos)">Alocações sem horas</button>
+    </div>
+    <div data-cfg-sub="ausencias">
     <div class="card" style="max-width:480px;">
      <div>
       <h3>Ausências</h3>
@@ -1176,8 +1182,9 @@
         <button class="btn btn-primary" id="btnGuardarDefEquipa" data-guardar>Guardar</button>
       </div>
     </div>
-
-    <div class="card" style="max-width:480px;margin-top:16px;">
+    </div>
+    <div data-cfg-sub="ocupacao" hidden>
+    <div class="card" style="max-width:480px;">
       <h3 style="margin-top:0;">Cores de Ocupação/Alocação</h3>
       <p class="pagina-sub" style="margin-top:0;">Limiares (% da capacidade diária de 8h) que definem as cores usadas em Capacidade, Alocações e nos avisos de sobreposição no Gantt. Abaixo do 1º limiar = subutilizado (amarelo); entre o 1º e o 2º = confortável (verde); entre o 2º e o 3º = perto do limite (laranja); acima do 3º = sobre-alocado (vermelho) — exatamente no 3º (ex.: 100%) ainda é perto do limite.</p>
       <div class="row-2">
@@ -1190,13 +1197,11 @@
         <button class="btn btn-primary" id="btnGuardarOcupacao" data-guardar>Guardar</button>
       </div>
     </div>
-
-    <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">Alocações sem horas definidas</h3>
-      <p class="pagina-sub" style="margin-top:0;">Quando um consultor é associado a uma tarefa sem se indicar as horas, a app assume tempo inteiro (dias úteis × 8h), o que gera sobre-alocações falsas (alerta a vermelho no Gantt), sobretudo em reuniões recorrentes de 1 dia. Esta rotina lista esses casos e deixa-te corrigir um a um, linha a linha, escrevendo as horas reais de cada consultor (nada é alterado em bloco). Cada alteração pode ser desfeita com ↶ Desfazer.</p>
-      <button class="btn" id="btnAlocSemHoras">Detetar alocações sem horas…</button>
     </div>
-
+    <div data-cfg-sub="alocacoes" hidden>
+      <p class="pagina-sub" style="margin-top:0;max-width:760px;">Quando um consultor é associado a uma tarefa sem se indicar as horas, a app assume tempo inteiro (dias úteis × 8h), o que gera sobre-alocações falsas (alerta a vermelho no Gantt), sobretudo em reuniões recorrentes de 1 dia. Esta rotina lista esses casos e deixa-te corrigir um a um, linha a linha, escrevendo as horas reais de cada consultor (nada é alterado em bloco). Cada alteração pode ser desfeita com ↶ Desfazer.</p>
+      <div id="asPagina"></div>
+    </div>
   </div>
 </section>
 
@@ -1838,6 +1843,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261222cf"></script>
+<script src="js/app.js?v=20261222ch"></script>
 </body>
 </html>
