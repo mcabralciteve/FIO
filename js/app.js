@@ -5473,7 +5473,16 @@ const App = {
       let corpo;
       if (!Crm.carregado && !Crm.erroCarga) {
         corpo = '<p class="hint">A carregar…</p>';
-        if (!Crm._aCarregar) Crm.carregar().catch(() => {}).finally(() => { if (this.abaAtiva === 'dashboard') this.renderDashboard(); });
+        // Redesenha-se quando a carga acabar, mesmo que a tenha começado outro ecrã (carregar() espera pela que está a decorrer).
+        if (!this._dashCrmAEspera) {
+          this._dashCrmAEspera = true;
+          const timer = setTimeout(() => { if (!Crm.carregado && !Crm.erroCarga) { Crm.erroCarga = 'O CRM está a demorar a responder. Recarrega a página (Ctrl+F5); se continuar, diz-me.'; if (this.abaAtiva === 'dashboard') this.renderDashboard(); } }, 25000);
+          Crm.carregar().catch(err => console.error('Início: carga do CRM falhou', err)).finally(() => {
+            clearTimeout(timer); this._dashCrmAEspera = false;
+            if (!Crm.carregado && !Crm.erroCarga) Crm.erroCarga = 'Não foi possível carregar o CRM.';   // evita ficar a recarregar em ciclo
+            if (this.abaAtiva === 'dashboard') this.renderDashboard();
+          });
+        }
       } else corpo = Crm.htmlCartaoInicio();
       html += this.cartaoDashboard('Comercial', corpo, null, 'crmComercial');
     }
