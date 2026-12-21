@@ -3531,7 +3531,7 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
       try { texto = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { texto = new TextDecoder('windows-1252').decode(buf); }
       return { folhas: [{ nome: ficheiro.name, matriz: CrmLogica.parseCsv(texto) }] };
     }
-    if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
+    if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js?v=0.20.3');
     const wb = XLSX.read(buf, { type: 'array' });
     return { folhas: wb.SheetNames.map(n => ({ nome: n, matriz: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).filter(l => l.some(c => String(c).trim() !== '')) })) };
   },

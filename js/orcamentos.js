@@ -908,7 +908,7 @@ const Orc = {
           if (ficheiroWord) OrcWord.guardarModelo(ficheiroWord.name, bufModelo);
           anexos.push({ nome: nomes.word, tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: OrcEnvio.base64DeBuffer(await blob.arrayBuffer()) });
         }
-        if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js');
+        if (typeof XLSX === 'undefined') await App.carregarScript('lib/xlsx.full.min.js?v=0.20.3');
         const interno = { nome: nomes.interno, tipo: 'application/octet-stream', base64: OrcEnvio.base64DeBuffer(await OrcExport.interno(o, { cliente: conta.nome, projeto: titulo, referencia, data: dataHoje })), subpasta: 'Interno' };
         // corpoTexto: a função monta o HTML no servidor (não aceita HTML do browser). corpoHtml só serve à versão
         // antiga da função, enquanto não for republicada — pode sair depois disso.
