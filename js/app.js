@@ -4965,7 +4965,7 @@ const App = {
     // base de dados (ver crm_tem_acesso em schema.sql), que é quem realmente protege os dados.
     const verCrm = Crm.podeVer();
     if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
-    if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba('dashboard');
+    if (!verCrm && this.abaAtiva && (this.abaAtiva.startsWith('crm') || this.abaAtiva === 'forecast')) this.irParaAba('dashboard');
     if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
@@ -4986,7 +4986,7 @@ const App = {
     // Previsão: Administrador, diretores (o seu departamento) e team leaders (as suas áreas) — ver Previsao.ambito.
     if (e.tabBtnPrevisao) e.tabBtnPrevisao.style.display = Previsao.podeVer() ? '' : 'none';
     if (!Previsao.podeVer() && this.abaAtiva === 'previsao') this.irParaAba('dashboard');
-    // Forecast comercial: o mesmo âmbito do Financeiro, mas só para quem também tem o Comercial (lê as oportunidades do CRM).
+    // Forecast comercial: separador do Comercial — quem tem acesso ao Comercial (a base de dados já só deixa ler o CRM a essas pessoas).
     if (e.tabBtnForecast) e.tabBtnForecast.style.display = ForecastComercial.podeVer() ? '' : 'none';
     if (!ForecastComercial.podeVer() && this.abaAtiva === 'forecast') this.irParaAba('dashboard');
     if (e.btnAddFeriado) e.btnAddFeriado.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
@@ -12344,7 +12344,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',

@@ -124,6 +124,7 @@
 <nav class="tabs" id="tabsNav">
   <div class="tabs-grupo" data-grupo="comercial">
     <button class="tab-btn" data-tab="crmDashboard">Dashboard</button>
+    <button class="tab-btn" data-tab="forecast" id="tabBtnForecast" title="Quanto se espera fechar em cada mês: bruto, ponderado e ganho">Forecast comercial</button>
     <button class="tab-btn" data-tab="crmOportunidades">Oportunidades</button>
     <button class="tab-btn" data-tab="crmContas">Contas</button>
     <button class="tab-btn" data-tab="crmContactos">Contactos</button>
@@ -157,7 +158,6 @@
   <div class="tabs-grupo" data-grupo="faturacao">
     <button class="tab-btn" data-tab="financeiro" id="tabBtnFinanceiro">Acompanhamento</button>
     <button class="tab-btn" data-tab="previsao" id="tabBtnPrevisao">Previsão</button>
-    <button class="tab-btn" data-tab="forecast" id="tabBtnForecast" title="Quanto se espera fechar em cada mês: bruto, ponderado e ganho">Forecast comercial</button>
   </div>
   <div class="tabs-grupo" data-grupo="viaturas">
     <button class="tab-btn" data-tab="viaturas">Pedido</button>
@@ -1474,7 +1474,7 @@
 <section class="tab-panel" id="tab-forecast">
   <div class="pagina">
     <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Forecast comercial</h2><p class="pagina-sub">Quanto se espera fechar em cada mês, pela <b>data prevista de fecho</b> das oportunidades em curso: o valor <b>bruto</b> e o <b>ponderado</b> (valor × probabilidade da etapa), mais o que já foi <b>ganho</b> (pela data de fecho). Só vês as áreas que podes ver no Financeiro. Os filtros de Direção e Área apanham a oportunidade que a tenha indicada, ou cuja área pertença à direção.</p></div>
+      <div class="pagina-titulo"><h2>Forecast comercial</h2><p class="pagina-sub">Quanto se espera fechar em cada mês, pela <b>data prevista de fecho</b> das oportunidades em curso: o valor <b>bruto</b> e o <b>ponderado</b> (valor × probabilidade da etapa), mais o que já foi <b>ganho</b> (pela data de fecho). É um separador do Comercial: vê-o quem tem acesso ao Comercial. Os filtros de Direção e Área apanham a oportunidade que a tenha indicada, ou cuja área pertença à direção.</p></div>
     </div>
     <div id="forecastCorpo">
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
@@ -1773,7 +1773,7 @@
 <script src="js/previsao-logica.js?v=20261216i"></script>
 <script src="js/previsao.js?v=20261222d"></script>
 <script src="js/forecast-comercial-logica.js?v=20261222c"></script>
-<script src="js/forecast-comercial.js?v=20261222f"></script>
+<script src="js/forecast-comercial.js?v=20261222g"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
@@ -1790,6 +1790,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261222r"></script>
+<script src="js/app.js?v=20261222s"></script>
 </body>
 </html>

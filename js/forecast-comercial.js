@@ -1,13 +1,13 @@
-// Ecrã "Forecast comercial" (Financeiro): quanto se espera fechar em cada mês, em bruto e ponderado pela probabilidade da etapa,
+// Ecrã "Forecast comercial" (separador do Comercial): quanto se espera fechar em cada mês, em bruto e ponderado pela probabilidade da etapa,
 // e o que já se ganhou. As contas estão em js/forecast-comercial-logica.js (puras, testadas); aqui junta-se o que vem do CRM e desenha-se.
-// Mesmo âmbito do resto do Financeiro: o Administrador vê tudo; quem dirige ou lidera, as suas áreas (ver Previsao.ambito).
+// Acesso = o do Comercial (a base de dados só deixa ler o CRM a essas pessoas), por isso vê-se o CRM todo; os filtros de Direção/Área servem para afunilar.
 const ForecastComercial = {
   MESES: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
   filtros: { periodo: 'ano', tipoId: '', deptId: '', equipaId: '', soMinhas: false, por: 'area', funilTipoId: '' },   // por = como se reparte o forecast: 'area' | 'dept'
   ligado: false,
 
-  podeVer() { return App.podeVerFinanceiro() && Crm.podeVer(); },
-  ambito() { return App.ambitoFinanceiro(); },
+  podeVer() { return Crm.podeVer(); },
+  ambito() { return null; },   // sem limite por área: quem tem o Comercial já lê todas as oportunidades
   eur(v) { return (Math.round(v) || 0).toLocaleString('pt-PT') + ' €'; },
   kk(v) { return (v / 1000).toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' k€'; },
   rotuloMes(m) { return this.MESES[Number(m.slice(5)) - 1]; },
