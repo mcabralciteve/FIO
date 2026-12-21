@@ -116,7 +116,10 @@ const Crm = {
     const linha = Object.assign({}, obj);
     if (!linha.id) linha.id = crypto.randomUUID();
     if (this.COM_ATUALIZADO_EM.includes(chave)) linha.atualizado_em = new Date().toISOString();
-    const { data, error } = await supabaseClient.from(this.TABELAS[chave]).upsert(linha).select().single();
+    TempoReal.inicioEscrita('crm');
+    let data, error;
+    try { ({ data, error } = await supabaseClient.from(this.TABELAS[chave]).upsert(linha).select().single()); }
+    finally { TempoReal.fimEscrita('crm'); }
     if (error) throw error;
     const lista = this.d[chave];
     const i = lista.findIndex(x => x.id === data.id);
@@ -139,7 +142,10 @@ const Crm = {
   },
   async apagar(chave, id) {
     this.exigirEdicao();
-    const { error } = await supabaseClient.from(this.TABELAS[chave]).delete().eq('id', id);
+    TempoReal.inicioEscrita('crm');
+    let error;
+    try { ({ error } = await supabaseClient.from(this.TABELAS[chave]).delete().eq('id', id)); }
+    finally { TempoReal.fimEscrita('crm'); }
     if (error) throw error;
     // Apagar uma conta/oportunidade/contacto mexe noutras linhas na base de dados (cascade/set null)
     // — recarrega tudo para a memória não ficar desatualizada; as restantes saem só da memória.

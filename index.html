@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261218zn">
+<link rel="stylesheet" href="css/style.css?v=20261221a">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -84,7 +84,7 @@
   <div class="topbar-right">
     <div class="criar-wrap" id="criarWrap" hidden><button type="button" class="btn btn-primary btn-sm" id="btnCriar" aria-haspopup="true" aria-expanded="false"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Criar</button><div class="criar-menu" id="criarMenu" hidden><button type="button" data-criar="conta"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/><path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/></svg> Conta</button><button type="button" data-criar="contacto"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg> Contacto</button><button type="button" data-criar="oportunidade"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></svg> Oportunidade</button></div></div>
     
-    <button id="btnAtualizarDados" class="btn btn-sm" title="Recarrega os dados mais recentes da nuvem — usa isto se souberes que alguém (ou tu, diretamente na base de dados) alterou algo entretanto." style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Atualizar</button>
+    <button id="btnAtualizarDados" class="btn btn-sm" title="Os dados atualizam-se sozinhos quando alguém grava alguma coisa. Carrega aqui para recarregar já tudo da nuvem." style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Atualizar</button>
     <button id="btnAlternarTema" class="btn-icon" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg></button>
     <div class="notif-wrap" id="notifWrap" style="display:none;">
       <button id="btnNotificacoes" class="btn-icon" title="Notificações" aria-label="Notificações"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg><span class="notif-badge" id="notifBadge" style="display:none;"></span></button>
@@ -1605,7 +1605,9 @@
 <script src="js/analise-financeira.js?v=20261216j"></script>
 <script src="js/crm-logica.js?v=20261218a"></script>
 <script src="js/crm-so-ver.js?v=20261214f"></script>
-<script src="js/crm.js?v=20261218ic"></script>
+<script src="js/tempo-real-logica.js?v=20261221a"></script>
+<script src="js/tempo-real.js?v=20261221a"></script>
+<script src="js/crm.js?v=20261221a"></script>
 <script src="js/interesses-logica.js?v=20261210a"></script>
 <script src="js/interesses.js?v=20261218ic"></script>
 <script src="js/calls-logica.js?v=20261218a"></script>
@@ -1644,6 +1646,6 @@
 <script src="js/pesquisa-logica.js?v=20261218a"></script>
 <script src="js/pesquisa.js?v=20261218a"></script>
 <script src="js/menu-lateral.js?v=20261218c"></script>
-<script src="js/app.js?v=20261218ic"></script>
+<script src="js/app.js?v=20261221a"></script>
 </body>
 </html>

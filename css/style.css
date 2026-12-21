@@ -753,6 +753,11 @@ body.menu-recolhido .grupo-recolher .gi{transform:rotate(180deg);}
   animation:girar-spinner .7s linear infinite;
 }
 @keyframes girar-spinner{to{transform:rotate(360deg);}}
+/* Botão "Atualizar": roda enquanto a atualização automática (tempo real) recarrega; ponto laranja quando
+   há alterações de outra pessoa à espera de um momento seguro (ex.: formulário aberto). Ver js/tempo-real.js. */
+#btnAtualizarDados{position:relative;}
+#btnAtualizarDados.a-atualizar .ico{animation:girar-spinner .9s linear infinite;}
+#btnAtualizarDados.tem-novidades::after{content:'';position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--laranja, #f59e0b);border:2px solid var(--branco, #fff);}
 
 .modal-backdrop{
   /* Fundo quase transparente de propósito — só para capturar o clique "fora" e fechar o modal;

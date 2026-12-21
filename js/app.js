@@ -558,11 +558,13 @@ const App = {
       Licencas.carregarEmFundo();
       Interesses.carregarEmFundo();
       OrcprevEstado.aoEntrar();
+      TempoReal.iniciar();     // atualiza sozinho quando outra pessoa grava alguma coisa
       Crm.abrirPorLigacao();   // ligação direta "#oportunidade=<id>" (só faz algo se o endereço a trouxer)
       this._backup.lidoEm = 0;
       this.verEstadoBackup();
     } else if (!autenticadoAgora && this.sessaoAtiva) {
       this.sessaoAtiva = false;
+      TempoReal.parar();
       Crm.limpar();
       Reunioes.limpar();
       Licencas.limpar();
@@ -641,13 +643,14 @@ const App = {
     // Conta gravações ainda a decorrer — "atualizarDaNuvem" usa isto para avisar antes de
     // substituir o estado local por dados do servidor enquanto ainda há algo a caminho.
     this._pendentesSincronizacao = (this._pendentesSincronizacao || 0) + 1;
+    TempoReal.inicioEscrita('estado');   // os avisos de tempo real desta gravação são eco dela, não mudanças de outra pessoa
     this._filaSincronizacao = (this._filaSincronizacao || Promise.resolve())
       .then(() => Sync.sincronizarComSupabase(anteriorJSON, atualJSON))
       .catch(err => {
         console.error(err);
         if (this.sessaoAtiva) this.toast('Erro ao guardar na nuvem: ' + err.message);
       })
-      .finally(() => { this._pendentesSincronizacao = Math.max(0, (this._pendentesSincronizacao || 1) - 1); });
+      .finally(() => { this._pendentesSincronizacao = Math.max(0, (this._pendentesSincronizacao || 1) - 1); TempoReal.fimEscrita('estado'); });
   },
   // Recarrega tudo a partir do Supabase — para quando o próprio (ex.: por SQL direto) ou outra
   // pessoa mudou algo na base de dados e a app ainda mostra a versão antiga em memória.
@@ -688,6 +691,8 @@ const App = {
       this.renderTudo();
       Crm.renderAtual(); // se estás num separador do CRM, relê-o e redesenha-o (renderTudo não o faz)
       this.atualizarBotaoMigracao();
+      TempoReal.grupos.clear();          // já está tudo lido: as mudanças em espera ficaram carregadas
+      TempoReal.mostrarNovidades(false);
       if (!opts.silencioso) this.toast('Dados atualizados.');
     } catch (err) {
       console.error(err);
