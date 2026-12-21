@@ -6319,8 +6319,6 @@ const App = {
         case 'precoVenda': return r.precoVenda || 0;
         case 'margem': return r.precoVenda ? ((r.precoVenda - r.precoCusto) / r.precoVenda) : 0;
         case 'acesso': return (this.state.utilizadores.find(u => u.recursoId === r.id) || {}).papel || '';
-        case 'piloto': return r.pilotoLembretes ? 1 : 0;
-        case 'crm': return { editar: 2, ver: 1 }[PessoasLogica.nivelCrm(r, this.state)] || 0;
         case 'estado': return PessoasLogica.estado(r, DateUtil.todayISO());
         default: return r.nome.toLowerCase();
       }
@@ -6334,10 +6332,6 @@ const App = {
       const estadoPessoa = PessoasLogica.estado(r, DateUtil.todayISO());
       if (estadoPessoa === 'inativo') tr.classList.add('linha-inativa');
       const acessoCelula = perfil ? (perfil.papel === 'admin' ? 'Administrador' : 'Utilizador') : '<span class="hint">Sem conta</span>';
-      const nivelCrm = PessoasLogica.nivelCrm(r, this.state);
-      const crmCelula = nivelCrm
-        ? `<span class="badge-crm" title="${escapeAttr(PessoasLogica.rotuloAcessoCrm(r, this.state))}">${nivelCrm === 'ver' ? 'Só ver' : 'Editar'}</span>`
-        : '<span class="hint">—</span>';
       tr.innerHTML = `
         <td><b>${escapeHtml(r.nome)}</b></td>
         <td>${escapeHtml(r.email || '')}</td>
@@ -6347,12 +6341,10 @@ const App = {
         <td>${r.precoVenda}</td>
         <td>${margem.toFixed(1)}%</td>
         <td>${acessoCelula}</td>
-        <td style="text-align:center;">${r.pilotoLembretes ? '' : '<span class="hint">—</span>'}</td>
-        <td style="text-align:center;">${crmCelula}</td>
         <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>`;
       tbody.appendChild(tr);
     });
-    if (!recursos.length && this.state.recursos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="11">Nenhuma pessoa com estes filtros.</td></tr>';
+    if (!recursos.length && this.state.recursos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="9">Nenhuma pessoa com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
 

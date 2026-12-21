@@ -650,14 +650,13 @@
       <button type="button" class="btn btn-sm" data-pes-acao="pessoas:saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">🚪 Saída</button>
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="pessoas:eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">🗑 Eliminar</button>
     </div>
-    <p class="pagina-sub">Lista central de pessoas, partilhada por todos os projetos — os mesmos dados de custo/alocação usados no Gantt e na Capacidade. Quem cria conta na plataforma aparece aqui automaticamente (ligado pelo email); define aqui o "Acesso" de quem já tem conta (Administrador/Utilizador) e, na coluna "CRM", quem mais tem acesso ao módulo Comercial (além de administradores, diretores e líderes de equipa) e pode ser responsável por oportunidades. Margem bruta calculada automaticamente.</p>
+    <p class="pagina-sub">Lista central de pessoas, partilhada por todos os projetos — os mesmos dados de custo/alocação usados no Gantt e na Capacidade. Quem cria conta na plataforma aparece aqui automaticamente (ligado pelo email); define aqui o "Acesso" de quem já tem conta (Administrador/Utilizador). O que cada pessoa pode fazer em cada módulo (incluindo o Comercial) define-se em "Acessos por módulo". Margem bruta calculada automaticamente.</p>
     <div class="pes-filtros" data-pes-filtros="pessoas">
       <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar por nome ou email…" aria-label="Pesquisar pessoas">
       <label>Departamento <select data-pes-f="departamentoId"></select></label>
       <label>Equipa <select data-pes-f="equipaId"></select></label>
       <label>Cargo <select data-pes-f="cargoId"></select></label>
       <label>Acesso <select data-pes-f="acesso"><option value="">Todos</option><option value="admin">Administrador</option><option value="utilizador">Utilizador</option><option value="sem-conta">Sem conta</option></select></label>
-      <label>CRM <select data-pes-f="crm"><option value="">Todos</option><option value="editar">Editar</option><option value="ver">Só ver</option><option value="sem">Sem acesso</option></select></label>
       <label>Estado <select data-pes-f="estado"><option value="">Todos</option><option value="na-empresa">Ativas ou a sair</option><option value="ativo">Ativas</option><option value="a-sair">A sair</option><option value="inativo">Inativas</option></select></label>
       <button type="button" class="btn btn-sm" data-pes-limpar="pessoas">Limpar filtros</button>
       <span class="pes-contagem" data-pes-contagem="pessoas"></span>
@@ -674,8 +673,6 @@
             <th data-col="precoVenda" data-sort="precoVenda">Preço venda (€/h)<span class="col-resizer"></span></th>
             <th data-col="margem" data-sort="margem">Margem bruta<span class="col-resizer"></span></th>
             <th data-col="acesso" data-sort="acesso">Acesso<span class="col-resizer"></span></th>
-            <th data-col="piloto" data-sort="piloto" title="Recebe os lembretes automáticos por email enquanto o Modo piloto estiver ligado em Configurações → Definições">Piloto<span class="col-resizer"></span></th>
-            <th data-col="crm" data-sort="crm" title="Acesso ao módulo Comercial (CRM). Administradores, diretores e líderes de equipa já têm pelo cargo; aqui atribuis a mais pessoas. Quem tem acesso pode ser responsável por oportunidades.">CRM<span class="col-resizer"></span></th>
             <th data-col="estado" data-sort="estado" title="Ativa, a sair (data de saída marcada) ou inativa">Estado<span class="col-resizer"></span></th>
           </tr>
         </thead>
@@ -1762,6 +1759,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261218mg"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261222e"></script>
+<script src="js/app.js?v=20261222f"></script>
 </body>
 </html>
