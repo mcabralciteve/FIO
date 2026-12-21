@@ -15,3 +15,15 @@ analise-FIO-*.md
 
 # Backups descarregados da app (dados reais de produção) — nunca vão para o git
 backups/
+
+# Cache do Python (testes de servidor/backup)
+__pycache__/
+
+# Cópias dos backups e configuração do servidor (dados reais e segredos) — nunca vão para o git.
+# As cópias vivem em /srv/fio-backups, fora do repositório; isto é só uma segunda proteção.
+fio_*.sql
+fio_*.zip
+*.parcial
+.copia.lock
+config.env
+!config.env.exemplo

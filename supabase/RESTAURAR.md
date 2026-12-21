@@ -11,7 +11,9 @@
 
 - **Quando:** todas as madrugadas (03:00 UTC), pela Edge Function `backup-automatico`.
 - **Retenção:** os últimos 30 dias + o primeiro de cada mês durante 12 meses.
-- **Cópia fora do Supabase:** na app, *Configurações → Definições → Descarregar backup completo (.zip)* (estrutura, contas
+- **Cópia fora do Supabase, automática:** todas as madrugadas o servidor copia o bucket inteiro para `/srv/fio-backups/`, com a
+  mesma retenção (`servidor/backup/LEIAME.md`, via a Edge Function `backup-copiar`, que só lê).
+- **Cópia fora do Supabase, à mão:** na app, *Configurações → Definições → Descarregar backup completo (.zip)* (estrutura, contas
   **sem** passwords, dados em `.sql` e Excel) e *Descarregar o código*. Guardar num local de acesso restrito.
 - **Vigilância:** o mesmo cartão das Definições mostra a última cópia de cada parte; se alguma tiver mais de 26 horas (ou faltar),
   o Administrador vê um aviso no sino.
@@ -20,7 +22,7 @@
 
 1. **Segredos das Edge Functions** (painel → Edge Functions → Secrets). Guardar os valores num gestor de passwords:
    `CRON_SECRET` (pode ser um novo), `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_SENDER_EMAIL`, `APP_URL`,
-   `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` (rascunhos com IA), `SEND_EMAIL_HOOK_SECRET` (emails de recuperação de password).
+   `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` (rascunhos com IA), `SEND_EMAIL_HOOK_SECRET` (emails de recuperação de password), `BACKUP_COPIA_SECRET` (cópia para o servidor; trocar também no `config.env` dele).
    Os `SUPABASE_*` são automáticos.
 2. **Definições do painel do Supabase** (Authentication): registo público **desligado**; Site URL e Redirect URLs com o endereço
    da app; o hook *Send Email*, se estiver ativo.
@@ -45,7 +47,7 @@
 
    Se o SQL Editor recusar o tamanho: `supabase db query --remote=<ref> -f <ficheiro>` ou `psql`.
 3. Publicar as Edge Functions a partir do código:
-   - `--no-verify-jwt`: `lembrete-horas`, `lembrete-agenda`, `lembrete-orcprev`, `acesso-pessoa`, `backup-automatico`, `email-auth`
+   - `--no-verify-jwt`: `lembrete-horas`, `lembrete-agenda`, `lembrete-orcprev`, `acesso-pessoa`, `backup-automatico`, `backup-copiar`, `email-auth`
    - sem essa opção (só utilizadores com sessão): `proposta-enviar`, `followup-rascunho`
 4. Repor os segredos e as definições do painel (secção acima).
 5. Agendamentos: correr os ficheiros `supabase/functions/*/agendar_*.sql`, trocando `<ref>` e `<CRON_SECRET>` **só no SQL Editor**.
