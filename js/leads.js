@@ -1,4 +1,4 @@
-// Leads do BDT (separador "BDT → Leads"): contactos úteis e necessidades observadas, antes do funil comercial.
+// Leads do BDT (separador "Comercial → Leads"): contactos úteis e necessidades observadas, antes do funil comercial.
 // Só para quem pertence ao BDT (Configurações → Pessoas → "Pertence ao BDT") e para o Administrador. A base de dados aplica a
 // mesma regra (supabase/leads.sql: leads_tem_acesso); isto só decide o que a interface mostra.
 // Fala diretamente com "leads" e "leads_listas", como o resto do CRM. Regras puras em leads-logica.js.

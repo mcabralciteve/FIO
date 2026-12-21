@@ -241,7 +241,6 @@ const App = {
       grupoBtnComercial: document.getElementById('grupoBtnComercial'),
       grupoBtnFaturacao: document.getElementById('grupoBtnFaturacao'),
       grupoBtnAtivos: document.getElementById('grupoBtnAtivos'),
-      grupoBtnBdt: document.getElementById('grupoBtnBdt'),
       tabBtnAcompanhamento: document.getElementById('tabBtnAcompanhamento'),
       acompanhamentoProjetoNome: document.getElementById('acompanhamentoProjetoNome'),
       acompanhamentoSemProjeto: document.getElementById('acompanhamentoSemProjeto'),
@@ -2740,7 +2739,7 @@ const App = {
       </label>` : ''}
       ${bdtEditavel ? `<label style="flex-direction:row;align-items:center;gap:8px;">
         <input type="checkbox" id="pessoaBdt" ${r.bdt ? 'checked' : ''}${semSqlBdt ? ' disabled' : ''}>
-        <span>Pertence ao BDT <span class="hint">${semSqlBdt ? '— corre primeiro supabase/leads.sql no Supabase' : '(vê e regista as Leads, em BDT → Leads)'}</span></span>
+        <span>Pertence ao BDT <span class="hint">${semSqlBdt ? '— corre primeiro supabase/leads.sql no Supabase' : '(vê e regista as Leads, em Comercial → Leads)'}</span></span>
       </label>` : ''}
       ${novo ? '<p class="hint" style="margin:0;">O acesso ao CRM e à plataforma definem-se depois de a pessoa existir (o acesso à plataforma, só quando criar conta).</p>' : ''}
       <div class="barra-guardar">
@@ -4939,8 +4938,17 @@ const App = {
     // "Comercial" (CRM): só Administradores, Diretores e Team Leaders — o mesmo critério das regras da
     // base de dados (ver crm_tem_acesso em schema.sql), que é quem realmente protege os dados.
     const verCrm = Crm.podeVer();
-    if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
-    if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba('dashboard');
+    // Leads (Comercial → Leads): só as pessoas marcadas "Pertence ao BDT" e o Administrador (a base de dados aplica a mesma regra — supabase/leads.sql).
+    // Quem é do BDT mas não tem CRM vê o grupo Comercial só com Leads (e Reuniões): os separadores do CRM ficam escondidos.
+    const verLeads = Leads.podeVer();
+    if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = (verCrm || verLeads) ? '' : 'none';
+    document.querySelectorAll('.tabs-grupo[data-grupo="comercial"] .tab-btn').forEach(b => {
+      const t = b.dataset.tab;
+      if (t === 'leads') b.style.display = verLeads ? '' : 'none';
+      else if (t.startsWith('crm')) b.style.display = verCrm ? '' : 'none';
+    });
+    if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba(verLeads ? 'leads' : 'dashboard');
+    if (!verLeads && this.abaAtiva === 'leads') this.irParaAba('dashboard');
     if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
     if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
@@ -4976,10 +4984,6 @@ const App = {
     // Ativos → Licenças: valores de custo, só Administrador e Diretores (a base de dados aplica a mesma regra — ver supabase/licencas.sql).
     const verLicencas = Licencas.podeVer();
     if (e.grupoBtnAtivos) e.grupoBtnAtivos.style.display = verLicencas ? '' : 'none';
-    // BDT → Leads: só as pessoas marcadas "Pertence ao BDT" e o Administrador (a base de dados aplica a mesma regra — supabase/leads.sql).
-    const verLeads = Leads.podeVer();
-    if (e.grupoBtnBdt) e.grupoBtnBdt.style.display = verLeads ? '' : 'none';
-    if (!verLeads && this.abaAtiva === 'leads') this.irParaAba('dashboard');
     if (!verLicencas && this.abaAtiva === 'licencas') this.irParaAba('dashboard');
     if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorDeAlgo ? '' : 'none';
     // "Recursos" (portefólio): custo e proveito por pessoa — só para quem vê os valores de algum projeto (administrador, gestor, diretor).
@@ -12246,8 +12250,8 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { leads: 'bdt', dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
-  primeiroTabDoGrupo: { bdt: 'leads', inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
+  gruposAbas: { leads: 'comercial', dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
   grupoDaAba(nome) { return nome === 'reunioes' ? this.ultimoGrupoReunioes : this.gruposAbas[nome]; },
@@ -12296,6 +12300,8 @@ const App = {
   },
   irParaGrupo(grupo) {
     if (this.grupoDaAba(this.abaAtiva) === grupo) return;
+    // Comercial sem CRM (pessoa do BDT): o primeiro separador é Leads.
+    if (grupo === 'comercial' && !Crm.podeVer() && Leads.podeVer()) { this.irParaAba('leads'); return; }
     // "Equipa" está sempre visível (ver aplicarPermissoesUI), mas o primeiro separador por omissão
     // (Alocações) só é para quem gere algo — quem não gere nada entra antes em Ausências (as suas
     // próprias), senão ficava a saltar logo para o Dashboard sem nunca lá chegar.
