@@ -4043,7 +4043,7 @@ const App = {
     const idFiltro = this.els.fFatProjeto.value;
     const p = idFiltro ? this.state.projetos[idFiltro] : this.projetoAtivo();
     if (!p) { this.toast('Escolhe primeiro um projeto (no filtro acima ou no separador "Gantt do Projeto").'); return; }
-    if (!this.possoEditarProjeto(p.id)) { this.toast('Não tens permissão para faturar este projeto.'); return; }
+    if (!this.possoEditarProjeto(p.id) || !this.podeEditarFaturas()) { this.toast('Não tens permissão para faturar este projeto.'); return; }
     if (p.tipoProjeto === 'id') { this.toast('Os projetos de I&D não têm faturação.'); return; }
     const nova = this.novaFaturaObj();
     // Ao início do array (não ao fim) para ficar em primeiro em caso de empate na ordenação por
@@ -4070,7 +4070,7 @@ const App = {
   },
   eliminarFatura(projetoId, faturaId) {
     const p = this.state.projetos[projetoId];
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjeto(p.id) || !this.podeEditarFaturas()) return;
     if (!confirm('Eliminar esta fatura?')) return;
     p.faturas = p.faturas.filter(f => f.id !== faturaId);
     this.persist();
@@ -4109,7 +4109,7 @@ const App = {
   },
   atualizarFatura(projetoId, faturaId, campo, valor) {
     const p = this.state.projetos[projetoId];
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjeto(p.id) || !this.podeEditarFaturas()) return;
     const f = p.faturas.find(x => x.id === faturaId);
     if (!f) return;
     if (campo === 'emitida') {
@@ -4916,6 +4916,11 @@ const App = {
     const admin = this.souAdmin();
     const gestorDeAlgo = this.souGestorDeAlgumProjeto();
     const liderDeAlgo = this.souLiderDeAlgumaEquipa();
+    // Financeiro por pessoa: sem acesso (exceção) esconde Faturação, Acompanhamento, Recursos e Previsão; "só ver" deixa as faturas só de leitura.
+    const finOk = this.nivelFinanceiro() !== 'nao';
+    const gestorFin = gestorDeAlgo && finOk;
+    const secFat = document.getElementById('tab-faturacao');
+    if (secFat) secFat.classList.toggle('fin-so-ver', !this.podeEditarFaturas());
     // O grupo "Equipa" fica sempre visível a toda a gente — "Feriados & Ausências" (as tuas
     // próprias ausências) já é para qualquer pessoa. Alocações/Capacidade, dentro dele, continuam
     // só para quem gere algo (Gestor de Projeto ou Team Leader/Diretor) — ver
@@ -4956,17 +4961,17 @@ const App = {
     if (e.btnModoAusLista) e.btnModoAusLista.style.display = this.podeVerListaAusencias() ? '' : 'none';
     if (this.abaAtiva === 'ausencias' && this.modoAusencias === 'lista' && !this.podeVerListaAusencias()) this.aplicarModoAusencias();
     // O grupo "Financeiro" também aparece a um team leader que não gere projetos: só com a Previsão, sem a Faturação.
-    if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (gestorDeAlgo || Previsao.podeVer()) ? '' : 'none';
+    if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (gestorFin || Previsao.podeVer() || this.podeVerFinanceiro()) ? '' : 'none';
     const tabFaturacao = document.querySelector('.tab-btn[data-tab="faturacao"]');
-    if (tabFaturacao) tabFaturacao.style.display = gestorDeAlgo ? '' : 'none';
+    if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';
     if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = admin ? '' : 'none';
     // Ativos → Licenças: valores de custo, só Administrador e Diretores (a base de dados aplica a mesma regra — ver supabase/licencas.sql).
     const verLicencas = Licencas.podeVer();
     if (e.grupoBtnAtivos) e.grupoBtnAtivos.style.display = verLicencas ? '' : 'none';
     if (!verLicencas && this.abaAtiva === 'licencas') this.irParaAba('dashboard');
-    if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorDeAlgo ? '' : 'none';
+    if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorFin ? '' : 'none';
     // "Recursos" (portefólio): custo e proveito por pessoa — só para quem vê os valores de algum projeto (administrador, gestor, diretor).
-    const verRecursosPort = gestorDeAlgo && RecursosPortefolio.possoVer();
+    const verRecursosPort = gestorFin && RecursosPortefolio.possoVer();
     if (e.tabBtnRecursosPort) e.tabBtnRecursosPort.style.display = verRecursosPort ? '' : 'none';
     if (!verRecursosPort && this.abaAtiva === 'recursosPortefolio') this.irParaAba('dashboard');
     if (e.selGestorFiltroGantt) e.selGestorFiltroGantt.style.display = admin ? '' : 'none';
@@ -4978,7 +4983,7 @@ const App = {
     // "gestorDeAlgo" já inclui souAdmin() (ver souGestorDeAlgumProjeto) — não precisa de "!admin"
     // à parte em nenhuma destas condições.
     if (!gestorDeAlgo && !liderDeAlgo && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
-    if (!gestorDeAlgo && ['faturacao', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!gestorFin && ['faturacao', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
   },
 
   // ---------- Tab: Início (Dashboard pessoal) ----------
@@ -6638,7 +6643,7 @@ const App = {
       const rotulo = AcessosLogica.rotuloNivel(x.nivel);
       const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
       if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
-        const opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']];
+        const opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(m.id === 'financeiro' ? [['gerir', 'Gerir']] : []);
         const cargo = m.id === 'comercial' && (x.via === 'diretor' || x.via === 'líder de equipa');
         return `<td class="ac-cel" title="${escapeAttr(dica)}"><select class="ac-sel ac-n-${x.nivel}" data-ac-mod="${m.id}" data-ac-rid="${escapeAttr(r.id)}">${opcoes.map(([v, t]) =>
           `<option value="${v}"${v === x.nivel ? ' selected' : ''}${v === 'nao' && cargo ? ' disabled' : ''}>${t}</option>`).join('')}</select></td>`;
@@ -6677,7 +6682,7 @@ const App = {
         if (m.erro) throw new Error(m.erro);
         await Sync.definirAcessoCrm(r.id, m.acesso, m.soVer);
         r.crmAcesso = m.acesso; r.crmSoVer = m.soVer;
-      } else if (modulo === 'ativos') {
+      } else if (AcessosLogica.COM_EXCECAO.includes(modulo)) {
         const e = AcessosLogica.excecaoParaGravar(modulo, r, this.estadoAcessos(), PessoasLogica, valor);
         if (e.erro) throw new Error(e.erro);
         await Sync.definirAcessoModulo(r.id, modulo, e.nivel, this.usuarioAtualId);
@@ -7714,7 +7719,7 @@ const App = {
       // tarefas" (permite editar horas alocadas em QUALQUER projeto dessa pessoa, incluindo
       // projetos que o Gestor não gere — ver abrirModalAlocacoesRecurso).
       const admin = this.souAdmin();
-      const vejoValoresDesteRecurso = admin || this.souDiretorDe(equipa ? equipa.departamentoId : null);
+      const vejoValoresDesteRecurso = admin || (this.souDiretorDe(equipa ? equipa.departamentoId : null) && this.nivelFinanceiro() !== 'nao');
       // A receita não baixa por se gastarem menos horas num I&D: conta o plano (gastas + libertadas).
       const revenueTotal = vejoValoresDesteRecurso ? resumos.reduce((s, res, i) => s + res.alocado + libertadas[i], 0) * (r.precoVenda || 0) : 0;
       const libMesAtual = libertadas[resumos.indexOf(mesAtual)] || 0;
@@ -9648,6 +9653,7 @@ const App = {
     const bG = m.querySelector('#rubGuardar');
     if (bG) bG.addEventListener('click', () => {
       const linhas = linhasDe();
+      if (!this.podeEditarFaturas()) { this.toast('Só tens acesso de leitura ao Financeiro.'); return; }
       if (!linhas.length) { this.toast('Escolhe pelo menos uma rubrica a faturar.'); return; }
       const exc = E.excessosRubricas(linhas, base.rubricas, p.faturas, f.id);
       if (exc.length && !confirm(`${exc.map(x => `${x.rotulo} (+${E.euro(x.excesso)})`).join(', ')} — ultrapassa o orçamento. Guardar mesmo assim?`)) return;
@@ -12037,7 +12043,27 @@ const App = {
   // registos, faturas, histórico de equipas) e se agrega pelos filtros escolhidos. Só leitura, só
   // Administrador (dados sensíveis, cruza faturação com horas de toda a empresa).
   filtrosFinanceiro: { preset: '6m', de: '', ate: '', dept: '', equipa: '', projeto: '', agrupar: 'equipa' },
-  podeVerFinanceiro() { return this.souAdmin(); },
+  // Acesso ao módulo Financeiro (Configurações → Pessoas → Acessos por módulo). Por omissão tudo como sempre (Administrador, diretor, gestor,
+  // líder); o Administrador pode dar uma exceção a uma pessoa: Sem acesso (esconde os ecrãs e valores financeiros), Só ver (não edita
+  // faturas), Editar, ou Gerir (acrescenta o Acompanhamento financeiro e a Previsão de toda a empresa).
+  nivelFinanceiro() { return this.souAdmin() ? 'gerir' : this.meuNivelModulo('financeiro'); },
+  excecaoFinanceiro() {
+    const meu = this.perfilAtual() && this.perfilAtual().recursoId;
+    const x = (this.acessosModulo || []).find(a => a.recursoId === meu && a.modulo === 'financeiro');
+    return x ? x.nivel : null;
+  },
+  // A exceção abre a Previsão de toda a empresa só a quem NÃO tinha acesso financeiro pelo cargo (ex.: a pessoa da área financeira) ou com
+  // "Gerir"; um gestor com "Só ver" fica só com o que já via, mas sem editar.
+  financeiroPorExcecao() {
+    const ex = this.excecaoFinanceiro();
+    if (!ex || ex === 'nao') return false;
+    if (ex === 'gerir') return true;
+    const r = this.state.recursos.find(x => x.id === (this.perfilAtual() && this.perfilAtual().recursoId));
+    if (!r) return false;
+    return AcessosLogica.nivelDe('financeiro', r, Object.assign({}, this.state, { acessosModulo: [] }), PessoasLogica).nivel === 'nao';
+  },
+  podeEditarFaturas() { return this.souAdmin() || ['editar', 'gerir'].includes(this.nivelFinanceiro()); },
+  podeVerFinanceiro() { return this.souAdmin() || this.excecaoFinanceiro() === 'gerir'; },
   // Monta os inputs de UM projeto (horas já com a equipa HISTÓRICA de quem as lançou — ver
   // orgDoRecursoEm — e faturas já a valor em €, via valorFatura) e pede a curva mensal a
   // AnaliseFinanceira. null se o projeto não tiver orçamento de horas definido (mesmo critério de

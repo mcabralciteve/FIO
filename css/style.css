@@ -2266,3 +2266,9 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 :root[data-tema="escuro"] .ac-n-gerir{background:#2e2552;color:#cdbdfb;}
 :root[data-tema="escuro"] .ac-n-editar{background:#173a26;color:#a5e3b9;}
 :root[data-tema="escuro"] .ac-n-ver{background:#1b2c52;color:#b3c8f7;}
+
+/* Financeiro "só ver": as faturas ficam só de leitura (a app também recusa gravar). */
+#tab-faturacao.fin-so-ver #btnAddFatura{display:none;}
+#tab-faturacao.fin-so-ver #corpoTabelaFaturas input,
+#tab-faturacao.fin-so-ver #corpoTabelaFaturas select,
+#tab-faturacao.fin-so-ver #corpoTabelaFaturas button{pointer-events:none;opacity:.65;}

@@ -143,3 +143,27 @@ test('Ativos: o que gravar ao escolher um nível (exceção, ou apagar a exceç�
   assert.ok(A.excecaoParaGravar('comercial', get('con'), e, P, 'ver').erro);
   assert.ok(A.excecaoParaGravar('ativos', get('con'), e, P, 'xpto').erro);
 });
+
+test('Financeiro: exceção dá, limita ou retira o acesso; sem exceção vale o cargo', () => {
+  const e = estado();
+  assert.deepEqual(['dir', 'ges', 'lid', 'con'].map(id => n(e, id, 'financeiro')), ['editar', 'editar', 'ver', 'nao']);
+  assert.equal(nivel(e, 'con', 'financeiro').editavel, true);
+  e.acessosModulo = [
+    { recursoId: 'con', modulo: 'financeiro', nivel: 'gerir' },   // pessoa da área financeira, sem cargo
+    { recursoId: 'lid', modulo: 'financeiro', nivel: 'nao' },     // líder deixa de ver custos/margens
+    { recursoId: 'ges', modulo: 'financeiro', nivel: 'ver' },     // gestor só consulta
+    { recursoId: 'adm', modulo: 'financeiro', nivel: 'nao' }      // o Administrador nunca perde acesso
+  ];
+  assert.deepEqual(['con', 'lid', 'ges', 'adm'].map(id => n(e, id, 'financeiro')), ['gerir', 'nao', 'ver', 'gerir']);
+  assert.equal(nivel(e, 'con', 'financeiro').via, 'atribuído');
+});
+
+test('Financeiro: o que gravar (apaga a exceção quando iguala o cargo; admin não se altera)', () => {
+  const e = estado();
+  const get = id => e.recursos.find(r => r.id === id);
+  assert.deepEqual(A.excecaoParaGravar('financeiro', get('lid'), e, P, 'ver'), { nivel: null });       // líder já tem ver
+  assert.deepEqual(A.excecaoParaGravar('financeiro', get('lid'), e, P, 'nao'), { nivel: 'nao' });
+  assert.deepEqual(A.excecaoParaGravar('financeiro', get('con'), e, P, 'gerir'), { nivel: 'gerir' });
+  assert.ok(A.excecaoParaGravar('financeiro', get('adm'), e, P, 'ver').erro);
+  assert.ok(A.excecaoParaGravar('horas', get('con'), e, P, 'ver').erro);
+});
