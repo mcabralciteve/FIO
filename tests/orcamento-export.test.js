@@ -96,3 +96,40 @@ test('orçamento interno: tem o aspeto do modelo do cliente (faixa azul, Arial, 
   assert.match(folha, /showGridLines="0"/);                  // sem quadrícula, como o modelo
   assert.match(folha, /<mergeCell ref="A1:I1"\/>/);          // a faixa do título ocupa a largura toda
 });
+
+test('orçamento interno da Academia: resumo por ação, sem aluguer de viatura nem custos específicos', async () => {
+  global.XLSX = require('../lib/xlsx.full.min.js'); global.OrcLogica = O;
+  const A = require('../js/orcamento-academia.js'), G = require('./orcamento-academia.golden.json');
+  const l = linha('acao', Object.assign(A.acaoNova(), { trainer: 'Formador interno — Gestor', trainerHours: 10, hours: 10, monitorRate: 90 }), 'Excel avançado');
+  A.atualizar(l, { matriz: G.matriz, parametros: G.parametros });
+  const o = { id: 'o', versao: 1, modelo: 'academia', estado: 'rascunho', aluguer_saida: 45, custo_km: 0.16, areas: [area('Academia', [l], 0)] };
+  const wb = XLSX.read(await E.interno(o, {}), { type: 'array' });
+  const res = XLSX.utils.sheet_to_json(wb.Sheets.Resumo, { header: 1, defval: '' });
+  assert.ok(!res.some(r => String(r[0]).startsWith('Aluguer')));
+  const cab = res.find(r => r[0] === 'Ação'), lin = res.find(r => r[0] === 'Excel avançado');
+  assert.ok(cab && lin); assert.equal(lin[cab.indexOf('Preço final')], l.dados.calc.final);
+  const folha = XLSX.utils.sheet_to_json(wb.Sheets.Academia, { header: 1, defval: '' });
+  assert.ok(!folha.some(r => String(r[0]).startsWith('Custos específicos')));
+});
+
+test('orçamento interno e proposta cliente com uma ação da Academia: custos da ação na folha da área e preço certo no cliente', async () => {
+  global.XLSX = require('../lib/xlsx.full.min.js'); global.OrcLogica = O;
+  const A = require('../js/orcamento-academia.js'), G = require('./orcamento-academia.golden.json');
+  const l = linha('acao', Object.assign(A.acaoNova(), { trainer: 'Formador interno — Gestor', trainerHours: 10, hours: 10, trainees: 10, monitorRate: 90, room: 'Sala Teórica', roomHours: 10 }), 'Excel avançado');
+  A.atualizar(l, { matriz: G.matriz, parametros: G.parametros });
+  const o = { id: 'o', versao: 1, estado: 'rascunho', aluguer_saida: 0, custo_km: 0, areas: [area('Academia', [l], 0)] };
+  const wb = XLSX.read(await E.interno(o, {}), { type: 'array' });
+  const folha = XLSX.utils.sheet_to_json(wb.Sheets.Academia, { header: 1, defval: '' });
+  const cab = folha.find(r => r[0] === 'Ação'), lin = folha.find(r => r[0] === 'Excel avançado');
+  assert.ok(cab && lin, 'a folha da área tem a tabela das ações');
+  assert.equal(lin[cab.indexOf('Preço final')], l.dados.calc.final);
+  assert.equal(lin[cab.indexOf('Sala')], l.dados.calc.custos.sala);
+  const pc = O.propostaCliente(o);
+  assert.equal(pc.total, O.arred(l.dados.calc.final));
+  // imputação: com departamentos repartidos aparece a folha "Imputação" com o resumo
+  l.dados.imputacao = { monitoria: [{ equipa_id: 'eqX', shareBp: 5000 }], travel: [] }; A.atualizar(l, { matriz: G.matriz, parametros: G.parametros });
+  const wb2 = XLSX.read(await E.interno(o, {}), { type: 'array' });
+  assert.ok(wb2.SheetNames.includes('Imputação'));
+  const imp = XLSX.utils.sheet_to_json(wb2.Sheets['Imputação'], { header: 1, defval: '' });
+  assert.ok(imp.some(r => r[0] === 'Por imputar'), 'o que não se repartiu aparece por imputar');
+});

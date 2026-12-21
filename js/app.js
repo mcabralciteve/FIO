@@ -42,7 +42,7 @@ const DateUtil = {
 
 const App = {
   STORAGE_KEY: 'gp_state_v2',
-  state: { departamentos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null },
+  state: { departamentos: [], cargos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null },
   zoom: 14,
   // O mapa de Gantt só se desenha quando a pessoa o pede (preferência deste browser): a lista de tarefas é o que mais se usa e o mapa
   // é a parte mais pesada de um projeto longo.
@@ -270,6 +270,7 @@ const App = {
       corpoTabelaRecursosCentral: document.getElementById('corpoTabelaRecursosCentral'),
       corpoTabelaEquipas: document.getElementById('corpoTabelaEquipas'),
       corpoTabelaDepartamentos: document.getElementById('corpoTabelaDepartamentos'),
+      corpoTabelaCargos: document.getElementById('corpoTabelaCargos'),
       corpoTabelaFeriados: document.getElementById('corpoTabelaFeriados'),
       corpoTabelaAusencias: document.getElementById('corpoTabelaAusencias'),
       btnEquipasCap: document.getElementById('btnEquipasCap'),
@@ -750,11 +751,12 @@ const App = {
     if (this.els.btnRefazer) this.els.btnRefazer.disabled = !this.redoStack.length;
   },
   estadoVazio() {
-    return { departamentos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null };
+    return { departamentos: [], cargos: [], recursos: [], feriados: [], ausencias: [], equipas: [], registos: [], projetos: {}, utilizadores: [], tiposTrabalho: [], reservasViatura: [], historicoEquipas: [], configuracoes: { emailViaturas1: '', emailViaturas2: '', emailRH: '', ocupacaoLimiteBaixo: 60, ocupacaoLimiteAlto: 80, ocupacaoLimiteCritico: 100 }, projetoAtivoId: null };
   },
   normalizarEstado() {
     // Compatibilidade com estados guardados antes da introdução de Equipas / Registos de horas.
     if (!this.state.departamentos) this.state.departamentos = [];
+    if (!this.state.cargos) this.state.cargos = [];
     this.state.departamentos.forEach(d => { if (d.diretorId === undefined) d.diretorId = null; });
     if (!this.state.equipas) this.state.equipas = [];
     this.state.equipas.forEach(eq => {
@@ -1031,10 +1033,17 @@ const App = {
   // enquanto estiver assim — é exatamente esse o ponto de suspender, e é por isso que só o
   // Administrador pode ativar/desativar (ver atualizarCampoProjeto). Reativar devolve o acesso
   // normal, sem mais nada a fazer.
-  possoEditarProjeto(projetoId) {
+  // Quem gere este projeto (Administrador, Gestor ou Diretor do departamento). Serve também para decidir o que se VÊ (faturação,
+  // acompanhamento, listas): não depende do nível de Planeamento.
+  possoEditarProjetoBase(projetoId) {
     const p = this.state.projetos[projetoId];
     if (p && p.ativo === false) return this.souAdmin();
     return this.souAdmin() || this.souGestorDe(projetoId) || this.souDiretorDoDepartamentoDoProjeto(projetoId);
+  },
+  // Editar o projeto (Gantt, tarefas, datas, estado…): a regra base, menos para quem tem o Planeamento em «Só ver» ou «Sem acesso».
+  possoEditarProjeto(projetoId) {
+    if (!this.souAdmin() && ['ver', 'nao'].includes(this.meuNivelModulo('planeamento'))) return false;
+    return this.possoEditarProjetoBase(projetoId);
   },
   possoEliminarProjeto(projetoId) {
     return this.souAdmin();
@@ -1281,6 +1290,7 @@ const App = {
   // (projeto entretanto eliminado, ou nunca resolvido) só o Administrador consegue tocar.
   possoEditarRegisto(r) {
     if (this.souAdmin()) return true;
+    if (!this.podeRegistarHoras()) return false;
     // Registo sem projeto (Ausência justificada, Formação, etc. — ver Registo do Dia): quem podia
     // tê-lo criado para esta pessoa também o pode editar/apagar depois, sem precisar do
     // Administrador — ao contrário de um registo de projeto órfão (projeto entretanto eliminado,
@@ -2696,6 +2706,11 @@ const App = {
     const novo = !existente;
     const r = existente || Object.assign(this.novoRecursoObj('', '', 0, 0, null, ''), { nome: '' }); // novoRecursoObj poria 'Recurso' num nome vazio e saltava a validação
     const perfil = existente ? this.state.utilizadores.find(u => u.recursoId === r.id) : null;
+    // Cargo: lista central (supabase/cargos.sql). Sem ela, continua o texto livre de sempre.
+    const comCargos = typeof Sync !== 'undefined' && Sync.temCargos === true;
+    const cargoAtualId = comCargos ? (r.cargoId || ((this.state.cargos.find(c => PessoasLogica._norm(c.nome) === PessoasLogica._norm(r.papel)) || {}).id) || '') : '';
+    const opcoesCargos = '<option value="">Sem cargo</option>' + [...this.state.cargos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.nome)}</option>`).join('');
+    const cargoSoTexto = comCargos && r.papel && !cargoAtualId ? r.papel : '';
     const opcoesEquipas = '<option value="">Sem equipa</option>' + this.state.equipas.map(eq => `<option value="${escapeAttr(eq.id)}">${escapeHtml(eq.nome)}</option>`).join('');
     // Nível no CRM (só o Administrador o muda). Quem é diretor ou líder tem sempre acesso: escolhe-se só entre ver e editar.
     const crmVia = existente ? PessoasLogica.acessoCrm(r, this.state) : null;
@@ -2710,13 +2725,16 @@ const App = {
       </label>
       <div class="row-2">
         <label>Email <input type="text" id="pessoaEmail" value="${escapeAttr(r.email || '')}" placeholder="email@exemplo.com" autocomplete="off" spellcheck="false"></label>
-        <label>Cargo <input type="text" id="pessoaPapel" value="${escapeAttr(r.papel || '')}" autocomplete="off"></label>
+        ${comCargos
+          ? `<label>Cargo <select id="pessoaCargo">${opcoesCargos}</select>${cargoSoTexto ? `<span class="hint">Cargo atual (texto antigo): ${escapeHtml(cargoSoTexto)} — escolhe um da lista.</span>` : ''}</label>`
+          : `<label>Cargo <input type="text" id="pessoaPapel" value="${escapeAttr(r.papel || '')}" autocomplete="off"></label>`}
       </div>
       <label>Equipa <select id="pessoaEquipa">${opcoesEquipas}</select></label>
       <div class="row-2">
         <label>Preço custo (€/h) <input type="number" id="pessoaCusto" min="0" step="0.5" value="${r.precoCusto}"></label>
         <label>Preço venda (€/h) <input type="number" id="pessoaVenda" min="0" step="0.5" value="${r.precoVenda}"></label>
       </div>
+      <p class="hint" style="margin:0;" id="pessoaCustoBase" hidden></p>
       <p class="hint" style="margin:0;">Margem bruta: <b id="pessoaMargem"></b></p>
       ${perfil ? `<label>Acesso à plataforma
         <select id="pessoaAcesso"><option value="user" ${perfil.papel === 'user' ? 'selected' : ''}>Utilizador</option><option value="admin" ${perfil.papel === 'admin' ? 'selected' : ''}>Administrador</option></select>
@@ -2741,6 +2759,8 @@ const App = {
     const inpNome = q('#pessoaNome'), inpEmail = q('#pessoaEmail'), inpCusto = q('#pessoaCusto'), inpVenda = q('#pessoaVenda');
     const msg = q('#pessoaMsg');
     q('#pessoaEquipa').value = r.equipaId || '';
+    const selCargo = q('#pessoaCargo');
+    if (selCargo) selCargo.value = cargoAtualId;
     this.bloquearPreenchimentoAutomatico(inpNome);
     this.bloquearPreenchimentoAutomatico(inpEmail);
     const erro = (t, campo) => { msg.style.color = 'var(--vermelho)'; msg.textContent = t; if (campo) campo.focus(); };
@@ -2751,6 +2771,24 @@ const App = {
     inpCusto.addEventListener('input', margem);
     inpVenda.addEventListener('input', margem);
     margem();
+    // Preço de custo de base do cargo: preenche-se sozinho só se a pessoa ainda não tem custo; se já tem outro, fica a sugestão.
+    const notaBase = q('#pessoaCustoBase');
+    const mostrarBase = () => {
+      const base = selCargo ? PessoasLogica.precoBaseDoCargo(this.state, selCargo.value) : null;
+      const custo = parseFloat(inpCusto.value) || 0;
+      if (base === null || custo === base) { notaBase.hidden = true; notaBase.innerHTML = ''; return; }
+      notaBase.hidden = false;
+      notaBase.innerHTML = `Custo de base deste cargo: <b>${base} €/h</b> <button type="button" class="btn btn-sm" id="btnUsarCustoBase">Usar</button>`;
+      q('#btnUsarCustoBase').addEventListener('click', () => { inpCusto.value = base; margem(); mostrarBase(); });
+    };
+    if (selCargo) {
+      selCargo.addEventListener('change', () => {
+        const sug = PessoasLogica.custoSugerido(this.state, { precoCusto: parseFloat(inpCusto.value) || 0 }, selCargo.value);
+        if (sug !== null) { inpCusto.value = sug; margem(); }
+        mostrarBase();
+      });
+      if (!novo) mostrarBase();
+    }
     inpNome.focus();
     q('#btnPessoaCancelar').addEventListener('click', () => this.fecharModal());
     q('#btnPessoaGuardar').addEventListener('click', async () => {
@@ -2765,7 +2803,11 @@ const App = {
       if (existente && equipaId !== (r.equipaId || null)) this.registarMudancaEquipa(r, equipaId);
       r.nome = nome;
       r.email = email;
-      r.papel = q('#pessoaPapel').value.trim();
+      if (selCargo) {
+        // Cargo da lista: guarda-se o id e o nome (texto "papel"). Pessoa só com texto antigo que não escolheu nada: não se mexe.
+        if (selCargo.value) PessoasLogica.atribuirCargo(this.state, r, selCargo.value);
+        else if (r.cargoId || cargoAtualId) PessoasLogica.atribuirCargo(this.state, r, '');
+      } else r.papel = q('#pessoaPapel').value.trim();
       r.equipaId = equipaId;
       r.precoCusto = parseFloat(inpCusto.value) || 0;
       r.precoVenda = parseFloat(inpVenda.value) || 0;
@@ -4014,7 +4056,7 @@ const App = {
     const idFiltro = this.els.fFatProjeto.value;
     const p = idFiltro ? this.state.projetos[idFiltro] : this.projetoAtivo();
     if (!p) { this.toast('Escolhe primeiro um projeto (no filtro acima ou no separador "Gantt do Projeto").'); return; }
-    if (!this.possoEditarProjeto(p.id)) { this.toast('Não tens permissão para faturar este projeto.'); return; }
+    if (!this.possoEditarProjetoBase(p.id) || !this.podeEditarFaturas()) { this.toast('Não tens permissão para faturar este projeto.'); return; }
     if (p.tipoProjeto === 'id') { this.toast('Os projetos de I&D não têm faturação.'); return; }
     const nova = this.novaFaturaObj();
     // Ao início do array (não ao fim) para ficar em primeiro em caso de empate na ordenação por
@@ -4041,7 +4083,7 @@ const App = {
   },
   eliminarFatura(projetoId, faturaId) {
     const p = this.state.projetos[projetoId];
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjetoBase(p.id) || !this.podeEditarFaturas()) return;
     if (!confirm('Eliminar esta fatura?')) return;
     p.faturas = p.faturas.filter(f => f.id !== faturaId);
     this.persist();
@@ -4057,7 +4099,7 @@ const App = {
     const origem = this.state.projetos[projetoId], destino = this.state.projetos[destinoId];
     const f = origem && origem.faturas.find(x => x.id === faturaId);
     if (!origem || !destino || !f || origem.id === destino.id) { this.renderTabelaFaturas(); return; }
-    if (!this.possoEditarProjeto(origem.id) || !this.possoEditarProjeto(destino.id)) { this.toast('Não tens permissão para mover faturas entre estes projetos.'); this.renderTabelaFaturas(); return; }
+    if (!this.possoEditarProjetoBase(origem.id) || !this.possoEditarProjetoBase(destino.id)) { this.toast('Não tens permissão para mover faturas entre estes projetos.'); this.renderTabelaFaturas(); return; }
     const valorAntes = this.valorFatura(f, origem);
     const copia = JSON.parse(JSON.stringify(f));
     if (copia.tipo === 'rubricas') { copia.tipo = 'valor'; copia.valor = valorAntes; copia.rubricas = []; }
@@ -4080,7 +4122,7 @@ const App = {
   },
   atualizarFatura(projetoId, faturaId, campo, valor) {
     const p = this.state.projetos[projetoId];
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjetoBase(p.id) || !this.podeEditarFaturas()) return;
     const f = p.faturas.find(x => x.id === faturaId);
     if (!f) return;
     if (campo === 'emitida') {
@@ -4229,6 +4271,7 @@ const App = {
     };
   },
   submeterRegisto(dados) {
+    if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return null; }
     const registo = this.novoRegistoObj(Object.assign({ origem: 'app' }, dados));
     // "push" muda o conteúdo mas não a referência do array — o índice de indiceRegistosPorTarefa
     // não notaria sozinho que há um registo novo (só deteta troca de array, ver esse método).
@@ -4248,6 +4291,7 @@ const App = {
   // persist()/render no fim, em vez de um por linha: evita N sincronizações separadas com o
   // Supabase para o que é, na prática, uma única ação do utilizador.
   submeterRegistosLote(listaDados) {
+    if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return []; }
     const registos = listaDados.map(dados => this.novoRegistoObj(Object.assign({ origem: 'app' }, dados)));
     registos.forEach(r => this.state.registos.push(r));
     this.invalidarIndiceRegistos();
@@ -4864,6 +4908,8 @@ const App = {
     Object.entries(this.REFEITAS_AO_ABRIR).forEach(([aba, fns]) => { if (aba === this.abaAtiva) fns.forEach(f => this[f]()); });
     this.renderTabelaRecursosCentral();
     this.renderTabelaDepartamentos();
+    this.renderTabelaCargos();
+    if (this.abaOrg === 'acessos') this.renderTabelaAcessos();
     this.renderTabelaEquipas();
     this.renderTabelaTiposTrabalho();
     this.renderTabelaFeriados();
@@ -4885,6 +4931,22 @@ const App = {
     const admin = this.souAdmin();
     const gestorDeAlgo = this.souGestorDeAlgumProjeto();
     const liderDeAlgo = this.souLiderDeAlgumaEquipa();
+    // Financeiro por pessoa: sem acesso (exceção) esconde Faturação, Acompanhamento, Recursos e Previsão; "só ver" deixa as faturas só de leitura.
+    const finOk = this.nivelFinanceiro() !== 'nao';
+    const gestorFin = gestorDeAlgo && finOk;
+    // Níveis de Horas, Equipa e Viaturas (Acessos por módulo): «Sem acesso» esconde o módulo; Horas «Só ver» não deixa registar.
+    const horasOk = this.meuNivelModulo('horas') !== 'nao', equipaOk = this.meuNivelModulo('equipa') !== 'nao', viaturasOk = this.meuNivelModulo('viaturas') !== 'nao';
+    const gHoras = document.querySelector('.grupo-btn[data-grupo="horas"]'), gViat = document.querySelector('.grupo-btn[data-grupo="viaturas"]');
+    if (gHoras) gHoras.style.display = horasOk ? '' : 'none';
+    if (gViat) gViat.style.display = viaturasOk ? '' : 'none';
+    const planeamentoOk = this.meuNivelModulo('planeamento') !== 'nao', gPlan = document.querySelector('.grupo-btn[data-grupo="planeamento"]');
+    if (gPlan) gPlan.style.display = planeamentoOk ? '' : 'none';
+    if (!planeamentoOk && ['gantt', 'projetos', 'portefolio', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!horasOk && ['dia', 'registo', 'analise', 'orcprevEstado'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!viaturasOk && ['viaturas', 'viaturasHistorico'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    ['tab-dia', 'tab-registo'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('horas-so-ver', !this.podeRegistarHoras()); });
+    const secFat = document.getElementById('tab-faturacao');
+    if (secFat) secFat.classList.toggle('fin-so-ver', !this.podeEditarFaturas());
     // O grupo "Equipa" fica sempre visível a toda a gente — "Feriados & Ausências" (as tuas
     // próprias ausências) já é para qualquer pessoa. Alocações/Capacidade, dentro dele, continuam
     // só para quem gere algo (Gestor de Projeto ou Team Leader/Diretor) — ver
@@ -4897,14 +4959,14 @@ const App = {
     const verCrm = Crm.podeVer();
     if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
     if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba('dashboard');
-    if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
-    if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
+    if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
+    if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
     // nada de pessoal para mostrar a mais ninguém. "Ausências" (separador irmão) abre a toda a
     // gente: cada um gere as suas próprias (sujeitas a aprovação — ver
     // App.adicionarAusencia/aprovarAusencia), Team Leader/Diretor gere também as da sua equipa/
     // departamento.
-    if (e.tabBtnFeriados) e.tabBtnFeriados.style.display = admin ? '' : 'none';
+    if (e.tabBtnFeriados) e.tabBtnFeriados.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
     // "Análise" de horas: só Administradores e Team Leaders/Diretores (cada um vê o seu âmbito).
     if (e.tabBtnAnalise) e.tabBtnAnalise.style.display = this.podeVerAnalise() ? '' : 'none';
     if (!this.podeVerAnalise() && this.abaAtiva === 'analise') this.irParaAba('dashboard');
@@ -4916,7 +4978,7 @@ const App = {
     // Previsão: Administrador, diretores (o seu departamento) e team leaders (as suas áreas) — ver Previsao.ambito.
     if (e.tabBtnPrevisao) e.tabBtnPrevisao.style.display = Previsao.podeVer() ? '' : 'none';
     if (!Previsao.podeVer() && this.abaAtiva === 'previsao') this.irParaAba('dashboard');
-    if (e.btnAddFeriado) e.btnAddFeriado.style.display = admin ? '' : 'none';
+    if (e.btnAddFeriado) e.btnAddFeriado.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
     // "Vista de Equipa" (calendário de ausências por dia, colorido por pessoa) só para quem lidera/
     // dirige alguma coisa, ou Admin — para os outros não há aqui equipa nenhuma para ver.
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.style.display = (admin || liderDeAlgo) ? '' : 'none';
@@ -4925,17 +4987,24 @@ const App = {
     if (e.btnModoAusLista) e.btnModoAusLista.style.display = this.podeVerListaAusencias() ? '' : 'none';
     if (this.abaAtiva === 'ausencias' && this.modoAusencias === 'lista' && !this.podeVerListaAusencias()) this.aplicarModoAusencias();
     // O grupo "Financeiro" também aparece a um team leader que não gere projetos: só com a Previsão, sem a Faturação.
-    if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (gestorDeAlgo || Previsao.podeVer()) ? '' : 'none';
+    if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (gestorFin || Previsao.podeVer() || this.podeVerFinanceiro()) ? '' : 'none';
     const tabFaturacao = document.querySelector('.tab-btn[data-tab="faturacao"]');
-    if (tabFaturacao) tabFaturacao.style.display = gestorDeAlgo ? '' : 'none';
-    if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = admin ? '' : 'none';
+    if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';
+    // Configurações por módulo: cada separador (e cada bloco das Definições) só aparece a quem tem «Gerir» nesse módulo.
+    const cfgOk = m => this.podeConfigurarModulo(m);
+    const defOk = cfgOk('equipa') || cfgOk('viaturas') || cfgOk('horas') || cfgOk('planeamento');
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), tiposTrabalho: cfgOk('horas'), orcprev: cfgOk('horas'), definicoes: defOk };
+    Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
+    if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = Object.values(cfgTabs).some(Boolean) ? '' : 'none';
+    document.querySelectorAll('[data-cfg-modulo]').forEach(el => { el.style.display = cfgOk(el.dataset.cfgModulo) ? '' : 'none'; });
+    document.querySelectorAll('[data-cfg-algum]').forEach(el => { el.style.display = el.dataset.cfgAlgum.split(' ').some(cfgOk) ? '' : 'none'; });
     // Ativos → Licenças: valores de custo, só Administrador e Diretores (a base de dados aplica a mesma regra — ver supabase/licencas.sql).
     const verLicencas = Licencas.podeVer();
     if (e.grupoBtnAtivos) e.grupoBtnAtivos.style.display = verLicencas ? '' : 'none';
     if (!verLicencas && this.abaAtiva === 'licencas') this.irParaAba('dashboard');
-    if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorDeAlgo ? '' : 'none';
+    if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorFin ? '' : 'none';
     // "Recursos" (portefólio): custo e proveito por pessoa — só para quem vê os valores de algum projeto (administrador, gestor, diretor).
-    const verRecursosPort = gestorDeAlgo && RecursosPortefolio.possoVer();
+    const verRecursosPort = gestorFin && RecursosPortefolio.possoVer();
     if (e.tabBtnRecursosPort) e.tabBtnRecursosPort.style.display = verRecursosPort ? '' : 'none';
     if (!verRecursosPort && this.abaAtiva === 'recursosPortefolio') this.irParaAba('dashboard');
     if (e.selGestorFiltroGantt) e.selGestorFiltroGantt.style.display = admin ? '' : 'none';
@@ -4943,11 +5012,11 @@ const App = {
       const btn = document.getElementById(id);
       if (btn) btn.style.display = admin ? '' : 'none';
     });
-    if (!admin && ['recursos', 'definicoes', 'tiposTrabalho', 'orcprev', 'feriados', 'crmFunil'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (cfgTabs[this.abaAtiva] === false || (this.abaAtiva === 'feriados' && !cfgOk('equipa'))) this.irParaAba('dashboard');
     // "gestorDeAlgo" já inclui souAdmin() (ver souGestorDeAlgumProjeto) — não precisa de "!admin"
     // à parte em nenhuma destas condições.
-    if (!gestorDeAlgo && !liderDeAlgo && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
-    if (!gestorDeAlgo && ['faturacao', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if ((!equipaOk || (!gestorDeAlgo && !liderDeAlgo)) && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
+    if (!gestorFin && ['faturacao', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
   },
 
   // ---------- Tab: Início (Dashboard pessoal) ----------
@@ -5130,7 +5199,7 @@ const App = {
   faturasAVencerCount() {
     const daqui30ISO = DateUtil.toISO(DateUtil.addDays(DateUtil.parseISO(DateUtil.todayISO()), 30));
     let n = 0;
-    this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjeto(p.id)).forEach(p => {
+    this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
       (p.faturas || []).forEach(f => { if (!f.emitida && f.dataPrevista && f.dataPrevista <= daqui30ISO) n++; });
     });
     return n;
@@ -5438,7 +5507,7 @@ const App = {
 
     if (gestorOuAdmin && !ocultos.has('faturacaoAVencer')) {
       const linhas = [];
-      this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjeto(p.id)).forEach(p => {
+      this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
         (p.faturas || []).forEach(f => {
           if (!f.emitida && f.dataPrevista && f.dataPrevista <= daqui30ISO) linhas.push({ p, f });
         });
@@ -6251,8 +6320,9 @@ const App = {
   renderTabelaRecursosCentral() {
     const tbody = this.els.corpoTabelaRecursosCentral;
     tbody.innerHTML = '';
+    this._sanearFiltrosOrg();
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
-    const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', this.state.recursos, (r, campo) => {
+    const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas, DateUtil.todayISO()), (r, campo) => {
       switch (campo) {
         case 'email': return (r.email || '').toLowerCase();
         case 'papel': return (r.papel || '').toLowerCase();
@@ -6271,6 +6341,8 @@ const App = {
       const margem = r.precoVenda ? ((r.precoVenda - r.precoCusto) / r.precoVenda * 100) : 0;
       const perfil = this.state.utilizadores.find(u => u.recursoId === r.id);
       const tr = document.createElement('tr');
+      tr.dataset.id = r.id;
+      if (this.selOrg.pessoas === r.id) tr.classList.add('linha-selecionada');
       const estadoPessoa = PessoasLogica.estado(r, DateUtil.todayISO());
       if (estadoPessoa === 'inativo') tr.classList.add('linha-inativa');
       const acessoCelula = perfil ? (perfil.papel === 'admin' ? 'Administrador' : 'Utilizador') : '<span class="hint">Sem conta</span>';
@@ -6289,19 +6361,201 @@ const App = {
         <td>${acessoCelula}</td>
         <td style="text-align:center;">${r.pilotoLembretes ? '' : '<span class="hint">—</span>'}</td>
         <td style="text-align:center;">${crmCelula}</td>
-        <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>
-        <td class="col-acoes">
-          <button class="btn btn-sm btn-primary" data-acao="editar" title="Editar os dados desta pessoa (ou duplo clique na linha)">${Icones.svg('pencil', 14)} Editar</button>
-          <button class="btn btn-sm" data-acao="alocacoes" title="Ver projetos, atividades e datas em que este consultor está alocado">${Icones.svg('calendar-event', 14)} Alocações</button>
-          <button class="btn btn-sm" data-acao="saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">${estadoPessoa === 'ativo' ? 'Saída' : 'Saída / reativar'}</button>
-          <button class="btn-icon" data-acao="eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">${Icones.svg('trash', 14)}</button>
-        </td>`;
-      tr.querySelector('[data-acao="editar"]').addEventListener('click', () => this.abrirModalPessoa(r.id));
-      tr.addEventListener('dblclick', (ev) => { if (!ev.target.closest('button')) this.abrirModalPessoa(r.id); });
-      tr.querySelector('[data-acao="alocacoes"]').addEventListener('click', () => this.comSinalDeProcessamento('A calcular alocações e conflitos…', () => this.abrirModalAlocacoesRecurso(r.id)));
-      tr.querySelector('[data-acao="saida"]').addEventListener('click', () => this.abrirModalSaidaPessoa(r.id));
-      tr.querySelector('[data-acao="eliminar"]').addEventListener('click', () => this.eliminarRecurso(r.id));
+        <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>`;
       tbody.appendChild(tr);
+    });
+    if (!recursos.length && this.state.recursos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="11">Nenhuma pessoa com estes filtros.</td></tr>';
+    this.atualizarOrganizacao();
+  },
+
+  // ---------- Pessoas / Equipas / Departamentos: abas e ações sobre a linha selecionada ----------
+  // Cada lista tem a sua aba. Clica-se numa linha para a selecionar e a barra por cima da tabela passa a atuar sobre ela
+  // (editar, alocações, saída, eliminar…). "Ver pessoas/equipas" filtra a lista seguinte. A seleção guarda-se pelo id, por isso
+  // sobrevive a quando as tabelas são redesenhadas; se a linha desaparecer (eliminada, filtrada), deixa de haver seleção.
+  abaOrg: 'pessoas',
+  selOrg: { pessoas: null, equipas: null, departamentos: null, cargos: null },
+  filtroOrg: { pessoas: {}, equipas: {}, departamentos: {}, cargos: {}, acessos: {} },
+  CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos', cargos: 'corpoTabelaCargos', acessos: 'corpoTabelaAcessos' },
+  _dadosOrg(tipo) {
+    return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos, cargos: this.state.cargos, acessos: this.state.recursos }[tipo] || [];
+  },
+  _selecionadoOrg(tipo) {
+    const id = this.selOrg[tipo];
+    return id ? this._dadosOrg(tipo).find(x => x.id === id) || null : null;
+  },
+  selecionarOrg(tipo, id) {
+    this.selOrg[tipo] = id;
+    const corpo = document.getElementById(this.CORPO_ORG[tipo]);
+    if (corpo) corpo.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('linha-selecionada', tr.dataset.id === id));
+    this.atualizarOrganizacao();
+  },
+  // Redesenha a lista de um tipo (depois de mudar um filtro).
+  renderOrgTipo(tipo) {
+    if (tipo === 'pessoas') this.renderTabelaRecursosCentral();
+    else if (tipo === 'equipas') this.renderTabelaEquipas();
+    else if (tipo === 'cargos') this.renderTabelaCargos();
+    else if (tipo === 'acessos') this.renderTabelaAcessos();
+    else this.renderTabelaDepartamentos();
+  },
+  // Tira dos filtros o que já não existe (equipa/departamento eliminados, cargo que ninguém tem) ou deixou de fazer sentido
+  // (equipa que não é do departamento escolhido), para os controlos nunca ficarem com um valor que não está nas opções.
+  _sanearFiltrosOrg() {
+    const f = this.filtroOrg.pessoas, g = this.filtroOrg.equipas;
+    const equipas = this.state.equipas, deps = this.state.departamentos;
+    if (f.departamentoId && !deps.some(d => d.id === f.departamentoId)) delete f.departamentoId;
+    if (f.equipaId && f.equipaId !== '__sem') {
+      const e = equipas.find(x => x.id === f.equipaId);
+      if (!e || (f.departamentoId && e.departamentoId !== f.departamentoId)) delete f.equipaId;
+    }
+    if (f.cargoId && f.cargoId !== '__sem' && !this.state.cargos.some(c => c.id === f.cargoId)) delete f.cargoId;
+    if (g.departamentoId && g.departamentoId !== '__sem' && !deps.some(d => d.id === g.departamentoId)) delete g.departamentoId;
+    const a = this.filtroOrg.acessos;
+    if (a.departamentoId && !deps.some(d => d.id === a.departamentoId)) delete a.departamentoId;
+    if (a.equipaId && a.equipaId !== '__sem') {
+      const e = equipas.find(x => x.id === a.equipaId);
+      if (!e || (a.departamentoId && e.departamentoId !== a.departamentoId)) delete a.equipaId;
+    }
+  },
+  // Controlos de filtro de cada aba: opções que dependem dos dados, valor atual, "A mostrar X de Y" e "Limpar filtros".
+  atualizarFiltrosOrg(raiz) {
+    const opcoes = (pares, vazio) => `<option value="">${vazio}</option>` + pares.map(([v, t]) => `<option value="${escapeAttr(v)}">${escapeHtml(t)}</option>`).join('');
+    const poe = (el, html, valor) => {
+      if (html !== null && el._html !== html) { el.innerHTML = html; el._html = html; }
+      if (el.value !== (valor || '')) el.value = valor || '';
+    };
+    const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt');
+    const deps = [...this.state.departamentos].sort(porNome).map(d => [d.id, d.nome]);
+    const fp = this.filtroOrg.pessoas, fe = this.filtroOrg.equipas;
+    const equipasDoFiltro = this.state.equipas.filter(eq => !fp.departamentoId || eq.departamentoId === fp.departamentoId).sort(porNome).map(e => [e.id, e.nome]);
+    const html = {
+      pessoas: {
+        departamentoId: opcoes(deps, 'Todos'),
+        equipaId: opcoes(equipasDoFiltro.concat([['__sem', '— sem equipa —']]), 'Todas'),
+        cargoId: opcoes([...this.state.cargos].sort(porNome).map(c => [c.id, c.nome]).concat([['__sem', '— sem cargo —']]), 'Todos')
+      },
+      equipas: { departamentoId: opcoes(deps.concat([['__sem', '— sem departamento —']]), 'Todos') },
+      departamentos: {},
+      cargos: {},
+      acessos: {
+        departamentoId: opcoes(deps, 'Todos'),
+        equipaId: opcoes(this.state.equipas.filter(eq => !this.filtroOrg.acessos.departamentoId || eq.departamentoId === this.filtroOrg.acessos.departamentoId).sort(porNome).map(e => [e.id, e.nome]).concat([['__sem', '— sem equipa —']]), 'Todas')
+      }
+    };
+    ['pessoas', 'equipas', 'departamentos', 'cargos', 'acessos'].forEach(tipo => {
+      const cx = raiz.querySelector(`[data-pes-filtros="${tipo}"]`);
+      if (!cx) return;
+      const f = this.filtroOrg[tipo];
+      cx.querySelectorAll('[data-pes-f]').forEach(el => poe(el, el.tagName === 'SELECT' ? (html[tipo][el.dataset.pesF] ?? null) : null, f[el.dataset.pesF]));
+      const filtrado = Object.values(f).some(Boolean);
+      const limpar = cx.querySelector('[data-pes-limpar]');
+      if (limpar) limpar.disabled = !filtrado;
+      const corpo = document.getElementById(this.CORPO_ORG[tipo]);
+      const mostrar = corpo ? corpo.querySelectorAll('tr[data-id], tr[data-rid]').length : 0;
+      const cont = cx.querySelector('[data-pes-contagem]');
+      if (cont) cont.textContent = filtrado ? `A mostrar ${mostrar} de ${this._dadosOrg(tipo).length}` : '';
+    });
+  },
+  // Põe a barra em dia: aba ativa, contagens, nome da linha selecionada, botões ligados/desligados e filtros.
+  atualizarOrganizacao() {
+    const raiz = document.getElementById('tab-recursos');
+    if (!raiz) return;
+    const c = PessoasLogica.contagensOrganizacao(this.state, DateUtil.todayISO());
+    raiz.querySelectorAll('[data-pes-n]').forEach(el => { el.textContent = c[el.dataset.pesN]; });
+    // Colunas "Pessoas"/"Equipas" das listas: atualizam-se aqui, sem redesenhar a tabela (não se perde o campo em que se está a escrever).
+    raiz.querySelectorAll('[data-cont]').forEach(td => { td.textContent = (c[td.dataset.cont] || {})[td.dataset.cid] || 0; });
+    // Sem a tabela de cargos (supabase/cargos.sql por correr) não há aba Cargos nem filtro por cargo.
+    const comCargos = typeof Sync !== 'undefined' && Sync.temCargos === true;
+    if (!comCargos && this.abaOrg === 'cargos') this.abaOrg = 'pessoas';
+    raiz.querySelectorAll('[data-pes-aba="cargos"]').forEach(b => { b.hidden = !comCargos; });
+    raiz.querySelectorAll('[data-pes-f="cargoId"]').forEach(el => { if (el.parentElement) el.parentElement.hidden = !comCargos; });
+    raiz.querySelectorAll('[data-pes-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.pesAba === this.abaOrg));
+    raiz.querySelectorAll('[data-pes-painel]').forEach(p => { p.hidden = p.dataset.pesPainel !== this.abaOrg; });
+    ['pessoas', 'equipas', 'departamentos', 'cargos'].forEach(tipo => {
+      if (this.selOrg[tipo] && !this._selecionadoOrg(tipo)) this.selOrg[tipo] = null;
+      // Selecionada mas escondida pelo filtro: já não se vê, por isso também não se mantém.
+      const corpo = document.getElementById(this.CORPO_ORG[tipo]);
+      if (this.selOrg[tipo] && corpo && !corpo.querySelector(`tr[data-id="${CSS.escape(this.selOrg[tipo])}"]`)) this.selOrg[tipo] = null;
+      const sel = this._selecionadoOrg(tipo);
+      const rotulo = raiz.querySelector(`[data-pes-sel="${tipo}"]`);
+      if (rotulo) rotulo.innerHTML = sel ? `Selecionada: <b>${escapeHtml(sel.nome)}</b>` : `<span class="hint">Clica numa linha para a selecionar e usar as ações.</span>`;
+      raiz.querySelectorAll(`[data-pes-acao^="${tipo}:"]`).forEach(b => { b.disabled = !sel; });
+    });
+    // "Saída" muda para "Saída / reativar" quando a pessoa já não está ativa.
+    const pSel = this._selecionadoOrg('pessoas');
+    const bSaida = raiz.querySelector('[data-pes-acao="pessoas:saida"]');
+    if (bSaida) bSaida.textContent = pSel && PessoasLogica.estado(pSel, DateUtil.todayISO()) !== 'ativo' ? '🚪 Saída / reativar' : '🚪 Saída';
+    this.atualizarFiltrosOrg(raiz);
+  },
+  irParaAbaOrg(aba) { this.abaOrg = aba; if (aba === 'acessos') this.renderTabelaAcessos(); this.atualizarOrganizacao(); },
+  acaoOrg(acao) {
+    const [tipo, qual] = acao.split(':');
+    const sel = this._selecionadoOrg(tipo);
+    if (!sel) return;
+    const focarNome = () => {
+      const tr = document.querySelector(`#${this.CORPO_ORG[tipo]} tr[data-id="${CSS.escape(sel.id)}"]`);
+      const campo = tr && tr.querySelector('[data-campo="nome"]');
+      if (campo) { campo.focus(); campo.select(); }
+    };
+    if (tipo === 'pessoas') {
+      if (qual === 'editar') this.abrirModalPessoa(sel.id);
+      else if (qual === 'alocacoes') this.comSinalDeProcessamento('A calcular alocações e conflitos…', () => this.abrirModalAlocacoesRecurso(sel.id));
+      else if (qual === 'saida') this.abrirModalSaidaPessoa(sel.id);
+      else if (qual === 'eliminar') this.eliminarRecurso(sel.id);
+    } else if (tipo === 'equipas') {
+      if (qual === 'editar') focarNome();
+      else if (qual === 'pessoas') { this.filtroOrg.pessoas = { equipaId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
+      else if (qual === 'eliminar') this.eliminarEquipa(sel.id);
+    } else if (tipo === 'cargos') {
+      if (qual === 'editar') focarNome();
+      else if (qual === 'pessoas') { this.filtroOrg.pessoas = { cargoId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
+      else if (qual === 'eliminar') this.eliminarCargo(sel.id);
+    } else if (tipo === 'departamentos') {
+      if (qual === 'editar') focarNome();
+      else if (qual === 'equipas') { this.filtroOrg.equipas = { departamentoId: sel.id }; this.abaOrg = 'equipas'; this.renderTabelaEquipas(); }
+      else if (qual === 'pessoas') { this.filtroOrg.pessoas = { departamentoId: sel.id }; this.abaOrg = 'pessoas'; this.renderTabelaRecursosCentral(); }
+      else if (qual === 'eliminar') this.eliminarDepartamento(sel.id);
+    }
+  },
+  ligarOrganizacao() {
+    const raiz = document.getElementById('tab-recursos');
+    if (!raiz) return;
+    const selecionarDaLinha = (ev) => {
+      const tr = ev.target.closest && ev.target.closest('tbody tr[data-id]');
+      if (!tr) return;
+      const tipo = Object.keys(this.CORPO_ORG).find(t => this.CORPO_ORG[t] === tr.parentElement.id);
+      if (tipo && this.selOrg[tipo] !== tr.dataset.id) this.selecionarOrg(tipo, tr.dataset.id);
+    };
+    raiz.addEventListener('click', (ev) => {
+      const aba = ev.target.closest('[data-pes-aba]');
+      if (aba) { this.irParaAbaOrg(aba.dataset.pesAba); return; }
+      const acao = ev.target.closest('[data-pes-acao]');
+      if (acao) { if (!acao.disabled) this.acaoOrg(acao.dataset.pesAcao); return; }
+      const limpar = ev.target.closest('[data-pes-limpar]');
+      if (limpar) {
+        const tipo = limpar.dataset.pesLimpar;
+        this.filtroOrg[tipo] = {};
+        this.renderOrgTipo(tipo);
+        return;
+      }
+      selecionarDaLinha(ev);
+    });
+    // Também seleciona ao entrar num campo da linha (Tab), não só ao clicar.
+    raiz.addEventListener('focusin', selecionarDaLinha);
+    // Filtros de cada aba: pesquisa (escreve-se) e listas (escolhe-se); combinam-se entre si.
+    const aoFiltrar = (ev) => {
+      const campo = ev.target.closest && ev.target.closest('[data-pes-f]');
+      const caixa = campo && campo.closest('[data-pes-filtros]');
+      if (!caixa) return;
+      const tipo = caixa.dataset.pesFiltros, f = this.filtroOrg[tipo];
+      if (campo.value) f[campo.dataset.pesF] = campo.value; else delete f[campo.dataset.pesF];
+      this.renderOrgTipo(tipo);
+    };
+    raiz.addEventListener('input', (ev) => { if (ev.target.matches('input[data-pes-f]')) aoFiltrar(ev); });
+    raiz.addEventListener('change', (ev) => { if (ev.target.matches('select[data-pes-f]')) aoFiltrar(ev); });
+    // Pessoas: duplo clique na linha abre a ficha (como antes).
+    document.getElementById(this.CORPO_ORG.pessoas).addEventListener('dblclick', (ev) => {
+      const tr = ev.target.closest('tr[data-id]');
+      if (tr && !ev.target.closest('button')) this.abrirModalPessoa(tr.dataset.id);
     });
   },
 
@@ -6309,7 +6563,8 @@ const App = {
     const tbody = this.els.corpoTabelaEquipas;
     if (!tbody) return;
     tbody.innerHTML = '';
-    const equipas = this.aplicarOrdenacaoTabela('tabelaEquipas', this.state.equipas, (eq) => eq.nome.toLowerCase());
+    this._sanearFiltrosOrg();
+    const equipas = this.aplicarOrdenacaoTabela('tabelaEquipas', PessoasLogica.filtrarEquipas(this.state.equipas, this.filtroOrg.equipas), (eq) => eq.nome.toLowerCase());
     // Team Leader é um <select> de recursos (não texto livre) — dá para usar em permissões (ver
     // App.souLiderDe/recursosDaMinhaLideranca): um team leader vê os registos de horas e os pedidos
     // de viatura de toda a sua equipa, em qualquer projeto. Departamento é um <select> das
@@ -6317,37 +6572,203 @@ const App = {
     const opcoesDepartamento = '<option value="">— nenhum —</option>' + this.state.departamentos.map(d => `<option value="${escapeAttr(d.id)}">${escapeHtml(d.nome)}</option>`).join('');
     equipas.forEach(eq => {
       const tr = document.createElement('tr');
+      tr.dataset.id = eq.id;
+      if (this.selOrg.equipas === eq.id) tr.classList.add('linha-selecionada');
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(eq.nome)}" data-campo="nome"></td>
         <td><select data-campo="departamentoId">${opcoesDepartamento}</select></td>
         <td><select data-campo="liderId">${this.opcoesRecursos('— nenhum —', eq.liderId)}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
+        <td data-cont="porEquipa" data-cid="${escapeAttr(eq.id)}">0</td>`;
       tr.querySelector('[data-campo="departamentoId"]').value = eq.departamentoId || '';
       tr.querySelector('[data-campo="liderId"]').value = eq.liderId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarEquipa(eq.id, inp.dataset.campo, e.target.value));
       });
-      tr.querySelector('button').addEventListener('click', () => this.eliminarEquipa(eq.id));
       tbody.appendChild(tr);
     });
+    if (!equipas.length && this.state.equipas.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhuma equipa com estes filtros.</td></tr>';
+    this.atualizarOrganizacao();
   },
   renderTabelaDepartamentos() {
     const tbody = this.els.corpoTabelaDepartamentos;
     if (!tbody) return;
     tbody.innerHTML = '';
-    [...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(d => {
+    const departamentos = PessoasLogica.filtrarDepartamentos([...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), this.filtroOrg.departamentos);
+    departamentos.forEach(d => {
       const tr = document.createElement('tr');
+      tr.dataset.id = d.id;
+      if (this.selOrg.departamentos === d.id) tr.classList.add('linha-selecionada');
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(d.nome)}" data-campo="nome"></td>
         <td><select data-campo="diretorId">${this.opcoesRecursos('— nenhum —', d.diretorId)}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
+        <td data-cont="equipasPorDep" data-cid="${escapeAttr(d.id)}">0</td>
+        <td data-cont="pessoasPorDep" data-cid="${escapeAttr(d.id)}">0</td>`;
       tr.querySelector('[data-campo="diretorId"]').value = d.diretorId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarDepartamento(d.id, inp.dataset.campo, e.target.value));
       });
-      tr.querySelector('button').addEventListener('click', () => this.eliminarDepartamento(d.id));
       tbody.appendChild(tr);
     });
+    if (!departamentos.length && this.state.departamentos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhum departamento com estes filtros.</td></tr>';
+    this.atualizarOrganizacao();
+  },
+
+  // Cargos (lista central; cada pessoa aponta para um). O preço de custo de base é só um ponto de partida: sugere-se ao dar o
+  // cargo a uma pessoa que ainda não tem custo; o custo de cada pessoa continua a ser o dela.
+  renderTabelaCargos() {
+    const tbody = this.els.corpoTabelaCargos;
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    this._sanearFiltrosOrg();
+    const cargos = PessoasLogica.filtrarCargos([...this.state.cargos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), this.filtroOrg.cargos);
+    cargos.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.dataset.id = c.id;
+      if (this.selOrg.cargos === c.id) tr.classList.add('linha-selecionada');
+      const base = c.precoCusto === null || c.precoCusto === undefined ? '' : c.precoCusto;
+      tr.innerHTML = `
+        <td><input type="text" value="${escapeAttr(c.nome)}" data-campo="nome"></td>
+        <td><input type="number" min="0" step="0.5" value="${escapeAttr(base)}" data-campo="precoCusto" placeholder="—" style="width:110px;"></td>
+        <td data-cont="porCargo" data-cid="${escapeAttr(c.id)}">0</td>`;
+      tr.querySelectorAll('[data-campo]').forEach(inp => {
+        inp.addEventListener('change', (e) => this.atualizarCargo(c.id, inp.dataset.campo, e.target.value));
+      });
+      tbody.appendChild(tr);
+    });
+    if (!cargos.length && this.state.cargos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="3">Nenhum cargo com estes filtros.</td></tr>';
+    this.atualizarOrganizacao();
+  },
+  adicionarCargo() {
+    const c = { id: crypto.randomUUID(), nome: PessoasLogica.nomeNovoCargo(this.state), ordem: 0, precoCusto: null };
+    this.state.cargos.push(c);
+    this.filtroOrg.cargos = {};
+    this.selOrg.cargos = c.id;
+    this.persist();
+    this.renderTabelaCargos();
+    this.renderTabelaRecursosCentral();
+    this.acaoOrg('cargos:editar');
+  },
+  atualizarCargo(id, campo, valor) {
+    const c = this.state.cargos.find(x => x.id === id);
+    if (!c) return;
+    if (campo === 'nome') {
+      const erro = PessoasLogica.renomearCargo(this.state, id, valor);
+      if (erro) { this.toast(erro); this.renderTabelaCargos(); return; }
+    } else if (campo === 'precoCusto') {
+      const n = valor === '' ? null : Number(valor);
+      if (n !== null && !(n >= 0)) { this.toast('O preço de custo tem de ser um número igual ou superior a zero.'); this.renderTabelaCargos(); return; }
+      c.precoCusto = n;
+    }
+    this.persist();
+    this.renderTabelaRecursosCentral();
+    this.renderTabelaCargos();
+  },
+  eliminarCargo(id) {
+    const c = this.state.cargos.find(x => x.id === id);
+    if (!c) return;
+    const n = this.state.recursos.filter(r => r.cargoId === id).length;
+    if (!confirm(n ? `Eliminar o cargo "${c.nome}"? ${n === 1 ? 'A pessoa que o tem fica' : `As ${n} pessoas que o têm ficam`} sem cargo.` : `Eliminar o cargo "${c.nome}"?`)) return;
+    PessoasLogica.removerCargo(this.state, id);
+    this.persist();
+    this.renderTabelaCargos();
+    this.renderTabelaRecursosCentral();
+  },
+
+  // ---------- Acessos por módulo (fase 1: mostra o que cada pessoa tem hoje; regras em js/acessos-logica.js) ----------
+  renderTabelaAcessos() {
+    const cab = document.getElementById('cabAcessos'), tbody = document.getElementById('corpoTabelaAcessos');
+    if (!cab || !tbody || typeof AcessosLogica === 'undefined') return;
+    this._sanearFiltrosOrg();
+    const hoje = DateUtil.todayISO();
+    const todas = AcessosLogica.matriz(this.estadoAcessos(), PessoasLogica, hoje);
+    const resumo = AcessosLogica.resumo(todas);
+    const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
+    const linhas = AcessosLogica.filtrar(todas, this.estadoAcessos(), this.filtroOrg.acessos, PessoasLogica)
+      .sort((a, b) => a.recurso.nome.localeCompare(b.recurso.nome, 'pt'));
+    cab.innerHTML = '<tr><th>Pessoa</th><th>Equipa</th>' + AcessosLogica.MODULOS.map(m =>
+      `<th class="ac-col" title="${escapeAttr(resumo[m.id].total + ' pessoa(s) com acesso a ' + m.nome)}">${escapeHtml(m.nome)}<span class="ac-total">${resumo[m.id].total}</span></th>`).join('') + '</tr>';
+    const souAdmin = this.souAdmin();
+    const celula = (l, m) => {
+      const x = l.niveis[m.id], r = l.recurso;
+      const rotulo = AcessosLogica.rotuloNivel(x.nivel);
+      const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
+      if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
+        let opcoes;
+        if (['planeamento', 'equipa', 'horas'].includes(m.id)) {
+          opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar'], ['gerir', 'Gerir']];
+        } else if (m.id === 'viaturas') {
+          opcoes = [['nao', 'Sem acesso'], ['editar', 'Editar'], ['gerir', 'Gerir']];
+        } else {
+          opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(['financeiro', 'comercial'].includes(m.id) ? [['gerir', 'Gerir']] : []);
+        }
+        const cargo = m.id === 'comercial' && (x.via === 'diretor' || x.via === 'líder de equipa');
+        return `<td class="ac-cel" title="${escapeAttr(dica)}"><select class="ac-sel ac-n-${x.nivel}" data-ac-mod="${m.id}" data-ac-rid="${escapeAttr(r.id)}">${opcoes.map(([v, t]) =>
+          `<option value="${v}"${v === x.nivel ? ' selected' : ''}${v === 'nao' && cargo ? ' disabled' : ''}>${t}</option>`).join('')}</select></td>`;
+      }
+      return `<td class="ac-cel" title="${escapeAttr(dica)}"><span class="ac-nivel ac-n-${x.nivel}">${x.nivel === 'nao' ? '—' : rotulo}</span></td>`;
+    };
+    tbody.innerHTML = linhas.map(l => {
+      const r = l.recurso;
+      const marca = l.inativa ? ' <span class="badge-estado-pessoa inativo">saiu</span>' : (l.semConta ? ' <span class="badge-estado-pessoa" title="Ainda não tem conta na plataforma">sem conta</span>' : '');
+      return `<tr data-rid="${escapeAttr(r.id)}"${l.semConta ? ' class="ac-sem-conta"' : ''}><td>${escapeHtml(r.nome)}${marca}</td><td>${escapeHtml(nomeEquipaDe(r))}</td>${AcessosLogica.MODULOS.map(m => celula(l, m)).join('')}</tr>`;
+    }).join('') || `<tr class="pes-vazio"><td colspan="${AcessosLogica.MODULOS.length + 2}">Nenhuma pessoa com estes filtros.</td></tr>`;
+    if (!tbody._ligado) {
+      tbody._ligado = true;
+      tbody.addEventListener('change', (ev) => {
+        const sel = ev.target.closest && ev.target.closest('select[data-ac-mod]');
+        if (sel) this.alterarAcessoModulo(sel.dataset.acRid, sel.dataset.acMod, sel.value);
+      });
+    }
+    this.atualizarFiltrosOrg(document.getElementById('tab-recursos'));
+  },
+  // Configurar um módulo (Configurações → …): Administrador ou quem tem o nível «Gerir» nesse módulo. 'global' = só o Administrador
+  // (Pessoas, Departamentos, Equipas, Cargos, Acessos e Backup definem quem pode o quê, por isso não se delegam).
+  podeConfigurarModulo(modulo) {
+    if (this.souAdmin()) return true;
+    if (modulo === 'global' || !modulo) return false;
+    return this.meuNivelModulo(modulo) === 'gerir';
+  },
+  // O estado da app + as exceções de acesso por módulo (guardadas à parte, em App.acessosModulo).
+  estadoAcessos() { return Object.assign({}, this.state, { acessosModulo: this.acessosModulo || [] }); },
+  // O meu nível num módulo (Administrador = gerir; senão regra do cargo + exceção, se houver).
+  meuNivelModulo(modulo) {
+    const r = this.state.recursos.find(x => x.id === this.perfilAtual()?.recursoId);
+    if (!r) return this.souAdmin() ? 'gerir' : ({ horas: 'editar', viaturas: 'editar', planeamento: 'ver' }[modulo] || 'nao');   // conta sem pessoa ligada: como sempre
+    return AcessosLogica.nivelDe(modulo, r, this.estadoAcessos(), PessoasLogica).nivel;
+  },
+  // Horas: «Editar» regista (e vê, conforme a responsabilidade hierárquica); «Só ver» só consulta; «Sem acesso» esconde o grupo.
+  podeRegistarHoras() { return this.souAdmin() || ['editar', 'gerir'].includes(this.meuNivelModulo('horas')); },
+  // Comercial grava-se como na ficha da pessoa (marcas em "recursos", só o Administrador); Ativos numa tabela de exceções.
+  async alterarAcessoModulo(recursoId, modulo, valor) {
+    const r = this.state.recursos.find(x => x.id === recursoId);
+    if (!r || !this.souAdmin()) return;
+    try {
+      if (modulo === 'comercial') {
+        // «Gerir» = pode editar + configurar o funil: grava as marcas como «Editar» e a exceção «Gerir» na tabela; qualquer outro nível apaga a exceção.
+        const m = AcessosLogica.marcasComercial(r, this.state, PessoasLogica, valor === 'gerir' ? 'editar' : valor);
+        if (m.erro) throw new Error(m.erro);
+        await Sync.definirAcessoCrm(r.id, m.acesso, m.soVer);
+        r.crmAcesso = m.acesso; r.crmSoVer = m.soVer;
+        const temG = (this.acessosModulo || []).some(a => a.recursoId === r.id && a.modulo === 'comercial');
+        if (valor === 'gerir' || temG) {
+          const novo = valor === 'gerir' ? 'gerir' : null;
+          await Sync.definirAcessoModulo(r.id, 'comercial', novo, this.usuarioAtualId);
+          this.acessosModulo = (this.acessosModulo || []).filter(a => !(a.recursoId === r.id && a.modulo === 'comercial'));
+          if (novo) this.acessosModulo.push({ recursoId: r.id, modulo: 'comercial', nivel: novo });
+        }
+      } else if (AcessosLogica.COM_EXCECAO.includes(modulo)) {
+        const e = AcessosLogica.excecaoParaGravar(modulo, r, this.estadoAcessos(), PessoasLogica, valor);
+        if (e.erro) throw new Error(e.erro);
+        await Sync.definirAcessoModulo(r.id, modulo, e.nivel, this.usuarioAtualId);
+        this.acessosModulo = (this.acessosModulo || []).filter(a => !(a.recursoId === r.id && a.modulo === modulo));
+        if (e.nivel !== null) this.acessosModulo.push({ recursoId: r.id, modulo, nivel: e.nivel });
+      } else return;
+      this.toast(`${r.nome}: ${AcessosLogica.nomeModulo(modulo)} — ${AcessosLogica.rotuloNivel(AcessosLogica.nivelDe(modulo, r, this.estadoAcessos(), PessoasLogica).nivel).toLowerCase()}.`);
+    } catch (err) {
+      this.toast(err.message || 'Não foi possível gravar.');
+    }
+    this.renderTabelaAcessos();
+    this.renderTabelaRecursosCentral();
   },
 
   renderTabelaTiposTrabalho() {
@@ -7372,7 +7793,7 @@ const App = {
       // tarefas" (permite editar horas alocadas em QUALQUER projeto dessa pessoa, incluindo
       // projetos que o Gestor não gere — ver abrirModalAlocacoesRecurso).
       const admin = this.souAdmin();
-      const vejoValoresDesteRecurso = admin || this.souDiretorDe(equipa ? equipa.departamentoId : null);
+      const vejoValoresDesteRecurso = admin || (this.souDiretorDe(equipa ? equipa.departamentoId : null) && this.nivelFinanceiro() !== 'nao');
       // A receita não baixa por se gastarem menos horas num I&D: conta o plano (gastas + libertadas).
       const revenueTotal = vejoValoresDesteRecurso ? resumos.reduce((s, res, i) => s + res.alocado + libertadas[i], 0) * (r.precoVenda || 0) : 0;
       const libMesAtual = libertadas[resumos.indexOf(mesAtual)] || 0;
@@ -8810,6 +9231,7 @@ const App = {
   abrirModalBlocoDia(registoId, tipoPreSelecionadoId, dataISO, opts) {
     const registoExistente = registoId ? this.state.registos.find(r => r.id === registoId) : null;
     if (registoId && !registoExistente) return;
+    if (!registoExistente && !this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return; }
     const mudarPessoa = !!(opts && opts.mudarPessoa && registoExistente);
     let pessoa = mudarPessoa ? registoExistente.pessoa : this.diaRegistoPessoa;
     if (!pessoa) return;
@@ -9136,7 +9558,7 @@ const App = {
     const e = this.els;
     if (!e.corpoTabelaFaturas) return;
     const valorFiltro = e.fFatProjeto.value;
-    const todosProjetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjeto(p.id));
+    const todosProjetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjetoBase(p.id));
     e.fFatProjeto.innerHTML = '<option value="">Todos</option>' + todosProjetos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
     e.fFatProjeto.value = valorFiltro;
     this.renderTabelaFaturas();
@@ -9170,7 +9592,7 @@ const App = {
   // (que são sobre TODAS as faturas visíveis, não só as que passam o filtro).
   linhasFaturas() {
     const linhas = [];
-    Object.values(this.state.projetos).filter(p => this.possoEditarProjeto(p.id)).forEach(p => {
+    Object.values(this.state.projetos).filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
       (p.faturas || []).forEach(fat => linhas.push({ projeto: p, fatura: fat }));
     });
     return linhas;
@@ -9220,7 +9642,7 @@ const App = {
       return;
     }
     // Projetos para onde se pode mover uma fatura: os que esta pessoa pode editar (os mesmos de que vê as faturas).
-    const destinosProjeto = Object.values(this.state.projetos).filter(x => x.tipoProjeto !== 'id' && this.possoEditarProjeto(x.id)).sort((a, b) => this.compararProjetos(a, b));
+    const destinosProjeto = Object.values(this.state.projetos).filter(x => x.tipoProjeto !== 'id' && this.possoEditarProjetoBase(x.id)).sort((a, b) => this.compararProjetos(a, b));
     filtradas.forEach(({ projeto: p, fatura: fat }) => {
       const valor = this.valorFatura(fat, p);
       const sobreFaturado = this.projetoSobreFaturado(p);
@@ -9267,7 +9689,7 @@ const App = {
     const f = p && p.faturas.find(x => x.id === faturaId);
     const base = p && p.orcamentoBase;
     if (!f || !base) { this.toast('Este projeto ainda não tem um orçamento validado associado.'); return; }
-    const bloqueada = !!f.emitida || !this.possoEditarProjeto(p.id);
+    const bloqueada = !!f.emitida || !this.possoEditarProjetoBase(p.id);
     const E = OrcLogica;
     const jaPrevisto = E.planeadoPorRubrica(p.faturas, base.rubricas, f.id);
     const estado = base.rubricas.map(r => { const l = (f.rubricas || []).find(x => x.k === r.k) || {}; return { k: r.k, tipo: l.tipo === 'valor' ? 'valor' : 'percentagem', percentagem: this.n0(l.percentagem), valor: this.n0(l.valor) }; });
@@ -9306,6 +9728,7 @@ const App = {
     const bG = m.querySelector('#rubGuardar');
     if (bG) bG.addEventListener('click', () => {
       const linhas = linhasDe();
+      if (!this.podeEditarFaturas()) { this.toast('Só tens acesso de leitura ao Financeiro.'); return; }
       if (!linhas.length) { this.toast('Escolhe pelo menos uma rubrica a faturar.'); return; }
       const exc = E.excessosRubricas(linhas, base.rubricas, p.faturas, f.id);
       if (exc.length && !confirm(`${exc.map(x => `${x.rotulo} (+${E.euro(x.excesso)})`).join(', ')} — ultrapassa o orçamento. Guardar mesmo assim?`)) return;
@@ -9336,7 +9759,7 @@ const App = {
   // projeto (projetoIdArg + De/Até escolhidos no modal de abrirModalRelatorioHorasProjeto).
   abrirModalRelatorioHorasProjeto() {
     const p = this.projetoAtivo();
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjetoBase(p.id)) return;
     this.abrirModal(`Relatório de horas — ${p.nome}`, `
       <p class="hint">Deixa as datas vazias para incluir todo o histórico do projeto.</p>
       <div class="row-2">
@@ -9360,7 +9783,7 @@ const App = {
     // Só Administrador, ou o Gestor DESTE projeto — nunca um Gestor de outro projeto, mesmo que
     // consiga chamar isto diretamente (a lista de projetos do filtro já só mostra os dele, isto é
     // só a defesa a mais, como em todo o Acompanhamento/Faturação).
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjetoBase(p.id)) return;
     const de = doModal ? (deArg || null) : (e.fFatDe.value || null);
     const ate = doModal ? (ateArg || null) : (e.fFatAte.value || null);
     const registos = this.state.registos.filter(r => {
@@ -10305,7 +10728,7 @@ const App = {
     e.acompReuniaoFeedback.value = this.reuniaoAtiva.feedback;
 
     const p = this.projetoAcompanhamento();
-    const podeVer = !!p && this.possoEditarProjeto(p.id);
+    const podeVer = !!p && this.possoEditarProjetoBase(p.id);
     const btnAddPS = document.getElementById('btnAddPontoSituacao');
     const btnAddPP = document.getElementById('btnAddProximoPasso');
     e.acompanhamentoProjetoNome.textContent = p ? p.nome : '—';
@@ -10344,7 +10767,7 @@ const App = {
   // esse projeto no seletor "Reunião" acima.
   projetosAcompanhamentoPermitidos() {
     const todos = Object.values(this.state.projetos);
-    return this.souAdmin() ? todos : todos.filter(p => this.possoEditarProjeto(p.id));
+    return this.souAdmin() ? todos : todos.filter(p => this.possoEditarProjetoBase(p.id));
   },
   alternarFiltroNextSteps(campo, id) {
     const f = this.filtrosNextSteps;
@@ -10913,7 +11336,7 @@ const App = {
   // indicada, sim — ficam numa linha própria para se ver quanto tempo ainda não diz a quê se dedicou.
   chaveClienteAnalise(i) { return i.clienteKey || ((i.emProjeto || i.comercial) ? '__sem__' : '__interno__'); },
   chaveOportunidadeAnalise(i) { return i.oportunidadeKey || (AnaliseHoras.ehComercial(i) ? '__sem__' : '__fora__'); },
-  podeVerAnalise() { return this.souAdmin() || this.souLiderDeAlgumaEquipa(); },
+  podeVerAnalise() { return this.souAdmin() || (this.souLiderDeAlgumaEquipa() && this.meuNivelModulo('horas') !== 'nao'); },
   analiseRecursosEscopo() { return this.souAdmin() ? this.state.recursos : this.recursosDaMinhaLideranca(); },
   // Registos do período (dentro do que o papel deixa ver), já com departamento/equipa/tipo/projeto
   // resolvidos. "comFiltros" aplica os filtros de Direção/Área/Pessoa/Tipo/Projeto — por omissão os
@@ -11695,7 +12118,27 @@ const App = {
   // registos, faturas, histórico de equipas) e se agrega pelos filtros escolhidos. Só leitura, só
   // Administrador (dados sensíveis, cruza faturação com horas de toda a empresa).
   filtrosFinanceiro: { preset: '6m', de: '', ate: '', dept: '', equipa: '', projeto: '', agrupar: 'equipa' },
-  podeVerFinanceiro() { return this.souAdmin(); },
+  // Acesso ao módulo Financeiro (Configurações → Pessoas → Acessos por módulo). Por omissão tudo como sempre (Administrador, diretor, gestor,
+  // líder); o Administrador pode dar uma exceção a uma pessoa: Sem acesso (esconde os ecrãs e valores financeiros), Só ver (não edita
+  // faturas), Editar, ou Gerir (acrescenta o Acompanhamento financeiro e a Previsão de toda a empresa).
+  nivelFinanceiro() { return this.souAdmin() ? 'gerir' : this.meuNivelModulo('financeiro'); },
+  excecaoFinanceiro() {
+    const meu = this.perfilAtual() && this.perfilAtual().recursoId;
+    const x = (this.acessosModulo || []).find(a => a.recursoId === meu && a.modulo === 'financeiro');
+    return x ? x.nivel : null;
+  },
+  // A exceção abre a Previsão de toda a empresa só a quem NÃO tinha acesso financeiro pelo cargo (ex.: a pessoa da área financeira) ou com
+  // "Gerir"; um gestor com "Só ver" fica só com o que já via, mas sem editar.
+  financeiroPorExcecao() {
+    const ex = this.excecaoFinanceiro();
+    if (!ex || ex === 'nao') return false;
+    if (ex === 'gerir') return true;
+    const r = this.state.recursos.find(x => x.id === (this.perfilAtual() && this.perfilAtual().recursoId));
+    if (!r) return false;
+    return AcessosLogica.nivelDe('financeiro', r, Object.assign({}, this.state, { acessosModulo: [] }), PessoasLogica).nivel === 'nao';
+  },
+  podeEditarFaturas() { return this.souAdmin() || ['editar', 'gerir'].includes(this.nivelFinanceiro()); },
+  podeVerFinanceiro() { return this.souAdmin() || this.excecaoFinanceiro() === 'gerir'; },
   // Monta os inputs de UM projeto (horas já com a equipa HISTÓRICA de quem as lançou — ver
   // orgDoRecursoEm — e faturas já a valor em €, via valorFatura) e pede a curva mensal a
   // AnaliseFinanceira. null se o projeto não tiver orçamento de horas definido (mesmo critério de
@@ -13174,6 +13617,8 @@ const App = {
     document.getElementById('btnAddRecursoTab').addEventListener('click', () => this.adicionarRecurso());
     document.getElementById('btnAddDepartamento').addEventListener('click', () => this.adicionarDepartamento());
     document.getElementById('btnAddEquipa').addEventListener('click', () => this.adicionarEquipa());
+    document.getElementById('btnAddCargo').addEventListener('click', () => this.adicionarCargo());
+    this.ligarOrganizacao();   // abas Pessoas/Equipas/Departamentos e ações sobre a linha selecionada
     document.getElementById('btnAddFeriado').addEventListener('click', () => this.adicionarFeriado());
     document.getElementById('btnAddAusencia').addEventListener('click', () => this.adicionarAusencia());
     if (e.btnModoAusLista) e.btnModoAusLista.addEventListener('click', () => this.alternarModoAusencias('lista'));

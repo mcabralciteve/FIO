@@ -13,10 +13,15 @@ const Previsao = {
   avisosAbertos: (() => { try { return localStorage.getItem('prevAvisosAbertos') !== '0'; } catch (e) { return true; } })(),
   ligado: false,
 
-  podeVer() { return App.souAdmin() || App.souLiderDeAlgumaEquipa(); },
+  // Exceção de Financeiro (Acessos por módulo): "sem acesso" esconde a Previsão; qualquer outra dá-a a quem não é líder (de toda a empresa).
+  podeVer() {
+    if (App.souAdmin()) return true;
+    if (App.excecaoFinanceiro() === 'nao') return false;
+    return App.souLiderDeAlgumaEquipa() || App.financeiroPorExcecao();
+  },
   // null = sem restrição (Administrador). Senão, as equipas que a pessoa pode ver (App.souLiderDe junta as do departamento que dirige
   // às que lidera). O que não tem equipa atribuída só o Administrador vê. Vale para o mapa, os custos, os avisos e o Excel.
-  ambito() { return App.souAdmin() ? null : new Set(App.state.equipas.filter(e => App.souLiderDe(e.id)).map(e => e.id)); },
+  ambito() { return App.souAdmin() || App.excecaoFinanceiro() === 'gerir' || (App.financeiroPorExcecao() && !App.souLiderDeAlgumaEquipa()) ? null : new Set(App.state.equipas.filter(e => App.souLiderDe(e.id)).map(e => e.id)); },
   noAmbito(equipaId, ambito) { return !ambito || ambito.has(equipaId || ''); },
   nomesDoAmbito(ambito) { return App.state.equipas.filter(e => ambito.has(e.id)).map(e => e.nome).sort((a, b) => a.localeCompare(b, 'pt')).join(', '); },
   eur(v) { return (Math.round(v) || 0).toLocaleString('pt-PT') + ' €'; },
@@ -586,7 +591,7 @@ const Previsao = {
   podeIr(destino, id) {
     if (['ano', 'detalhe', 'crm'].includes(destino) || App.souAdmin()) return true;
     if (destino === 'gantt') return App.possoVerProjeto(id);
-    if (['valores', 'prazo', 'conclusao', 'fatura'].includes(destino)) return App.possoEditarProjeto(id);
+    if (['valores', 'prazo', 'conclusao', 'fatura'].includes(destino)) return App.possoEditarProjetoBase(id);
     return false;
   },
   // Os primeiros "n" ficam à vista; os restantes aparecem ao carregar em "mais N".

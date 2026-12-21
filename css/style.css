@@ -1483,6 +1483,10 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .orc-res-linha{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0;}
 .orc-res-total{font-size:14px;border-top:1px solid var(--cinza-300,#cbd5e1);margin-top:4px;padding-top:6px;}
 .orc-res-sub{color:var(--cinza-700);font-size:11.5px;}
+.orc-res-area{padding:6px 8px;margin:0 -8px 4px;border-radius:6px;border-left:3px solid transparent;}
+.orc-res-area + .orc-res-area{border-top:1px solid var(--cinza-200);border-radius:0 0 6px 6px;}
+.orc-res-nome{font-weight:700;font-size:13px;color:var(--azul);}
+.orc-res-area.ativa{background:var(--branco,#fff);border-left-color:var(--azul);}
 .orc-abas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;}
 .orc-tab input.orc-num,.orc-tab input.orc-txt,.orc-tab select{padding:3px 5px;font-size:12px;}
 .orc-tab input.orc-txt{min-width:170px;width:100%;}
@@ -1692,6 +1696,37 @@ td .reu-estado[class*="lic-estado"]{white-space:nowrap;}
 .rpf-proj td.rp-nome{padding-left:30px;}
 .rpf-proj a{color:var(--azul);text-decoration:none;}
 .rpf-proj a:hover{text-decoration:underline;}
+.pes-barra{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 8px;padding:8px 10px;background:var(--cinza-100);border:1px solid var(--cinza-200);border-radius:8px;}
+.pes-barra-sep{width:1px;align-self:stretch;background:var(--cinza-300);margin:0 6px;}
+.pes-sel{font-size:13px;margin-right:6px;min-width:230px;}
+.pes-barra .btn:disabled{opacity:.45;cursor:not-allowed;}
+#tab-recursos tbody tr[data-id]{cursor:pointer;}
+.tabela-crud tbody tr.linha-selecionada td{background:rgba(42,106,154,.16);}
+.pes-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;}
+.pes-filtros label{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--cinza-700);}
+.pes-filtros select,.pes-pesquisa{font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--cinza-300);border-radius:6px;background:var(--branco);color:var(--cinza-900);}
+.pes-pesquisa{min-width:220px;}
+.pes-contagem{margin-left:auto;font-size:12px;color:var(--cinza-500);}
+.pes-vazio td{padding:14px;color:var(--cinza-500);text-align:center;}
+
+/* Orçamentação — ações de formação da Academia (um cartão por ação) */
+.orc-acao{border:1px solid var(--cinza-200);border-radius:var(--radius);margin:8px 0;background:var(--branco,#fff);}
+.orc-acao > summary{display:flex;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;list-style:none;background:var(--cinza-100);border-radius:var(--radius);}
+.orc-acao > summary::-webkit-details-marker{display:none;}
+.orc-acao > summary .orc-txt{flex:1;min-width:140px;font-weight:600;}
+.orc-acao-sum{font-size:12.5px;white-space:nowrap;}
+.orc-acao fieldset{border:0;border-top:1px solid var(--cinza-200);margin:0;padding:8px 10px;}
+.orc-acao legend{font-size:11.5px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.03em;padding:0 4px;}
+.orc-acao-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;}
+.orc-acao-grid label{font-size:12px;}
+.orc-acao-grid input,.orc-acao-grid select{width:100%;}
+.orc-acao-extra{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px;}
+.orc-acao-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding:8px 10px;background:var(--cinza-100);border-top:1px solid var(--cinza-200);}
+.orc-acao-res h5{margin:0 0 4px;font-size:12px;color:var(--azul);text-transform:uppercase;letter-spacing:.03em;}
+.orc-acao-estado{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;font-weight:700;background:var(--cinza-200);color:var(--cinza-700);}
+.orc-acao-viavel{background:#dcfce7;color:#166534;}
+.orc-acao-rever{background:#fef3c7;color:#92400e;}
+.orc-acao-critica{background:#fee2e2;color:#991b1b;}
 
 /* ---------- Design system: foco, scroll fino, movimento reduzido ---------- */
 :where(a,button,input,select,textarea,summary,[role=button],[role=tab]):focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
@@ -2364,3 +2399,33 @@ label.pers-item:hover{background:var(--surface-2);}
 .form-secoes>.form-secao{flex:1 1 360px;min-width:0;}
 .form-secoes>.aviso-alteracao,.form-secoes>.barra-guardar,.form-secoes>.hint{flex:1 1 100%;}
 @media (max-width:520px){.form-secoes>.form-secao{flex-basis:100%;}}
+
+/* Configurações → Pessoas → Acessos por módulo */
+.ac-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 10px;font-size:12px;color:var(--cinza-600,#64748b);}
+.ac-nivel{display:inline-block;min-width:54px;text-align:center;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap;}
+.ac-n-gerir{background:#ede9fe;color:#5b21b6;}
+.ac-n-editar{background:#dcfce7;color:#166534;}
+.ac-n-ver{background:#dbeafe;color:#1e40af;}
+.ac-n-nao{background:var(--cinza-100);color:var(--cinza-500,#94a3b8);}
+.ac-cel{text-align:center;white-space:nowrap;}
+.crm-aba-btn[hidden]{display:none;}
+tr.ac-sem-conta td{opacity:.6;}
+.ac-col{text-align:center;white-space:nowrap;}
+.ac-total{display:block;font-size:11px;font-weight:400;color:var(--cinza-500,#94a3b8);}
+select.ac-sel{min-width:96px;font-size:11px;font-weight:600;padding:2px 4px;border:1px solid transparent;border-radius:6px;cursor:pointer;}
+select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
+:root[data-tema="escuro"] .ac-n-gerir{background:#2e2552;color:#cdbdfb;}
+:root[data-tema="escuro"] .ac-n-editar{background:#173a26;color:#a5e3b9;}
+:root[data-tema="escuro"] .ac-n-ver{background:#1b2c52;color:#b3c8f7;}
+
+/* Financeiro "só ver": as faturas ficam só de leitura (a app também recusa gravar). */
+#tab-faturacao.fin-so-ver #btnAddFatura{display:none;}
+#tab-faturacao.fin-so-ver #corpoTabelaFaturas input,
+#tab-faturacao.fin-so-ver #corpoTabelaFaturas select,
+#tab-faturacao.fin-so-ver #corpoTabelaFaturas button{pointer-events:none;opacity:.65;}
+
+/* Configurações por módulo: etiqueta do módulo a que cada separador/bloco pertence. */
+.cfg-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--cinza-100);color:var(--cinza-600,#64748b);font-size:10px;font-weight:600;letter-spacing:.2px;vertical-align:middle;}
+
+/* Horas «só ver»: sem formulário de registo (a app também recusa gravar). */
+#tab-registo.horas-so-ver #formRegisto{display:none;}

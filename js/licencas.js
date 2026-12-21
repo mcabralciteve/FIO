@@ -16,15 +16,25 @@ const Licencas = {
   L: LicencasLogica,
 
   // ---------- Permissões ----------
-  podeVer() { return App.souAdmin() || App.souDiretorDeAlgumDepartamento(); },
-  // Departamentos em que esta pessoa pode registar licenças: todos (Administrador) ou só os que dirige.
+  // O nível em Ativos (Configurações → Pessoas → Acessos por módulo) manda: o Diretor tem "editar" por omissão e o Administrador
+  // "gerir"; uma exceção pode tirar o acesso ("nao"), limitá-lo a ver, ou dá-lo a quem não é Diretor. É o que a base de dados também aplica.
+  nivelAtivos() { return App.souAdmin() ? 'gerir' : App.meuNivelModulo('ativos'); },
+  // Exceção "editar"/"gerir" atribuída a uma pessoa que não é Administrador: trata de todos os departamentos.
+  temExcecaoEditar() {
+    const meu = App.perfilAtual() && App.perfilAtual().recursoId;
+    return (App.acessosModulo || []).some(a => a.recursoId === meu && a.modulo === 'ativos' && (a.nivel === 'editar' || a.nivel === 'gerir'));
+  },
+  podeVer() { return this.nivelAtivos() !== 'nao'; },
+  podeEscrever() { return ['editar', 'gerir'].includes(this.nivelAtivos()); },
+  // Departamentos em que esta pessoa pode registar licenças: todos (Administrador ou exceção) ou só os que dirige.
   departamentosEditaveis() {
-    return App.state.departamentos.filter(d => App.souAdmin() || App.souDiretorDe(d.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    if (!this.podeEscrever()) return [];
+    return App.state.departamentos.filter(d => App.souAdmin() || this.temExcecaoEditar() || App.souDiretorDe(d.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
   // Aprovar/recusar uma licença por aprovar: o Diretor do departamento dela (ou o Administrador).
-  podeDecidir(l) { return !!l && l.estado === 'por_aprovar' && (App.souAdmin() || App.souDiretorDe(l.departamento_id)); },
+  podeDecidir(l) { return !!l && l.estado === 'por_aprovar' && this.podeEscrever() && (App.souAdmin() || App.souDiretorDe(l.departamento_id)); },
   // Marcar como adquirida (passa de "em processo de aquisição" a ativa): por agora, o Administrador ou o Diretor do departamento.
-  podeAdquirir(l) { return !!l && l.estado === 'em_aquisicao' && (App.souAdmin() || App.souDiretorDe(l.departamento_id)); },
+  podeAdquirir(l) { return !!l && l.estado === 'em_aquisicao' && this.podeEscrever() && (App.souAdmin() || App.souDiretorDe(l.departamento_id)); },
   diretorDe(departamentoId) {
     const d = departamentoId ? App.state.departamentos.find(x => x.id === departamentoId) : null;
     return d && d.diretorId ? App.state.recursos.find(r => r.id === d.diretorId) || null : null;

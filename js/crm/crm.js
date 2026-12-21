@@ -13,9 +13,11 @@ const Crm = {
   },
   // Tabelas com coluna "atualizado_em" (a app preenche-a em cada gravação).
   COM_ATUALIZADO_EM: ['contas', 'contactos', 'oportunidades', 'propostas'],
-  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [] },
+  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [], servicos: [], mercados: [] },
   // Previsão na oportunidade (supabase/previsao_oportunidades.sql): undefined = ainda não se sabe; false = SQL por correr.
   temPrevisao: undefined,
+  // Serviços por departamento e mercados (supabase/crm/crm_servicos_mercados.sql): undefined = ainda não se sabe; false = SQL por correr.
+  temCatalogos: undefined,
   idx: {},
   carregado: false,
   followupsAtrasados: 0,
@@ -62,6 +64,7 @@ const Crm = {
     this.idx = {};
     this.carregado = false;
     this.temPrevisao = undefined;
+    this.temCatalogos = undefined;
     this.erroCarga = null;
     this.followupsAtrasados = 0;
     if (typeof Orc !== 'undefined') Orc.limpar();
@@ -94,6 +97,12 @@ const Crm = {
         this.temPrevisao = this.d.oportunidades.length === 0 || 'inicio_previsto' in this.d.oportunidades[0];
         this.temNumeroGiaf = this.d.contas.length === 0 || 'numero_giaf' in this.d.contas[0];   // conta_numero_giaf.sql
       } catch (e) { this.d.oportunidadeFaturas = []; this.temPrevisao = false; }
+      // Serviços e mercados: tabelas opcionais (só existem depois de supabase/crm/crm_servicos_mercados.sql).
+      try {
+        const [servicos, mercados] = await Promise.all([this._lerTudo(CrmCatalogos.TABELAS.servicos), this._lerTudo(CrmCatalogos.TABELAS.mercados)]);
+        this.d.servicos = servicos; this.d.mercados = mercados;
+        this.temCatalogos = this.d.oportunidades.length === 0 || 'servico_id' in this.d.oportunidades[0];
+      } catch (e) { this.d.servicos = []; this.d.mercados = []; this.temCatalogos = false; }
       this.carregado = true;
       this.reindexar();
       this.recalcularFollowups();
@@ -466,6 +475,7 @@ const Crm = {
         this.renderAtual();
       },
       'nova-op': () => this.abrirOportunidade(null, el.dataset.conta || null),
+      'nova-lead': () => CrmLead.abrir(),
       'abrir-op': () => this.abrirOportunidade(id),
       'rever-fechos': () => this.abrirRevisaoFechos({ resp: el.dataset.resp }),
       'nova-conta': () => this.abrirConta(null),
@@ -489,6 +499,9 @@ const Crm = {
       'importar-contas': () => this.abrirImportacao('contas'),
       'importar-contactos': () => this.abrirImportacao('contactos'),
       'importar-oportunidades': () => this.abrirImportacao('oportunidades'),
+      'exportar-oportunidades': () => this.exportarOportunidades(),
+      'novo-orcamento': () => this.novoOrcamento(),
+      'novo-orcamento-academia': () => this.novoOrcamento('academia'),
       'contas-projetos': () => this.abrirContasDosProjetos(),
       'duplicados': () => this.abrirDuplicados()
     };
@@ -560,11 +573,89 @@ const Crm = {
         <button type="button" class="ib${f.vista === 'quadro' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="quadro" data-tip="Quadro: colunas por etapa, arrasta os cartões" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
         <button type="button" class="ib${f.vista === 'calendario' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="calendario" data-tip="Calendário: oportunidades pela data prevista de fecho, arrasta para mudar o dia" aria-label="Vista em calendário">${Icones.svg('calendar-event')}</button>
         <button type="button" class="ib${f.vista === 'lista' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="lista" data-tip="Lista editável" aria-label="Vista em lista">${Icones.svg('list')}</button>
+        <button type="button" class="ib" data-crm-acao="novo-orcamento" data-tip="Começar por um orçamento: cria a oportunidade e a proposta sozinho; o cliente e o nome associam-se depois" aria-label="Novo orçamento">${Icones.svg('calculator')}</button>
+        <button type="button" class="ib" data-crm-acao="novo-orcamento-academia" data-tip="Orçamento da Academia (ações de formação): cria a oportunidade e a proposta sozinho" aria-label="Novo orçamento da Academia">${Icones.svg('graduation-cap')}</button>
+        <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
         <button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>
+        <button type="button" class="ib" data-crm-acao="nova-lead" data-tip="Nova lead: registo rápido (empresa, contacto, necessidade e serviço). Cria a oportunidade na etapa Lead" aria-label="Nova lead">${Icones.svg('user-plus')}</button>
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Criar uma oportunidade" aria-label="Nova oportunidade">${Icones.svg('plus')}<span>Nova oportunidade</span></button>
       </span>
     </div>`;
     el.innerHTML = kpis + barra + (f.vista === 'quadro' ? this.htmlQuadro() : f.vista === 'calendario' ? this.htmlCalendario() : this.htmlListaOps());
+  },
+  // ---------- Exportar para Excel ----------
+  // Exporta o que está a ser mostrado (tipo, responsável, departamento/área, estado na lista e pesquisa). O ponderado é
+  // fórmula (valor × probabilidade) e o total só soma as oportunidades em curso, como os cartões do topo.
+  async exportarOportunidades() {
+    try {
+      const ops = this.opsFiltradas();
+      if (!ops.length) { App.toast('Não há oportunidades para exportar com estes filtros.'); return; }
+      const X = XlsxEstilo, hoje = this.hoje(), f = this.filtros.op;
+      const propostasPorOp = new Map();
+      this.d.propostas.forEach(p => { if (!propostasPorOp.has(p.oportunidade_id)) propostasPorOp.set(p.oportunidade_id, []); propostasPorOp.get(p.oportunidade_id).push(p.referencia_giaf); });
+      const ctx = {
+        contaPorId: this.idx.conta, tipoPorId: this.idx.tipo, etapaPorId: this.idx.etapa,
+        contactoPorId: new Map(this.d.contactos.map(c => [c.id, c])), motivoPorId: new Map(this.d.motivos.map(m => [m.id, m])),
+        nomeRecurso: id => this.recursoNome(id), nomeEquipa: id => { const e = App.state.equipas.find(x => x.id === id); return e ? e.nome : ''; },
+        projetoPorId: id => App.state.projetos[id] || null, referenciasPropostas: id => propostasPorOp.get(id) || []
+      };
+      const ordemEtapa = o => { const e = this.idx.etapa.get(o.etapa_id), t = this.idx.tipo.get(o.tipo_id); return (t ? t.ordem || 0 : 0) * 1000 + (e ? e.ordem || 0 : 0); };
+      const lista = ops.slice().sort((a, b) => ordemEtapa(a) - ordemEtapa(b) || String(a.data_prevista_fecho || '9').localeCompare(String(b.data_prevista_fecho || '9')))
+        .map(op => CrmLogica.linhaExportOp(op, ctx));
+      const dt = iso => iso ? CrmLogica.data(iso) : '';
+      const cab = ['Referência', 'Título', 'Conta', 'NIF', 'Tipo', 'Etapa', 'Estado', 'Valor (€)', 'Prob.', 'Ponderado (€)', 'Fecho previsto', 'Data de fecho', 'Início previsto', 'Duração (meses)', 'Área responsável', 'Responsável Comercial', 'Contacto', 'Origem', 'Propostas', 'Projeto', 'Motivo da perda', 'Notas da perda', 'Descrição'];
+      const EUR = '#,##0.00 "€"', primeira = 5, ultima = primeira + lista.length - 1;
+      const tipoSel = this.idx.tipo.get(f.tipoId);
+      const linhas = [
+        { altura: 24, celulas: [{ v: 'Oportunidades', e: { negrito: true, tam: 14 }, colspan: 6 }] },
+        { altura: 16, celulas: [{ v: `Exportado em ${CrmLogica.data(hoje)} · ${lista.length} oportunidade(s)${tipoSel && f.vista === 'quadro' ? ' · tipo: ' + tipoSel.nome : ''}${String(f.texto || '').trim() ? ' · pesquisa: ' + f.texto.trim() : ''} · o total só soma as oportunidades em curso`, e: { italico: true, cor: '6B7280' }, colspan: 12 }] },
+        { altura: 8, celulas: [] },
+        { altura: 32, celulas: cab.map(t => ({ v: t, e: { negrito: true, fundo: 'DCE8F3', borda: 'fina', quebra: true, alinha: 'center' } })) }
+      ];
+      lista.forEach((l, i) => {
+        const r = primeira + i, b = { borda: 'fina', fundo: i % 2 ? 'F7F9FC' : null }, dir = Object.assign({ alinha: 'right' }, b);
+        linhas.push({ altura: 18, celulas: [
+          { v: l.referencia, e: b }, { v: l.titulo, e: Object.assign({ negrito: true }, b) }, { v: l.conta, e: b }, { v: l.nif, e: b },
+          { v: l.tipo, e: b }, { v: l.etapa, e: b }, { v: l.estado, e: b },
+          { v: l.valor, e: Object.assign({ formato: EUR }, dir) }, { v: l.prob, e: Object.assign({ formato: '0%' }, dir) },
+          { v: l.valor * l.prob, f: `${X.ref(r, 7)}*${X.ref(r, 8)}`, e: Object.assign({ formato: EUR }, dir) },
+          { v: dt(l.fecho), e: b }, { v: dt(l.dataFecho), e: b }, { v: l.inicio ? `${l.inicio.slice(5, 7)}/${l.inicio.slice(0, 4)}` : '', e: b },
+          { v: l.duracao, e: dir }, { v: l.area, e: b }, { v: l.responsavel, e: b }, { v: l.contacto, e: b }, { v: l.origem, e: b },
+          { v: l.propostas, e: b }, { v: l.projeto, e: b }, { v: l.motivo, e: b }, { v: l.notasPerda, e: b }, { v: l.descricao, e: b }
+        ] });
+      });
+      const emCurso = lista.filter(l => l.estado === 'Em curso'), te = { negrito: true, fundo: 'DCE8F3', borda: 'topo', formato: EUR, alinha: 'right' };
+      const soma = col => `SUMIF(${X.ref(primeira, 6)}:${X.ref(ultima, 6)},"Em curso",${X.ref(primeira, col)}:${X.ref(ultima, col)})`;
+      linhas.push({ altura: 20, celulas: [
+        { v: `Total em curso (${emCurso.length})`, e: { negrito: true, fundo: 'DCE8F3', borda: 'topo' }, colspan: 7 },
+        { v: emCurso.reduce((s, l) => s + l.valor, 0), f: soma(7), e: te }, { v: '', e: { fundo: 'DCE8F3', borda: 'topo' } },
+        { v: emCurso.reduce((s, l) => s + l.valor * l.prob, 0), f: soma(9), e: te }
+      ] });
+      const spec = {
+        nome: 'Oportunidades', paisagem: true,
+        larguras: [14, 38, 30, 12, 14, 18, 12, 14, 7, 14, 12, 12, 11, 10, 18, 20, 22, 16, 22, 34, 22, 30, 40],
+        congelar: { linhas: 4, colunas: 2 },
+        autofiltro: { linha: 4, de: 0, ate: cab.length - 1, ultimaLinha: ultima },
+        linhas
+      };
+      const blob = await XlsxEstilo.gerar(spec, JSZip, 'blob');
+      App.descarregarBlob(blob, CrmLogica.nomeFicheiroExportOps(hoje));
+      App.toast(`${lista.length} oportunidade(s) exportada(s) para Excel.`);
+    } catch (err) {
+      console.error(err);
+      App.toast('Erro ao gerar o Excel: ' + err.message);
+    }
+  },
+  // ---------- Orçamento primeiro ----------
+  // "Novo orçamento": abre o editor já ligado a uma oportunidade e proposta que SÓ se criam ao guardar (se fechares sem guardar,
+  // não fica nada). A conta e o nome da oportunidade associam-se no próprio orçamento, agora ou mais tarde.
+  novoOrcamento(modelo) {
+    if (typeof Orc === 'undefined' || Orc.indisponivel) { App.toast(Orc && Orc.indisponivel ? Orc.indisponivel : 'A Orçamentação não está disponível.'); return; }
+    if (!this.podeEditar()) { App.toast('Só podes consultar o CRM.'); return; }
+    const tipos = this.tiposAtivos();
+    if (!tipos.length) { App.toast('Ainda não há tipos de oportunidade.'); return; }
+    const f = this.filtros.op, tipo = this.idx.tipo.get(f.tipoId) || CrmLogica.tipoPorDefeito(tipos);
+    Orc.novoSemOportunidade(tipo.id, modelo);
   },
   // ---------- Calendário de fechos previstos ----------
   MESES: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
@@ -584,7 +675,7 @@ const Crm = {
     const dica = [op.titulo, conta && conta.nome, this.euro(op.valor_estimado) + (etapa ? ' · ' + etapa.nome : ''),
       this._primeiroNome(op.responsavel_id), op.data_prevista_fecho ? 'Fecho previsto: ' + this.data(op.data_prevista_fecho) : 'Sem data de fecho'].filter(Boolean).join('\n');
     return `<div class="crm-cal-op${atrasada ? ' atrasada' : ''}" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}" title="${escapeAttr(dica)}">
-      <b>${escapeHtml(op.titulo)}</b><span>${escapeHtml(conta ? conta.nome : '—')} · ${this.euro(op.valor_estimado)}</span></div>`;
+      <b>${escapeHtml(op.titulo)}</b><span>${escapeHtml(conta ? conta.nome : (op.conta_id ? '—' : 'Sem cliente'))} · ${this.euro(op.valor_estimado)}</span></div>`;
   },
   htmlCalendario() {
     const hoje = this.hoje(), ym = this.calMes();
@@ -684,7 +775,7 @@ const Crm = {
     }).join('');
     return `<div class="crm-card" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">
       <div class="crm-card-titulo">${escapeHtml(op.titulo)}${this.avisoProvaGanho(op)}</div>
-      <div class="crm-card-conta">${escapeHtml(conta ? conta.nome : '—')}</div>
+      <div class="crm-card-conta">${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</div>
       <div class="crm-card-linha crm-card-valor"><b>${this.euro(op.valor_estimado)}</b>${refs ? `<span class="crm-card-props">${refs}</span>` : ''}</div>
       <div class="crm-card-linha crm-card-sub">
         <span class="${atrasada ? 'crm-atrasada' : ''}" title="Data prevista de fecho">${op.data_prevista_fecho ? '' + this.data(op.data_prevista_fecho) : 'sem data'}</span>
@@ -738,7 +829,7 @@ const Crm = {
       const dicaIni = op.inicio_previsto ? 'Início previsto do trabalho' : `Em branco: o trabalho começa em ${ini.mes} (${def.apos} mês(es) depois do fecho previsto)`;
       return `<tr data-op-linha="${id}">
         <td class="crm-col-fixa"><input type="text" data-op-ed="titulo" data-id="${id}" value="${escapeAttr(op.titulo)}" style="min-width:230px;font-weight:600;"></td>
-        <td><select data-op-ed="conta_id" data-id="${id}" data-lazy="contas" style="min-width:210px;"><option value="${escapeAttr(op.conta_id)}" selected>${escapeHtml(conta ? conta.nome : '—')}</option></select></td>
+        <td><select data-op-ed="conta_id" data-id="${id}" data-lazy="contas" style="min-width:210px;"><option value="${escapeAttr(op.conta_id || '')}" selected>${escapeHtml(conta ? conta.nome : (op.conta_id ? '—' : '— Sem cliente —'))}</option></select></td>
         <td>${escapeHtml(tipo ? tipo.nome : '—')}</td>
         <td><select data-op-ed="etapa_id" data-id="${id}" style="min-width:170px;">${optEtapa(op)}</select>${this.avisoProvaGanho(op)}</td>
         <td><input type="number" min="0" step="any" data-op-ed="valor_estimado" data-id="${id}" value="${Number(op.valor_estimado) || 0}" style="width:100px;text-align:right;"${this.valorPorOrcamento(op) !== null ? ' readonly title="Vem do orçamento da proposta — altera-se no orçamento."' : ''}></td>
@@ -771,7 +862,7 @@ const Crm = {
     }
     const patch = {};
     if (campo === 'titulo') { if (!v.trim()) { App.toast('O título não pode ficar vazio.'); c.value = op.titulo; return; } patch.titulo = v.trim(); }
-    else if (campo === 'conta_id') { if (!v) { c.value = op.conta_id; return; } patch.conta_id = v; patch.contacto_id = null; }
+    else if (campo === 'conta_id') { if (!v) { c.value = op.conta_id || ''; return; } patch.conta_id = v; patch.contacto_id = null; }
     else if (campo === 'valor_estimado') patch.valor_estimado = Math.max(0, Number(v) || 0);
     else if (campo === 'data_prevista_fecho') patch.data_prevista_fecho = v || null;
     else if (campo === 'inicio_previsto') patch.inicio_previsto = v ? v + '-01' : null;
@@ -991,6 +1082,7 @@ const Crm = {
   async criarProjetoDaOportunidade(opId) {
     const op = this.idx.op.get(opId);
     if (!op || !this.souAdmin()) return;
+    if (!op.conta_id) { App.toast('Associa primeiro o cliente (conta) a esta oportunidade.'); return; }
     const conta = this.idx.conta.get(op.conta_id);
     const vigente = CrmLogica.propostaVigente(this.d.propostas, op.id);
     // Com um orçamento validado, o projeto nasce com o seu valor e horas e guarda uma cópia (rubricas) para a faturação.
@@ -1136,7 +1228,7 @@ const Crm = {
     return `<h4 class="crm-h">Previsão de execução e faturação <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
       <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) e o plano de faturação são os do projeto — não se preenchem aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>
       ${bloco}
-      ${App.possoEditarProjeto(p.id) ? '<button type="button" class="btn btn-sm" id="opVerFaturacao">Ver o plano de faturação do projeto</button>' : ''}`;
+      ${App.possoEditarProjetoBase(p.id) ? '<button type="button" class="btn btn-sm" id="opVerFaturacao">Ver o plano de faturação do projeto</button>' : ''}`;
   },
   htmlPrevisaoOp(o) {
     const cand = this.ehCandidatura(o), titulo = cand ? 'Previsão de execução' : 'Previsão de execução e faturação';
@@ -1430,6 +1522,7 @@ const Crm = {
         <label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || '')}" placeholder="Ex.: 2026/829"
           title="As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>
       </div>
+      ${CrmCatalogos.htmlCampos(o)}
       <label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>
       ${this.htmlPrevisaoOp(o)}
       ${projNome ? `<p class="hint" style="margin:6px 0;">${Icones.svg('link', 14)} Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
@@ -1510,6 +1603,7 @@ const Crm = {
     }));
 
     this.ligarPrevisaoOp(m, o, op);
+    CrmCatalogos.ligarCampos(m, o);
     m.querySelector('#opGuardar').addEventListener('click', () => this.guardarOportunidadeDoForm(op, m, op ? null : pre));
     const bProj = m.querySelector('#opCriarProjeto');
     if (bProj) bProj.addEventListener('click', () => { App.fecharModal(); this.criarProjetoDaOportunidade(op.id); });
@@ -1530,7 +1624,7 @@ const Crm = {
     const tipoId = m.querySelector('#opTipo').value;
     const etapaId = m.querySelector('#opEtapa').value;
     if (!titulo) { msg.textContent = 'O título é obrigatório.'; return; }
-    if (!contaId) { msg.textContent = 'Escolhe a conta.'; return; }
+    if (!contaId && !(op && !op.conta_id)) { msg.textContent = 'Escolhe a conta.'; return; }   // uma oportunidade nascida de um orçamento pode ficar sem conta até ser associada
     const etapa = this.idx.etapa.get(etapaId);
     if (!etapa) { msg.textContent = 'Escolhe a etapa.'; return; }
     // Passar a Ganha pede o comprovativo (janela própria, como no quadro): grava-se tudo o resto com a etapa que tinha e a janela abre a seguir.
@@ -1548,13 +1642,17 @@ const Crm = {
     if (refTexto && !refGiaf) { msg.textContent = 'A referência GIAF tem o formato AAAA/NNN (ex.: 2026/829).'; return; }
     const base = op || { id: null, call_id: (pre && pre.call_id) || null };
     const novo = Object.assign({}, base, {
-      conta_id: contaId, contacto_id: m.querySelector('#opContacto').value || null, tipo_id: tipoId, etapa_id: etapaGravar.id, titulo,
+      conta_id: contaId || null, contacto_id: m.querySelector('#opContacto').value || null, tipo_id: tipoId, etapa_id: etapaGravar.id, titulo,
       descricao: m.querySelector('#opDescricao').value.trim(), valor_estimado: Number(m.querySelector('#opValor').value) || 0,
       data_prevista_fecho: m.querySelector('#opFecho').value || null, responsavel_id: m.querySelector('#opResp').value || null,
       origem: m.querySelector('#opOrigem').value.trim(), referencia_giaf: refGiaf,
       motivo_perda_id: etapaGravar.categoria === 'perdida' ? motivoId : null,
       motivo_perda_notas: etapaGravar.categoria === 'perdida' ? m.querySelector('#opMotivoNotas').value.trim() : ''
     });
+    // Departamento, serviço e mercado — só se o SQL já foi corrido; obrigatórios nas oportunidades novas.
+    const cat = CrmCatalogos.lerCampos(m, !op);
+    if (cat.erro) { msg.textContent = cat.erro; return; }
+    Object.assign(novo, cat.campos);
     // Previsão (início, duração, área) e plano de faturação — só se o SQL já foi corrido.
     let planoNovo = null;
     if (this.temPrevisao !== false && m.querySelector('#opInicioPrev')) {
@@ -2179,7 +2277,7 @@ const Crm = {
     const dados = this._atividadeOp(op), cont = CrmLogica.contarAtividade(dados.atividade);
     const nProp = this.d.propostas.filter(p => p.oportunidade_id === op.id).length;
     const avisos = CrmLogica.avisosDaOp({ categoria: cat, fechoISO: op.data_prevista_fecho, tarefas: dados.tarefas, interacoes: dados.interacoes, reunioes: dados.reunioes,
-      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, ehCandidatura: cand, hojeISO: this.hoje() });
+      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
     const ganha = cat === 'ganha';
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'propostas', r: cand ? 'Candidaturas' : 'Propostas', n: nProp }, { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
     if (op.projeto_id || ganha) abas.push({ k: 'projeto', r: ganha ? 'Ganho e projeto' : 'Projeto' });
@@ -2188,7 +2286,7 @@ const Crm = {
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_OP, cab: `
         <div class="crm-ficha-id">${this.avatar(conta ? conta.nome : '?', true).replace('crm-avatar', 'crm-avatar crm-avatar-lg')}
           <div class="crm-ficha-id-txt">
-            <span class="crm-ficha-conta"><b>${escapeHtml(conta ? conta.nome : '—')}</b>
+            <span class="crm-ficha-conta"><b>${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</b>
               <span class="crm-badge crm-etapa-${cat}" title="Etapa">${escapeHtml(etapa ? etapa.nome : '—')}</span></span>
             ${contacto ? `<span class="hint">${escapeHtml(contacto.nome)}${contacto.cargo ? ' · ' + escapeHtml(contacto.cargo) : ''}</span>` : ''}
           </div></div>
@@ -2782,7 +2880,7 @@ const Crm = {
 
   // ============================ Funil CRM (parâmetros — só Administrador) ============================
   renderFunil(el) {
-    if (!this.souAdmin()) { el.innerHTML = this.vazioHtml('Só o Administrador altera os parâmetros do funil.'); return; }
+    if (!App.podeConfigurarModulo('comercial')) { el.innerHTML = this.vazioHtml('Só quem tem o nível «Gerir» no Comercial altera os parâmetros do funil.'); return; }
     const tipos = this.d.tipos.slice().sort(CrmLogica._porOrdem);
     const usos = (chave, campo, id) => this.d[chave].filter(x => x[campo] === id).length;
     el.innerHTML = `<p class="pagina-sub" style="margin-top:0;">Define, para cada tipo de oportunidade, as etapas do funil (com a probabilidade de fecho de cada uma) e os motivos de perda. As alterações gravam-se logo. A <b>categoria</b> é o que a app usa: "em curso", "ganha" (permite criar o projeto) ou "perdida" (exige motivo) — por isso podes renomear e reordenar etapas à vontade. Exceção: uma etapa "perdida" com <b>Abandon</b> no nome (ex.: "Abandonada") conta como abandonada, à parte das perdidas (na taxa de conversão entra como elas).</p>
@@ -2823,7 +2921,8 @@ const Crm = {
           <button type="button" class="btn btn-sm" data-crm-acao="funil-novo" data-chave="motivos" data-tipo="${escapeAttr(t.id)}">+ Motivo de perda</button>
         </section>`;
       }).join('')}
-      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="orcParametros"></div><div id="intTemas"></div>`;
+      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="catParametros"></div><div id="orcParametros"></div><div id="intTemas"></div>`;
+    CrmCatalogos.renderParametros(el.querySelector('#catParametros'));
     if (typeof Orc !== 'undefined') Orc.renderParametros(el.querySelector('#orcParametros'));
     Interesses.renderTemas(el.querySelector('#intTemas'));
     if (!el._funilLigado) {
@@ -2847,7 +2946,7 @@ const Crm = {
     this.renderAtual();
   },
   async acaoFunil(nome, el) {
-    if (!nome.startsWith('funil-') || !this.souAdmin()) return;
+    if (!nome.startsWith('funil-') || !App.podeConfigurarModulo('comercial')) return;
     const chave = el.dataset.chave;
     try {
       if (nome === 'funil-novo-tipo') {

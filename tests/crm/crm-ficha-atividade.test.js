@@ -100,3 +100,11 @@ test('avisos do contacto: em dia não tem avisos; sem contactos de dados, sem co
   assert.deepEqual(L.avisosDoContacto(Object.assign({}, base, { interacoes: [] })).map(a => a.nivel), ['info']);
   assert.deepEqual(L.avisosDoContacto(Object.assign({}, base, { interacoes: [], reunioes: null })), []);
 });
+
+test('avisos: oportunidade nascida de um orçamento, ainda sem cliente', () => {
+  const av = L.avisosDaOp(Object.assign(base(), { semConta: true }));
+  assert.equal(av.length, 1);
+  assert.equal(av[0].nivel, 'aviso'); assert.equal(av[0].aba, 'resumo'); assert.match(av[0].texto, /sem cliente/i);
+  assert.deepEqual(L.avisosDaOp(Object.assign(base(), { semConta: false })), []);
+  assert.deepEqual(L.avisosDaOp(Object.assign(base(), { semConta: true, categoria: 'perdida' })).filter(a => /cliente/i.test(a.texto)), []);   // fechada: já não interessa
+});

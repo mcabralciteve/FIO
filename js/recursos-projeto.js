@@ -37,7 +37,7 @@ const RecursosProjeto = {
   },
 
   // Quem vê os euros: o administrador, o gestor do projeto e o diretor do departamento de quem trabalha nele.
-  vejoValores(p) { return App.souAdmin() || App.souGestorDe(p.id) || App.souDiretorDoDepartamentoDoProjeto(p.id); },
+  vejoValores(p) { return App.souAdmin() || ((App.souGestorDe(p.id) || App.souDiretorDoDepartamentoDoProjeto(p.id)) && App.nivelFinanceiro() !== 'nao'); },
 
   dados(p) {
     const orc = SugestaoGanttLogica.orcamentoDaCopia(p.orcamentoHoras);

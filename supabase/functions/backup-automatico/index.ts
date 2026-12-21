@@ -10,7 +10,7 @@
 import { autorizado, criarDb, hojeLisboaISO, resposta } from '../_shared/comum.ts';
 import { Db, executarBackup } from './executar.ts';
 
-const REPO = Deno.env.get('REPO_CODIGO') ?? 'mcabralciteve/GestorProjetos';
+const REPO = Deno.env.get('REPO_CODIGO') ?? 'mcabralciteve/FIO';
 
 Deno.serve(async (req) => {
   if (!autorizado(req)) return resposta({ erro: 'não autorizado' }, 401);

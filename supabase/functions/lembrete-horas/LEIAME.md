@@ -25,7 +25,7 @@ enquanto esse estiver ligado (ver Configurações → Pessoas → coluna "Piloto
 2. **Envio pelo Microsoft Graph (Office 365)** — a app autentica-se como ela mesma junto do Azure AD
    (client credentials, sem login de ninguém) e envia pela caixa `MS_SENDER_EMAIL`. O IT interno tem
    de preparar, no Azure AD (Entra ID) do tenant:
-   - Um **App registration** dedicado (ex.: "GestorProjetos — Lembretes"), com um **Client secret**.
+   - Um **App registration** dedicado (ex.: "FIO — Lembretes"), com um **Client secret**.
    - Permissão de API **Microsoft Graph → Application → `Mail.Send`**, com **consentimento de
      administrador** concedido (só um Global Admin consegue).
    - Uma **Application Access Policy** (Exchange Online PowerShell) a restringir esta app a só poder

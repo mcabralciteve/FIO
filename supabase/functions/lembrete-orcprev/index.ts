@@ -1,4 +1,4 @@
-// Lembrete semanal: horas registadas no Gestor que ainda não foram carregadas no orcprev, por pessoa, com o link direto
+// Lembrete semanal: horas registadas no FIO que ainda não foram carregadas no orcprev, por pessoa, com o link direto
 // para a cópia de cada semana. Mesma proteção, agendamento e parâmetros de teste do lembrete-horas (ver o cabeçalho desse
 // index.ts): ?dry=1, ?apenas=, ?destino=, ?forcar=1. Só corre no dia da semana configurado (?forcar=1 corre em qualquer dia, sem marcar o dia).
 // Configuração em Horas → Orcprev (Administrador): interruptor, dia da semana, hora, e a data a partir da qual se conta (lembrete_orcprev_*,

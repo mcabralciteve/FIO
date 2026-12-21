@@ -9,7 +9,7 @@ const MS_TENANT_ID = Deno.env.get('MS_TENANT_ID') ?? '';
 const MS_CLIENT_ID = Deno.env.get('MS_CLIENT_ID') ?? '';
 const MS_CLIENT_SECRET = Deno.env.get('MS_CLIENT_SECRET') ?? '';
 const MS_SENDER_EMAIL = Deno.env.get('MS_SENDER_EMAIL') ?? '';
-export const APP_URL = Deno.env.get('APP_URL') ?? 'https://mcabralciteve.github.io/GestorProjetos/';
+export const APP_URL = Deno.env.get('APP_URL') ?? 'https://mcabralciteve.github.io/FIO/';
 
 export interface Email { assunto: string; texto: string; html: string }
 export interface Recurso {
