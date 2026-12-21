@@ -26,4 +26,6 @@ fio_*.zip
 *.parcial
 .copia.lock
 config.env
+# Atalho para as cópias do servidor (sem barra no fim: é um link, não uma pasta)
+/backups-servidor
 !config.env.exemplo

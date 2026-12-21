@@ -128,7 +128,7 @@ class TestCopia(Base):
         with open(os.path.join(self.dir.name, "contas", "fio_contas_2026-12-21.sql"), "rb") as f:
             self.assertEqual(f.read(), CONTAS)
         modo = os.stat(os.path.join(self.dir.name, "contas", "fio_contas_2026-12-21.sql")).st_mode & 0o777
-        self.assertEqual(modo, 0o600)
+        self.assertEqual(modo, 0o640)
 
     def test_segunda_vez_nao_descarrega_o_que_ja_tem(self):
         m = Mundo()

@@ -12,8 +12,8 @@ Uso:  python3 copiar_backups.py /etc/fio-backup/config.env
   erros nesta execução, não se apaga nada.
 - Avisa (código de saída 1) se a cópia mais recente de alguma pasta tiver mais de um dia.
 
-Só a biblioteca padrão do Python (3.8 ou mais recente). Ficheiros e pastas criados só legíveis pelo dono (as contas trazem
-as passwords cifradas).
+Só a biblioteca padrão do Python (3.8 ou mais recente). Só o dono escreve; o grupo do dono só lê (ficheiros 640, pastas
+750); os outros utilizadores não lhes chegam (as contas trazem as passwords cifradas).
 """
 import datetime as dt
 import fcntl
@@ -119,7 +119,7 @@ def mesma_origem(a: str, b: str) -> bool:
 def gravar(caminho: str, corpo: bytes) -> None:
     """Grava num ficheiro temporário e só no fim o põe no lugar: nunca fica um ficheiro a meio."""
     temporario = caminho + ".parcial"
-    fd = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
     with os.fdopen(fd, "wb") as f:
         f.write(corpo)
         f.flush()
@@ -152,7 +152,7 @@ def copiar(cfg: Dict[str, str], obter: Obter, hoje: dt.date, registar: Callable[
         return 1
 
     for pasta in PASTAS:
-        os.makedirs(os.path.join(destino, pasta), mode=0o700, exist_ok=True)
+        os.makedirs(os.path.join(destino, pasta), mode=0o750, exist_ok=True)
 
     for f in ficheiros:
         pasta, nome, url, tamanho = f.get("pasta"), f.get("nome"), f.get("url"), f.get("bytes")
@@ -242,9 +242,9 @@ def main(argv: List[str]) -> int:
     if len(argv) != 2:
         print("Uso: python3 copiar_backups.py /caminho/config.env", file=sys.stderr)
         return 2
-    os.umask(0o077)
+    os.umask(0o027)
     cfg = ler_config(argv[1])
-    os.makedirs(cfg["FIO_BACKUP_DESTINO"], mode=0o700, exist_ok=True)
+    os.makedirs(cfg["FIO_BACKUP_DESTINO"], mode=0o750, exist_ok=True)
     with open(os.path.join(cfg["FIO_BACKUP_DESTINO"], ".copia.lock"), "w") as tranca:
         try:
             fcntl.flock(tranca, fcntl.LOCK_EX | fcntl.LOCK_NB)
