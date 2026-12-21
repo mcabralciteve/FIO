@@ -464,6 +464,7 @@ const Crm = {
         this.renderAtual();
       },
       'nova-op': () => this.abrirOportunidade(null, el.dataset.conta || null),
+      'nova-lead': () => CrmLead.abrir(),
       'abrir-op': () => this.abrirOportunidade(id),
       'rever-fechos': () => this.abrirRevisaoFechos({ resp: el.dataset.resp }),
       'nova-conta': () => this.abrirConta(null),
@@ -565,6 +566,7 @@ const Crm = {
         <button type="button" class="ib" data-crm-acao="novo-orcamento-academia" data-tip="Orçamento da Academia (ações de formação): cria a oportunidade e a proposta sozinho" aria-label="Novo orçamento da Academia">${Icones.svg('graduation-cap')}</button>
         <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
         <button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>
+        <button type="button" class="ib" data-crm-acao="nova-lead" data-tip="Registo rápido de uma lead: empresa, contacto, necessidade e serviço. Cria a oportunidade na etapa Lead" aria-label="Nova lead">${Icones.svg('plus')}<span>Nova lead</span></button>
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Criar uma oportunidade" aria-label="Nova oportunidade">${Icones.svg('plus')}<span>Nova oportunidade</span></button>
       </span>
     </div>`;
