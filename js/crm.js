@@ -13,9 +13,11 @@ const Crm = {
   },
   // Tabelas com coluna "atualizado_em" (a app preenche-a em cada gravação).
   COM_ATUALIZADO_EM: ['contas', 'contactos', 'oportunidades', 'propostas'],
-  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [] },
+  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [], servicos: [], mercados: [] },
   // Previsão na oportunidade (supabase/previsao_oportunidades.sql): undefined = ainda não se sabe; false = SQL por correr.
   temPrevisao: undefined,
+  // Serviços por departamento e mercados (supabase/crm_servicos_mercados.sql): undefined = ainda não se sabe; false = SQL por correr.
+  temCatalogos: undefined,
   idx: {},
   carregado: false,
   followupsAtrasados: 0,
@@ -62,6 +64,7 @@ const Crm = {
     this.idx = {};
     this.carregado = false;
     this.temPrevisao = undefined;
+    this.temCatalogos = undefined;
     this.erroCarga = null;
     this.followupsAtrasados = 0;
     if (typeof Orc !== 'undefined') Orc.limpar();
@@ -94,6 +97,12 @@ const Crm = {
         this.temPrevisao = this.d.oportunidades.length === 0 || 'inicio_previsto' in this.d.oportunidades[0];
         this.temNumeroGiaf = this.d.contas.length === 0 || 'numero_giaf' in this.d.contas[0];   // conta_numero_giaf.sql
       } catch (e) { this.d.oportunidadeFaturas = []; this.temPrevisao = false; }
+      // Serviços e mercados: tabelas opcionais (só existem depois de supabase/crm_servicos_mercados.sql).
+      try {
+        const [servicos, mercados] = await Promise.all([this._lerTudo(CrmCatalogos.TABELAS.servicos), this._lerTudo(CrmCatalogos.TABELAS.mercados)]);
+        this.d.servicos = servicos; this.d.mercados = mercados;
+        this.temCatalogos = this.d.oportunidades.length === 0 || 'servico_id' in this.d.oportunidades[0];
+      } catch (e) { this.d.servicos = []; this.d.mercados = []; this.temCatalogos = false; }
       this.carregado = true;
       this.reindexar();
       this.recalcularFollowups();
@@ -1500,6 +1509,7 @@ const Crm = {
         <label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || '')}" placeholder="Ex.: 2026/829"
           title="As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>
       </div>
+      ${CrmCatalogos.htmlCampos(o)}
       <label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>
       ${this.htmlPrevisaoOp(o)}
       ${projNome ? `<p class="hint" style="margin:6px 0;">${Icones.svg('link', 14)} Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
@@ -1580,6 +1590,7 @@ const Crm = {
     }));
 
     this.ligarPrevisaoOp(m, o, op);
+    CrmCatalogos.ligarCampos(m, o);
     m.querySelector('#opGuardar').addEventListener('click', () => this.guardarOportunidadeDoForm(op, m, op ? null : pre));
     const bProj = m.querySelector('#opCriarProjeto');
     if (bProj) bProj.addEventListener('click', () => { App.fecharModal(); this.criarProjetoDaOportunidade(op.id); });
@@ -1625,6 +1636,10 @@ const Crm = {
       motivo_perda_id: etapaGravar.categoria === 'perdida' ? motivoId : null,
       motivo_perda_notas: etapaGravar.categoria === 'perdida' ? m.querySelector('#opMotivoNotas').value.trim() : ''
     });
+    // Departamento, serviço e mercado — só se o SQL já foi corrido; obrigatórios nas oportunidades novas.
+    const cat = CrmCatalogos.lerCampos(m, !op);
+    if (cat.erro) { msg.textContent = cat.erro; return; }
+    Object.assign(novo, cat.campos);
     // Previsão (início, duração, área) e plano de faturação — só se o SQL já foi corrido.
     let planoNovo = null;
     if (this.temPrevisao !== false && m.querySelector('#opInicioPrev')) {
@@ -2893,7 +2908,8 @@ const Crm = {
           <button type="button" class="btn btn-sm" data-crm-acao="funil-novo" data-chave="motivos" data-tipo="${escapeAttr(t.id)}">+ Motivo de perda</button>
         </section>`;
       }).join('')}
-      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="orcParametros"></div><div id="intTemas"></div>`;
+      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="catParametros"></div><div id="orcParametros"></div><div id="intTemas"></div>`;
+    CrmCatalogos.renderParametros(el.querySelector('#catParametros'));
     if (typeof Orc !== 'undefined') Orc.renderParametros(el.querySelector('#orcParametros'));
     Interesses.renderTemas(el.querySelector('#intTemas'));
     if (!el._funilLigado) {
