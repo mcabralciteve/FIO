@@ -23,7 +23,13 @@ function montar() {
     }
   };
   const App = {
-    state: S, souAdmin: () => true, excecaoFinanceiro: () => null, financeiroPorExcecao: () => false, recursosAtivos: () => S.recursos,
+    state: S, souAdmin: () => true, nivelFinanceiro: () => 'gerir', recursosAtivos: () => S.recursos,
+    // espelha App.podeVerFinanceiro / App.ambitoFinanceiro
+    podeVerFinanceiro() { return this.souAdmin() || this.nivelFinanceiro() !== 'nao'; },
+    ambitoFinanceiro() {
+      if (this.souAdmin() || this.nivelFinanceiro() === 'gerir' || !this.souLiderDeAlgumaEquipa()) return null;
+      return new Set(S.equipas.filter(e => this.souLiderDe(e.id)).map(e => e.id));
+    },
     temFilhos: () => false, horasAlocadas: (t, rid) => t.horas[rid] || 0, horasJaRegistadasTarefa: () => 0,
     registoPertenceAoProjeto: () => false, rotuloProjeto: p => p.nome, valorFatura: f => f.valor
   };
@@ -189,6 +195,7 @@ const comoLiderDe = (...ids) => {
   m.ctx.App.souAdmin = () => false;
   m.ctx.App.souLiderDe = id => ids.includes(id);
   m.ctx.App.souLiderDeAlgumaEquipa = () => ids.length > 0;
+  m.ctx.App.nivelFinanceiro = () => (ids.length ? 'ver' : 'nao');   // por omissão só quem lidera/dirige vê o Financeiro
   m.meses = m.PL.mesesHorizonte(HOJE, 4);
   m.linhas = m.Previsao.calcular(HOJE, m.meses).linhas;
   return m;

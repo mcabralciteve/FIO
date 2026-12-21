@@ -4926,9 +4926,9 @@ const App = {
     const admin = this.souAdmin();
     const gestorDeAlgo = this.souGestorDeAlgumProjeto();
     const liderDeAlgo = this.souLiderDeAlgumaEquipa();
-    // Financeiro por pessoa: sem acesso (exceção) esconde Faturação, Acompanhamento, Recursos e Previsão; "só ver" deixa as faturas só de leitura.
-    const finOk = this.nivelFinanceiro() !== 'nao';
-    const gestorFin = gestorDeAlgo && finOk;
+    // Projetos (antes Planeamento) inclui a Faturação e o Acompanhamento/Recursos dos projetos de quem gere; Financeiro é só o
+    // Acompanhamento e a Previsão (diretores, líderes de área e Comercial, ou quem o Administrador indicar).
+    const gestorFin = gestorDeAlgo && this.meuNivelModulo('planeamento') !== 'nao';
     // Níveis de Horas, Equipa e Viaturas (Acessos por módulo): «Sem acesso» esconde o módulo; Horas «Só ver» não deixa registar.
     const horasOk = this.meuNivelModulo('horas') !== 'nao', equipaOk = this.meuNivelModulo('equipa') !== 'nao', viaturasOk = this.meuNivelModulo('viaturas') !== 'nao';
     const gHoras = document.querySelector('.grupo-btn[data-grupo="horas"]'), gViat = document.querySelector('.grupo-btn[data-grupo="viaturas"]');
@@ -4969,6 +4969,7 @@ const App = {
     // faturação com horas de toda a empresa — só o Administrador, para já (ver a conversa de
     // desenho no histórico; fácil de alargar a Diretores mais tarde se fizer falta).
     if (e.tabBtnFinanceiro) e.tabBtnFinanceiro.style.display = this.podeVerFinanceiro() ? '' : 'none';
+    // (a Faturação mudou-se para o grupo Projetos: ver gestorFin mais abaixo)
     if (!this.podeVerFinanceiro() && this.abaAtiva === 'financeiro') this.irParaAba('dashboard');
     // Previsão: Administrador, diretores (o seu departamento) e team leaders (as suas áreas) — ver Previsao.ambito.
     if (e.tabBtnPrevisao) e.tabBtnPrevisao.style.display = Previsao.podeVer() ? '' : 'none';
@@ -4981,10 +4982,10 @@ const App = {
     // gerava confusão — ficam só com o Calendário de Ausências, onde marcam férias, baixas, formação e outras.
     if (e.btnModoAusLista) e.btnModoAusLista.style.display = this.podeVerListaAusencias() ? '' : 'none';
     if (this.abaAtiva === 'ausencias' && this.modoAusencias === 'lista' && !this.podeVerListaAusencias()) this.aplicarModoAusencias();
-    // O grupo "Financeiro" também aparece a um team leader que não gere projetos: só com a Previsão, sem a Faturação.
-    if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (gestorFin || Previsao.podeVer() || this.podeVerFinanceiro()) ? '' : 'none';
+    // O grupo "Financeiro" (Acompanhamento e Previsão) aparece a quem tem esse módulo; a Faturação está em Projetos.
+    if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (Previsao.podeVer() || this.podeVerFinanceiro()) ? '' : 'none';
     const tabFaturacao = document.querySelector('.tab-btn[data-tab="faturacao"]');
-    if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';
+    if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';   // Faturação = parte de Projetos
     // Configurações por módulo: cada separador (e cada bloco das Definições) só aparece a quem tem «Gerir» nesse módulo.
     const cfgOk = m => this.podeConfigurarModulo(m);
     const defOk = cfgOk('equipa') || cfgOk('viaturas') || cfgOk('horas') || cfgOk('planeamento');
@@ -6672,12 +6673,12 @@ const App = {
       const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
       if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
         let opcoes;
-        if (['planeamento', 'equipa', 'horas'].includes(m.id)) {
+        if (['planeamento', 'equipa', 'horas', 'financeiro'].includes(m.id)) {
           opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar'], ['gerir', 'Gerir']];
         } else if (m.id === 'viaturas') {
           opcoes = [['nao', 'Sem acesso'], ['editar', 'Editar'], ['gerir', 'Gerir']];
         } else {
-          opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(['financeiro', 'comercial'].includes(m.id) ? [['gerir', 'Gerir']] : []);
+          opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(m.id === 'comercial' ? [['gerir', 'Gerir']] : []);
         }
         const cargo = m.id === 'comercial' && (x.via === 'diretor' || x.via === 'líder de equipa');
         return `<td class="ac-cel" title="${escapeAttr(dica)}"><select class="ac-sel ac-n-${x.nivel}" data-ac-mod="${m.id}" data-ac-rid="${escapeAttr(r.id)}">${opcoes.map(([v, t]) =>
@@ -12096,27 +12097,19 @@ const App = {
   // registos, faturas, histórico de equipas) e se agrega pelos filtros escolhidos. Só leitura, só
   // Administrador (dados sensíveis, cruza faturação com horas de toda a empresa).
   filtrosFinanceiro: { preset: '6m', de: '', ate: '', dept: '', equipa: '', projeto: '', agrupar: 'equipa' },
-  // Acesso ao módulo Financeiro (Configurações → Pessoas → Acessos por módulo). Por omissão tudo como sempre (Administrador, diretor, gestor,
-  // líder); o Administrador pode dar uma exceção a uma pessoa: Sem acesso (esconde os ecrãs e valores financeiros), Só ver (não edita
-  // faturas), Editar, ou Gerir (acrescenta o Acompanhamento financeiro e a Previsão de toda a empresa).
+  // Financeiro = Acompanhamento e Previsão (Configurações → Pessoas → Acessos por módulo). Por omissão diretores de departamento, líderes de área
+  // e quem tem Comercial; o Administrador pode dar ou tirar a cada pessoa: Sem acesso, Só ver (as suas áreas), ou Gerir (toda a empresa).
   nivelFinanceiro() { return this.souAdmin() ? 'gerir' : this.meuNivelModulo('financeiro'); },
-  excecaoFinanceiro() {
-    const meu = this.perfilAtual() && this.perfilAtual().recursoId;
-    const x = (this.acessosModulo || []).find(a => a.recursoId === meu && a.modulo === 'financeiro');
-    return x ? x.nivel : null;
+  // As faturas editam-se em Projetos (Faturação): quem tem Projetos em «Só ver» consulta mas não altera.
+  podeEditarFaturas() { return this.souAdmin() || ['editar', 'gerir'].includes(this.meuNivelModulo('planeamento')); },
+  // Financeiro (Acompanhamento e Previsão): o nível decide quem vê e a quantidade — null = toda a empresa (Administrador, «Gerir» e quem não
+  // lidera nem dirige nada); senão, só as equipas que a pessoa lidera ou dirige.
+  podeVerFinanceiro() { return this.souAdmin() || this.nivelFinanceiro() !== 'nao'; },
+  ambitoFinanceiro() {
+    if (this.souAdmin() || this.nivelFinanceiro() === 'gerir') return null;
+    if (!this.souLiderDeAlgumaEquipa()) return null;
+    return new Set(this.state.equipas.filter(e => this.souLiderDe(e.id)).map(e => e.id));
   },
-  // A exceção abre a Previsão de toda a empresa só a quem NÃO tinha acesso financeiro pelo cargo (ex.: a pessoa da área financeira) ou com
-  // "Gerir"; um gestor com "Só ver" fica só com o que já via, mas sem editar.
-  financeiroPorExcecao() {
-    const ex = this.excecaoFinanceiro();
-    if (!ex || ex === 'nao') return false;
-    if (ex === 'gerir') return true;
-    const r = this.state.recursos.find(x => x.id === (this.perfilAtual() && this.perfilAtual().recursoId));
-    if (!r) return false;
-    return AcessosLogica.nivelDe('financeiro', r, Object.assign({}, this.state, { acessosModulo: [] }), PessoasLogica).nivel === 'nao';
-  },
-  podeEditarFaturas() { return this.souAdmin() || ['editar', 'gerir'].includes(this.nivelFinanceiro()); },
-  podeVerFinanceiro() { return this.souAdmin() || this.excecaoFinanceiro() === 'gerir'; },
   // Monta os inputs de UM projeto (horas já com a equipa HISTÓRICA de quem as lançou — ver
   // orgDoRecursoEm — e faturas já a valor em €, via valorFatura) e pede a curva mensal a
   // AnaliseFinanceira. null se o projeto não tiver orçamento de horas definido (mesmo critério de
@@ -12158,7 +12151,9 @@ const App = {
     });
     // Uma fatia "sem equipa" (SEM_EQUIPA) só entra quando NENHum filtro de Direção/Área está ativo
     // — não pertence a nenhuma das duas, não faz sentido aparecer dentro de um filtro por uma delas.
+    const ambitoFin = this.ambitoFinanceiro();
     const passaFiltroOrg = (equipaId) => {
+      if (ambitoFin && (!equipaId || equipaId === AnaliseFinanceira.SEM_EQUIPA || !ambitoFin.has(equipaId))) return false;   // só as equipas que a pessoa lidera/dirige
       if (!equipaId || equipaId === AnaliseFinanceira.SEM_EQUIPA) return !f.equipa && !f.dept;
       if (f.equipa && equipaId !== f.equipa) return false;
       if (f.dept && (orgPorEquipa.get(equipaId) || {}).deptId !== f.dept) return false;
@@ -12316,8 +12311,8 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
-  primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
   grupoDaAba(nome) { return nome === 'reunioes' ? this.ultimoGrupoReunioes : this.gruposAbas[nome]; },
@@ -12370,10 +12365,6 @@ const App = {
     // próprias), senão ficava a saltar logo para o Dashboard sem nunca lá chegar.
     if (grupo === 'equipa' && !this.souGestorDeAlgumProjeto() && !this.souLiderDeAlgumaEquipa()) {
       this.irParaAba('ausencias');
-      return;
-    }
-    if (grupo === 'faturacao' && !this.souGestorDeAlgumProjeto()) {
-      this.irParaAba('previsao');
       return;
     }
     this.irParaAba(this.primeiroTabDoGrupo[grupo]);
