@@ -1,0 +1,124 @@
+// Acessos por módulo — fase 1: o que cada pessoa tem HOJE em cada módulo, calculado a partir das regras que já existem
+// (papel de Administrador, líder de equipa, diretor de departamento, gestor de projeto, marcas "Acesso ao CRM" e "BDT").
+// Nada aqui altera permissões: serve para ver tudo numa só matriz. Os níveis só se escolhem à mão onde já havia uma marca
+// (Comercial e BDT); nos outros módulos resultam do papel/cargo e passam a escolher-se nas fases seguintes.
+// Lógica pura (sem ecrã nem rede) para se poder testar.
+const AcessosLogica = {
+  // Ordem do menu do FIO (mais o BDT, que só aparece a quem pertence).
+  MODULOS: [
+    { id: 'comercial', nome: 'Comercial' },
+    { id: 'planeamento', nome: 'Planeamento' },
+    { id: 'equipa', nome: 'Equipa' },
+    { id: 'horas', nome: 'Horas' },
+    { id: 'financeiro', nome: 'Financeiro' },
+    { id: 'viaturas', nome: 'Viaturas' },
+    { id: 'ativos', nome: 'Ativos' },
+    { id: 'configuracoes', nome: 'Configurações' },
+    { id: 'bdt', nome: 'BDT' }
+  ],
+  // Do mais baixo para o mais alto.
+  NIVEIS: ['nao', 'ver', 'editar', 'gerir'],
+  ROTULO_NIVEL: { nao: 'Sem acesso', ver: 'Ver', editar: 'Editar', gerir: 'Gerir' },
+  // Módulos cujo nível se pode escolher já (têm uma marca própria na ficha da pessoa).
+  EDITAVEIS: ['comercial', 'bdt'],
+
+  nomeModulo(id) { return (this.MODULOS.find(m => m.id === id) || {}).nome || id; },
+  rotuloNivel(n) { return this.ROTULO_NIVEL[n] || ''; },
+  maiorQue(a, b) { return this.NIVEIS.indexOf(a) > this.NIVEIS.indexOf(b); },
+
+  // Mesmo critério de PessoasLogica.acessoCrm: o papel na conta manda; sem conta vale o campo "acesso" da pessoa.
+  ehAdmin(r, estado) {
+    const perfil = (estado.utilizadores || []).find(u => u.recursoId === r.id);
+    return ((perfil && perfil.papel) || r.acesso) === 'admin';
+  },
+  ehDiretor(r, estado) { return (estado.departamentos || []).some(d => d.diretorId === r.id); },
+  ehLider(r, estado) { return (estado.equipas || []).some(e => e.liderId === r.id); },
+  ehGestor(r, estado, pessoasLogica) {
+    return Object.values(estado.projetos || {}).some(p => pessoasLogica.ehGestorDoProjeto(p, r.id));
+  },
+
+  // { nivel, via, editavel } de UMA pessoa num módulo. via = de onde vem ('Administrador', 'cargo', 'gestor de projeto',
+  // 'atribuído', 'todos'…); '' quando não tem acesso.
+  nivelDe(modulo, r, estado, pessoasLogica) {
+    const admin = this.ehAdmin(r, estado);
+    const diretor = this.ehDiretor(r, estado), lider = this.ehLider(r, estado), gestor = this.ehGestor(r, estado, pessoasLogica);
+    const editavel = this.EDITAVEIS.includes(modulo);
+    const res = (nivel, via) => ({ nivel, via: nivel === 'nao' ? '' : via, editavel });
+    if (admin) return res('gerir', 'Administrador');
+    switch (modulo) {
+      case 'comercial': {
+        const via = pessoasLogica.acessoCrm(r, estado);
+        if (!via) return res('nao', '');
+        return res(pessoasLogica.nivelCrm(r, estado), via === 'cargo' ? (diretor ? 'diretor' : 'líder de equipa') : 'atribuído');
+      }
+      case 'planeamento':
+        return diretor || gestor ? res('editar', diretor ? 'diretor' : 'gestor de projeto') : res('ver', 'todos');
+      case 'equipa':
+        return diretor || lider || gestor ? res('editar', diretor ? 'diretor' : lider ? 'líder de equipa' : 'gestor de projeto') : res('ver', 'todos');
+      case 'horas': return res('editar', 'todos');
+      case 'viaturas': return res('editar', 'todos');
+      case 'financeiro':
+        if (diretor || gestor) return res('editar', diretor ? 'diretor' : 'gestor de projeto');
+        return lider ? res('ver', 'líder de equipa') : res('nao', '');
+      case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
+      case 'configuracoes': return res('nao', '');
+      case 'bdt': return r.bdt ? res('editar', 'atribuído') : res('nao', '');
+      default: return res('nao', '');
+    }
+  },
+
+  // Matriz: uma linha por pessoa com o nível em cada módulo. Quem já saiu da empresa fica sem acesso a tudo.
+  matriz(estado, pessoasLogica, hojeISO) {
+    return (estado.recursos || []).map(r => {
+      const inativa = pessoasLogica.estaInativo(r, hojeISO);
+      const niveis = {};
+      this.MODULOS.forEach(m => {
+        niveis[m.id] = inativa ? { nivel: 'nao', via: '', editavel: false } : this.nivelDe(m.id, r, estado, pessoasLogica);
+      });
+      return { recurso: r, inativa, semConta: !r.authUserId, niveis };
+    });
+  },
+
+  // Quantas pessoas (ainda na empresa e com conta) têm acesso a cada módulo, e quantas em cada nível.
+  resumo(linhas) {
+    const out = {};
+    this.MODULOS.forEach(m => {
+      const c = { nao: 0, ver: 0, editar: 0, gerir: 0 };
+      linhas.forEach(l => { if (!l.inativa && !l.semConta) c[l.niveis[m.id].nivel] += 1; });
+      c.total = c.ver + c.editar + c.gerir;
+      out[m.id] = c;
+    });
+    return out;
+  },
+
+  // Filtro da matriz. f = { texto, departamentoId, equipaId, modulo, nivel }: "modulo" + "nivel" (ou só "modulo" = quem tem
+  // algum acesso a ele). 'estado' = 'na-empresa' (por omissão) | 'todos'.
+  filtrar(linhas, estado, f, pessoasLogica) {
+    f = f || {};
+    const texto = pessoasLogica._norm(f.texto);
+    const equipaDe = id => (estado.equipas || []).find(e => e.id === id) || null;
+    return linhas.filter(l => {
+      const r = l.recurso;
+      if (f.estado !== 'todos' && l.inativa) return false;
+      if (texto && !pessoasLogica._norm(r.nome).includes(texto) && !pessoasLogica._norm(r.email).includes(texto)) return false;
+      if (f.equipaId && (f.equipaId === '__sem' ? !!r.equipaId : r.equipaId !== f.equipaId)) return false;
+      if (f.departamentoId) { const e = equipaDe(r.equipaId); if (!e || e.departamentoId !== f.departamentoId) return false; }
+      if (f.modulo) {
+        const n = (l.niveis[f.modulo] || {}).nivel || 'nao';
+        if (f.nivel ? n !== f.nivel : n === 'nao') return false;
+      }
+      return true;
+    });
+  },
+
+  // Para o ecrã: o que gravar quando se escolhe um nível do Comercial. Devolve { acesso, soVer } (marcas da ficha) ou
+  // { erro }. Pelo cargo o acesso já existe: só muda o "Só ver"; o Administrador não se altera.
+  marcasComercial(r, estado, pessoasLogica, nivel) {
+    const via = pessoasLogica.acessoCrm(r, estado);
+    if (via === 'admin') return { erro: 'O Administrador tem sempre acesso total.' };
+    if (nivel === 'nao') return via === 'cargo' ? { erro: 'Quem é líder ou diretor tem sempre acesso ao Comercial; escolhe Ver ou Editar.' } : { acesso: false, soVer: false };
+    if (nivel !== 'ver' && nivel !== 'editar') return { erro: 'Nível inválido.' };
+    return { acesso: via === 'cargo' ? !!r.crmAcesso : true, soVer: nivel === 'ver' };
+  }
+};
+if (typeof module !== 'undefined') module.exports = AcessosLogica;

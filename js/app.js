@@ -4907,6 +4907,7 @@ const App = {
     this.renderTabelaRecursosCentral();
     this.renderTabelaDepartamentos();
     this.renderTabelaCargos();
+    if (this.abaOrg === 'acessos') this.renderTabelaAcessos();
     this.renderTabelaEquipas();
     this.renderTabelaTiposTrabalho();
     this.renderTabelaFeriados();
@@ -6335,10 +6336,10 @@ const App = {
   // sobrevive a quando as tabelas são redesenhadas; se a linha desaparecer (eliminada, filtrada), deixa de haver seleção.
   abaOrg: 'pessoas',
   selOrg: { pessoas: null, equipas: null, departamentos: null, cargos: null },
-  filtroOrg: { pessoas: {}, equipas: {}, departamentos: {}, cargos: {} },
-  CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos', cargos: 'corpoTabelaCargos' },
+  filtroOrg: { pessoas: {}, equipas: {}, departamentos: {}, cargos: {}, acessos: {} },
+  CORPO_ORG: { pessoas: 'corpoTabelaRecursosCentral', equipas: 'corpoTabelaEquipas', departamentos: 'corpoTabelaDepartamentos', cargos: 'corpoTabelaCargos', acessos: 'corpoTabelaAcessos' },
   _dadosOrg(tipo) {
-    return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos, cargos: this.state.cargos }[tipo] || [];
+    return { pessoas: this.state.recursos, equipas: this.state.equipas, departamentos: this.state.departamentos, cargos: this.state.cargos, acessos: this.state.recursos }[tipo] || [];
   },
   _selecionadoOrg(tipo) {
     const id = this.selOrg[tipo];
@@ -6355,6 +6356,7 @@ const App = {
     if (tipo === 'pessoas') this.renderTabelaRecursosCentral();
     else if (tipo === 'equipas') this.renderTabelaEquipas();
     else if (tipo === 'cargos') this.renderTabelaCargos();
+    else if (tipo === 'acessos') this.renderTabelaAcessos();
     else this.renderTabelaDepartamentos();
   },
   // Tira dos filtros o que já não existe (equipa/departamento eliminados, cargo que ninguém tem) ou deixou de fazer sentido
@@ -6369,6 +6371,12 @@ const App = {
     }
     if (f.cargoId && f.cargoId !== '__sem' && !this.state.cargos.some(c => c.id === f.cargoId)) delete f.cargoId;
     if (g.departamentoId && g.departamentoId !== '__sem' && !deps.some(d => d.id === g.departamentoId)) delete g.departamentoId;
+    const a = this.filtroOrg.acessos;
+    if (a.departamentoId && !deps.some(d => d.id === a.departamentoId)) delete a.departamentoId;
+    if (a.equipaId && a.equipaId !== '__sem') {
+      const e = equipas.find(x => x.id === a.equipaId);
+      if (!e || (a.departamentoId && e.departamentoId !== a.departamentoId)) delete a.equipaId;
+    }
   },
   // Controlos de filtro de cada aba: opções que dependem dos dados, valor atual, "A mostrar X de Y" e "Limpar filtros".
   atualizarFiltrosOrg(raiz) {
@@ -6389,9 +6397,13 @@ const App = {
       },
       equipas: { departamentoId: opcoes(deps.concat([['__sem', '— sem departamento —']]), 'Todos') },
       departamentos: {},
-      cargos: {}
+      cargos: {},
+      acessos: {
+        departamentoId: opcoes(deps, 'Todos'),
+        equipaId: opcoes(this.state.equipas.filter(eq => !this.filtroOrg.acessos.departamentoId || eq.departamentoId === this.filtroOrg.acessos.departamentoId).sort(porNome).map(e => [e.id, e.nome]).concat([['__sem', '— sem equipa —']]), 'Todas')
+      }
     };
-    ['pessoas', 'equipas', 'departamentos', 'cargos'].forEach(tipo => {
+    ['pessoas', 'equipas', 'departamentos', 'cargos', 'acessos'].forEach(tipo => {
       const cx = raiz.querySelector(`[data-pes-filtros="${tipo}"]`);
       if (!cx) return;
       const f = this.filtroOrg[tipo];
@@ -6400,7 +6412,7 @@ const App = {
       const limpar = cx.querySelector('[data-pes-limpar]');
       if (limpar) limpar.disabled = !filtrado;
       const corpo = document.getElementById(this.CORPO_ORG[tipo]);
-      const mostrar = corpo ? corpo.querySelectorAll('tr[data-id]').length : 0;
+      const mostrar = corpo ? corpo.querySelectorAll('tr[data-id], tr[data-rid]').length : 0;
       const cont = cx.querySelector('[data-pes-contagem]');
       if (cont) cont.textContent = filtrado ? `A mostrar ${mostrar} de ${this._dadosOrg(tipo).length}` : '';
     });
@@ -6436,7 +6448,7 @@ const App = {
     if (bSaida) bSaida.textContent = pSel && PessoasLogica.estado(pSel, DateUtil.todayISO()) !== 'ativo' ? '🚪 Saída / reativar' : '🚪 Saída';
     this.atualizarFiltrosOrg(raiz);
   },
-  irParaAbaOrg(aba) { this.abaOrg = aba; this.atualizarOrganizacao(); },
+  irParaAbaOrg(aba) { this.abaOrg = aba; if (aba === 'acessos') this.renderTabelaAcessos(); this.atualizarOrganizacao(); },
   acaoOrg(acao) {
     const [tipo, qual] = acao.split(':');
     const sel = this._selecionadoOrg(tipo);
@@ -6621,6 +6633,71 @@ const App = {
     PessoasLogica.removerCargo(this.state, id);
     this.persist();
     this.renderTabelaCargos();
+    this.renderTabelaRecursosCentral();
+  },
+
+  // ---------- Acessos por módulo (fase 1: mostra o que cada pessoa tem hoje; regras em js/acessos-logica.js) ----------
+  renderTabelaAcessos() {
+    const cab = document.getElementById('cabAcessos'), tbody = document.getElementById('corpoTabelaAcessos');
+    if (!cab || !tbody || typeof AcessosLogica === 'undefined') return;
+    this._sanearFiltrosOrg();
+    const hoje = DateUtil.todayISO();
+    const todas = AcessosLogica.matriz(this.state, PessoasLogica, hoje);
+    const resumo = AcessosLogica.resumo(todas);
+    const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
+    const linhas = AcessosLogica.filtrar(todas, this.state, this.filtroOrg.acessos, PessoasLogica)
+      .sort((a, b) => a.recurso.nome.localeCompare(b.recurso.nome, 'pt'));
+    cab.innerHTML = '<tr><th>Pessoa</th><th>Equipa</th>' + AcessosLogica.MODULOS.map(m =>
+      `<th class="ac-col" title="${escapeAttr(resumo[m.id].total + ' pessoa(s) com acesso a ' + m.nome)}">${escapeHtml(m.nome)}<span class="ac-total">${resumo[m.id].total}</span></th>`).join('') + '</tr>';
+    const souAdmin = this.souAdmin();
+    const celula = (l, m) => {
+      const x = l.niveis[m.id], r = l.recurso;
+      const rotulo = AcessosLogica.rotuloNivel(x.nivel);
+      const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
+      if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
+        const opcoes = m.id === 'bdt'
+          ? [['nao', 'Sem acesso'], ['editar', 'Pertence']]
+          : [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']];
+        const cargo = m.id === 'comercial' && (x.via === 'diretor' || x.via === 'líder de equipa');
+        return `<td class="ac-cel" title="${escapeAttr(dica)}"><select class="ac-sel ac-n-${x.nivel}" data-ac-mod="${m.id}" data-ac-rid="${escapeAttr(r.id)}">${opcoes.map(([v, t]) =>
+          `<option value="${v}"${v === x.nivel ? ' selected' : ''}${v === 'nao' && cargo ? ' disabled' : ''}>${t}</option>`).join('')}</select></td>`;
+      }
+      return `<td class="ac-cel" title="${escapeAttr(dica)}"><span class="ac-nivel ac-n-${x.nivel}">${x.nivel === 'nao' ? '—' : rotulo}</span></td>`;
+    };
+    tbody.innerHTML = linhas.map(l => {
+      const r = l.recurso;
+      const marca = l.inativa ? ' <span class="badge-estado-pessoa inativo">saiu</span>' : (l.semConta ? ' <span class="badge-estado-pessoa" title="Ainda não tem conta na plataforma">sem conta</span>' : '');
+      return `<tr data-rid="${escapeAttr(r.id)}"${l.semConta ? ' class="ac-sem-conta"' : ''}><td>${escapeHtml(r.nome)}${marca}</td><td>${escapeHtml(nomeEquipaDe(r))}</td>${AcessosLogica.MODULOS.map(m => celula(l, m)).join('')}</tr>`;
+    }).join('') || `<tr class="pes-vazio"><td colspan="${AcessosLogica.MODULOS.length + 2}">Nenhuma pessoa com estes filtros.</td></tr>`;
+    if (!tbody._ligado) {
+      tbody._ligado = true;
+      tbody.addEventListener('change', (ev) => {
+        const sel = ev.target.closest && ev.target.closest('select[data-ac-mod]');
+        if (sel) this.alterarAcessoModulo(sel.dataset.acRid, sel.dataset.acMod, sel.value);
+      });
+    }
+    this.atualizarFiltrosOrg(document.getElementById('tab-recursos'));
+  },
+  // Comercial e BDT gravam-se como na ficha da pessoa (marcas em "recursos", só o Administrador).
+  async alterarAcessoModulo(recursoId, modulo, valor) {
+    const r = this.state.recursos.find(x => x.id === recursoId);
+    if (!r || !this.souAdmin()) return;
+    try {
+      if (modulo === 'comercial') {
+        const m = AcessosLogica.marcasComercial(r, this.state, PessoasLogica, valor);
+        if (m.erro) throw new Error(m.erro);
+        await Sync.definirAcessoCrm(r.id, m.acesso, m.soVer);
+        r.crmAcesso = m.acesso; r.crmSoVer = m.soVer;
+      } else if (modulo === 'bdt') {
+        if (Sync.temBdt === false) throw new Error('A base de dados ainda não tem a marca do BDT — corre primeiro supabase/leads.sql no Supabase.');
+        await Sync.definirBdt(r.id, valor === 'editar');
+        r.bdt = valor === 'editar';
+      } else return;
+      this.toast(`${r.nome}: ${AcessosLogica.nomeModulo(modulo)} — ${modulo === 'bdt' ? (r.bdt ? 'pertence ao BDT' : 'sem acesso') : AcessosLogica.rotuloNivel(AcessosLogica.nivelDe(modulo, r, this.state, PessoasLogica).nivel).toLowerCase()}.`);
+    } catch (err) {
+      this.toast(err.message || 'Não foi possível gravar.');
+    }
+    this.renderTabelaAcessos();
     this.renderTabelaRecursosCentral();
   },
 

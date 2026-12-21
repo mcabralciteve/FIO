@@ -2248,3 +2248,21 @@ tr.empty-row td{padding:36px 20px !important;font-size:13.5px;color:var(--cinza-
 }
 /* Topo fixo das fichas alinhado com o padding do corpo da janela (16px 20px) */
 .modal-body .crm-ficha-topo{top:-16px;margin:-16px -20px 16px;padding:14px 20px 0;}
+
+/* Configurações → Pessoas → Acessos por módulo */
+.ac-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 10px;font-size:12px;color:var(--cinza-600,#64748b);}
+.ac-nivel{display:inline-block;min-width:54px;text-align:center;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap;}
+.ac-n-gerir{background:#ede9fe;color:#5b21b6;}
+.ac-n-editar{background:#dcfce7;color:#166534;}
+.ac-n-ver{background:#dbeafe;color:#1e40af;}
+.ac-n-nao{background:var(--cinza-100);color:var(--cinza-500,#94a3b8);}
+.ac-cel{text-align:center;white-space:nowrap;}
+.crm-aba-btn[hidden]{display:none;}
+tr.ac-sem-conta td{opacity:.6;}
+.ac-col{text-align:center;white-space:nowrap;}
+.ac-total{display:block;font-size:11px;font-weight:400;color:var(--cinza-500,#94a3b8);}
+select.ac-sel{min-width:96px;font-size:11px;font-weight:600;padding:2px 4px;border:1px solid transparent;border-radius:6px;cursor:pointer;}
+select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
+:root[data-tema="escuro"] .ac-n-gerir{background:#2e2552;color:#cdbdfb;}
+:root[data-tema="escuro"] .ac-n-editar{background:#173a26;color:#a5e3b9;}
+:root[data-tema="escuro"] .ac-n-ver{background:#1b2c52;color:#b3c8f7;}

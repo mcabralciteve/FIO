@@ -1,0 +1,124 @@
+// Acessos por módulo (fase 1: só mostra o que cada pessoa já tem) — correr com: node --test tests/acessos-logica.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const P = require('../js/pessoas-logica.js');
+const A = require('../js/acessos-logica.js');
+
+const HOJE = '2026-12-21';
+const estado = () => ({
+  departamentos: [{ id: 'd1', nome: 'DTD', diretorId: 'dir' }],
+  equipas: [{ id: 'e1', nome: 'DCS', departamentoId: 'd1', liderId: 'lid' }, { id: 'e2', nome: 'RPA', departamentoId: 'd1', liderId: null }],
+  utilizadores: [{ id: 'u-adm', recursoId: 'adm', papel: 'admin' }],
+  projetos: { p1: { id: 'p1', gestorIds: ['ges'] } },
+  recursos: [
+    { id: 'adm', nome: 'Ana Admin', authUserId: 'u-adm', equipaId: 'e1' },
+    { id: 'dir', nome: 'Diogo Diretor', authUserId: 'u1', equipaId: 'e1', acesso: 'user' },
+    { id: 'lid', nome: 'Lia Líder', authUserId: 'u2', equipaId: 'e1', acesso: 'user' },
+    { id: 'ges', nome: 'Gil Gestor', authUserId: 'u3', equipaId: 'e2', acesso: 'user' },
+    { id: 'crm', nome: 'Carla CRM', authUserId: 'u4', equipaId: 'e2', acesso: 'user', crmAcesso: true },
+    { id: 'crmv', nome: 'Célia SóVer', authUserId: 'u5', equipaId: 'e2', acesso: 'user', crmAcesso: true, crmSoVer: true },
+    { id: 'bdt', nome: 'Bruno BDT', authUserId: 'u6', equipaId: 'e2', acesso: 'user', bdt: true },
+    { id: 'con', nome: 'Rui Consultor', authUserId: 'u7', equipaId: 'e2', acesso: 'user' },
+    { id: 'sai', nome: 'Saiu Já', authUserId: 'u8', equipaId: 'e2', acesso: 'user', ativo: false, crmAcesso: true },
+    { id: 'sem', nome: 'Sem Conta', authUserId: null, equipaId: null, acesso: 'user' }
+  ]
+});
+const nivel = (e, id, m) => A.nivelDe(m, e.recursos.find(r => r.id === id), e, P);
+const n = (e, id, m) => nivel(e, id, m).nivel;
+
+test('catálogo: os 8 módulos pedidos, pela ordem do menu, mais o BDT', () => {
+  assert.deepEqual(A.MODULOS.map(m => m.id), ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos', 'configuracoes', 'bdt']);
+  assert.equal(A.nomeModulo('ativos'), 'Ativos');
+});
+
+test('o Administrador gere tudo', () => {
+  const e = estado();
+  A.MODULOS.forEach(m => assert.equal(n(e, 'adm', m.id), 'gerir', m.id));
+  assert.equal(nivel(e, 'adm', 'comercial').via, 'Administrador');
+});
+
+test('consultor: vê Planeamento e Equipa, edita Horas e Viaturas, não entra no resto', () => {
+  const e = estado();
+  const esperado = { comercial: 'nao', planeamento: 'ver', equipa: 'ver', horas: 'editar', financeiro: 'nao', viaturas: 'editar', ativos: 'nao', configuracoes: 'nao', bdt: 'nao' };
+  Object.entries(esperado).forEach(([m, v]) => assert.equal(n(e, 'con', m), v, m));
+});
+
+test('diretor: Comercial, Ativos, Financeiro, Planeamento e Equipa a editar; Configurações não', () => {
+  const e = estado();
+  ['comercial', 'planeamento', 'equipa', 'financeiro', 'ativos'].forEach(m => assert.equal(n(e, 'dir', m), 'editar', m));
+  assert.equal(n(e, 'dir', 'configuracoes'), 'nao');
+  assert.equal(nivel(e, 'dir', 'comercial').via, 'diretor');
+});
+
+test('líder de equipa: Comercial editar, Equipa editar, Financeiro só ver (Previsão), sem Ativos', () => {
+  const e = estado();
+  assert.equal(n(e, 'lid', 'comercial'), 'editar');
+  assert.equal(n(e, 'lid', 'equipa'), 'editar');
+  assert.equal(n(e, 'lid', 'financeiro'), 'ver');
+  assert.equal(n(e, 'lid', 'ativos'), 'nao');
+  assert.equal(n(e, 'lid', 'planeamento'), 'ver');
+});
+
+test('gestor de projeto: Planeamento, Equipa e Financeiro a editar; sem Comercial', () => {
+  const e = estado();
+  ['planeamento', 'equipa', 'financeiro'].forEach(m => assert.equal(n(e, 'ges', m), 'editar', m));
+  assert.equal(n(e, 'ges', 'comercial'), 'nao');
+});
+
+test('Comercial: acesso atribuído edita, "Só ver" vê, e a origem aparece', () => {
+  const e = estado();
+  assert.deepEqual([n(e, 'crm', 'comercial'), nivel(e, 'crm', 'comercial').via, nivel(e, 'crm', 'comercial').editavel], ['editar', 'atribuído', true]);
+  assert.equal(n(e, 'crmv', 'comercial'), 'ver');
+});
+
+test('BDT: só quem pertence (e o Administrador)', () => {
+  const e = estado();
+  assert.equal(n(e, 'bdt', 'bdt'), 'editar');
+  assert.equal(n(e, 'con', 'bdt'), 'nao');
+  assert.equal(nivel(e, 'bdt', 'bdt').editavel, true);
+  assert.equal(nivel(e, 'bdt', 'horas').editavel, false);
+});
+
+test('matriz: quem saiu da empresa fica sem acesso a tudo; sem conta fica marcado', () => {
+  const e = estado();
+  const m = A.matriz(e, P, HOJE);
+  const sai = m.find(l => l.recurso.id === 'sai');
+  assert.equal(sai.inativa, true);
+  A.MODULOS.forEach(x => assert.equal(sai.niveis[x.id].nivel, 'nao'));
+  assert.equal(m.find(l => l.recurso.id === 'sem').semConta, true);
+  assert.equal(m.find(l => l.recurso.id === 'con').semConta, false);
+});
+
+test('resumo conta só quem ainda está na empresa e tem conta', () => {
+  const e = estado();
+  const r = A.resumo(A.matriz(e, P, HOJE));
+  // Comercial: admin (gerir), diretor+líder+crm (editar), sóVer (ver); o que saiu não conta.
+  assert.deepEqual([r.comercial.gerir, r.comercial.editar, r.comercial.ver, r.comercial.total], [1, 3, 1, 5]);
+  assert.equal(r.horas.total, 8);            // 10 pessoas − 1 que saiu − 1 sem conta
+  assert.equal(r.configuracoes.total, 1);
+  assert.equal(r.bdt.total, 2);
+});
+
+test('filtros: pesquisa, departamento, equipa, e "quem tem acesso ao módulo" (com ou sem nível)', () => {
+  const e = estado();
+  const m = A.matriz(e, P, HOJE);
+  const ids = f => A.filtrar(m, e, f, P).map(l => l.recurso.id);
+  assert.ok(!ids({}).includes('sai'));
+  assert.ok(ids({ estado: 'todos' }).includes('sai'));
+  assert.deepEqual(ids({ texto: 'CÉLIA' }), ['crmv']);
+  assert.deepEqual(ids({ equipaId: '__sem' }), ['sem']);
+  assert.deepEqual(ids({ modulo: 'ativos' }).sort(), ['adm', 'dir']);
+  assert.deepEqual(ids({ modulo: 'comercial', nivel: 'ver' }), ['crmv']);
+  assert.ok(!ids({ departamentoId: 'd1' }).includes('sem'));
+});
+
+test('marcas do Comercial ao escolher um nível', () => {
+  const e = estado();
+  const get = id => e.recursos.find(r => r.id === id);
+  assert.deepEqual(A.marcasComercial(get('con'), e, P, 'editar'), { acesso: true, soVer: false });
+  assert.deepEqual(A.marcasComercial(get('con'), e, P, 'ver'), { acesso: true, soVer: true });
+  assert.deepEqual(A.marcasComercial(get('crm'), e, P, 'nao'), { acesso: false, soVer: false });
+  assert.deepEqual(A.marcasComercial(get('lid'), e, P, 'ver'), { acesso: false, soVer: true });   // por cargo: não se mexe na marca de acesso
+  assert.ok(A.marcasComercial(get('lid'), e, P, 'nao').erro);                                     // líder tem sempre acesso
+  assert.ok(A.marcasComercial(get('adm'), e, P, 'ver').erro);
+});

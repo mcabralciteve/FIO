@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261218mg">
+<link rel="stylesheet" href="css/style.css?v=20261221x">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -642,6 +642,7 @@
       <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="equipas">Equipas <span class="crm-aba-n" data-pes-n="equipas">0</span></button>
       <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="cargos" hidden>Cargos <span class="crm-aba-n" data-pes-n="cargos">0</span></button>
       <button type="button" class="crm-aba-btn ativo" role="tab" data-pes-aba="pessoas" title="O número conta as pessoas que ainda estão na empresa (ativas ou a sair); a lista mostra também quem já saiu.">Pessoas <span class="crm-aba-n" data-pes-n="pessoas">0</span></button>
+      <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="acessos" title="Quem tem acesso a que módulos">Acessos por módulo</button>
     </div>
     <div class="crm-aba-painel" data-pes-painel="pessoas">
     <div class="pes-barra">
@@ -768,6 +769,32 @@
           <th data-col="nPessoas">Pessoas<span class="col-resizer"></span></th>
         </tr></thead>
         <tbody id="corpoTabelaCargos"></tbody>
+      </table>
+    </div>
+    </div>
+
+    <div class="crm-aba-painel" data-pes-painel="acessos" hidden>
+    <p class="pagina-sub"><b>Acessos por módulo.</b> O que cada pessoa tem hoje em cada módulo, a partir do papel e dos cargos (Administrador, líder, diretor, gestor de projeto) e das marcas da ficha. <b>Só o Comercial e o BDT se alteram aqui</b> (escolhe o nível na própria célula, como na ficha da pessoa); nos outros módulos o nível resulta do papel/cargo — passam a escolher-se nas próximas fases. O âmbito (a tua equipa, o teu departamento, tudo) continua a seguir a organização.</p>
+    <div class="ac-legenda">
+      <span class="ac-nivel ac-n-gerir">Gerir</span> edita e configura
+      <span class="ac-nivel ac-n-editar">Editar</span> trabalha no módulo
+      <span class="ac-nivel ac-n-ver">Ver</span> só consulta
+      <span class="ac-nivel ac-n-nao">—</span> sem acesso
+    </div>
+    <div class="pes-filtros" data-pes-filtros="acessos">
+      <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar por nome ou email…" aria-label="Pesquisar pessoas">
+      <label>Departamento <select data-pes-f="departamentoId"></select></label>
+      <label>Equipa <select data-pes-f="equipaId"></select></label>
+      <label>Módulo <select data-pes-f="modulo"><option value="">Todos</option><option value="comercial">Comercial</option><option value="planeamento">Planeamento</option><option value="equipa">Equipa</option><option value="horas">Horas</option><option value="financeiro">Financeiro</option><option value="viaturas">Viaturas</option><option value="ativos">Ativos</option><option value="configuracoes">Configurações</option><option value="bdt">BDT</option></select></label>
+      <label>Nível <select data-pes-f="nivel"><option value="">Qualquer</option><option value="gerir">Gerir</option><option value="editar">Editar</option><option value="ver">Ver</option><option value="nao">Sem acesso</option></select></label>
+      <label>Estado <select data-pes-f="estado"><option value="">Na empresa</option><option value="todos">Todas (com quem já saiu)</option></select></label>
+      <button type="button" class="btn btn-sm" data-pes-limpar="acessos">Limpar filtros</button>
+      <span class="pes-contagem" data-pes-contagem="acessos"></span>
+    </div>
+    <div class="table-scroll">
+      <table class="tabela-crud" id="tabelaAcessos">
+        <thead id="cabAcessos"></thead>
+        <tbody id="corpoTabelaAcessos"></tbody>
       </table>
     </div>
     </div>
@@ -1709,6 +1736,7 @@
 <script src="js/pasta-local.js?v=20261123a"></script>
 <script src="js/orcamentos.js?v=20261218mg2"></script>
 <script src="js/pessoas-logica.js?v=20261218c"></script>
+<script src="js/acessos-logica.js?v=20261221a"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
@@ -1736,6 +1764,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261218mg"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261221a"></script>
+<script src="js/app.js?v=20261221b"></script>
 </body>
 </html>
