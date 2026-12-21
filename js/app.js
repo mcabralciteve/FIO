@@ -2422,7 +2422,7 @@ const App = {
       <label style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="fmtItalico" ${t.italico ? 'checked' : ''}> Itálico</label>
       <label>Cor do texto
         <div style="display:flex;gap:8px;align-items:center;">
-          <input type="color" id="fmtCor" value="${t.cor || '#12222f'}" style="width:44px;padding:2px;">
+          <input type="color" id="fmtCor" value="${escapeAttr(t.cor || '#12222f')}" style="width:44px;padding:2px;">
           <button class="btn btn-sm" id="fmtLimparCor">Sem cor</button>
         </div>
       </label>`;
@@ -8764,7 +8764,7 @@ const App = {
       const tr = document.createElement('tr');
       const podeEditar = this.possoEditarRegisto(r);
       const tipo = this.tipoTrabalhoPorId(r.tipoTrabalhoId);
-      const tipoHtml = `<span class="tipo-dot" style="background:${tipo.cor}"></span>${escapeHtml(tipo.nome)}`;
+      const tipoHtml = `<span class="tipo-dot" style="background:${escapeAttr(tipo.cor)}"></span>${escapeHtml(tipo.nome)}`;
       if (!podeEditar) {
         tr.innerHTML = `
           <td>${DateUtil.formatShort(DateUtil.parseISO(r.data))}</td>
@@ -9186,7 +9186,7 @@ const App = {
         // Só junta "Projeto — " ao título quando há mesmo um projeto (senão repete o nome do tipo
         // duas vezes seguidas, já que sem projeto o rótulo do bloco É o nome do tipo).
         const titulo = `${r.projetoNome ? r.projetoNome + ' — ' : ''}${tipo.nome}${r.projetoNome ? ' · ' + r.projetoNome : ''}${this.nomeTarefaRegisto(r) ? ' · ' + this.nomeTarefaRegisto(r) : ''} · ${horas}h${r.notas ? ' · ' + r.notas : ''}`;
-        return `<div class="dia-bloco-mini" style="width:${largura}%;background:${tipo.cor}" data-editar-bloco="${r.id}" title="${escapeAttr(titulo)}"></div>`;
+        return `<div class="dia-bloco-mini" style="width:${largura}%;background:${escapeAttr(tipo.cor)}" data-editar-bloco="${r.id}" title="${escapeAttr(titulo)}"></div>`;
       }).join('');
       const ausenciaDoDia = this.ausenciaNoDia(iso, recurso);
       const motivoBloqueio = this.diaBloqueadoRegisto(iso, recurso);

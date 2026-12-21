@@ -2,6 +2,15 @@
 // Supabase — o resto da app (app.js) chama só Sync.carregarDeSupabase() / Sync.sincronizarComSupabase(...)
 // sem saber nada sobre nomes de tabelas, colunas snake_case, ou a forma normalizada dos dados.
 const Sync = {
+  // Cores vindas da base de dados (tipos de trabalho, tarefas): entram em atributos HTML (style="background:..."). Na app
+  // só se escolhem com <input type="color">, mas a base aceita qualquer texto e qualquer conta ativa pode lá escrever pela
+  // API — por isso só passa uma cor hexadecimal (#rgb, #rgba, #rrggbb, #rrggbbaa); o resto dá a cor por omissão.
+  corSegura(valor, padrao) {
+    if (typeof valor !== 'string') return padrao;
+    const c = valor.trim();
+    return /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) ? c : padrao;
+  },
+
   // ---------- Escrita: comparação antes/depois ----------
   // Recebe os dois snapshots que o próprio App já mantém (o estado anterior e o atual, como
   // strings JSON) e escreve só o que mudou. Chamado sempre em "fire-and-forget" — nunca bloqueia
@@ -362,7 +371,7 @@ const Sync = {
     if (car.error) console.warn('cargos ainda não existe no Supabase — corre supabase/cargos.sql. A app continua, com o cargo em texto livre.', car.error);
     const cargos = this.temCargos ? (car.data || []).map(r => ({ id: r.id, nome: r.nome, ordem: r.ordem || 0, precoCusto: r.preco_custo === null || r.preco_custo === undefined ? null : Number(r.preco_custo) })) : [];
     const equipas = eq.data.map(r => ({ id: r.id, nome: r.nome, liderId: r.lider_id || null, departamentoId: r.departamento_id || null }));
-    const tiposTrabalho = tt.data.map(r => ({ id: r.id, nome: r.nome, cor: r.cor || '#64748b', ativo: !!r.ativo, ordem: r.ordem || 0, criaAusencia: !!r.cria_ausencia, comercial: !!r.comercial, notasObrigatorias: !!r.notas_obrigatorias, orcprevAtividade: r.orcprev_atividade || '' }));
+    const tiposTrabalho = tt.data.map(r => ({ id: r.id, nome: r.nome, cor: this.corSegura(r.cor, '#64748b'), ativo: !!r.ativo, ordem: r.ordem || 0, criaAusencia: !!r.cria_ausencia, comercial: !!r.comercial, notasObrigatorias: !!r.notas_obrigatorias, orcprevAtividade: r.orcprev_atividade || '' }));
     // Associação de horas comerciais ao CRM (supabase/registo_comercial.sql): sem as colunas, não se envia nada disso.
     this.temComercial = tt.data.length === 0 || 'comercial' in tt.data[0];
     this.temNotasObrig = tt.data.length === 0 || 'notas_obrigatorias' in tt.data[0];
@@ -438,7 +447,7 @@ const Sync = {
       const tarefa = {
         id: t.id, parentId: t.parent_id, nome: t.nome, inicio: t.inicio, fim: t.fim,
         progresso: t.progresso, recursoIds: [], alocacoesHoras: {}, predecessores: t.predecessores || [],
-        negrito: !!t.negrito, italico: !!t.italico, cor: t.cor || null,
+        negrito: !!t.negrito, italico: !!t.italico, cor: this.corSegura(t.cor, null),
         modoData: t.modo_data === 'auto' || t.modo_data === 'fixa' ? t.modo_data : null,
         progAuto: !!t.prog_auto
       };
