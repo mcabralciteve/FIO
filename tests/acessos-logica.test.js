@@ -28,6 +28,7 @@ const n = (e, id, m) => nivel(e, id, m).nivel;
 
 test('catálogo: os 8 módulos pedidos, pela ordem do menu', () => {
   assert.deepEqual(A.MODULOS.map(m => m.id), ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos', 'configuracoes']);
+  assert.equal(A.nomeModulo('planeamento'), 'Projetos');   // o módulo Planeamento chama-se Projetos no ecrã
   assert.equal(A.nomeModulo('ativos'), 'Ativos');
 });
 
@@ -43,10 +44,11 @@ test('consultor: vê Planeamento, edita Horas e Viaturas, não entra em Equipa n
   Object.entries(esperado).forEach(([m, v]) => assert.equal(n(e, 'con', m), v, m));
 });
 
-test('diretor: Comercial, Ativos, Financeiro e Planeamento a editar, Equipa a ver; Configurações não', () => {
+test('diretor: Comercial, Ativos e Projetos a editar, Financeiro e Equipa a ver; Configurações não', () => {
   const e = estado();
-  ['comercial', 'planeamento', 'financeiro', 'ativos'].forEach(m => assert.equal(n(e, 'dir', m), 'editar', m));
+  ['comercial', 'planeamento', 'ativos'].forEach(m => assert.equal(n(e, 'dir', m), 'editar', m));
   assert.equal(n(e, 'dir', 'equipa'), 'ver');
+  assert.equal(n(e, 'dir', 'financeiro'), 'ver');
   assert.equal(n(e, 'dir', 'configuracoes'), 'nao');
   assert.equal(nivel(e, 'dir', 'comercial').via, 'diretor');
 });
@@ -60,9 +62,10 @@ test('líder de equipa: Comercial editar, Equipa ver, Financeiro só ver (Previs
   assert.equal(n(e, 'lid', 'planeamento'), 'ver');
 });
 
-test('gestor de projeto: Planeamento e Financeiro a editar, Equipa a ver; sem Comercial', () => {
+test('gestor de projeto: Projetos a editar (com a Faturação), Equipa a ver; sem Comercial nem Financeiro', () => {
   const e = estado();
-  ['planeamento', 'financeiro'].forEach(m => assert.equal(n(e, 'ges', m), 'editar', m));
+  assert.equal(n(e, 'ges', 'planeamento'), 'editar');
+  assert.equal(n(e, 'ges', 'financeiro'), 'nao');   // a Faturação está em Projetos; o Financeiro é Acompanhamento e Previsão
   assert.equal(n(e, 'ges', 'equipa'), 'ver');
   assert.equal(n(e, 'ges', 'comercial'), 'nao');
 });
@@ -148,7 +151,9 @@ test('Ativos: o que gravar ao escolher um nível (exceção, ou apagar a exceç�
 
 test('Financeiro: exceção dá, limita ou retira o acesso; sem exceção vale o cargo', () => {
   const e = estado();
-  assert.deepEqual(['dir', 'ges', 'lid', 'con'].map(id => n(e, id, 'financeiro')), ['editar', 'editar', 'ver', 'nao']);
+  // por omissão: diretor, líder de área e quem tem Comercial; gestor de projeto e consultor não
+  assert.deepEqual(['dir', 'lid', 'crm', 'crmv', 'ges', 'con'].map(id => n(e, id, 'financeiro')), ['ver', 'ver', 'ver', 'ver', 'nao', 'nao']);
+  assert.equal(nivel(e, 'crm', 'financeiro').via, 'comercial');
   assert.equal(nivel(e, 'con', 'financeiro').editavel, true);
   e.acessosModulo = [
     { recursoId: 'con', modulo: 'financeiro', nivel: 'gerir' },   // pessoa da área financeira, sem cargo
@@ -164,6 +169,7 @@ test('Financeiro: o que gravar (apaga a exceção quando iguala o cargo; admin n
   const e = estado();
   const get = id => e.recursos.find(r => r.id === id);
   assert.deepEqual(A.excecaoParaGravar('financeiro', get('lid'), e, P, 'ver'), { nivel: null });       // líder já tem ver
+  assert.deepEqual(A.excecaoParaGravar('financeiro', get('ges'), e, P, 'ver'), { nivel: 'ver' });      // gestor passa a ter
   assert.deepEqual(A.excecaoParaGravar('financeiro', get('lid'), e, P, 'nao'), { nivel: 'nao' });
   assert.deepEqual(A.excecaoParaGravar('financeiro', get('con'), e, P, 'gerir'), { nivel: 'gerir' });
   assert.ok(A.excecaoParaGravar('financeiro', get('adm'), e, P, 'ver').erro);

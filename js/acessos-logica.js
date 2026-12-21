@@ -7,7 +7,7 @@ const AcessosLogica = {
   // Ordem do menu do FIO.
   MODULOS: [
     { id: 'comercial', nome: 'Comercial' },
-    { id: 'planeamento', nome: 'Planeamento' },
+    { id: 'planeamento', nome: 'Projetos' },   // o id fica 'planeamento' (guardado na base); o nome visível é Projetos
     { id: 'equipa', nome: 'Equipa' },
     { id: 'horas', nome: 'Horas' },
     { id: 'financeiro', nome: 'Financeiro' },
@@ -69,9 +69,12 @@ const AcessosLogica = {
         return diretor || lider || gestor ? res('ver', diretor ? 'diretor' : lider ? 'líder de equipa' : 'gestor de projeto') : res('nao', '');
       case 'horas': return res('editar', 'todos');
       case 'viaturas': return res('editar', 'todos');
+      // Financeiro = Acompanhamento e Previsão. Por omissão só diretores de departamento, líderes de área e quem tem Comercial
+      // (a Faturação vive em Projetos). Quem lidera/dirige vê as suas áreas; os restantes (e «Gerir») veem toda a empresa.
       case 'financeiro': {
-        if (diretor || gestor) return res('editar', diretor ? 'diretor' : 'gestor de projeto');
-        return lider ? res('ver', 'líder de equipa') : res('nao', '');
+        if (diretor) return res('ver', 'diretor');
+        if (lider) return res('ver', 'líder de equipa');
+        return pessoasLogica.acessoCrm(r, estado) ? res('ver', 'comercial') : res('nao', '');
       }
       case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
       case 'configuracoes': return res('nao', '');
