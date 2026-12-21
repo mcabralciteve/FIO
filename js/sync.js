@@ -30,13 +30,16 @@ const Sync = {
     // Cargos (supabase/cargos.sql): antes de "recursos", que aponta para eles (recursos.cargo_id). Sem a tabela, não se envia nada.
     if (this.temCargos) {
       await this.sincronizarListaSimples('cargos', antes.cargos || [], depois.cargos || [],
-        c => ({ id: c.id, nome: c.nome, ordem: c.ordem || 0, preco_custo: c.precoCusto === null || c.precoCusto === undefined || c.precoCusto === '' ? null : Number(c.precoCusto) }));
+        c => Object.assign({ id: c.id, nome: c.nome, ordem: c.ordem || 0 },
+          // O custo por cargo vive na tabela protegida cargos_custos (gravarCustos); só vai aqui se essa tabela ainda não existir.
+          this.temCustosPessoas ? {} : { preco_custo: c.precoCusto === null || c.precoCusto === undefined || c.precoCusto === '' ? null : Number(c.precoCusto) }));
     }
     await this.sincronizarListaSimples('recursos', antes.recursos, depois.recursos,
       r => Object.assign({
         id: r.id, nome: r.nome, email: r.email || '', papel: r.papel, equipa_id: r.equipaId || null,
-        preco_custo: r.precoCusto, preco_venda: r.precoVenda, piloto_lembretes: !!r.pilotoLembretes
-      }, this.temCargos ? { cargo_id: r.cargoId || null } : {}));
+        preco_venda: r.precoVenda, piloto_lembretes: !!r.pilotoLembretes
+      }, this.temCustosPessoas ? {} : { preco_custo: r.precoCusto }, this.temCargos ? { cargo_id: r.cargoId || null } : {}));
+    await this.gravarCustos(antes, depois);
     // "departamentos.diretor_id" referencia recursos.id — só pode ser gravado DEPOIS de "recursos"
     // existir, por isso "departamentos" vai só a seguir a "recursos" (nunca antes de "equipas", já
     // que "equipas.departamento_id" depende de "departamentos" existir — ver o segundo passo abaixo).
@@ -323,6 +326,24 @@ const Sync = {
     }
     return { data: todas, error: null };
   },
+  // Custo por hora de cada pessoa e de cada cargo (supabase/financeiro_protecao_4.sql): tabelas protegidas, só o Administrador escreve.
+  // Só se grava o que mudou e que a pessoa pode ver (custoOculto = a base não o devolveu); quem não tem direitos recebe 42501 e segue.
+  async gravarCustos(antes, depois) {
+    if (!this.temCustosPessoas) return;
+    const mudou = (a, b) => (a === null || a === undefined ? null : Number(a)) !== (b === null || b === undefined ? null : Number(b));
+    const antesRec = new Map(((antes && antes.recursos) || []).map(r => [r.id, r]));
+    const pessoas = ((depois && depois.recursos) || []).filter(r => !r.custoOculto && (!antesRec.has(r.id) || mudou(antesRec.get(r.id).precoCusto, r.precoCusto)))
+      .map(r => ({ recurso_id: r.id, preco_custo: Number(r.precoCusto) || 0 }));
+    const antesCar = new Map(((antes && antes.cargos) || []).map(c => [c.id, c]));
+    const cargos = this.temCargos ? ((depois && depois.cargos) || []).filter(c => !c.custoOculto && (!antesCar.has(c.id) || mudou(antesCar.get(c.id).precoCusto, c.precoCusto)))
+      .map(c => ({ cargo_id: c.id, preco_custo: c.precoCusto === null || c.precoCusto === undefined || c.precoCusto === '' ? null : Number(c.precoCusto) })) : [];
+    for (const [tabela, linhas, chave] of [['recursos_custos', pessoas, 'recurso_id'], ['cargos_custos', cargos, 'cargo_id']]) {
+      if (!linhas.length) continue;
+      const { error } = await supabaseClient.from(tabela).upsert(linhas, { onConflict: chave });
+      if (error && error.code !== '42501') throw error;
+      if (error) console.warn('Sem direitos para gravar custos por hora: não foram gravados.', error);
+    }
+  },
   // Valor vendido e orçamento base de um projeto vão para a tabela protegida (função gravar_financeiro_projeto): só escreve se mudou
   // desde o que foi lido/gravado e só para quem os vê. Quem não tem direitos recebe 42501: avisa na consola e segue (nunca bloqueia
   // a gravação do resto do projeto).
@@ -340,7 +361,7 @@ const Sync = {
     this._finGravado[projeto.id] = marca;
   },
   async carregarDeSupabase() {
-    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf] = await Promise.all([
+    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf, rc, cc] = await Promise.all([
       supabaseClient.from('equipas').select('*'),
       supabaseClient.from('departamentos').select('*'),
       supabaseClient.from('recursos').select('*'),
@@ -377,7 +398,10 @@ const Sync = {
       supabaseClient.from('acessos_modulo').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
       // Valor vendido e orçamento base dos projetos (supabase/financeiro_protecao_2.sql): a base só devolve as linhas dos projetos
       // cujo dinheiro esta pessoa pode ver. Sem a tabela (SQL por correr), a app continua a ler as colunas antigas de `projetos`.
-      this.lerTudo('projetos_financeiro', [], ['projeto_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
+      this.lerTudo('projetos_financeiro', [], ['projeto_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
+      // Custo por hora das pessoas e dos cargos (supabase/financeiro_protecao_4.sql): a base só devolve as linhas que esta pessoa pode ver.
+      this.lerTudo('recursos_custos', [], ['recurso_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
+      this.lerTudo('cargos_custos', [], ['cargo_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
     ]);
     [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt].forEach(r => { if (r.error) throw r.error; });
     if (he.error) { console.warn('historico_equipas ainda não existe no Supabase — corre supabase/schema.sql. A app continua, mas sem histórico de mudanças de equipa.', he.error); he.data = []; }
@@ -396,7 +420,18 @@ const Sync = {
     // Só há "cargos" a sério com a tabela E a coluna recursos.cargo_id (as duas vêm de supabase/cargos.sql).
     this.temCargos = !car.error && (rec.data.length === 0 || 'cargo_id' in rec.data[0]);
     if (car.error) console.warn('cargos ainda não existe no Supabase — corre supabase/cargos.sql. A app continua, com o cargo em texto livre.', car.error);
-    const cargos = this.temCargos ? (car.data || []).map(r => ({ id: r.id, nome: r.nome, ordem: r.ordem || 0, precoCusto: r.preco_custo === null || r.preco_custo === undefined ? null : Number(r.preco_custo) })) : [];
+    // Sem a tabela nova (SQL por correr) lê-se o custo das colunas antigas; com ela, uma pessoa/cargo sem linha visível tem o custo oculto.
+    this.temCustosPessoas = !rc.error && !cc.error;
+    if (!this.temCustosPessoas) console.warn('recursos_custos/cargos_custos ainda não existem no Supabase — corre supabase/financeiro_protecao_4.sql. A app lê o custo das colunas antigas.', rc.error || cc.error);
+    const custoDaPessoa = {}, custoDoCargo = {};
+    (rc.data || []).forEach(l => { custoDaPessoa[l.recurso_id] = l; });
+    (cc.data || []).forEach(l => { custoDoCargo[l.cargo_id] = l; });
+    const paraNum = v => (v === null || v === undefined ? null : Number(v));
+    const cargos = this.temCargos ? (car.data || []).map(r => {
+      const l = this.temCustosPessoas ? custoDoCargo[r.id] : null;
+      const oculto = this.temCustosPessoas && !l;
+      return { id: r.id, nome: r.nome, ordem: r.ordem || 0, precoCusto: oculto ? null : paraNum(l ? l.preco_custo : r.preco_custo), custoOculto: oculto };
+    }) : [];
     const equipas = eq.data.map(r => ({ id: r.id, nome: r.nome, liderId: r.lider_id || null, departamentoId: r.departamento_id || null }));
     const tiposTrabalho = tt.data.map(r => ({ id: r.id, nome: r.nome, cor: this.corSegura(r.cor, '#64748b'), ativo: !!r.ativo, ordem: r.ordem || 0, criaAusencia: !!r.cria_ausencia, comercial: !!r.comercial, notasObrigatorias: !!r.notas_obrigatorias, orcprevAtividade: r.orcprev_atividade || '' }));
     // Associação de horas comerciais ao CRM (supabase/registo_comercial.sql): sem as colunas, não se envia nada disso.
@@ -404,9 +439,12 @@ const Sync = {
     this.temNotasObrig = tt.data.length === 0 || 'notas_obrigatorias' in tt.data[0];
     // Integração de horas com o orcprev (supabase/orcprev_integracao.sql): sem as colunas, não se envia nada disso.
     this.temOrcprevTipos = tt.data.length === 0 || 'orcprev_atividade' in tt.data[0];
-    const recursos = rec.data.map(r => ({
+    const recursos = rec.data.map(r => {
+      const l = this.temCustosPessoas ? custoDaPessoa[r.id] : null;
+      const custoOculto = this.temCustosPessoas && !l;
+      return {
       id: r.id, nome: r.nome, email: r.email || '', papel: r.papel, equipaId: r.equipa_id, cargoId: r.cargo_id || null,
-      precoCusto: Number(r.preco_custo) || 0, precoVenda: Number(r.preco_venda) || 0,
+      precoCusto: custoOculto ? 0 : (Number(l ? l.preco_custo : r.preco_custo) || 0), custoOculto, precoVenda: Number(r.preco_venda) || 0,
       authUserId: r.auth_user_id, acesso: r.acesso, lembretesEmail: r.lembretes_email !== false, resumoSecoes: r.resumo_secoes || {},
       pilotoLembretes: !!r.piloto_lembretes,
       // Pessoas inativas (supabase/pessoas_inativas.sql): sem as colunas, toda a gente é "ativa".
@@ -415,7 +453,8 @@ const Sync = {
       crmAcesso: !!r.crm_acesso,
       // CRM em "Só ver" (supabase/crm/crm_so_ver.sql).
       crmSoVer: !!r.crm_so_ver
-    }));
+      };
+    });
     this.temInativos = rec.data.length === 0 || 'ativo' in rec.data[0];
     this.temCrmAcesso = rec.data.length === 0 || 'crm_acesso' in rec.data[0];
     this.temCrmSoVer = rec.data.length === 0 || 'crm_so_ver' in rec.data[0];

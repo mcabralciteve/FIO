@@ -100,7 +100,7 @@ const PrevisaoLogica = {
     const soma = {}, n = {};
     let total = 0, k = 0;
     (ativos || []).forEach(r => {
-      if (!(r.precoCusto > 0)) return;
+      if (r.custoOculto || !(r.precoCusto > 0)) return;
       const eq = r.equipaId || '';
       soma[eq] = (soma[eq] || 0) + r.precoCusto; n[eq] = (n[eq] || 0) + 1;
       total += r.precoCusto; k++;
@@ -452,6 +452,7 @@ const PrevisaoLogica = {
     const dias = new Map();                                        // "mês|até" → dias úteis (quase toda a gente partilha o mesmo)
     (pessoas || []).forEach(p => {
       if (p.dataSaida ? p.dataSaida < corte : p.ativo === false) return;
+      if (p.custoOculto) return;                                   // o custo desta pessoa não é visível a quem vê o mapa: não conta nem avisa
       if (!(p.precoCusto > 0)) { semCusto.push(p.id); return; }
       nPessoas++;
       meses.forEach(m => {

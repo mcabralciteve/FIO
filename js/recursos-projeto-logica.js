@@ -32,7 +32,7 @@ const RecursosProjetoLogica = {
     (recursos || []).forEach(r => { if (!porNome.has(r.nome)) porNome.set(r.nome, r); });
     const nova = (r) => ({
       recursoId: r ? r.id : null, nome: r ? r.nome : 'Registos sem pessoa na lista', papel: r ? r.papel || '' : '',
-      precoCusto: r ? Number(r.precoCusto) || 0 : 0, precoVenda: r ? Number(r.precoVenda) || 0 : 0,
+      precoCusto: r ? Number(r.precoCusto) || 0 : 0, precoVenda: r ? Number(r.precoVenda) || 0 : 0, custoOculto: !!(r && r.custoOculto),
       orcamento: null, planeado: 0, real: 0, falta: 0, tarefas: [], alertas: []
     });
     const linhaDe = (r) => {
@@ -81,7 +81,7 @@ const RecursosProjetoLogica = {
       l.semTarefa = Math.max(0, r2(l.real - nasTarefas));
       l.custoReal = l.real * l.precoCusto;
       l.custoPrevisto = l.previsao * l.precoCusto;
-      l.semCusto = l.recursoId !== null && !(l.precoCusto > 0) && l.previsao > 0;
+      l.semCusto = l.recursoId !== null && !l.custoOculto && !(l.precoCusto > 0) && l.previsao > 0;
       l.tabela = id ? null : l.previsao * l.precoVenda;
     });
 
