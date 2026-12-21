@@ -122,7 +122,6 @@
 <nav class="tabs" id="tabsNav">
   <div class="tabs-grupo" data-grupo="comercial">
     <button class="tab-btn" data-tab="crmDashboard">Dashboard</button>
-    <button class="tab-btn" data-tab="leads">Leads</button>
     <button class="tab-btn" data-tab="crmOportunidades">Oportunidades</button>
     <button class="tab-btn" data-tab="crmContas">Contas</button>
     <button class="tab-btn" data-tab="crmContactos">Contactos</button>
@@ -782,7 +781,7 @@
       <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar por nome ou email…" aria-label="Pesquisar pessoas">
       <label>Departamento <select data-pes-f="departamentoId"></select></label>
       <label>Equipa <select data-pes-f="equipaId"></select></label>
-      <label>Módulo <select data-pes-f="modulo"><option value="">Todos</option><option value="comercial">Comercial</option><option value="planeamento">Planeamento</option><option value="equipa">Equipa</option><option value="horas">Horas</option><option value="financeiro">Financeiro</option><option value="viaturas">Viaturas</option><option value="ativos">Ativos</option><option value="configuracoes">Configurações</option><option value="bdt">BDT</option></select></label>
+      <label>Módulo <select data-pes-f="modulo"><option value="">Todos</option><option value="comercial">Comercial</option><option value="planeamento">Planeamento</option><option value="equipa">Equipa</option><option value="horas">Horas</option><option value="financeiro">Financeiro</option><option value="viaturas">Viaturas</option><option value="ativos">Ativos</option><option value="configuracoes">Configurações</option></select></label>
       <label>Nível <select data-pes-f="nivel"><option value="">Qualquer</option><option value="gerir">Gerir</option><option value="editar">Editar</option><option value="ver">Ver</option><option value="nao">Sem acesso</option></select></label>
       <label>Estado <select data-pes-f="estado"><option value="">Na empresa</option><option value="todos">Todas (com quem já saiu)</option></select></label>
       <button type="button" class="btn btn-sm" data-pes-limpar="acessos">Limpar filtros</button>
@@ -839,12 +838,6 @@
   <div class="pagina">
     <div class="pagina-head"><div class="pagina-titulo"><h2>Interesses de I&amp;D</h2><p class="pagina-sub">Empresas que mostraram vontade de fazer I&amp;D, ou que têm uma necessidade e só investem com financiamento. Classificadas por temas, para quando abrir uma call sabermos quem pode encaixar. Qualquer pessoa pode registar um interesse (cartão "Interesses de I&amp;D" no Início).</p></div></div>
     <div id="crmInteressesCorpo"></div>
-  </div>
-</section>
-<section class="tab-panel" id="tab-leads">
-  <div class="pagina">
-    <div class="pagina-head"><div class="pagina-titulo"><h2>Leads do BDT</h2><p class="pagina-sub">Contactos úteis e necessidades observadas, antes do funil comercial. Regista uma linha por contacto; o BDT faz a triagem e acompanha as que têm potencial. Ferramenta experimental do piloto (janeiro–junho 2027).</p></div></div>
-    <div id="leadsCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmCalls">
@@ -1723,8 +1716,6 @@
 <script src="js/interesses.js?v=20261218mg"></script>
 <script src="js/calls-logica.js?v=20261218a"></script>
 <script src="js/calls.js?v=20261218mg"></script>
-<script src="js/leads-logica.js?v=20261221a"></script>
-<script src="js/leads.js?v=20261221f"></script>
 <script src="js/orcamento-logica.js?v=20261218o"></script>
 <script src="js/orcamento-academia.js?v=20261218a"></script>
 <script src="js/orcamento-export.js?v=20261218d"></script>
@@ -1761,6 +1752,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261218mg"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261221f"></script>
+<script src="js/app.js?v=20261221g"></script>
 </body>
 </html>

@@ -568,7 +568,6 @@ const App = {
       Reunioes.limpar();
       Licencas.limpar();
       Interesses.limpar();
-      Leads.limpar();
       Calls.limpar();
       ReservaClientes.limpar();
       ReservaPessoas.reiniciar();
@@ -4927,9 +4926,8 @@ const App = {
     // "Comercial" (CRM): só Administradores, Diretores e Team Leaders — o mesmo critério das regras da
     // base de dados (ver crm_tem_acesso em schema.sql), que é quem realmente protege os dados.
     const verCrm = Crm.podeVer();
-    // Leads (Comercial → Leads) seguem o acesso ao Comercial: quem vê o CRM vê as Leads (a base de dados aplica a mesma regra — supabase/leads.sql).
     if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
-    if (!verCrm && this.abaAtiva && (this.abaAtiva.startsWith('crm') || this.abaAtiva === 'leads')) this.irParaAba('dashboard');
+    if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba('dashboard');
     if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
     if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
@@ -12225,7 +12223,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { leads: 'comercial', dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12260,7 +12258,6 @@ const App = {
     if (nome === 'previsao') Previsao.aoAbrir();
     if (nome === 'reunioes') Reunioes.aoAbrir();
     if (nome === 'licencas') Licencas.aoAbrir();
-    if (nome === 'leads') Leads.aoAbrir();
     if (nome === 'orcprevEstado') OrcprevEstado.aoAbrir();
     if (nome.startsWith('crm')) Crm.aoAbrirAba(nome);
   },
