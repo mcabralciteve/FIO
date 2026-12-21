@@ -93,17 +93,17 @@ const ForecastComercial = {
   // Barras horizontais por grupo (Área ou Direção): ganho, ponderado e bruto (a tracejado), à escala do maior valor.
   graficoGrupos(grupos) {
     if (!grupos.length) return '';
-    const L = 150, W = 620, pr = 54, lh = 52, pt = 4, n = grupos.length, H = pt + n * lh + 4;
+    const L = 120, W = 620, pr = 46, lh = 40, pt = 4, n = grupos.length, H = pt + n * lh + 4;
     const maxV = Math.max(...grupos.flatMap(g => [g.bruto, g.ponderado, g.ganho]), 1);
     const larg = v => (W - L - pr) * v / maxV;
-    let s = `<svg viewBox="0 0 ${W} ${H}" class="prev-grafico" style="max-height:none;" role="img" aria-label="Forecast por ${this.filtros.por === 'area' ? 'Área' : 'Direção'}"><defs><pattern id="fcHachG" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--branco)"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2a6ea6" stroke-width="2.4"/></pattern></defs>`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="prev-grafico" style="max-height:none;max-width:720px;" role="img" aria-label="Forecast por ${this.filtros.por === 'area' ? 'Área' : 'Direção'}"><defs><pattern id="fcHachG" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--branco)"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2a6ea6" stroke-width="2.4"/></pattern></defs>`;
     grupos.forEach((g, i) => {
       const y0 = pt + i * lh, nome = g.nome.length > 24 ? g.nome.slice(0, 23) + '…' : g.nome;
       s += `<text x="${L - 8}" y="${y0 + lh / 2 + 3}" text-anchor="end" class="prev-eixo" style="font-size:11px;"><title>${escapeAttr(g.nome)}</title>${escapeHtml(nome)}</text>`;
       [[g.ganho, 'fill="var(--verde)"', 'ganho'], [g.ponderado, 'fill="#2a6ea6"', 'ponderado'], [g.bruto, 'fill="url(#fcHachG)" stroke="#2a6ea6"', 'bruto']].forEach(([v, estilo, rot], k) => {
-        const w = larg(v), y = y0 + 4 + k * 14;
+        const w = larg(v), y = y0 + 3 + k * 12;
         if (!(w > 0)) return;
-        s += `<rect x="${L}" y="${y}" width="${w}" height="11" ${estilo} rx="2"><title>${escapeAttr(g.nome)} · ${rot} ${this.kk(v)}</title></rect><text x="${L + w + 4}" y="${y + 9}" class="prev-eixo">${(v / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}</text>`;
+        s += `<rect x="${L}" y="${y}" width="${w}" height="10" ${estilo} rx="2"><title>${escapeAttr(g.nome)} · ${rot} ${this.kk(v)}</title></rect><text x="${L + w + 4}" y="${y + 9}" class="prev-eixo">${(v / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}</text>`;
       });
     });
     return s + '</svg>';
@@ -117,7 +117,7 @@ const ForecastComercial = {
     let h = `<div class="card" style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><h3 style="margin:0;">Forecast por ${rot} (k€)</h3>${seg}</div>`;
     if (!grupos.length) return h + `<p class="prev-sub" style="margin-top:10px;">Nada a prever neste período.</p></div>`;
     const tot = r.total.ponderado || 0;
-    h += `<div style="margin-top:8px;">${this.graficoGrupos(grupos)}</div>`;
+    h += `<div style="margin-top:8px;">${this.graficoGrupos(grupos)}</div><div class="an-legenda"><span><i style="background:var(--verde)"></i>Ganho</span><span><i style="background:#2a6ea6"></i>Ponderado</span><span><i style="background:repeating-linear-gradient(45deg,#2a6ea6 0 2px,#fff 2px 5px);border:1px solid #2a6ea6"></i>Bruto</span></div>`;
     h += `<div class="table-scroll" style="margin-top:10px;"><table class="fc-tabela"><thead><tr><th>${rot}</th><th>Em curso</th><th>Bruto</th><th>Ponderado</th><th>% do ponderado</th><th>Ganhas</th><th>Ganho</th></tr></thead><tbody>` +
       grupos.map(g => `<tr><td>${escapeHtml(g.nome)}</td><td>${g.n}</td><td>${this.eur(g.bruto)}</td><td>${this.eur(g.ponderado)}</td><td>${tot > 0 ? Math.round(g.ponderado / tot * 100) + '%' : '–'}</td><td>${g.ganhoN}</td><td>${this.eur(g.ganho)}</td></tr>`).join('') +
       `</tbody></table></div>`;

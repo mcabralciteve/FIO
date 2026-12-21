@@ -1898,8 +1898,8 @@ const Crm = {
     if (tem) return `<button type="button" class="btn btn-sm" ${sec}="${comOp ? 'ver-orcamento' : 'ver-orc'}" data-id="${id}">Orçamento</button> `;
     // Sem orçamento: escolhe-se logo o tipo (a Academia não existe nas candidaturas de I&D)
     const op = this.idx.op.get(p.oportunidade_id), pre = comOp ? 'criar-orcamento' : 'criar-orc';
-    return `<button type="button" class="btn btn-sm" ${sec}="${pre}" data-id="${id}" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">Orçamento de serviços</button> `
-      + (this.ehCandidatura(op) ? '' : `<button type="button" class="btn btn-sm" ${sec}="${pre}-academia" data-id="${id}" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">Orçamento da Academia</button> `);
+    return `<button type="button" class="btn btn-sm" ${sec}="${pre}" data-id="${id}" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">Orç. Serviços</button> `
+      + (this.ehCandidatura(op) ? '' : `<button type="button" class="btn btn-sm" ${sec}="${pre}-academia" data-id="${id}" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">Orç. Academia</button> `);
   },
   novaProposta(opId) {
     const versao = CrmLogica.proximaVersao(this.d.propostas, opId);
