@@ -119,7 +119,7 @@ const Orc = {
         <span class="hint">${OrcLogica.euro(o.total)}</span><button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
       : Crm.vazioHtml(`Ainda não há orçamentos nesta ${Crm.nomeProposta(proposta.oportunidade_id)}.`)}
       ${validado ? `<p class="hint">${Icones.svg('check', 14)} O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado${this.ehCandidatura() ? '' : ' — serve de base à faturação'}.</p>` : ''}
-      <button type="button" class="btn btn-sm" data-sec-acao="novo">+ Novo orçamento</button>
+      <button type="button" class="btn btn-sm" data-sec-acao="novo" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">+ Orçamento de serviços</button>
       ${this.ehCandidatura() ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="novo-academia" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">+ Orçamento da Academia</button>'}`;
     Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), novo: () => this.novo(proposta), 'novo-academia': () => this.novo(proposta, 'academia') });
   },

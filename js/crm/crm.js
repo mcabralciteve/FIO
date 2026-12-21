@@ -491,6 +491,7 @@ const Crm = {
       'nova-proposta': () => this.abrirProposta(null, el.dataset.op || null),
       'abrir-proposta': () => this.abrirProposta(id),
       'criar-orcamento': () => this.orcamentoDaProposta(id),
+      'criar-orcamento-academia': () => this.orcamentoDaProposta(id, 'academia'),
       'ver-orcamento': () => this.orcamentoDaProposta(id),
       'nova-tarefa': () => this.abrirTarefa(null, { conta: el.dataset.conta, op: el.dataset.op }),
       'abrir-tarefa': () => this.abrirTarefa(id),
@@ -1878,7 +1879,7 @@ const Crm = {
   ehCandidatura(op) { return !!op && CrmLogica.ehTipoID((this.idx.tipo.get(op.tipo_id) || {}).nome); },
   nomeProposta(opId) { return this.ehCandidatura(this.idx.op.get(opId)) ? 'candidatura' : 'proposta'; },
   // Botão do orçamento na linha da proposta/candidatura: cria o primeiro, ou abre o que vale (o validado, senão a versão mais alta).
-  async orcamentoDaProposta(propostaId) {
+  async orcamentoDaProposta(propostaId, modelo) {
     const p = this.idx.proposta.get(propostaId);
     if (!p || typeof Orc === 'undefined') return;
     if (App.els.modalBackdrop.classList.contains('aberto')) {
@@ -1887,14 +1888,18 @@ const Crm = {
     }
     const lista = Orc.resumosDaProposta(p.id);
     const alvo = lista.find(o => o.estado === 'validado') || lista[lista.length - 1];
-    if (alvo) await Orc.abrir(alvo.id, p); else await Orc.novo(p);
+    if (alvo) await Orc.abrir(alvo.id, p); else await Orc.novo(p, modelo);
   },
   htmlBotaoOrcamento(p, comOp) {
     if (typeof Orc === 'undefined' || Orc.indisponivel) return '';
     const tem = Orc.resumosDaProposta(p.id).length > 0;
     if (!tem && !this.podeEditar()) return '';
-    const acao = comOp ? (tem ? 'ver-orcamento' : 'criar-orcamento') : (tem ? 'ver-orc' : 'criar-orc');
-    return `<button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${acao}" data-id="${escapeAttr(p.id)}">${tem ? 'Orçamento' : 'Criar orçamento'}</button> `;
+    const sec = comOp ? 'data-crm-acao' : 'data-sec-acao', id = escapeAttr(p.id);
+    if (tem) return `<button type="button" class="btn btn-sm" ${sec}="${comOp ? 'ver-orcamento' : 'ver-orc'}" data-id="${id}">Orçamento</button> `;
+    // Sem orçamento: escolhe-se logo o tipo (a Academia não existe nas candidaturas de I&D)
+    const op = this.idx.op.get(p.oportunidade_id), pre = comOp ? 'criar-orcamento' : 'criar-orc';
+    return `<button type="button" class="btn btn-sm" ${sec}="${pre}" data-id="${id}" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">Orçamento de serviços</button> `
+      + (this.ehCandidatura(op) ? '' : `<button type="button" class="btn btn-sm" ${sec}="${pre}-academia" data-id="${id}" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">Orçamento da Academia</button> `);
   },
   novaProposta(opId) {
     const versao = CrmLogica.proximaVersao(this.d.propostas, opId);
@@ -2022,6 +2027,7 @@ const Crm = {
       'nova-proposta': () => abrirInline(this.novaProposta(opId)),
       'editar-proposta': b => abrirInline(this.idx.proposta.get(b.dataset.id)),
       'criar-orc': b => this.orcamentoDaProposta(b.dataset.id),
+      'criar-orc-academia': b => this.orcamentoDaProposta(b.dataset.id, 'academia'),
       'ver-orc': b => this.orcamentoDaProposta(b.dataset.id)
     });
     if (this.corpo().querySelector('#opTopo')) this.renderTopoOp(opId);   // o número da aba e os avisos acompanham as propostas
