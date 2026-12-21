@@ -134,3 +134,19 @@ test('imputação por departamento: soma por equipa em várias ações, com o re
   perto(r.total, base + desl + l2.dados.calc.monitoriaBase + l2.dados.calc.deslocacoes, 'total = tudo o que há para imputar');
   assert.equal(O.imputacaoPorDepartamento(orc([{ id: 'c', seccao: 'consultoria', dados: { horas: 1, valor_hora: 1 } }])).total, 0);
 });
+
+test('classeEstado só deixa passar os estados conhecidos (o valor vem de dados.calc gravado e vai para o HTML)', () => {
+  assert.equal(A.classeEstado('viavel'), 'viavel');
+  assert.equal(A.classeEstado('rever'), 'rever');
+  assert.equal(A.classeEstado('critica'), 'critica');
+  assert.equal(A.classeEstado(''), 'nd');
+  assert.equal(A.classeEstado(undefined), 'nd');
+  assert.equal(A.classeEstado('x"><img src=x onerror=alert(1)>'), 'nd');
+  assert.equal(A.classeEstado('constructor'), 'nd');
+});
+
+test('rotuloEstado ignora chaves herdadas e valores desconhecidos', () => {
+  assert.equal(A.rotuloEstado('viavel'), 'Viável');
+  assert.equal(A.rotuloEstado('constructor'), '—');
+  assert.equal(A.rotuloEstado('<b>'), '—');
+});
