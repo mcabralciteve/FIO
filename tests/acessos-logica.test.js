@@ -37,31 +37,33 @@ test('o Administrador gere tudo', () => {
   assert.equal(nivel(e, 'adm', 'comercial').via, 'Administrador');
 });
 
-test('consultor: vê Planeamento e Equipa, edita Horas e Viaturas, não entra no resto', () => {
+test('consultor: vê Planeamento, edita Horas e Viaturas, não entra em Equipa nem no resto', () => {
   const e = estado();
-  const esperado = { comercial: 'nao', planeamento: 'ver', equipa: 'ver', horas: 'editar', financeiro: 'nao', viaturas: 'editar', ativos: 'nao', configuracoes: 'nao' };
+  const esperado = { comercial: 'nao', planeamento: 'ver', equipa: 'nao', horas: 'editar', financeiro: 'nao', viaturas: 'editar', ativos: 'nao', configuracoes: 'nao' };
   Object.entries(esperado).forEach(([m, v]) => assert.equal(n(e, 'con', m), v, m));
 });
 
-test('diretor: Comercial, Ativos, Financeiro, Planeamento e Equipa a editar; Configurações não', () => {
+test('diretor: Comercial, Ativos, Financeiro e Planeamento a editar, Equipa a ver; Configurações não', () => {
   const e = estado();
-  ['comercial', 'planeamento', 'equipa', 'financeiro', 'ativos'].forEach(m => assert.equal(n(e, 'dir', m), 'editar', m));
+  ['comercial', 'planeamento', 'financeiro', 'ativos'].forEach(m => assert.equal(n(e, 'dir', m), 'editar', m));
+  assert.equal(n(e, 'dir', 'equipa'), 'ver');
   assert.equal(n(e, 'dir', 'configuracoes'), 'nao');
   assert.equal(nivel(e, 'dir', 'comercial').via, 'diretor');
 });
 
-test('líder de equipa: Comercial editar, Equipa editar, Financeiro só ver (Previsão), sem Ativos', () => {
+test('líder de equipa: Comercial editar, Equipa ver, Financeiro só ver (Previsão), sem Ativos', () => {
   const e = estado();
   assert.equal(n(e, 'lid', 'comercial'), 'editar');
-  assert.equal(n(e, 'lid', 'equipa'), 'editar');
+  assert.equal(n(e, 'lid', 'equipa'), 'ver');
   assert.equal(n(e, 'lid', 'financeiro'), 'ver');
   assert.equal(n(e, 'lid', 'ativos'), 'nao');
   assert.equal(n(e, 'lid', 'planeamento'), 'ver');
 });
 
-test('gestor de projeto: Planeamento, Equipa e Financeiro a editar; sem Comercial', () => {
+test('gestor de projeto: Planeamento e Financeiro a editar, Equipa a ver; sem Comercial', () => {
   const e = estado();
-  ['planeamento', 'equipa', 'financeiro'].forEach(m => assert.equal(n(e, 'ges', m), 'editar', m));
+  ['planeamento', 'financeiro'].forEach(m => assert.equal(n(e, 'ges', m), 'editar', m));
+  assert.equal(n(e, 'ges', 'equipa'), 'ver');
   assert.equal(n(e, 'ges', 'comercial'), 'nao');
 });
 
@@ -170,14 +172,15 @@ test('Financeiro: o que gravar (apaga a exceção quando iguala o cargo; admin n
 
 test('Gerir por exceção em Equipa, Horas, Planeamento e Viaturas (configurar o módulo)', () => {
   const e = estado();
-  assert.deepEqual(['planeamento', 'equipa', 'horas', 'viaturas'].map(m => n(e, 'con', m)), ['ver', 'ver', 'editar', 'editar']);
+  assert.deepEqual(['planeamento', 'equipa', 'horas', 'viaturas'].map(m => n(e, 'con', m)), ['ver', 'nao', 'editar', 'editar']);
   e.acessosModulo = [{ recursoId: 'con', modulo: 'horas', nivel: 'gerir' }, { recursoId: 'con', modulo: 'viaturas', nivel: 'gerir' }];
-  assert.deepEqual(['horas', 'viaturas', 'equipa'].map(m => n(e, 'con', m)), ['gerir', 'gerir', 'ver']);
+  assert.deepEqual(['horas', 'viaturas', 'equipa'].map(m => n(e, 'con', m)), ['gerir', 'gerir', 'nao']);
   assert.equal(nivel(e, 'con', 'horas').via, 'atribuído');
   const get = id => e.recursos.find(r => r.id === id);
   assert.deepEqual(A.excecaoParaGravar('horas', get('con'), e, P, 'gerir'), { nivel: 'gerir' });
   assert.deepEqual(A.excecaoParaGravar('horas', get('con'), e, P, 'editar'), { nivel: null });   // igual ao normal → apaga
-  assert.deepEqual(A.excecaoParaGravar('equipa', get('con'), e, P, 'ver'), { nivel: null });
+  assert.deepEqual(A.excecaoParaGravar('equipa', get('con'), e, P, 'ver'), { nivel: 'ver' });   // consultor não tem Equipa por omissão
+  assert.deepEqual(A.excecaoParaGravar('equipa', get('lid'), e, P, 'ver'), { nivel: null });    // líder já tem
   assert.ok(A.excecaoParaGravar('configuracoes', get('con'), e, P, 'gerir').erro);
 });
 

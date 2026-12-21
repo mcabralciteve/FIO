@@ -2275,3 +2275,6 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 
 /* Configurações por módulo: etiqueta do módulo a que cada separador/bloco pertence. */
 .cfg-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--cinza-100);color:var(--cinza-600,#64748b);font-size:10px;font-weight:600;letter-spacing:.2px;vertical-align:middle;}
+
+/* Horas «só ver»: sem formulário de registo (a app também recusa gravar). */
+#tab-registo.horas-so-ver #formRegisto{display:none;}

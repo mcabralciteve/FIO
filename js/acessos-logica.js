@@ -63,8 +63,10 @@ const AcessosLogica = {
       }
       case 'planeamento':
         return diretor || gestor ? res('editar', diretor ? 'diretor' : 'gestor de projeto') : res('ver', 'todos');
+      // Equipa = avaliar a capacidade das equipas que se lidera/dirige/gere (o âmbito segue a organização). As ausências pessoais e os
+      // feriados ficam para todos, por isso não dependem deste nível.
       case 'equipa':
-        return diretor || lider || gestor ? res('editar', diretor ? 'diretor' : lider ? 'líder de equipa' : 'gestor de projeto') : res('ver', 'todos');
+        return diretor || lider || gestor ? res('ver', diretor ? 'diretor' : lider ? 'líder de equipa' : 'gestor de projeto') : res('nao', '');
       case 'horas': return res('editar', 'todos');
       case 'viaturas': return res('editar', 'todos');
       case 'financeiro': {

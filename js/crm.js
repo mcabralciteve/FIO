@@ -1217,7 +1217,7 @@ const Crm = {
     return `<h4 class="crm-h">Previsão de execução e faturação <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
       <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) e o plano de faturação são os do projeto — não se preenchem aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>
       ${bloco}
-      ${App.possoEditarProjeto(p.id) ? '<button type="button" class="btn btn-sm" id="opVerFaturacao">Ver o plano de faturação do projeto</button>' : ''}`;
+      ${App.possoEditarProjetoBase(p.id) ? '<button type="button" class="btn btn-sm" id="opVerFaturacao">Ver o plano de faturação do projeto</button>' : ''}`;
   },
   htmlPrevisaoOp(o) {
     const cand = this.ehCandidatura(o), titulo = cand ? 'Previsão de execução' : 'Previsão de execução e faturação';

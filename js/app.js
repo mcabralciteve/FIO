@@ -1028,10 +1028,17 @@ const App = {
   // enquanto estiver assim — é exatamente esse o ponto de suspender, e é por isso que só o
   // Administrador pode ativar/desativar (ver atualizarCampoProjeto). Reativar devolve o acesso
   // normal, sem mais nada a fazer.
-  possoEditarProjeto(projetoId) {
+  // Quem gere este projeto (Administrador, Gestor ou Diretor do departamento). Serve também para decidir o que se VÊ (faturação,
+  // acompanhamento, listas): não depende do nível de Planeamento.
+  possoEditarProjetoBase(projetoId) {
     const p = this.state.projetos[projetoId];
     if (p && p.ativo === false) return this.souAdmin();
     return this.souAdmin() || this.souGestorDe(projetoId) || this.souDiretorDoDepartamentoDoProjeto(projetoId);
+  },
+  // Editar o projeto (Gantt, tarefas, datas, estado…): a regra base, menos para quem tem o Planeamento em «Só ver» ou «Sem acesso».
+  possoEditarProjeto(projetoId) {
+    if (!this.souAdmin() && ['ver', 'nao'].includes(this.meuNivelModulo('planeamento'))) return false;
+    return this.possoEditarProjetoBase(projetoId);
   },
   possoEliminarProjeto(projetoId) {
     return this.souAdmin();
@@ -1278,6 +1285,7 @@ const App = {
   // (projeto entretanto eliminado, ou nunca resolvido) só o Administrador consegue tocar.
   possoEditarRegisto(r) {
     if (this.souAdmin()) return true;
+    if (!this.podeRegistarHoras()) return false;
     // Registo sem projeto (Ausência justificada, Formação, etc. — ver Registo do Dia): quem podia
     // tê-lo criado para esta pessoa também o pode editar/apagar depois, sem precisar do
     // Administrador — ao contrário de um registo de projeto órfão (projeto entretanto eliminado,
@@ -4043,7 +4051,7 @@ const App = {
     const idFiltro = this.els.fFatProjeto.value;
     const p = idFiltro ? this.state.projetos[idFiltro] : this.projetoAtivo();
     if (!p) { this.toast('Escolhe primeiro um projeto (no filtro acima ou no separador "Gantt do Projeto").'); return; }
-    if (!this.possoEditarProjeto(p.id) || !this.podeEditarFaturas()) { this.toast('Não tens permissão para faturar este projeto.'); return; }
+    if (!this.possoEditarProjetoBase(p.id) || !this.podeEditarFaturas()) { this.toast('Não tens permissão para faturar este projeto.'); return; }
     if (p.tipoProjeto === 'id') { this.toast('Os projetos de I&D não têm faturação.'); return; }
     const nova = this.novaFaturaObj();
     // Ao início do array (não ao fim) para ficar em primeiro em caso de empate na ordenação por
@@ -4070,7 +4078,7 @@ const App = {
   },
   eliminarFatura(projetoId, faturaId) {
     const p = this.state.projetos[projetoId];
-    if (!p || !this.possoEditarProjeto(p.id) || !this.podeEditarFaturas()) return;
+    if (!p || !this.possoEditarProjetoBase(p.id) || !this.podeEditarFaturas()) return;
     if (!confirm('Eliminar esta fatura?')) return;
     p.faturas = p.faturas.filter(f => f.id !== faturaId);
     this.persist();
@@ -4086,7 +4094,7 @@ const App = {
     const origem = this.state.projetos[projetoId], destino = this.state.projetos[destinoId];
     const f = origem && origem.faturas.find(x => x.id === faturaId);
     if (!origem || !destino || !f || origem.id === destino.id) { this.renderTabelaFaturas(); return; }
-    if (!this.possoEditarProjeto(origem.id) || !this.possoEditarProjeto(destino.id)) { this.toast('Não tens permissão para mover faturas entre estes projetos.'); this.renderTabelaFaturas(); return; }
+    if (!this.possoEditarProjetoBase(origem.id) || !this.possoEditarProjetoBase(destino.id)) { this.toast('Não tens permissão para mover faturas entre estes projetos.'); this.renderTabelaFaturas(); return; }
     const valorAntes = this.valorFatura(f, origem);
     const copia = JSON.parse(JSON.stringify(f));
     if (copia.tipo === 'rubricas') { copia.tipo = 'valor'; copia.valor = valorAntes; copia.rubricas = []; }
@@ -4109,7 +4117,7 @@ const App = {
   },
   atualizarFatura(projetoId, faturaId, campo, valor) {
     const p = this.state.projetos[projetoId];
-    if (!p || !this.possoEditarProjeto(p.id) || !this.podeEditarFaturas()) return;
+    if (!p || !this.possoEditarProjetoBase(p.id) || !this.podeEditarFaturas()) return;
     const f = p.faturas.find(x => x.id === faturaId);
     if (!f) return;
     if (campo === 'emitida') {
@@ -4258,6 +4266,7 @@ const App = {
     };
   },
   submeterRegisto(dados) {
+    if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return null; }
     const registo = this.novoRegistoObj(Object.assign({ origem: 'app' }, dados));
     // "push" muda o conteúdo mas não a referência do array — o índice de indiceRegistosPorTarefa
     // não notaria sozinho que há um registo novo (só deteta troca de array, ver esse método).
@@ -4277,6 +4286,7 @@ const App = {
   // persist()/render no fim, em vez de um por linha: evita N sincronizações separadas com o
   // Supabase para o que é, na prática, uma única ação do utilizador.
   submeterRegistosLote(listaDados) {
+    if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return []; }
     const registos = listaDados.map(dados => this.novoRegistoObj(Object.assign({ origem: 'app' }, dados)));
     registos.forEach(r => this.state.registos.push(r));
     this.invalidarIndiceRegistos();
@@ -4919,6 +4929,17 @@ const App = {
     // Financeiro por pessoa: sem acesso (exceção) esconde Faturação, Acompanhamento, Recursos e Previsão; "só ver" deixa as faturas só de leitura.
     const finOk = this.nivelFinanceiro() !== 'nao';
     const gestorFin = gestorDeAlgo && finOk;
+    // Níveis de Horas, Equipa e Viaturas (Acessos por módulo): «Sem acesso» esconde o módulo; Horas «Só ver» não deixa registar.
+    const horasOk = this.meuNivelModulo('horas') !== 'nao', equipaOk = this.meuNivelModulo('equipa') !== 'nao', viaturasOk = this.meuNivelModulo('viaturas') !== 'nao';
+    const gHoras = document.querySelector('.grupo-btn[data-grupo="horas"]'), gViat = document.querySelector('.grupo-btn[data-grupo="viaturas"]');
+    if (gHoras) gHoras.style.display = horasOk ? '' : 'none';
+    if (gViat) gViat.style.display = viaturasOk ? '' : 'none';
+    const planeamentoOk = this.meuNivelModulo('planeamento') !== 'nao', gPlan = document.querySelector('.grupo-btn[data-grupo="planeamento"]');
+    if (gPlan) gPlan.style.display = planeamentoOk ? '' : 'none';
+    if (!planeamentoOk && ['gantt', 'projetos', 'portefolio', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!horasOk && ['dia', 'registo', 'analise', 'orcprevEstado'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!viaturasOk && ['viaturas', 'viaturasHistorico'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    ['tab-dia', 'tab-registo'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('horas-so-ver', !this.podeRegistarHoras()); });
     const secFat = document.getElementById('tab-faturacao');
     if (secFat) secFat.classList.toggle('fin-so-ver', !this.podeEditarFaturas());
     // O grupo "Equipa" fica sempre visível a toda a gente — "Feriados & Ausências" (as tuas
@@ -4933,8 +4954,8 @@ const App = {
     const verCrm = Crm.podeVer();
     if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
     if (!verCrm && this.abaAtiva && this.abaAtiva.startsWith('crm')) this.irParaAba('dashboard');
-    if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
-    if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = (admin || gestorDeAlgo || liderDeAlgo) ? '' : 'none';
+    if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
+    if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
     // nada de pessoal para mostrar a mais ninguém. "Ausências" (separador irmão) abre a toda a
     // gente: cada um gere as suas próprias (sujeitas a aprovação — ver
@@ -4989,7 +5010,7 @@ const App = {
     if (cfgTabs[this.abaAtiva] === false || (this.abaAtiva === 'feriados' && !cfgOk('equipa'))) this.irParaAba('dashboard');
     // "gestorDeAlgo" já inclui souAdmin() (ver souGestorDeAlgumProjeto) — não precisa de "!admin"
     // à parte em nenhuma destas condições.
-    if (!gestorDeAlgo && !liderDeAlgo && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
+    if ((!equipaOk || (!gestorDeAlgo && !liderDeAlgo)) && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
     if (!gestorFin && ['faturacao', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
   },
 
@@ -5156,7 +5177,7 @@ const App = {
   faturasAVencerCount() {
     const daqui30ISO = DateUtil.toISO(DateUtil.addDays(DateUtil.parseISO(DateUtil.todayISO()), 30));
     let n = 0;
-    this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjeto(p.id)).forEach(p => {
+    this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
       (p.faturas || []).forEach(f => { if (!f.emitida && f.dataPrevista && f.dataPrevista <= daqui30ISO) n++; });
     });
     return n;
@@ -5464,7 +5485,7 @@ const App = {
 
     if (gestorOuAdmin && !ocultos.has('faturacaoAVencer')) {
       const linhas = [];
-      this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjeto(p.id)).forEach(p => {
+      this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
         (p.faturas || []).forEach(f => {
           if (!f.emitida && f.dataPrevista && f.dataPrevista <= daqui30ISO) linhas.push({ p, f });
         });
@@ -6651,10 +6672,10 @@ const App = {
       const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
       if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
         let opcoes;
-        if (['planeamento', 'equipa', 'horas', 'viaturas'].includes(m.id)) {
-          // Estes módulos não têm níveis ver/editar a aplicar: a única escolha é dar «Gerir» (configurar o módulo) ou deixar o normal.
-          const padrao = AcessosLogica.nivelDe(m.id, r, Object.assign({}, this.state, { acessosModulo: [] }), PessoasLogica).nivel;
-          opcoes = [[padrao, AcessosLogica.rotuloNivel(padrao) + ' (normal)'], ['gerir', 'Gerir']];
+        if (['planeamento', 'equipa', 'horas'].includes(m.id)) {
+          opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar'], ['gerir', 'Gerir']];
+        } else if (m.id === 'viaturas') {
+          opcoes = [['nao', 'Sem acesso'], ['editar', 'Editar'], ['gerir', 'Gerir']];
         } else {
           opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar']].concat(['financeiro', 'comercial'].includes(m.id) ? [['gerir', 'Gerir']] : []);
         }
@@ -6690,9 +6711,11 @@ const App = {
   // O meu nível num módulo (Administrador = gerir; senão regra do cargo + exceção, se houver).
   meuNivelModulo(modulo) {
     const r = this.state.recursos.find(x => x.id === this.perfilAtual()?.recursoId);
-    if (!r) return this.souAdmin() ? 'gerir' : 'nao';
+    if (!r) return this.souAdmin() ? 'gerir' : ({ horas: 'editar', viaturas: 'editar', planeamento: 'ver' }[modulo] || 'nao');   // conta sem pessoa ligada: como sempre
     return AcessosLogica.nivelDe(modulo, r, this.estadoAcessos(), PessoasLogica).nivel;
   },
+  // Horas: «Editar» regista (e vê, conforme a responsabilidade hierárquica); «Só ver» só consulta; «Sem acesso» esconde o grupo.
+  podeRegistarHoras() { return this.souAdmin() || ['editar', 'gerir'].includes(this.meuNivelModulo('horas')); },
   // Comercial grava-se como na ficha da pessoa (marcas em "recursos", só o Administrador); Ativos numa tabela de exceções.
   async alterarAcessoModulo(recursoId, modulo, valor) {
     const r = this.state.recursos.find(x => x.id === recursoId);
@@ -9186,6 +9209,7 @@ const App = {
   abrirModalBlocoDia(registoId, tipoPreSelecionadoId, dataISO, opts) {
     const registoExistente = registoId ? this.state.registos.find(r => r.id === registoId) : null;
     if (registoId && !registoExistente) return;
+    if (!registoExistente && !this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return; }
     const mudarPessoa = !!(opts && opts.mudarPessoa && registoExistente);
     let pessoa = mudarPessoa ? registoExistente.pessoa : this.diaRegistoPessoa;
     if (!pessoa) return;
@@ -9512,7 +9536,7 @@ const App = {
     const e = this.els;
     if (!e.corpoTabelaFaturas) return;
     const valorFiltro = e.fFatProjeto.value;
-    const todosProjetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjeto(p.id));
+    const todosProjetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjetoBase(p.id));
     e.fFatProjeto.innerHTML = '<option value="">Todos</option>' + todosProjetos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
     e.fFatProjeto.value = valorFiltro;
     this.renderTabelaFaturas();
@@ -9546,7 +9570,7 @@ const App = {
   // (que são sobre TODAS as faturas visíveis, não só as que passam o filtro).
   linhasFaturas() {
     const linhas = [];
-    Object.values(this.state.projetos).filter(p => this.possoEditarProjeto(p.id)).forEach(p => {
+    Object.values(this.state.projetos).filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
       (p.faturas || []).forEach(fat => linhas.push({ projeto: p, fatura: fat }));
     });
     return linhas;
@@ -9596,7 +9620,7 @@ const App = {
       return;
     }
     // Projetos para onde se pode mover uma fatura: os que esta pessoa pode editar (os mesmos de que vê as faturas).
-    const destinosProjeto = Object.values(this.state.projetos).filter(x => x.tipoProjeto !== 'id' && this.possoEditarProjeto(x.id)).sort((a, b) => this.compararProjetos(a, b));
+    const destinosProjeto = Object.values(this.state.projetos).filter(x => x.tipoProjeto !== 'id' && this.possoEditarProjetoBase(x.id)).sort((a, b) => this.compararProjetos(a, b));
     filtradas.forEach(({ projeto: p, fatura: fat }) => {
       const valor = this.valorFatura(fat, p);
       const sobreFaturado = this.projetoSobreFaturado(p);
@@ -9643,7 +9667,7 @@ const App = {
     const f = p && p.faturas.find(x => x.id === faturaId);
     const base = p && p.orcamentoBase;
     if (!f || !base) { this.toast('Este projeto ainda não tem um orçamento validado associado.'); return; }
-    const bloqueada = !!f.emitida || !this.possoEditarProjeto(p.id);
+    const bloqueada = !!f.emitida || !this.possoEditarProjetoBase(p.id);
     const E = OrcLogica;
     const jaPrevisto = E.planeadoPorRubrica(p.faturas, base.rubricas, f.id);
     const estado = base.rubricas.map(r => { const l = (f.rubricas || []).find(x => x.k === r.k) || {}; return { k: r.k, tipo: l.tipo === 'valor' ? 'valor' : 'percentagem', percentagem: this.n0(l.percentagem), valor: this.n0(l.valor) }; });
@@ -9713,7 +9737,7 @@ const App = {
   // projeto (projetoIdArg + De/Até escolhidos no modal de abrirModalRelatorioHorasProjeto).
   abrirModalRelatorioHorasProjeto() {
     const p = this.projetoAtivo();
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjetoBase(p.id)) return;
     this.abrirModal(`Relatório de horas — ${p.nome}`, `
       <p class="hint">Deixa as datas vazias para incluir todo o histórico do projeto.</p>
       <div class="row-2">
@@ -9737,7 +9761,7 @@ const App = {
     // Só Administrador, ou o Gestor DESTE projeto — nunca um Gestor de outro projeto, mesmo que
     // consiga chamar isto diretamente (a lista de projetos do filtro já só mostra os dele, isto é
     // só a defesa a mais, como em todo o Acompanhamento/Faturação).
-    if (!p || !this.possoEditarProjeto(p.id)) return;
+    if (!p || !this.possoEditarProjetoBase(p.id)) return;
     const de = doModal ? (deArg || null) : (e.fFatDe.value || null);
     const ate = doModal ? (ateArg || null) : (e.fFatAte.value || null);
     const registos = this.state.registos.filter(r => {
@@ -10682,7 +10706,7 @@ const App = {
     e.acompReuniaoFeedback.value = this.reuniaoAtiva.feedback;
 
     const p = this.projetoAcompanhamento();
-    const podeVer = !!p && this.possoEditarProjeto(p.id);
+    const podeVer = !!p && this.possoEditarProjetoBase(p.id);
     const btnAddPS = document.getElementById('btnAddPontoSituacao');
     const btnAddPP = document.getElementById('btnAddProximoPasso');
     e.acompanhamentoProjetoNome.textContent = p ? p.nome : '—';
@@ -10721,7 +10745,7 @@ const App = {
   // esse projeto no seletor "Reunião" acima.
   projetosAcompanhamentoPermitidos() {
     const todos = Object.values(this.state.projetos);
-    return this.souAdmin() ? todos : todos.filter(p => this.possoEditarProjeto(p.id));
+    return this.souAdmin() ? todos : todos.filter(p => this.possoEditarProjetoBase(p.id));
   },
   alternarFiltroNextSteps(campo, id) {
     const f = this.filtrosNextSteps;
@@ -11290,7 +11314,7 @@ const App = {
   // indicada, sim — ficam numa linha própria para se ver quanto tempo ainda não diz a quê se dedicou.
   chaveClienteAnalise(i) { return i.clienteKey || ((i.emProjeto || i.comercial) ? '__sem__' : '__interno__'); },
   chaveOportunidadeAnalise(i) { return i.oportunidadeKey || (AnaliseHoras.ehComercial(i) ? '__sem__' : '__fora__'); },
-  podeVerAnalise() { return this.souAdmin() || this.souLiderDeAlgumaEquipa(); },
+  podeVerAnalise() { return this.souAdmin() || (this.souLiderDeAlgumaEquipa() && this.meuNivelModulo('horas') !== 'nao'); },
   analiseRecursosEscopo() { return this.souAdmin() ? this.state.recursos : this.recursosDaMinhaLideranca(); },
   // Registos do período (dentro do que o papel deixa ver), já com departamento/equipa/tipo/projeto
   // resolvidos. "comFiltros" aplica os filtros de Direção/Área/Pessoa/Tipo/Projeto — por omissão os
