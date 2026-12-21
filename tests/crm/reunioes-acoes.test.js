@@ -1,8 +1,8 @@
-// Ações das reuniões como tarefas das pessoas (projeto / comercial) — correr com: node --test tests/reunioes-acoes.test.js
+// Ações das reuniões como tarefas das pessoas (projeto / comercial) — correr com: node --test tests/crm/reunioes-acoes.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const R = require('../js/reunioes-logica.js');
-const Ata = require('../js/reunioes-ata.js');
+const R = require('../../js/crm/reunioes-logica.js');
+const Ata = require('../../js/crm/reunioes-ata.js');
 
 const HOJE = '2026-11-02';
 const acao = (texto, extra) => Object.assign({ id: 'p-' + texto, tipo: 'acao', texto, responsavel: '', responsavel_recurso_id: null, prazo: null, concluida: false, natureza: '', tarefa_id: null, tarefa_nome: '' }, extra);

@@ -14,13 +14,13 @@ Não há `package.json`, build, nem linter. A app é HTML + JS puros servidos co
 
 ```bash
 python -m http.server 8000 --bind 127.0.0.1     # correr localmente: http://127.0.0.1:8000
-node --test tests/*.test.js                      # toda a suite (~12 s; ~578 testes, 1 skipped)
-node --test tests/crm-autoria.test.js            # um ficheiro de testes
-node --test --test-name-pattern="Não registado" tests/crm-autoria.test.js   # um teste por nome
+node --test "tests/**/*.test.js"                 # toda a suite, com tests/crm/ (~13 s; ~598 testes, 1 skipped)
+node --test tests/crm/crm-autoria.test.js        # um ficheiro de testes
+node --test --test-name-pattern="Não registado" tests/crm/crm-autoria.test.js   # um teste por nome
 deno test supabase/functions/<funcao>/logica_test.ts   # testes das Edge Functions (precisa de Deno)
 ```
 
-`node --test tests/` (só a pasta) falha: usa sempre o glob `tests/*.test.js`. Os testes usam `node:test` e `node:assert/strict`, sem dependências.
+`node --test tests/` (só a pasta) falha: usa sempre o glob **entre aspas** `"tests/**/*.test.js"` (assim é o Node a expandi-lo; sem aspas o Git Bash perde os testes da raiz ou os de `tests/crm/`). Os testes usam `node:test` e `node:assert/strict`, sem dependências.
 
 ## Arquitetura
 
@@ -29,7 +29,7 @@ deno test supabase/functions/<funcao>/logica_test.ts   # testes das Edge Functio
 **Cache-busting manual:** cada script leva `?v=AAAAMMDDx` no `index.html`. Quando alteras um `.js` (ou o CSS), **sobe o `?v=` desse ficheiro** no `index.html`, senão os browsers servem a versão antiga.
 
 **Padrão `*-logica.js` + `*.js`.** Cada área tem a lógica pura (sem DOM, sem Supabase) separada da interface:
-- `crm-logica.js`, `calls-logica.js`, `orcamento-logica.js`, `previsao-logica.js`, … recebem listas já carregadas e devolvem valores. Acabam com `if (typeof module !== 'undefined') module.exports = X;` e é isto que os testes importam (`require('../js/crm-logica.js')`).
+- `crm-logica.js`, `calls-logica.js`, `orcamento-logica.js`, `previsao-logica.js`, … recebem listas já carregadas e devolvem valores. Acabam com `if (typeof module !== 'undefined') module.exports = X;` e é isto que os testes importam (`require('../js/previsao-logica.js')`; de `tests/crm/` é `require('../../js/crm/crm-logica.js')`).
 - `crm.js`, `calls.js`, `orcamentos.js`, `previsao.js`, … desenham a UI e chamam `App`/`Sync`.
 - Regra prática: regras de negócio novas vão para o `*-logica.js` com teste; o ficheiro de UI não leva testes.
 
@@ -46,7 +46,7 @@ deno test supabase/functions/<funcao>/logica_test.ts   # testes das Edge Functio
 - `supabase/functions/*` são Edge Functions Deno (lembretes por email, envio de propostas, rascunhos com IA, backup diário). Cada uma tem `LEIAME.md` e `logica.ts` + `logica_test.ts`. Segredos vivem no painel do Supabase, nunca no repositório.
 - `supabase/RESTAURAR.md` descreve o backup e o restauro.
 
-**O CRM** (`crm*.js`, `calls*.js`, `interesses*.js`, `reunioes*.js`): o funil usa sempre a **categoria** da etapa (`aberta | ganha | perdida`), nunca o nome, porque o Administrador pode renomear e reordenar etapas. As fichas (conta, oportunidade, contacto, call) são vistas em abas com cabeçalho fixo e avisos.
+**O CRM** vive em subpastas próprias: `js/crm/` (`crm*.js`, `calls*.js`, `interesses*.js`, `reunioes*.js`), `tests/crm/` e `supabase/crm/` (`crm_*.sql`, `reunioes.sql`). Ficheiros novos do CRM vão para lá (e o `index.html` aponta para `js/crm/...`). O funil usa sempre a **categoria** da etapa (`aberta | ganha | perdida`), nunca o nome, porque o Administrador pode renomear e reordenar etapas. As fichas (conta, oportunidade, contacto, call) são vistas em abas com cabeçalho fixo e avisos.
 
 ## Convenções que não se veem no código
 

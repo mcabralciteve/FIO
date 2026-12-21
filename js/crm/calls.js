@@ -2,7 +2,7 @@
 // Uma call é um aviso/concurso registado à mão. A ficha da call mostra o RADAR: os interesses de I&D em aberto que encaixam,
 // com a pontuação explicada (regras em calls-logica.js). Para cada empresa regista-se a decisão (a contactar, contactada,
 // interessada, confirmada, descartada); confirmar pode criar uma oportunidade "Projetos de I&D" ligada à call e ao interesse.
-// Acesso como o resto do CRM (supabase/crm_calls.sql): vê quem tem CRM, altera quem o edita. Os botões usam data-call-* e
+// Acesso como o resto do CRM (supabase/crm/crm_calls.sql): vê quem tem CRM, altera quem o edita. Os botões usam data-call-* e
 // cada um verifica Crm.podeEditar() — não dependem do CrmSoVer.
 const Calls = {
   TABELA: 'crm_calls', TABELA_DEC: 'crm_call_correspondencias',
@@ -30,7 +30,7 @@ const Calls = {
       } catch (err) {
         console.error(err);
         this.erro = /crm_calls|crm_call_corr|does not exist|schema cache/i.test(String(err && err.message))
-          ? 'As calls ainda não estão ativas na base de dados (falta correr supabase/crm_calls.sql).'
+          ? 'As calls ainda não estão ativas na base de dados (falta correr supabase/crm/crm_calls.sql).'
           : 'Não foi possível carregar as calls: ' + ((err && err.message) || err);
         throw err;
       } finally { this._aCarregar = null; }
@@ -111,12 +111,12 @@ const Calls = {
     const ic = { '+': Icones.svg('check', 14), '-': Icones.svg('x', 14), '!': Icones.svg('alert-triangle', 14), i: Icones.svg('info-circle', 14) }, cls = { '+': 'mais', '-': 'menos', '!': 'alerta', i: 'info' };
     return `<ul class="call-razoes">${av.razoes.map(r => `<li class="call-r-${cls[r.s]}">${ic[r.s]} ${escapeHtml(r.texto)}</li>`).join('')}</ul>`;
   },
-  // Na ficha da oportunidade (js/crm.js): de que call nasceu.
+  // Na ficha da oportunidade (js/crm/crm.js): de que call nasceu.
   htmlLigacaoOp(callId) {
     const c = this.d.calls.find(x => x.id === callId);
     return `<p class="hint" style="margin:6px 0;">${Icones.svg('megaphone', 14)} Call: ${c ? `<a href="#" data-call-acao="abrir" data-id="${escapeAttr(c.id)}">${escapeHtml(this.nomeCall(c))}</a>` : 'ligada a uma call'}</p>`;
   },
-  // Na ficha do interesse (js/interesses.js): as calls ativas que encaixam.
+  // Na ficha do interesse (js/crm/interesses.js): as calls ativas que encaixam.
   htmlCallsDoInteresse(i) {
     if (!this.carregado || !i || !i.id || !Crm.podeVer()) return '';
     const lista = this.callsDoInteresse(i), hoje = this.hoje();

@@ -1,7 +1,7 @@
-// Abandonadas contam à parte das perdidas, mas entram na conversão (CRM) — correr com: node --test tests/crm-abandonadas.test.js
+// Abandonadas contam à parte das perdidas, mas entram na conversão (CRM) — correr com: node --test tests/crm/crm-abandonadas.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const etapaPorId = new Map([
   ['a', { id: 'a', nome: 'Lead', categoria: 'aberta', probabilidade: 10 }],

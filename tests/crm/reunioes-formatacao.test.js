@@ -1,9 +1,9 @@
-// Notas com formatação (Reuniões) — correr com: node --test tests/reunioes-formatacao.test.js
+// Notas com formatação (Reuniões) — correr com: node --test tests/crm/reunioes-formatacao.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const JSZip = require('../lib/jszip.min.js');
-const L = require('../js/reunioes-logica.js');
-const A = require('../js/reunioes-ata.js');
+const JSZip = require('../../lib/jszip.min.js');
+const L = require('../../js/crm/reunioes-logica.js');
+const A = require('../../js/crm/reunioes-ata.js');
 
 test('limparHtml: mantém a formatação permitida e normaliza as etiquetas equivalentes', () => {
   assert.equal(L.limparHtml('<div><strong>Negrito</strong> e <em>itálico</em> e <u>sub</u> e <strike>riscado</strike></div>'),

@@ -1,7 +1,7 @@
-// Atividade e avisos da ficha da oportunidade — correr com: node --test tests/crm-ficha-atividade.test.js
+// Atividade e avisos da ficha da oportunidade — correr com: node --test tests/crm/crm-ficha-atividade.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const L = require('../js/crm-logica.js');
+const L = require('../../js/crm/crm-logica.js');
 
 const HOJE = '2026-12-18';
 const inter = (id, data) => ({ id, data, tipo: 'email', resumo: id });

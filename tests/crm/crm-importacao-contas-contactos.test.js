@@ -1,8 +1,8 @@
 // Importação de contas e contactos que JÁ EXISTEM: atualiza só o que mudou.
-// Correr com: node --test tests/crm-importacao-contas-contactos.test.js
+// Correr com: node --test tests/crm/crm-importacao-contas-contactos.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const recursos = [{ id: 'R1', nome: 'Milton Cabral', email: 'mcabral@citeve.pt' }];
 const conta = (extra) => Object.assign({ id: 'C1', nome: 'Alfa, Lda.', nif: '501234567', setor: 'Têxtil', dimensao: '', morada: '', website: '', estado: 'prospeto', responsavel_id: null, notas: '' }, extra);

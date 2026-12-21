@@ -1,7 +1,7 @@
-// Reuniões na ficha do cliente (CRM) — correr com: node --test tests/reunioes-conta.test.js
+// Reuniões na ficha do cliente (CRM) — correr com: node --test tests/crm/reunioes-conta.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const R = require('../js/reunioes-logica.js');
+const R = require('../../js/crm/reunioes-logica.js');
 
 const reu = (id, extra) => Object.assign({ id, titulo: 'R' + id, data_hora: '2026-10-30T10:00:00Z', criado_por_user: 'outro', participantes: [], conta_id: null, oportunidade_id: null, projeto_id: null }, extra);
 

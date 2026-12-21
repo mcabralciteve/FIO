@@ -1,7 +1,7 @@
 // Interesses de I&D (Comercial → Interesses I&D): manifestações de vontade de clientes para projetos de I&D / candidaturas.
 // Qualquer pessoa com conta regista (quem visita empresas nem sempre tem CRM): pelo cartão do Início ou pela ficha da conta.
 // Quem tem CRM vê todos no separador; sem CRM, cada um vê os que registou ou de que é responsável (regras na base de dados:
-// supabase/crm_interesses.sql). Fala diretamente com "crm_interesses" e "crm_temas", como o resto do CRM.
+// supabase/crm/crm_interesses.sql). Fala diretamente com "crm_interesses" e "crm_temas", como o resto do CRM.
 // Regras puras em interesses-logica.js. Os botões usam data-int-* (não data-crm-*/data-f) de propósito: quem tem o CRM em
 // "Só ver" continua a poder registar os seus interesses (a base de dados deixa), por isso o CrmSoVer não os esconde.
 const Interesses = {
@@ -55,7 +55,7 @@ const Interesses = {
       } catch (err) {
         console.error(err);
         this.erro = /crm_interesses|crm_temas|does not exist|schema cache/i.test(String(err && err.message))
-          ? 'Os interesses de I&D ainda não estão ativos na base de dados (falta correr supabase/crm_interesses.sql).'
+          ? 'Os interesses de I&D ainda não estão ativos na base de dados (falta correr supabase/crm/crm_interesses.sql).'
           : 'Não foi possível carregar os interesses de I&D: ' + ((err && err.message) || err);
         throw err;
       } finally { this._aCarregar = null; }
@@ -147,7 +147,7 @@ const Interesses = {
     Crm.abrir(titulo, '<p class="hint" style="padding:12px 0;">A preparar…</p>', true,
       id ? { chave: 'interesse:' + id, rotulo: titulo, reabrir: () => this.abrir(id) } : null);
     await this.carregarContas();
-    // Quem tem CRM vê, no interesse, as calls que lhe encaixam (js/calls.js).
+    // Quem tem CRM vê, no interesse, as calls que lhe encaixam (js/crm/calls.js).
     if (id && Crm.podeVer()) { try { await Calls.carregar(); } catch (e) { /* sem calls: o resto funciona */ } }
     const corpo = Crm.corpo();
     if (!corpo.querySelector('p.hint') || App.els.modalTitulo.textContent !== titulo) return;   // a pessoa já abriu outra coisa

@@ -180,7 +180,7 @@ const Crm = {
   msgErro(err) {
     const msg = String((err && err.message) || err || '');
     const cod = err && err.code;
-    if (/ganho_(prova|excecao|por|em)/.test(msg)) return 'Falta correr supabase/crm_ganho_comprovativo.sql no Supabase (comprovativo do ganho).';
+    if (/ganho_(prova|excecao|por|em)/.test(msg)) return 'Falta correr supabase/crm/crm_ganho_comprovativo.sql no Supabase (comprovativo do ganho).';
     if (cod === '42P01' || /does not exist|Could not find the table|schema cache/i.test(msg)) return 'O módulo CRM ainda não está instalado na base de dados (falta correr supabase/crm_fase1.sql no Supabase).';
     if (cod === '23503') return 'Não é possível: existem registos associados (ex.: oportunidades). Remove-os ou desativa em vez de apagar.';
     if (cod === '42501' || /row-level security|permission denied/i.test(msg)) return 'Sem permissão para esta ação.';
@@ -278,8 +278,13 @@ const Crm = {
       <div class="modal-body">${html}</div></div>`;
     let sujo = false;
     ['input', 'change'].forEach(tipo => fundo.addEventListener(tipo, ev => { if (ev.isTrusted) sujo = true; }));
+    // Fecha no ✕ ou ao clicar fora (no fundo escuro, com o clique a começar e a acabar lá); pergunta se houver alterações.
+    let premidoNoFundo = false;
+    fundo.addEventListener('pointerdown', ev => { premidoNoFundo = ev.target === fundo; });
     fundo.addEventListener('click', ev => {
-      if (!ev.target.closest('[data-por-cima-fechar]')) return; // clicar fora não fecha
+      const fora = ev.target === fundo && premidoNoFundo;
+      premidoNoFundo = false;
+      if (!fora && !ev.target.closest('[data-por-cima-fechar]')) return;
       if (sujo && !confirm('Tens alterações por guardar nesta janela. Fechar mesmo e perder o que escreveste?')) return;
       this.fecharPorCima();
     });
@@ -313,7 +318,7 @@ const Crm = {
     const el = document.getElementById(this.ABAS[aba]);
     if (!el) return;
     this.ligarEventos(el, aba);
-    // Interesses de I&D: quem tem o CRM em "Só ver" continua a poder registar (ver js/interesses.js).
+    // Interesses de I&D: quem tem o CRM em "Só ver" continua a poder registar (ver js/crm/interesses.js).
     if (typeof CrmSoVer !== 'undefined' && aba !== 'crmInteresses') CrmSoVer.observar(el, true);
     if (!this.carregado) {
       el.innerHTML = this.vazioHtml('A carregar o CRM…');
@@ -860,7 +865,7 @@ const Crm = {
 
   // ---------- Comprovativo do ganho ----------
   // Bloco de escolha do comprovativo, usado ao marcar como ganha e ao juntar o documento depois. A regra está na base de dados
-  // (supabase/crm_ganho_comprovativo.sql); CrmLogica.validarProvaGanho é o mesmo critério. comExcecao = oferece "Sem documento".
+  // (supabase/crm/crm_ganho_comprovativo.sql); CrmLogica.validarProvaGanho é o mesmo critério. comExcecao = oferece "Sem documento".
   htmlProvaGanho(op, comExcecao) {
     const proj = op.projeto_id && App.state.projetos[op.projeto_id];
     const faturas = CrmLogica.faturasEmitidas(proj);
@@ -1361,8 +1366,8 @@ const Crm = {
   },
 
   // ---------- Ficha da oportunidade ----------
-  // pre (só ao criar): { titulo, descricao, origem, tipo_id, call_id, aoCriar(op) } — usado ao confirmar uma empresa numa call (js/calls.js).
-  // Só de leitura: não se editam (o servidor escreve-os na criação e ignora qualquer alteração — supabase/crm_criado_por.sql).
+  // pre (só ao criar): { titulo, descricao, origem, tipo_id, call_id, aoCriar(op) } — usado ao confirmar uma empresa numa call (js/crm/calls.js).
+  // Só de leitura: não se editam (o servidor escreve-os na criação e ignora qualquer alteração — supabase/crm/crm_criado_por.sql).
   htmlAutoriaOp(op) {
     const a = CrmLogica.autoriaOp(op);
     return `<div class="row-2">
@@ -1837,7 +1842,7 @@ const Crm = {
           <td>${escapeHtml(p.referencia_giaf || '—')}</td><td>${p.versao}</td><td>${this.origemValorProposta(p) === 'sem orçamento' ? '<span class="hint">sem orçamento</span>' : this.euro(this.valorProposta(p))}</td>
           <td><span class="crm-estado crm-estado-${p.estado}">${this.ESTADOS_PROPOSTA[p.estado] || p.estado}</span>${expirada ? ' <span class="crm-atrasada" title="Validade ultrapassada">' + Icones.svg('alert-triangle', 14) + ' validade</span>' : ''}</td>
           <td>${this.data(p.data_envio)}</td><td>${this.data(p.data_validade)}</td><td>${this.caminhoHtml(p.caminho_documento)}</td>
-          <td style="white-space:nowrap">${this.htmlBotaoOrcamento(p, comOp)}<button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Editar</button></td></tr>`;
+          <td><div class="prop-acoes">${this.htmlBotaoOrcamento(p, comOp).trim() || '<span></span>'}<button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Editar</button></div></td></tr>`;
       }).join('')}</tbody></table></div>`;
   },
   renderPropostas(el) {
@@ -2914,16 +2919,34 @@ const Crm = {
     const fech = L.resumoFechadas(ops, this.idx.etapa, per.de, per.ate);
     const risco = L.emRisco(ops, this.idx.etapa, this.d.tarefas, hoje);
     const rotuloPer = { ano: 'este ano', '12m': 'últimos 12 meses', trimestre: 'este trimestre', todo: 'desde sempre' }[f.periodo];
-    const kpi = (n, t) => `<div class="crm-kpi"><b>${n}</b><span>${t}</span></div>`;
-    const kpis = `<div class="crm-kpis">
-      ${kpi(abertas.n, 'em curso')}${kpi(this.euro(abertas.valor), 'valor em curso')}${kpi(this.euro(abertas.ponderado), 'valor ponderado')}
-      ${kpi(`${fech.ganhas.n} · ${this.euro(fech.ganhas.valor)}`, 'ganhas, ' + rotuloPer)}${kpi(`${fech.perdidas.n} · ${this.euro(fech.perdidas.valor)}`, 'perdidas, ' + rotuloPer)}${fech.abandonadas.n ? kpi(`${fech.abandonadas.n} · ${this.euro(fech.abandonadas.valor)}`, 'abandonadas, ' + rotuloPer) : ''}
-      ${kpi(fech.conversao === null ? '—' : Math.round(fech.conversao * 100) + '%', 'conversão, ' + rotuloPer)}
-      ${kpi(risco.length, 'a precisar de atenção')}${kpi(L.ganhasSemProjeto(ops, this.idx.etapa).length, 'ganhas sem projeto')}${kpi(L.ganhasSemComprovativo(ops, this.idx.etapa).length, 'ganhas sem comprovativo')}</div>`;
+    // 10 indicadores, sempre os mesmos (grelha 5×2 de caixas iguais): rótulo em cima, número grande numa só linha e uma
+    // linha de contexto por baixo (contagem, percentagem ou o que falta). "alerta" marca os que pedem ação quando > 0.
+    const nOps = n => `${n} oportunidade${n === 1 ? '' : 's'}`;
+    // Cada indicador e cada painel tem uma chave: a pessoa esconde-os e reordena-os em "Personalizar" e pela pega
+    // (preferência só deste browser, ver dashPrefs). "nome" é o que aparece em "Personalizar".
+    const pegaHtml = nome => `<button type="button" class="crm-arrastar" title="Arrasta para mudar de sítio (ou usa as setas do teclado)" aria-label="Mudar de sítio: ${escapeAttr(nome)}">${Icones.svg('grip-vertical', 16)}</button>`;
+    const kpi = (key, rotulo, valor, sub, alerta) => ({ key, nome: rotulo.replace(', ' + rotuloPer, ''),
+      html: `<div class="crm-kpi${alerta ? ' int-kpi-alerta' : ''}" data-cartao="${key}"><span class="crm-kpi-rotulo">${rotulo}</span>${pegaHtml(rotulo)}<b>${valor}</b><span class="crm-kpi-sub">${sub}</span></div>` });
+    const nFechadas = fech.ganhas.n + fech.perdidas.n + fech.abandonadas.n;
+    const nSemProjeto = L.ganhasSemProjeto(ops, this.idx.etapa).length, nSemComprov = L.ganhasSemComprovativo(ops, this.idx.etapa).length;
+    const defsKpis = [
+      kpi('emCurso', 'Em curso', abertas.n, 'oportunidades abertas'),
+      kpi('valorEmCurso', 'Valor em curso', this.euro(abertas.valor), nOps(abertas.n)),
+      kpi('valorPonderado', 'Valor ponderado', this.euro(abertas.ponderado), abertas.valor ? Math.round(abertas.ponderado / abertas.valor * 100) + '% do valor em curso' : 'pela probabilidade da etapa'),
+      kpi('conversao', 'Conversão, ' + rotuloPer, fech.conversao === null ? '—' : Math.round(fech.conversao * 100) + '%', nFechadas ? `${fech.ganhas.n} ganhas em ${nFechadas} fechadas` : 'ainda nenhuma fechada'),
+      kpi('atencao', 'A precisar de atenção', risco.length, risco.length ? 'fecho ultrapassado ou sem follow-up' : 'tudo em dia', risco.length > 0),
+      kpi('ganhas', 'Ganhas, ' + rotuloPer, this.euro(fech.ganhas.valor), nOps(fech.ganhas.n)),
+      kpi('perdidas', 'Perdidas, ' + rotuloPer, this.euro(fech.perdidas.valor), nOps(fech.perdidas.n)),
+      kpi('abandonadas', 'Abandonadas, ' + rotuloPer, this.euro(fech.abandonadas.valor), nOps(fech.abandonadas.n)),
+      kpi('semProjeto', 'Ganhas sem projeto', nSemProjeto, 'falta passar à execução', nSemProjeto > 0),
+      kpi('semComprovativo', 'Ganhas sem comprovativo', nSemComprov, 'falta o documento', nSemComprov > 0)
+    ];
     const barra = `<div class="filters crm-barra">
       <label class="zoom-label">Tipo <select data-crm-filtro="dash.tipoId"><option value="">Todos</option>${this.opcoes(tipos, f.tipoId, t => t.nome)}</select></label>
       <label class="zoom-label">Período (ganhas/perdidas) <select data-crm-filtro="dash.periodo">${[['ano', 'Este ano'], ['12m', 'Últimos 12 meses'], ['trimestre', 'Este trimestre'], ['todo', 'Desde sempre']].map(([k, v]) => `<option value="${k}"${f.periodo === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="zoom-label">Responsável Comercial <select data-crm-filtro="dash.resp"><option value="todos"${f.resp === 'todos' ? ' selected' : ''}>Todos</option><option value="meus"${f.resp === 'meus' ? ' selected' : ''}>As minhas</option></select></label>
+      <div class="conta-menu-wrap crm-dash-pers"><button type="button" class="btn btn-sm" id="crmDashPersBtn" aria-expanded="false" aria-controls="crmDashPers">${Icones.svg('sliders', 14)} Personalizar</button>
+        <div class="conta-menu pers-painel" id="crmDashPers"></div></div>
     </div>`;
 
     // Funil em curso, por etapa — um gráfico por tipo (cada tipo tem as suas etapas).
@@ -2973,19 +2996,82 @@ const Crm = {
     const nFechosAtrasados = L.aFechar(ops, this.idx.etapa, hoje, 0).length;
     const botaoFechos = nFechosAtrasados ? `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-crm-acao="rever-fechos" data-resp="${f.resp === 'meus' ? 'meus' : 'todos'}" title="Abre uma janela com todas estas oportunidades para escolheres a nova data de fecho de cada uma">${Icones.svg('calendar-event', 14)} Rever as datas de fecho (${nFechosAtrasados} ultrapassada${nFechosAtrasados === 1 ? '' : 's'})</button></p>` : '';
 
-    el.innerHTML = `${barra}${kpis}
-      <div class="crm-grelha-dash">
-        <section class="crm-painel"><h3>Top 10 oportunidades <span class="hint">(em curso, por valor)</span></h3>${listaTopOps}</section>
-        <section class="crm-painel"><h3>Top 10 clientes <span class="hint">(valor em curso)</span></h3>${listaTopCli}</section>
-        <section class="crm-painel"><h3>Funil em curso <span class="hint">(valor ponderado sobre o total)</span></h3>${funis || this.vazioHtml('Sem tipos.')}</section>
-        <section class="crm-painel"><h3>Previsão de fecho <span class="hint">(em curso, por mês previsto)</span></h3>${this.htmlBarras(linhasPrev, 'Nada em curso.')}</section>
-        <section class="crm-painel"><h3>Ganhas e perdidas por mês <span class="hint">(${rotuloPer})</span></h3>${this.htmlBarras(linhasFech, 'Ainda sem oportunidades fechadas neste período.')}</section>
-        <section class="crm-painel"><h3>Motivos de perda <span class="hint">(${rotuloPer})</span></h3>${this.htmlBarras(motivos, 'Sem perdas neste período.')}</section>
-        <section class="crm-painel"><h3>Ganhas sem projeto <span class="hint">(falta passar à execução)</span></h3>${this.htmlGanhasSemProjeto(ops)}</section>
-        <section class="crm-painel"><h3>Ganhas sem comprovativo <span class="hint">(passadas por exceção: falta o documento)</span></h3>${this.htmlGanhasSemComprovativo(ops)}</section>
-        <section class="crm-painel"><h3>Do ganho à entrega <span class="hint">(faturado vs vendido, ganhas ${rotuloPer})</span></h3>${(() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()}</section>
-        <section class="crm-painel crm-painel-largo"><h3>A precisar de atenção</h3>${botaoFechos}${listaRisco}</section>
+    const painel = (key, titulo, nota, corpo, largo) => ({ key, nome: titulo,
+      html: `<section class="crm-painel${largo ? ' crm-painel-largo' : ''}" data-cartao="${key}"><div class="crm-painel-cab"><h3>${titulo}${nota ? ` <span class="hint">(${nota})</span>` : ''}</h3>${pegaHtml(titulo)}</div>${corpo}</section>` });
+    const defsPaineis = [
+      painel('topOps', 'Top 10 oportunidades', 'em curso, por valor', listaTopOps),
+      painel('topClientes', 'Top 10 clientes', 'valor em curso', listaTopCli),
+      painel('funil', 'Funil em curso', 'valor ponderado sobre o total', funis || this.vazioHtml('Sem tipos.')),
+      painel('previsao', 'Previsão de fecho', 'em curso, por mês previsto', this.htmlBarras(linhasPrev, 'Nada em curso.')),
+      painel('fechadasMes', 'Ganhas e perdidas por mês', rotuloPer, this.htmlBarras(linhasFech, 'Ainda sem oportunidades fechadas neste período.')),
+      painel('motivos', 'Motivos de perda', rotuloPer, this.htmlBarras(motivos, 'Sem perdas neste período.')),
+      painel('semProjeto', 'Ganhas sem projeto', 'falta passar à execução', this.htmlGanhasSemProjeto(ops)),
+      painel('semComprovativo', 'Ganhas sem comprovativo', 'passadas por exceção: falta o documento', this.htmlGanhasSemComprovativo(ops)),
+      painel('entrega', 'Do ganho à entrega', `faturado vs vendido, ganhas ${rotuloPer}`, (() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()),
+      painel('atencao', 'A precisar de atenção', '', botaoFechos + listaRisco, true)
+    ];
+    const prefs = this.dashPrefs();
+    const visiveis = (defs, pref, ordem) => { const por = new Map(defs.filter(d => !prefs.ocultos.includes(pref + ':' + d.key)).map(d => [d.key, d]));
+      return DashboardOrdem.ordenar([...por.keys()], ordem).map(k => por.get(k)); };
+    const kpisVis = visiveis(defsKpis, 'kpi', prefs.ordemKpis), paineisVis = visiveis(defsPaineis, 'painel', prefs.ordemPaineis);
+    el.innerHTML = `${barra}
+      ${kpisVis.length ? `<div class="crm-kpis crm-kpis-dash">${kpisVis.map(d => d.html).join('')}</div>` : ''}
+      ${paineisVis.length ? `<div class="crm-grelha-dash">${paineisVis.map(d => d.html).join('')}</div>` : ''}
+      ${!kpisVis.length && !paineisVis.length ? this.vazioHtml('Escondeste tudo. Volta a ligar indicadores ou painéis em "Personalizar".') : ''}`;
+    this.ligarPersonalizarDash(el, defsKpis, defsPaineis);
+    const gK = el.querySelector('.crm-kpis-dash'), gP = el.querySelector('.crm-grelha-dash');
+    ArrastarCartoes.ligar(gK, { cartao: '.crm-kpi', pega: '.crm-arrastar', aoMudar: ch => this.gravarDashPref('ordemKpis', DashboardOrdem.paraGuardar(ch, this.dashPrefs().ordemKpis)) });
+    ArrastarCartoes.ligar(gP, { cartao: '.crm-painel', pega: '.crm-arrastar', aoMudar: ch => this.gravarDashPref('ordemPaineis', DashboardOrdem.paraGuardar(ch, this.dashPrefs().ordemPaineis)) });
+  },
+  // ---------- Painel comercial: personalizar (mostrar/esconder e ordem) ----------
+  // Preferência só deste browser, como "Personalizar" do Início: { ocultos: ['kpi:chave' | 'painel:chave'], ordemKpis, ordemPaineis }.
+  // As chaves dos indicadores e dos painéis vivem em listas separadas, por isso "ocultos" leva prefixo para não se confundirem.
+  dashPrefs() {
+    const p = App.lerPrefsUI().crmDash || {};
+    return { ocultos: Array.isArray(p.ocultos) ? p.ocultos : [], ordemKpis: Array.isArray(p.ordemKpis) ? p.ordemKpis : [], ordemPaineis: Array.isArray(p.ordemPaineis) ? p.ordemPaineis : [] };
+  },
+  gravarDashPref(chave, valor) {
+    const p = this.dashPrefs();
+    p[chave] = valor;
+    App.gravarPrefUI('crmDash', p);
+  },
+  ligarPersonalizarDash(el, defsKpis, defsPaineis) {
+    const btn = el.querySelector('#crmDashPersBtn'), p = el.querySelector('#crmDashPers');
+    if (!btn || !p) return;
+    const ocultos = new Set(this.dashPrefs().ocultos);
+    const item = (pref, d) => `<label class="pers-item"><span class="pers-txt"><span class="pers-nome">${escapeHtml(d.nome)}</span></span>
+      <input type="checkbox" role="switch" class="pers-switch" data-dash-pref="${pref}:${d.key}" ${ocultos.has(pref + ':' + d.key) ? '' : 'checked'}></label>`;
+    const grupo = (titulo, pref, defs) => `<div class="pers-grupo" role="group" aria-label="${titulo}"><div class="pers-grupo-tit">${titulo}</div>${defs.map(d => item(pref, d)).join('')}</div>`;
+    p.innerHTML = `
+      <div class="pers-cab"><span class="pers-titulo">Painel comercial</span><span class="pers-contagem" aria-live="polite"></span></div>
+      <div class="pers-lista">${grupo('Indicadores', 'kpi', defsKpis)}${grupo('Painéis', 'painel', defsPaineis)}</div>
+      <div class="pers-rodape">
+        <button type="button" class="pers-repor" data-dash-repor="1">${Icones.svg('refresh', 14)} Repor a ordem e mostrar tudo</button>
+        <p class="pers-dica">Para mudar uma caixa de sítio, arrasta a pega ${Icones.svg('grip-vertical', 14)} no canto dela.</p>
       </div>`;
+    const chks = [...p.querySelectorAll('input[data-dash-pref]')];
+    const contar = () => { p.querySelector('.pers-contagem').textContent = chks.filter(c => c.checked).length + ' de ' + chks.length + ' visíveis'; };
+    contar();
+    const abrir = aberto => { p.classList.toggle('aberto', aberto); btn.setAttribute('aria-expanded', String(aberto)); this._dashPersAberto = aberto; };
+    abrir(!!this._dashPersAberto);   // re-desenhar (ao ligar/desligar uma caixa) não fecha o painel
+    btn.addEventListener('click', ev => { ev.stopPropagation(); abrir(!p.classList.contains('aberto')); });
+    p.addEventListener('click', ev => ev.stopPropagation());
+    p.addEventListener('keydown', ev => { if (ev.key === 'Escape') { abrir(false); btn.focus(); } });
+    if (!this._dashPersFechoLigado) {   // um só listener no documento: clicar fora fecha
+      this._dashPersFechoLigado = true;
+      document.addEventListener('click', () => { const q = document.getElementById('crmDashPers'); if (q && q.classList.contains('aberto')) { q.classList.remove('aberto'); this._dashPersAberto = false; const b = document.getElementById('crmDashPersBtn'); if (b) b.setAttribute('aria-expanded', 'false'); } });
+    }
+    chks.forEach(c => c.addEventListener('change', ev => {
+      ev.stopPropagation();
+      const set = new Set(this.dashPrefs().ocultos);
+      if (c.checked) set.delete(c.dataset.dashPref); else set.add(c.dataset.dashPref);
+      this.gravarDashPref('ocultos', [...set]);
+      const k = c.dataset.dashPref;
+      this.render(App.abaAtiva);
+      const novo = document.querySelector(`#crmDashPers input[data-dash-pref="${k}"]`);
+      if (novo) novo.focus();
+    }));
+    p.querySelector('[data-dash-repor]').addEventListener('click', () => { App.gravarPrefUI('crmDash', {}); this.render(App.abaAtiva); });
   },
 
   // ============================ Fase 2: cartão no Início ============================

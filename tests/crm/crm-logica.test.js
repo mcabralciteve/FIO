@@ -1,7 +1,7 @@
-// Testes das regras do CRM — correr com: node --test tests/crm-logica.test.js
+// Testes das regras do CRM — correr com: node --test tests/crm/crm-logica.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const etapas = [
   { id: 'e1', tipo_id: 'T1', nome: 'Lead', probabilidade: 10, categoria: 'aberta', ordem: 0, ativo: true },
@@ -386,7 +386,7 @@ test('valorEstimadoPorOrcamento: aceite primeiro, senão a versão mais alta com
 });
 
 test('filtro das oportunidades por departamento e área (escolha múltipla)', () => {
-  const C = require('../js/crm-logica.js');
+  const C = require('../../js/crm/crm-logica.js');
   const equipas = [{ id: 'dcs', nome: 'DCS', departamentoId: 'dtd' }, { id: 'dsa', nome: 'DSA', departamentoId: 'dtd' }, { id: 'fin', nome: 'Financiamento', departamentoId: 'dgi' }];
   const ops = [{ id: '1', equipa_id: 'dcs' }, { id: '2', equipa_id: 'dsa' }, { id: '3', equipa_id: 'fin' }, { id: '4', equipa_id: null }, { id: '5', equipa_id: 'apagada' }];
   const ids = (d, a) => ops.filter(o => C.passaFiltroArea(o, d, a, equipas)).map(o => o.id);

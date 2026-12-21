@@ -1,7 +1,7 @@
-// Testes do cruzamento CRM <-> projetos (Fase 3) — correr com: node --test tests/crm-projetos.test.js
+// Testes do cruzamento CRM <-> projetos (Fase 3) — correr com: node --test tests/crm/crm-projetos.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const etapaPorId = new Map([
   ['aberta', { id: 'aberta', categoria: 'aberta' }], ['ganha', { id: 'ganha', categoria: 'ganha' }], ['perdida', { id: 'perdida', categoria: 'perdida' }]

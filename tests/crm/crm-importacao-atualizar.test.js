@@ -1,8 +1,8 @@
 // Importação de oportunidades que JÁ EXISTEM: valida a existência e atualiza só o que mudou.
-// Correr com: node --test tests/crm-importacao-atualizar.test.js
+// Correr com: node --test tests/crm/crm-importacao-atualizar.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const recursos = [{ id: 'R1', nome: 'Milton Cabral', email: 'mcabral@citeve.pt' }, { id: 'R2', nome: 'Ana Sousa', email: 'asousa@citeve.pt' }];
 const E = (id, tipo, nome, prob, cat) => ({ id, tipo_id: tipo, nome, probabilidade: prob, categoria: cat, ordem: 0, ativo: true });

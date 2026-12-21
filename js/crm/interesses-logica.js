@@ -1,6 +1,6 @@
 // Interesses de I&D (Comercial): regras puras, sem DOM nem rede — testadas em tests/interesses-logica.test.js.
 //
-// Um interesse (linha de "crm_interesses", snake_case como vem da base de dados — ver supabase/crm_interesses.sql) é uma
+// Um interesse (linha de "crm_interesses", snake_case como vem da base de dados — ver supabase/crm/crm_interesses.sql) é uma
 // manifestação de vontade de uma empresa para I&D, registada ANTES do funil: sem etapa nem valor. Classifica-se por temas
 // (crm_temas) para, mais tarde, cruzar com as calls de financiamento. "rever_em" é a data em que alguém deve voltar a ele.
 const InteressesLogica = {

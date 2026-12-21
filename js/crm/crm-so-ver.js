@@ -1,5 +1,5 @@
 // CRM em "Só ver": a pessoa consulta tudo, mas não cria, altera nem apaga. Quem impede é a base de dados
-// (supabase/crm_so_ver.sql); aqui só se tira do ecrã o que gravaria. Um botão novo do CRM que grave junta-se a ESCONDER.
+// (supabase/crm/crm_so_ver.sql); aqui só se tira do ecrã o que gravaria. Um botão novo do CRM que grave junta-se a ESCONDER.
 const CrmSoVer = {
   // Controlos que gravam (ou enviam) alguma coisa: saem do ecrã.
   ESCONDER: [

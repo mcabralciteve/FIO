@@ -18,7 +18,7 @@ declare
     -- estado principal (js/sync.js)
     'projetos', 'recursos', 'equipas', 'departamentos', 'tipos_trabalho', 'feriados', 'ausencias',
     'registos', 'reservas_viatura', 'historico_equipas', 'pessoas_substituicoes', 'configuracoes', 'tarefa_comentarios',
-    -- CRM (js/crm.js)
+    -- CRM (js/crm/crm.js)
     'crm_tipos_oportunidade', 'crm_etapas', 'crm_motivos_perda', 'crm_contas', 'crm_contactos', 'crm_oportunidades',
     'crm_propostas', 'crm_interacoes', 'crm_tarefas', 'crm_oportunidade_faturas', 'crm_orcamentos'
   ];

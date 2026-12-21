@@ -1,7 +1,7 @@
-// Nº GIAF da conta: repetidas, importação e preenchimento. Correr com: node --test tests/crm-numero-giaf.test.js
+// Nº GIAF da conta: repetidas, importação e preenchimento. Correr com: node --test tests/crm/crm-numero-giaf.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const contas = [{ id: 'a', nome: 'Alfa Têxteis', nif: '500000000', numero_giaf: '00123' }, { id: 'b', nome: 'Beta', nif: '', numero_giaf: null }];
 

@@ -1,8 +1,8 @@
-// Ata de reunião em Word — correr com: node --test tests/reunioes-ata.test.js
+// Ata de reunião em Word — correr com: node --test tests/crm/reunioes-ata.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const JSZip = require('../lib/jszip.min.js');
-const A = require('../js/reunioes-ata.js');
+const JSZip = require('../../lib/jszip.min.js');
+const A = require('../../js/crm/reunioes-ata.js');
 
 const reuniao = {
   titulo: 'Arranque — Têxtil & Ave <1>', data_hora: new Date(2026, 10, 5, 14, 30).toISOString(), duracao_min: 90, local: 'Sala 2 / Teams',

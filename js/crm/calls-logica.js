@@ -1,7 +1,7 @@
 // Calls de financiamento e Radar (Interesses de I&D, Fase 2): regras puras, sem DOM nem rede — testadas em
 // tests/calls-logica.test.js.
 //
-// Uma call (linha de "crm_calls", ver supabase/crm_calls.sql) é um aviso/concurso. O radar cruza-a com os interesses de I&D
+// Uma call (linha de "crm_calls", ver supabase/crm/crm_calls.sql) é um aviso/concurso. O radar cruza-a com os interesses de I&D
 // em aberto e dá a cada par uma pontuação EXPLICÁVEL (cada ponto tem uma razão escrita), nunca uma caixa preta:
 //   temas em comum (obrigatório, salvo quando o interesse nomeia esta call), âmbito, TRL, maturidade, "só investe com apoio";
 //   e avisos que podem tornar a empresa NÃO elegível: aviso só para PME e empresa grande, aviso regional e empresa noutra região.

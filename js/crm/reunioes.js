@@ -1,6 +1,6 @@
 // Módulo "Reuniões": identificar a reunião (cliente, projeto/oportunidade), participantes, notas, ligações a ficheiros,
 // decisões e ações, e emitir a ata em Word. Como o CRM, fala DIRETAMENTE com a sua tabela ("reunioes", ver
-// supabase/reunioes.sql) — só quando alguém abre o separador — e cada gravação é imediata (sem desfazer). As regras puras estão em
+// supabase/crm/reunioes.sql) — só quando alguém abre o separador — e cada gravação é imediata (sem desfazer). As regras puras estão em
 // reunioes-logica.js e a ata em reunioes-ata.js. Em memória guardamos as linhas como vêm da base de dados (snake_case).
 //
 // Uma reunião aberta para edição vive em "this.atual" (cópia). Fica em memória ao mudar de separador (não se perde o que se
@@ -58,7 +58,7 @@ const Reunioes = {
     })();
     try { await this._aCarregar; this.erro = null; }
     catch (err) {
-      // Antes de correr supabase/reunioes.sql a tabela não existe: o resto da app continua, este separador explica o que falta.
+      // Antes de correr supabase/crm/reunioes.sql a tabela não existe: o resto da app continua, este separador explica o que falta.
       this.semTabela = /reunioes/i.test(err.message || '') && /does not exist|schema cache|could not find/i.test(err.message || '') || err.code === '42P01' || err.code === 'PGRST205';
       this.erro = err.message || String(err);
     } finally { this._aCarregar = null; }
@@ -74,7 +74,7 @@ const Reunioes = {
   },
   renderTudo() {
     if (!this.corpo()) return;
-    if (this.semTabela) { this.corpo().innerHTML = '<div class="card"><p><b>O módulo de reuniões ainda não está instalado.</b></p><p class="hint">Falta correr o ficheiro <code>supabase/reunioes.sql</code> no SQL Editor do Supabase (cria só uma tabela nova) e recarregar a página.</p></div>'; return; }
+    if (this.semTabela) { this.corpo().innerHTML = '<div class="card"><p><b>O módulo de reuniões ainda não está instalado.</b></p><p class="hint">Falta correr o ficheiro <code>supabase/crm/reunioes.sql</code> no SQL Editor do Supabase (cria só uma tabela nova) e recarregar a página.</p></div>'; return; }
     if (this.erro && !this.carregado) { this.corpo().innerHTML = `<div class="card"><p>Não foi possível carregar as reuniões: ${escapeHtml(this.erro)}</p><p><button type="button" class="btn" data-reu-acao="recarregar">Tentar de novo</button></p></div>`; this.ligar(this.corpo()); return; }
     if (this.atual) this.renderEditor(); else this.renderLista();
   },
@@ -201,7 +201,7 @@ const Reunioes = {
     raiz.innerHTML = '<p class="hint">A carregar as reuniões…</p>';
     await this.carregar();
     if (!raiz.isConnected) return; // a janela mudou entretanto
-    if (this.semTabela) { raiz.innerHTML = '<p class="hint">O módulo de reuniões ainda não está instalado (falta correr supabase/reunioes.sql).</p>'; return; }
+    if (this.semTabela) { raiz.innerHTML = '<p class="hint">O módulo de reuniões ainda não está instalado (falta correr supabase/crm/reunioes.sql).</p>'; return; }
     if (!this.carregado) { raiz.innerHTML = `<p class="hint">Não foi possível carregar as reuniões: ${escapeHtml(this.erro || '')}</p>`; return; }
     let todas = this.visiveis();
     if (ctx.opId) { const op = Crm.idx.op && Crm.idx.op.get(ctx.opId); todas = this.L.daOportunidade(todas, ctx.opId, op && op.projeto_id); }

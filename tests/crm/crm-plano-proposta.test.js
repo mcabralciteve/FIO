@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const linhas = [
   { id: 'a', oportunidade_id: 'o1', proposta_id: null },   // plano de antes, guardado na oportunidade

@@ -1,7 +1,7 @@
-// Referência GIAF herdada pela proposta — correr com: node --test tests/crm-referencia.test.js
+// Referência GIAF herdada pela proposta — correr com: node --test tests/crm/crm-referencia.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 test('a proposta herda a referência GIAF da oportunidade e acrescenta o nº sequencial (2 dígitos)', () => {
   assert.equal(C.referenciaProposta('2026/829', 1), '2026/829-01');

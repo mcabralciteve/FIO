@@ -1,7 +1,7 @@
-// Calls e Radar (Interesses de I&D, Fase 2) — correr com: node --test tests/calls-logica.test.js
+// Calls e Radar (Interesses de I&D, Fase 2) — correr com: node --test tests/crm/calls-logica.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const L = require('../js/calls-logica.js');
+const L = require('../../js/crm/calls-logica.js');
 
 const HOJE = '2026-12-11';
 const call = extra => L.nova(Object.assign({ id: 'c1', titulo: 'Inovação produtiva — economia circular', ambito: 'nacional', tema_ids: ['t1', 't2'], data_abertura: '2026-12-01', data_fecho: '2027-02-28' }, extra));

@@ -292,7 +292,7 @@ const PessoasLogica = {
   },
 
   // ---------- Acesso ao CRM ----------
-  // Espelha crm_tem_acesso() na base de dados (supabase/crm_acesso_pessoas.sql): Administrador, diretor de algum
+  // Espelha crm_tem_acesso() na base de dados (supabase/crm/crm_acesso_pessoas.sql): Administrador, diretor de algum
   // departamento, líder de alguma equipa, OU a pessoa marcada com "Acesso ao CRM" (recursos.crm_acesso). A marca só
   // ACRESCENTA — quem já tinha acesso pelo cargo mantém-no. Devolve 'admin' | 'cargo' | 'atribuido' | null.
   acessoCrm(r, estado) {
@@ -302,7 +302,7 @@ const PessoasLogica = {
     if ((estado.departamentos || []).some(d => d.diretorId === r.id) || (estado.equipas || []).some(e => e.liderId === r.id)) return 'cargo';
     return r.crmAcesso ? 'atribuido' : null;
   },
-  // O que a pessoa pode fazer no CRM: null (sem acesso), 'ver' ou 'editar'. Como crm_pode_editar() (supabase/crm_so_ver.sql):
+  // O que a pessoa pode fazer no CRM: null (sem acesso), 'ver' ou 'editar'. Como crm_pode_editar() (supabase/crm/crm_so_ver.sql):
   // "Só ver" (recursos.crm_so_ver) vale para diretores, líderes e acesso atribuído; o Administrador edita sempre.
   nivelCrm(r, estado) {
     const via = this.acessoCrm(r, estado);

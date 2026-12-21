@@ -1,4 +1,4 @@
-// Navegação "Voltar" do CRM (js/crm.js) com um DOM e um App de mentira — correr com: node --test tests/crm-navegacao.test.js
+// Navegação "Voltar" do CRM (js/crm/crm.js) com um DOM e um App de mentira — correr com: node --test tests/crm/crm-navegacao.test.js
 // Confirma o encadeamento real: conta → oportunidade → proposta → orçamento, guardar/voltar, fechar, e o salto para o Gantt.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,8 +23,8 @@ function montar() {
   };
   const ctx = { App, console, document: { getElementById: el }, module: undefined };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/navegacao.js'), 'utf8').replace('if (typeof module', 'if (false && typeof module'), ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/crm.js'), 'utf8').replace(/if \(typeof module[^\n]*\n?/g, ''), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../js/navegacao.js'), 'utf8').replace('if (typeof module', 'if (false && typeof module'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../js/crm/crm.js'), 'utf8').replace(/if \(typeof module[^\n]*\n?/g, ''), ctx);
   const Crm = vm.runInContext('Crm', ctx);
   const Navegacao = vm.runInContext('Navegacao', ctx);
   ctx.Crm = Crm; ctx.Navegacao = Navegacao;

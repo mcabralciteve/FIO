@@ -1,7 +1,7 @@
-// Interesses de I&D — correr com: node --test tests/interesses-logica.test.js
+// Interesses de I&D — correr com: node --test tests/crm/interesses-logica.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const L = require('../js/interesses-logica.js');
+const L = require('../../js/crm/interesses-logica.js');
 
 const HOJE = '2026-12-10';
 const int = extra => Object.assign(L.novo({ criado_por: 'r1', hoje: HOJE }), { id: 'i', titulo: 'Reciclar malha', empresa_nome: 'Fio Lda' }, extra);

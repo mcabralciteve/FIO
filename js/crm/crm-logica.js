@@ -746,7 +746,7 @@ const CrmLogica = {
   },
   // Nos projetos de I&D não há proposta mas sim candidatura, com referência atribuída pelo sistema (não a do GIAF):
   // CAND-AAAA-NNN na oportunidade, mais o nº da versão em cada candidatura. Quem a atribui é a base de dados
-  // (supabase/crm_referencia_candidatura.sql); aqui só se lê e se compõe.
+  // (supabase/crm/crm_referencia_candidatura.sql); aqui só se lê e se compõe.
   ehTipoID(nomeDoTipo) { return /i\s*&\s*d|investiga/i.test(String(nomeDoTipo || '')); },
   baseRefCandidatura(s) {
     const m = String(s || '').trim().match(/^(CAND-\d{4}-\d+)(?:-\d+)?$/);
@@ -944,7 +944,7 @@ const CrmLogica = {
   },
   // ---------- Comprovativo do ganho ----------
   // Uma oportunidade só passa a Ganha com adjudicação, contrato ou fatura emitida; em exceção, sem documento, com motivo e
-  // confirmação. A regra é imposta na base de dados (supabase/crm_ganho_comprovativo.sql); isto é o mesmo critério, para avisar no ecrã.
+  // confirmação. A regra é imposta na base de dados (supabase/crm/crm_ganho_comprovativo.sql); isto é o mesmo critério, para avisar no ecrã.
   PROVAS_GANHO: { adjudicacao: 'Adjudicação', contrato: 'Contrato', fatura: 'Fatura emitida', excecao: 'Sem documento (exceção)' },
   PROVA_REF_MIN: 3,
   EXCECAO_MOTIVO_MIN: 15,

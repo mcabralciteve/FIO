@@ -1,7 +1,7 @@
-// Ligação direta a uma oportunidade — correr com: node --test tests/crm-ligacao-direta.test.js
+// Ligação direta a uma oportunidade — correr com: node --test tests/crm/crm-ligacao-direta.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 const ID = '791534d8-5599-4dd6-b2e5-15aff000266e';
 

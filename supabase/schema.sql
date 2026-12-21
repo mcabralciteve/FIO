@@ -675,10 +675,10 @@ end $$;
 -- valores de propostas e dados pessoais de contactos, por isso o acesso é decidido AQUI, na base de
 -- dados (e não só escondido no browser): Administradores, Diretores de departamento e Team Leaders.
 -- Só o Administrador altera os parâmetros do funil (tipos, etapas, motivos de perda).
--- O módulo fala diretamente com estas tabelas (js/crm.js), fora do estado/Ctrl+Z do resto da app.
+-- O módulo fala diretamente com estas tabelas (js/crm/crm.js), fora do estado/Ctrl+Z do resto da app.
 -- Tudo idempotente — pode voltar a correr-se este ficheiro sem repor nada do que já lá estiver.
 -- ============================================================================
--- Marca "Acesso ao CRM" por pessoa (supabase/crm_acesso_pessoas.sql): a coluna tem de existir antes da função.
+-- Marca "Acesso ao CRM" por pessoa (supabase/crm/crm_acesso_pessoas.sql): a coluna tem de existir antes da função.
 alter table public.recursos add column if not exists crm_acesso boolean not null default false;
 
 create or replace function public.crm_tem_acesso()
@@ -1326,7 +1326,7 @@ grant select, insert, update, delete on public.tarefa_comentarios to service_rol
 notify pgrst, 'reload schema';
 
 -- ============================================================================
--- (mesmo bloco de supabase/reunioes.sql)
+-- (mesmo bloco de supabase/crm/reunioes.sql)
 -- ============================================================================
 -- Reuniões (módulo "Reuniões"): identificação, participantes, notas, ficheiros (ligações), decisões/ações e ata
 --
@@ -2275,7 +2275,7 @@ create trigger crm_oportunidade_ganho_trg before insert or update on public.crm_
 notify pgrst, 'reload schema';
 
 -- ============================================================================
--- (mesmo bloco de supabase/crm_interesses.sql)
+-- (mesmo bloco de supabase/crm/crm_interesses.sql)
 -- ============================================================================
 -- Interesses de I&D (Fase 1): manifestações de vontade de clientes para projetos de I&D / candidaturas.
 -- Um interesse é um registo leve, ANTES do funil (sem etapa nem valor): "esta empresa quer fazer I&D",
@@ -2430,7 +2430,7 @@ where not exists (select 1 from public.crm_temas);
 notify pgrst, 'reload schema';
 
 -- ============================================================================
--- (mesmo bloco de supabase/crm_calls.sql)
+-- (mesmo bloco de supabase/crm/crm_calls.sql)
 -- ============================================================================
 -- Calls de financiamento + Radar (Interesses de I&D, Fase 2).
 -- Uma call é um aviso/concurso (nacional ou europeu) registado à mão. A app cruza-a com os interesses de I&D em aberto
@@ -2519,7 +2519,7 @@ alter table public.tipos_trabalho add column if not exists notas_obrigatorias bo
 notify pgrst, 'reload schema';
 
 -- ============================================================================
--- (mesmo bloco de supabase/crm_criado_por.sql)
+-- (mesmo bloco de supabase/crm/crm_criado_por.sql)
 -- ============================================================================
 -- Oportunidades: quem criou (e quando), escrito pelo servidor e não editável
 --

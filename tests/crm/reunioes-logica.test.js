@@ -1,7 +1,7 @@
-// Módulo Reuniões (regras puras) — correr com: node --test tests/reunioes-logica.test.js
+// Módulo Reuniões (regras puras) — correr com: node --test tests/crm/reunioes-logica.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const R = require('../js/reunioes-logica.js');
+const R = require('../../js/crm/reunioes-logica.js');
 
 const reuniao = (extra) => Object.assign(R.nova({ agoraISO: '2026-10-30T10:20:00Z' }), { id: 'r1', titulo: 'Arranque' }, extra);
 

@@ -9,10 +9,10 @@
 -- valores de propostas e dados pessoais de contactos, por isso o acesso é decidido AQUI, na base de
 -- dados (e não só escondido no browser): Administradores, Diretores de departamento e Team Leaders.
 -- Só o Administrador altera os parâmetros do funil (tipos, etapas, motivos de perda).
--- O módulo fala diretamente com estas tabelas (js/crm.js), fora do estado/Ctrl+Z do resto da app.
+-- O módulo fala diretamente com estas tabelas (js/crm/crm.js), fora do estado/Ctrl+Z do resto da app.
 -- Tudo idempotente — pode voltar a correr-se este ficheiro sem repor nada do que já lá estiver.
 -- ============================================================================
--- Marca "Acesso ao CRM" por pessoa (supabase/crm_acesso_pessoas.sql): a coluna tem de existir antes da função.
+-- Marca "Acesso ao CRM" por pessoa (supabase/crm/crm_acesso_pessoas.sql): a coluna tem de existir antes da função.
 alter table public.recursos add column if not exists crm_acesso boolean not null default false;
 
 create or replace function public.crm_tem_acesso()

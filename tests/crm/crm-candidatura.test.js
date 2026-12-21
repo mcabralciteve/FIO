@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 test('I&D reconhece-se pelo nome do tipo', () => {
   assert.ok(C.ehTipoID('Projetos de I&D'));

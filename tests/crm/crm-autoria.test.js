@@ -1,7 +1,7 @@
-// Testes da autoria das oportunidades (quando e por quem) — correr com: node --test tests/crm-autoria.test.js
+// Testes da autoria das oportunidades (quando e por quem) — correr com: node --test tests/crm/crm-autoria.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../js/crm-logica.js');
+const C = require('../../js/crm/crm-logica.js');
 
 test('mostra a data e hora locais e quem criou', () => {
   const d = new Date(2026, 9, 7, 11, 34);
