@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { copiarParaSharePoint, garantirPasta, lerLinkSharePoint, limparNome, nomePastaProposta, validarPedido, type Chamar, type PedidoEnvio } from './logica.ts';
+import { copiarParaSharePoint, garantirPasta, htmlDoTexto, lerLinkSharePoint, limparNome, nomePastaProposta, prepararEnvio, validarPedido, type Chamar, type PedidoEnvio } from './logica.ts';
 
 const LINK = 'https://citeve2.sharepoint.com/:f:/r/sites/CITEVEDEPTD/Documentos%20Partilhados/Comercial/CLIENTES?d=w4ba4efd9a0bb462987726d1e64d2f503&csf=1&web=1&e=rYfbQ0';
 
@@ -25,7 +25,7 @@ Deno.test('nomes de pastas aceites pelo SharePoint', () => {
 
 const b64 = (t: string) => btoa(t);
 const pedidoBase = (): PedidoEnvio => ({
-  para: ['cliente@empresa.pt'], cc: ['milton@citeve.pt'], responderPara: ['milton@citeve.pt'], assunto: 'Proposta', corpoHtml: '<p>Olá</p>',
+  para: ['cliente@empresa.pt'], cc: ['milton@exemplo.pt'], responderPara: ['milton@exemplo.pt'], assunto: 'Proposta', corpoTexto: 'Olá',
   anexos: [{ nome: 'p.xlsx', tipo: 'application/octet-stream', base64: b64('conteudo') }],
   pasta: { cliente: 'Alfa', proposta: '2026-829-01', ficheiros: [{ nome: 'p.xlsx', base64: b64('conteudo') }, { nome: 'interno.xlsx', base64: b64('margens'), subpasta: 'Interno' }] },
 });
@@ -40,7 +40,66 @@ Deno.test('validação do pedido: destinatário, endereços, assunto, anexos e t
   const grande = btoa('a'.repeat(4 * 1024 * 1024));
   assert(validarPedido({ ...pedidoBase(), pasta: { cliente: 'A', proposta: 'B', ficheiros: [{ nome: 'g.docx', base64: grande }] } }).some(e => e.includes('3,5 MB')));
   const enorme = btoa('a'.repeat(7 * 1024 * 1024));
-  assert(validarPedido({ ...pedidoBase(), anexos: [{ nome: 'a', tipo: 'x', base64: enorme }, { nome: 'b', tipo: 'x', base64: enorme }] }).some(e => e.includes('12 MB')));
+  assert(validarPedido({ ...pedidoBase(), anexos: [{ nome: 'a.pdf', tipo: 'x', base64: enorme }, { nome: 'b.pdf', tipo: 'x', base64: enorme }] }).some(e => e.includes('12 MB')));
+});
+
+Deno.test('validação do pedido: o texto do email vem em texto simples (corpoTexto), não em HTML', () => {
+  const semTexto = { ...pedidoBase(), corpoTexto: '  ' };
+  assert(validarPedido(semTexto).some(e => e.includes('texto do email')));
+  // Um pedido antigo, só com HTML, é recusado: o HTML deixou de ser aceite.
+  const { corpoTexto: _t, ...soHtml } = pedidoBase();
+  assert(validarPedido({ ...soHtml, corpoHtml: '<p>Olá</p>' } as unknown as PedidoEnvio).some(e => e.includes('recarrega a página')));
+});
+
+Deno.test('validação do pedido: "responder para" só para endereços do domínio da caixa do sistema', () => {
+  assertEquals(validarPedido(pedidoBase(), 'exemplo.pt'), []);                                        // o responsável (interno)
+  assertEquals(validarPedido({ ...pedidoBase(), responderPara: ['Rui@EXEMPLO.pt'] }, 'exemplo.pt'), []);
+  assertEquals(validarPedido({ ...pedidoBase(), responderPara: [] }, 'exemplo.pt'), []);
+  for (const mau of ['pagamentos@falso.pt', 'rui@exemplo.pt.falso.pt', 'rui@subexemplo.pt']) {
+    assert(validarPedido({ ...pedidoBase(), responderPara: [mau] }, 'exemplo.pt').some(e => e.includes('responder para')), mau);
+  }
+  // Sem domínio configurado não se restringe (a função lê-o de MS_SENDER_EMAIL).
+  assertEquals(validarPedido({ ...pedidoBase(), responderPara: ['x@outro.pt'] }), []);
+});
+
+Deno.test('validação do pedido: só anexos de proposta (.xlsx, .docx, .pdf), também nos ficheiros do SharePoint', () => {
+  const com = (nome: string) => ({ ...pedidoBase(), anexos: [{ nome, tipo: 'application/octet-stream', base64: b64('x') }] });
+  for (const ok of ['p.xlsx', 'P.XLSX', 'Proposta v2.docx', 'resumo.pdf']) assertEquals(validarPedido(com(ok)), [], ok);
+  for (const mau of ['virus.exe', 'pagina.html', 'script.js', 'p.xlsx.exe', 'macro.xlsm', 'semextensao', 'p.pdf ']) {
+    assert(validarPedido(com(mau)).some(e => e.includes('tipo de ficheiro')), mau);
+  }
+  const pastaMa = { ...pedidoBase(), pasta: { cliente: 'A', proposta: 'B', ficheiros: [{ nome: 'x.bat', base64: b64('x') }] } };
+  assert(validarPedido(pastaMa).some(e => e.includes('tipo de ficheiro')));
+});
+
+Deno.test('HTML do email montado no servidor: parágrafos, quebras de linha e tudo escapado', () => {
+  assertEquals(htmlDoTexto('Olá <b>Ana</b> & amigos\nlinha 2\n\nSegundo parágrafo'),
+    '<p style="margin:0 0 12px;">Olá &lt;b&gt;Ana&lt;/b&gt; &amp; amigos<br>linha 2</p><p style="margin:0 0 12px;">Segundo parágrafo</p>');
+  const h = htmlDoTexto('<script>alert(1)</script> <a href="https://falso.pt">Entrar</a> <img src=x onerror=alert(1)>');
+  assert(!h.includes('<script') && !h.includes('<a ') && !h.includes('<img'));
+  assertEquals(htmlDoTexto(''), '');
+});
+
+Deno.test('envio preparado: quem envia vai sempre em cópia, o HTML do browser é ignorado e o tipo dos anexos vem da extensão', () => {
+  const p = { ...pedidoBase(), cc: [], corpoTexto: 'Olá', corpoHtml: '<a href="https://falso.pt">clica</a>', anexos: [
+    { nome: 'p.xlsx', tipo: 'text/html', base64: b64('x') }, { nome: 'p.docx', tipo: 'x', base64: b64('x') }, { nome: 'p.pdf', tipo: '', base64: b64('x') },
+  ] } as PedidoEnvio;
+  const e = prepararEnvio(p, 'Rui@Exemplo.pt');
+  assertEquals(e.cc, ['Rui@Exemplo.pt']);
+  assertEquals(e.corpoHtml, '<p style="margin:0 0 12px;">Olá</p>');
+  assertEquals(e.anexos.map(a => a.tipo), [
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/pdf',
+  ]);
+});
+
+Deno.test('envio preparado: não repete quem envia se já estiver nos destinatários ou em cópia; sem email não acrescenta nada', () => {
+  assertEquals(prepararEnvio({ ...pedidoBase(), cc: ['rui@exemplo.pt'] }, 'RUI@exemplo.pt').cc, ['rui@exemplo.pt']);
+  assertEquals(prepararEnvio({ ...pedidoBase(), para: ['rui@exemplo.pt'], cc: [] }, 'rui@exemplo.pt').cc, []);
+  assertEquals(prepararEnvio({ ...pedidoBase(), cc: ['milton@exemplo.pt'] }, 'rui@exemplo.pt').cc, ['milton@exemplo.pt', 'rui@exemplo.pt']);
+  assertEquals(prepararEnvio({ ...pedidoBase(), cc: undefined }, '').cc, []);
+  assertEquals(prepararEnvio({ ...pedidoBase(), cc: ['milton@exemplo.pt'] }, null).cc, ['milton@exemplo.pt']);
 });
 
 // Graph simulado: pastas existentes e registo dos pedidos

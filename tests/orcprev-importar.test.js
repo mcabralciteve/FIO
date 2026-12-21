@@ -15,7 +15,7 @@ const dados = (entries, extra) => Object.assign({
   week_start: '2026-10-19', read_only: false, employee: { employee_code: '591' }, projects: projetos, entries: entries || [],
   activities: [{ code: 'INTERNAL_MEETINGS' }, { code: 'PROTOTYPING' }, { code: 'APPLICATION_PREP' }, { code: 'OTHER' }], service_activity_codes: ['PROTOTYPING', 'CONSULTING']
 }, extra);
-const pacote = (linhas) => ({ formato: 'gestor-orcprev', versao: 1, email: 'a@citeve.pt', pessoa: 'Ana', semana: { inicio: '2026-10-19', fim: '2026-10-25' }, linhas });
+const pacote = (linhas) => ({ formato: 'gestor-orcprev', versao: 1, email: 'a@exemplo.pt', pessoa: 'Ana', semana: { inicio: '2026-10-19', fim: '2026-10-25' }, linhas });
 const lp = (nome, extra) => Object.assign({ data: '2026-10-19', tipo: 'PROJECT', atividade: null, horas: 2, nota: '[Gestor] t', projeto: { ref: '', nome, idInterno: '2026/1' } }, extra);
 
 test('lerPacote: aceita o formato certo e recusa o resto com mensagem clara', () => {

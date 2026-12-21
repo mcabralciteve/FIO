@@ -44,7 +44,7 @@ enquanto esse estiver ligado (ver Configurações → Pessoas → coluna "Piloto
 3. **Publicar a função** (Supabase CLI, na pasta do projeto, com `supabase login` e
    `supabase link --project-ref <ref>` feitos):
    ```bash
-   supabase secrets set CRON_SECRET="<inventa uma frase longa e aleatória>" MS_TENANT_ID="<tenant id>" MS_CLIENT_ID="<client id>" MS_CLIENT_SECRET="<client secret>" MS_SENDER_EMAIL="lembretes.dtd@citeve.pt"
+   supabase secrets set CRON_SECRET="<inventa uma frase longa e aleatória>" MS_TENANT_ID="<tenant id>" MS_CLIENT_ID="<client id>" MS_CLIENT_SECRET="<client secret>" MS_SENDER_EMAIL="lembretes.dtd@exemplo.pt"
    supabase functions deploy lembrete-horas --no-verify-jwt
    ```
    `--no-verify-jwt` é necessário porque quem a chama é o agendador, não um utilizador; a função

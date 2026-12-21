@@ -1,0 +1,35 @@
+services:
+  fio-web:
+    build: .
+    image: fio-web:latest
+    container_name: fio-web
+    restart: unless-stopped
+    networks:
+      - common_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.fio.rule=PathPrefix(`/fio`)"
+      # Só https (o certificado vem do entrypoint websecure). Em http, a sessão e o código da página podiam ser alterados
+      # por alguém na mesma rede: o router "fio-http" abaixo só redireciona para https.
+      - "traefik.http.routers.fio.entrypoints=websecure"
+      - "traefik.http.routers.fio-http.rule=PathPrefix(`/fio`)"
+      - "traefik.http.routers.fio-http.entrypoints=web"
+      - "traefik.http.routers.fio-http.middlewares=fio-https"
+      # Temporário (302) de propósito: um 301 fica guardado nos browsers e seria difícil voltar atrás se o https falhasse.
+      # Quando estiver confirmado que tudo funciona em https, pode passar a permanent=true.
+      - "traefik.http.middlewares.fio-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.fio-https.redirectscheme.permanent=false"
+
+      # /fio -> /fio/ (os caminhos dos scripts são relativos e precisam da barra final)
+      - "traefik.http.middlewares.fio-barra.redirectregex.regex=^(https?://[^/]+/fio)$$"
+      - "traefik.http.middlewares.fio-barra.redirectregex.replacement=$${1}/"
+      - "traefik.http.middlewares.fio-barra.redirectregex.permanent=true"
+      # Retira o /fio antes de entregar ao nginx
+      - "traefik.http.middlewares.fio-strip.stripprefix.prefixes=/fio"
+      - "traefik.http.routers.fio.middlewares=fio-barra,fio-strip"
+
+      - "traefik.http.services.fio.loadbalancer.server.port=80"
+
+networks:
+  common_network:
+    external: true

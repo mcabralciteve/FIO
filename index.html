@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FIO — Plataforma Integrada de Gestão do DTD</title>
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="icon" type="image/png" href="assets/icon.png?v=20261221b">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=20261221b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222c">
+<link rel="stylesheet" href="css/style.css?v=20261222n">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -22,13 +23,14 @@
 
 <div id="authGate" class="auth-gate aberto">
   <aside class="auth-marca" aria-hidden="true">
-    <div class="auth-marca-logo"><span class="auth-marca-icone"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M8 8l8 2"/><path d="M8 12l8 2"/><path d="M8 16l8 2"/></svg></span><span class="auth-marca-nome">FIO</span></div>
+    <div class="auth-marca-logo"><img class="logo-fio logo-fio-auth" src="assets/logo-fio.webp?v=20261221c" alt="FIO" width="934" height="312"></div>
     <p class="auth-marca-titulo">Fluxo Integrado de Operações</p>
     <p class="auth-marca-texto">Planeamento, horas, faturação e CRM do DTD num só sítio.</p>
+    <img class="auth-marca-citeve" src="assets/logo-citeve.webp?v=20261221a" alt="CITEVE" width="553" height="140">
   </aside>
   <div class="auth-lado">
   <div class="auth-card">
-    <div class="auth-logo-mobile"><span class="auth-marca-icone"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M8 8l8 2"/><path d="M8 12l8 2"/><path d="M8 16l8 2"/></svg></span><span class="auth-marca-nome">FIO</span></div>
+    <div class="auth-logo-mobile"><img class="logo-fio logo-fio-mobile" src="assets/logo-fio.webp?v=20261221c" alt="FIO" width="934" height="312"></div>
     <h1 class="auth-titulo">Bem-vindo</h1>
     <p class="hint" id="authSubtitulo">Inicia sessão para continuar.</p>
     <form id="formAuth">
@@ -77,14 +79,14 @@
 <header class="topbar">
   <div class="topbar-left">
     <button type="button" class="btn-icon btn-menu-lateral" id="btnMenuLateral" aria-label="Abrir menu" title="Abrir menu" aria-expanded="false"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></svg></button>
-    <span class="logo" title="FIO — Fluxo Integrado de Operações · Plataforma de Gestão do DTD"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M8 8l8 2"/><path d="M8 12l8 2"/><path d="M8 16l8 2"/></svg> FIO</span>
+    <span class="logo" title="FIO — Fluxo Integrado de Operações · Plataforma de Gestão do DTD"><img class="logo-fio logo-fio-topo" src="assets/logo-fio.webp?v=20261221c" alt="FIO" width="934" height="312"></span>
     <span id="navVoltarWrap" class="nav-voltar" style="display:none;"><button id="btnNavVoltar" type="button" class="btn btn-sm"></button><button id="btnNavVoltarFechar" type="button" class="btn-icon" title="Dispensar este atalho" aria-label="Dispensar este atalho"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></span>
   </div>
   <div class="topbar-centro"><button type="button" id="btnPesquisaGlobal" class="pesquisa-falsa" aria-label="Pesquisar (Ctrl K)" title="Pesquisar (Ctrl K)"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg><span>Pesquisar…</span><kbd>Ctrl K</kbd></button></div>
   <div class="topbar-right">
     <div class="criar-wrap" id="criarWrap" hidden><button type="button" class="btn btn-primary btn-sm" id="btnCriar" aria-haspopup="true" aria-expanded="false"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Criar</button><div class="criar-menu" id="criarMenu" hidden><button type="button" data-criar="conta"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/><path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/></svg> Conta</button><button type="button" data-criar="contacto"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg> Contacto</button><button type="button" data-criar="oportunidade"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></svg> Oportunidade</button></div></div>
     
-    <button id="btnAtualizarDados" class="btn btn-sm" title="Recarrega os dados mais recentes da nuvem — usa isto se souberes que alguém (ou tu, diretamente na base de dados) alterou algo entretanto." style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Atualizar</button>
+    <button id="btnAtualizarDados" class="btn btn-sm" title="Os dados atualizam-se sozinhos quando alguém grava alguma coisa. Carrega aqui para recarregar já tudo da nuvem." style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg> Atualizar</button>
     <button id="btnAlternarTema" class="btn-icon" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg></button>
     <div class="notif-wrap" id="notifWrap" style="display:none;">
       <button id="btnNotificacoes" class="btn-icon" title="Notificações" aria-label="Notificações"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg><span class="notif-badge" id="notifBadge" style="display:none;"></span></button>
@@ -179,7 +181,7 @@
       <div class="pagina-titulo"><h2>Início</h2><p class="pagina-sub" id="dashboardSaudacao"></p></div>
       <div class="conta-menu-wrap">
         <button id="btnPersonalizarDashboard" class="btn btn-sm"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6l8 0"/><path d="M16 6l4 0"/><path d="M8 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 12l2 0"/><path d="M10 12l10 0"/><path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 18l11 0"/><path d="M19 18l1 0"/></svg> Personalizar</button>
-        <div class="conta-menu" id="painelPersonalizarDashboard" style="min-width:260px;padding:6px 0;"></div>
+        <div class="conta-menu pers-painel" id="painelPersonalizarDashboard"></div>
       </div>
     </div>
     <div id="dashboardGrelha" class="dashboard-grelha"></div>
@@ -1699,10 +1701,11 @@
 <script src="js/supabase-config.js?v=20260928c"></script>
 <script src="js/auth.js?v=20261218mg"></script>
 <script src="js/comentarios-logica.js?v=20261101a"></script>
-<script src="js/reunioes-logica.js?v=20261126a"></script>
-<script src="js/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261221h"></script>
-<script src="js/gantt.js?v=20261218mg"></script>
+<script src="js/crm/reunioes-logica.js?v=20261126a"></script>
+<script src="js/crm/reunioes-ata.js?v=20261111a"></script>
+<script src="js/sync.js?v=20261222n"></script>
+<script src="js/estado-local-logica.js?v=20261222a"></script>
+<script src="js/gantt.js?v=20261218a"></script>
 <script src="js/capacidade.js?v=20261216e"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
 <script src="js/reserva-viatura.js?v=20261130a"></script>
@@ -1712,24 +1715,27 @@
 <script src="js/backup.js?v=20261218a"></script>
 <script src="js/analise-horas.js?v=20261211b"></script>
 <script src="js/analise-financeira.js?v=20261216j"></script>
-<script src="js/crm-logica.js?v=20261218mg"></script>
-<script src="js/crm-so-ver.js?v=20261222a"></script>
-<script src="js/crm.js?v=20261222c"></script>
-<script src="js/crm-catalogos-logica.js?v=20261222a"></script>
-<script src="js/crm-catalogos.js?v=20261222a"></script>
-<script src="js/crm-lead-logica.js?v=20261221h"></script>
-<script src="js/interesses-logica.js?v=20261210a"></script>
-<script src="js/interesses.js?v=20261218mg"></script>
-<script src="js/calls-logica.js?v=20261218a"></script>
-<script src="js/calls.js?v=20261218mg"></script>
+<script src="js/crm/crm-logica.js?v=20261222m"></script>
+<script src="js/crm/crm-so-ver.js?v=20261222n"></script>
+<script src="js/tempo-real-logica.js?v=20261221a"></script>
+<script src="js/tempo-real.js?v=20261221a"></script>
+<script src="js/arrastar-cartoes.js?v=20261221a"></script>
+<script src="js/crm/crm.js?v=20261222o"></script>
+<script src="js/crm/crm-catalogos-logica.js?v=20261222n"></script>
+<script src="js/crm/crm-catalogos.js?v=20261222n"></script>
+<script src="js/crm/crm-lead-logica.js?v=20261221h"></script>
+<script src="js/crm/interesses-logica.js?v=20261210a"></script>
+<script src="js/crm/interesses.js?v=20261218ic"></script>
+<script src="js/crm/calls-logica.js?v=20261218a"></script>
+<script src="js/crm/calls.js?v=20261218ic"></script>
 <script src="js/orcamento-logica.js?v=20261218o"></script>
-<script src="js/orcamento-academia.js?v=20261218a"></script>
+<script src="js/orcamento-academia.js?v=20261222x"></script>
 <script src="js/orcamento-export.js?v=20261218d"></script>
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261012a"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orcamentos.js?v=20261218mg2"></script>
-<script src="js/pessoas-logica.js?v=20261218c"></script>
+<script src="js/orcamentos.js?v=20261222z"></script>
+<script src="js/pessoas-logica.js?v=20261222m"></script>
 <script src="js/acessos-logica.js?v=20261222b"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
@@ -1741,7 +1747,7 @@
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261216i"></script>
-<script src="js/previsao.js?v=20261222c"></script>
+<script src="js/previsao.js?v=20261222d"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
@@ -1752,12 +1758,12 @@
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
 <script src="js/capacidade-comercial.js?v=20261105b"></script>
 <script src="js/capacidade-excel.js?v=20261106a"></script>
-<script src="js/reunioes.js?v=20261218mg"></script>
+<script src="js/crm/reunioes.js?v=20261218ic"></script>
 <script src="js/licencas-logica.js?v=20261116a"></script>
 <script src="js/licencas.js?v=20261221a"></script>
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261222f"></script>
+<script src="js/app.js?v=20261222p"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-// Interesses de I&D (Comercial → Interesses I&D, supabase/crm_interesses.sql) cuja data "Rever em" já chegou: entram no
+// Interesses de I&D (Comercial → Interesses I&D, supabase/crm/crm_interesses.sql) cuja data "Rever em" já chegou: entram no
 // resumo diário de quem é o RESPONSÁVEL — tenha ou não acesso ao CRM (qualquer pessoa pode registar e acompanhar interesses).
-// Lógica pura. Espelha a app (js/interesses-logica.js, aRever): só os "em aberto", com rever_em até hoje, o mais antigo primeiro.
+// Lógica pura. Espelha a app (js/crm/interesses-logica.js, aRever): só os "em aberto", com rever_em até hoje, o mais antigo primeiro.
 
 export interface Interesse {
   id: string; titulo: string; conta_id: string | null; empresa_nome: string | null; natureza: string;

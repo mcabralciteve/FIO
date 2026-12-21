@@ -11,6 +11,15 @@ anexos) e chama esta função, que:
 O email e o SharePoint são independentes: se o SharePoint falhar (por exemplo, falta a permissão abaixo), o email já foi e a app mostra o
 aviso. Só quem pode editar o CRM (`crm_pode_editar()`) pode chamar a função (a sessão da pessoa é validada aqui).
 
+**Proteções contra uso indevido** (o email sai de um endereço oficial, por isso a função não confia no que o browser manda):
+
+- O texto chega em texto simples (`corpoTexto`) e o HTML é montado aqui, com tudo escapado. HTML vindo do browser (`corpoHtml`) é ignorado.
+- Quem envia vai **sempre em cópia**, mesmo que o pedido não o peça: vê tudo o que sai em seu nome.
+- Só seguem anexos `.xlsx`, `.docx` e `.pdf` (também na cópia para o SharePoint), com o tipo definido pela extensão.
+- O "responder para" só aceita endereços do domínio de `MS_SENDER_EMAIL` (o responsável é interno); destinatários e cópia são livres.
+- **Ordem de publicação:** primeiro a app (GitHub Pages e o Docker), depois esta função. Um separador aberto com a app antiga recebe
+  "A app está desatualizada: recarrega a página" até ser recarregado.
+
 ## Instalação
 
 1. **SQL** (link da pasta CLIENTES, que se altera em Configurações → Funil CRM): `supabase/orcamentos_envio.sql`.

@@ -31,8 +31,11 @@ export function nomePastaProposta(referencia: string, titulo: string): string {
 }
 
 export interface Ficheiro { nome: string; tipo?: string; base64: string; subpasta?: string }
+// O texto do email chega em texto simples (corpoTexto) e o HTML é montado aqui (htmlDoTexto): a função envia pela caixa
+// oficial do sistema, por isso nunca aceita HTML vindo do browser (links ou imagens falsas num email verdadeiro). O campo
+// antigo corpoHtml, que versões anteriores da app ainda mandam, é ignorado.
 export interface PedidoEnvio {
-  para: string[]; cc?: string[]; responderPara?: string[]; assunto: string; corpoHtml: string;
+  para: string[]; cc?: string[]; responderPara?: string[]; assunto: string; corpoTexto: string;
   anexos: { nome: string; tipo: string; base64: string }[];
   pasta?: { cliente: string; proposta: string; ficheiros: Ficheiro[] } | null;
   teste?: boolean;
@@ -42,19 +45,62 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const LIMITE_TOTAL = 12 * 1024 * 1024;          // bytes (aprox.) somando anexos e ficheiros da pasta
 export const LIMITE_FICHEIRO_SHAREPOINT = 3.5 * 1024 * 1024;   // envio simples do Graph vai até 4 MB
 
+// Só ficheiros de proposta. O tipo enviado ao destinatário vem daqui, nunca do que o browser diz.
+export const TIPOS_ANEXO: Record<string, string> = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf',
+};
+const extensao = (nome: string) => { const m = /\.([a-z0-9]+)$/i.exec(String(nome ?? '')); return m ? m[1].toLowerCase() : ''; };
+export const anexoPermitido = (nome: string) => Object.hasOwn(TIPOS_ANEXO, extensao(nome));
+
 export function tamanhoBase64(b64: string): number { return Math.floor((b64.length * 3) / 4); }
 
+const escaparHtml = (t: string) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+// Texto simples -> HTML do email: parágrafos separados por linha em branco, quebras de linha como <br>, tudo escapado.
+// Mesmo resultado que OrcEnvio.htmlDoTexto na app (js/orcamento-envio.js).
+export function htmlDoTexto(texto: string): string {
+  const t = String(texto ?? '');
+  if (!t.trim()) return '';
+  return t.split(/\n{2,}/).map(p => `<p style="margin:0 0 12px;">${escaparHtml(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+}
+
+// O que segue mesmo para o Microsoft Graph, a partir de um pedido já validado: HTML montado aqui, quem envia sempre em
+// cópia (vê tudo o que sai em seu nome, mesmo que o pedido não venha da app) e o tipo de cada anexo pela extensão.
+export function prepararEnvio(p: PedidoEnvio, emailEu: string | null | undefined) {
+  const cc = [...(p.cc ?? [])];
+  const eu = String(emailEu ?? '').trim();
+  const jaVai = (a: string) => [...p.para, ...cc].some(x => String(x).trim().toLowerCase() === a.toLowerCase());
+  if (eu && !jaVai(eu)) cc.push(eu);
+  return {
+    para: p.para, cc, responderPara: p.responderPara ?? [], assunto: p.assunto,
+    corpoHtml: htmlDoTexto(p.corpoTexto),
+    anexos: p.anexos.map(a => ({ nome: a.nome, tipo: TIPOS_ANEXO[extensao(a.nome)], base64: a.base64 })),
+  };
+}
+
 // Devolve a lista de problemas do pedido (vazia = pode seguir).
-export function validarPedido(p: PedidoEnvio): string[] {
+// dominioResponder: domínio da caixa do sistema (de MS_SENDER_EMAIL). Se vier, o "responder para" só pode ser desse domínio —
+// um email oficial com as respostas desviadas para fora é a fraude clássica. Destinatários e cópia continuam livres (clientes).
+export function validarPedido(p: PedidoEnvio, dominioResponder = ''): string[] {
   const erros: string[] = [];
   if (!p || typeof p !== 'object') return ['Pedido inválido.'];
   if (!Array.isArray(p.para) || !p.para.length) erros.push('Falta o destinatário.');
   [...(p.para ?? []), ...(p.cc ?? []), ...(p.responderPara ?? [])].forEach(a => { if (!EMAIL.test(String(a))) erros.push(`Endereço inválido: ${a}`); });
+  const dominio = String(dominioResponder ?? '').trim().toLowerCase();
+  if (dominio) (p.responderPara ?? []).forEach(a => {
+    if (!String(a).trim().toLowerCase().endsWith('@' + dominio)) erros.push(`O "responder para" só pode ser um endereço @${dominio}: ${a}`);
+  });
   if (!String(p.assunto ?? '').trim()) erros.push('Falta o assunto.');
-  if (!String(p.corpoHtml ?? '').trim()) erros.push('Falta o texto do email.');
+  const corpoHtmlAntigo = (p as unknown as { corpoHtml?: unknown }).corpoHtml;
+  if (!String(p.corpoTexto ?? '').trim()) {
+    erros.push(corpoHtmlAntigo ? 'A app está desatualizada: recarrega a página (Ctrl+F5) e tenta de novo.' : 'Falta o texto do email.');
+  }
   const todos = [...(p.anexos ?? []), ...(p.pasta?.ficheiros ?? [])];
   if (!(p.anexos ?? []).length) erros.push('O email não tem anexos.');
   todos.forEach(f => { if (!f.nome || !f.base64) erros.push('Um ficheiro está vazio.'); });
+  todos.forEach(f => { if (f.nome && !anexoPermitido(f.nome)) erros.push(`"${f.nome}": tipo de ficheiro não permitido (só .xlsx, .docx ou .pdf).`); });
   const total = todos.reduce((s, f) => s + tamanhoBase64(f.base64 ?? ''), 0);
   if (total > LIMITE_TOTAL) erros.push('Os ficheiros somam mais de 12 MB.');
   (p.pasta?.ficheiros ?? []).forEach(f => { if (tamanhoBase64(f.base64 ?? '') > LIMITE_FICHEIRO_SHAREPOINT) erros.push(`"${f.nome}" é maior do que 3,5 MB.`); });

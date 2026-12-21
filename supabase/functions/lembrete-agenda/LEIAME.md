@@ -14,7 +14,7 @@ Cada secção só aparece se tiver conteúdo; quem não tem nada, ou está ausen
 | Pedidos de ausência por aprovar | só para quem decide: o Administrador (todos), o líder da equipa e o diretor do departamento (os da sua equipa/departamento, nunca o próprio pedido) |
 | Comercial — follow-ups | só para quem vê o Comercial (Administrador, diretores, líderes): os seus follow-ups por fazer até hoje, os atrasados primeiro |
 | Comercial — oportunidades a fechar | idem: as suas oportunidades em curso com fecho previsto ultrapassado ou nos próximos 7 dias, com valor |
-| Interesses de I&D para rever | para **toda a gente** (com ou sem CRM): os interesses de I&D em aberto de que é responsável com a data "Rever em" já chegada, os mais antigos primeiro (Comercial → Interesses I&D; `supabase/crm_interesses.sql`) |
+| Interesses de I&D para rever | para **toda a gente** (com ou sem CRM): os interesses de I&D em aberto de que é responsável com a data "Rever em" já chegada, os mais antigos primeiro (Comercial → Interesses I&D; `supabase/crm/crm_interesses.sql`) |
 
 Cada lista mostra no máximo 8 tarefas / 10 next steps ("… e mais N"). As horas registadas só contam registos
 ligados à tarefa por id. Cada pessoa pode desligar estes emails, ou escolher só as secções que quer, em **A minha conta** (guarda em
@@ -43,7 +43,7 @@ essa (ver `../lembrete-horas/LEIAME.md`).
 3. **Testar sem enviar** e depois enviando o email de um colega para ti:
    ```bash
    curl.exe -H "x-cron-secret: a-tua-frase" "https://<ref>.supabase.co/functions/v1/lembrete-agenda?dry=1&forcar=1"
-   curl.exe -H "x-cron-secret: a-tua-frase" "https://<ref>.supabase.co/functions/v1/lembrete-agenda?forcar=1&apenas=colega@citeve.pt&destino=o.teu@email.pt"
+   curl.exe -H "x-cron-secret: a-tua-frase" "https://<ref>.supabase.co/functions/v1/lembrete-agenda?forcar=1&apenas=colega@exemplo.pt&destino=o.teu@email.pt"
    ```
 4. **Agendar** com `agendar_lembrete_agenda.sql` (troca `<ref>` e `<CRON_SECRET>` só no SQL Editor)
    — agenda uma verificação de 10 em 10 minutos, não a hora de envio em si (ver a nota grande em

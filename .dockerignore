@@ -1,0 +1,7 @@
+.git
+.gitignore
+*.md
+tests/
+supabase/
+docker-compose.yaml
+Base de Dados/

@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { estaInativo, hojeLisboa, paraSuspenderNaRotina, podeRestaurar, podeRevogar, type RecursoAcesso } from './logica.ts';
+import { administradorAtivo, estaInativo, hojeLisboa, paraSuspenderNaRotina, podeRestaurar, podeRevogar, type RecursoAcesso } from './logica.ts';
 
 const HOJE = '2026-10-15';
 const r = (id: string, o: Partial<RecursoAcesso> = {}): RecursoAcesso =>
@@ -50,4 +50,21 @@ Deno.test('rotina diária: suspende inativas com conta; protege os Administrador
 Deno.test('hoje em Lisboa', () => {
   assertEquals(hojeLisboa(new Date('2026-10-15T23:30:00Z')), '2026-10-16');       // já é dia 16 em Lisboa (UTC+1 em outubro)
   assertEquals(hojeLisboa(new Date('2026-01-15T23:30:00Z')), '2026-01-15');
+});
+
+Deno.test('quem pede: só um Administrador ATIVO pode revogar ou restaurar contas', () => {
+  const todos = [
+    r('admin', { acesso: 'admin' }),
+    r('saiu', { acesso: 'admin', data_saida: '2026-10-14' }),             // saiu ontem, a rotina ainda não suspendeu a conta
+    r('hoje', { acesso: 'admin', data_saida: HOJE }),                    // trabalha até ao próprio dia
+    r('marcado', { acesso: 'admin', ativo: false }),
+    r('user'),
+  ];
+  assertEquals(administradorAtivo(todos, 'auth-admin', HOJE), true);
+  assertEquals(administradorAtivo(todos, 'auth-hoje', HOJE), true);
+  assertEquals(administradorAtivo(todos, 'auth-saiu', HOJE), false);
+  assertEquals(administradorAtivo(todos, 'auth-marcado', HOJE), false);
+  assertEquals(administradorAtivo(todos, 'auth-user', HOJE), false);
+  assertEquals(administradorAtivo(todos, 'auth-desconhecido', HOJE), false);
+  assertEquals(administradorAtivo(todos, '', HOJE), false);
 });
