@@ -2,7 +2,7 @@
 // Comercial (CRM). Lógica pura. As regras ESPELHAM a app e a base de dados — se mudarem lá, mudam aqui:
 //  - quem decide uma ausência: App.podeDecidirAusencia (js/app.js) — o Administrador (qualquer uma) ou o
 //    líder da equipa da pessoa / diretor do departamento dessa equipa; nunca a própria pessoa (exceto Admin);
-//  - quem vê o Comercial: crm_tem_acesso() em supabase/crm_acesso_pessoas.sql — Admin, diretor de algum departamento,
+//  - quem vê o Comercial: crm_tem_acesso() em supabase/crm/crm_acesso_pessoas.sql — Admin, diretor de algum departamento,
 //    líder de alguma equipa, ou pessoa com a marca "Acesso ao CRM" (recursos.crm_acesso).
 
 export interface Pessoa { id: string; nome: string; acesso?: string | null; equipa_id?: string | null; crm_acesso?: boolean | null }

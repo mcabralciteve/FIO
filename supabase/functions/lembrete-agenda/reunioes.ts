@@ -1,5 +1,5 @@
 // Ações decididas em reuniões (módulo "Reuniões" da app) que são de uma pessoa: entram no resumo diário como "Ações de reuniões".
-// Lógica pura. As regras ESPELHAM a app — se mudarem lá, mudam aqui (js/reunioes-logica.js, acoesDe):
+// Lógica pura. As regras ESPELHAM a app — se mudarem lá, mudam aqui (js/crm/reunioes-logica.js, acoesDe):
 //  - uma ação é um "ponto" da reunião com tipo 'acao', por fazer (concluida falso), cujo responsável é um colega da app
 //    (responsavel_recurso_id); reuniões canceladas não contam;
 //  - no email só entram as que têm prazo até daqui a 7 dias (as atrasadas primeiro) — as sem prazo ficam só na app (Início).

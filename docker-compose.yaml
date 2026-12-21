@@ -1,0 +1,27 @@
+services:
+  fio-web:
+    build: .
+    image: fio-web:latest
+    container_name: fio-web
+    restart: unless-stopped
+    networks:
+      - common_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.fio.rule=PathPrefix(`/fio`)"
+      # http e https (o dev.citeve.pt abre em https; o certificado vem do entrypoint websecure)
+      - "traefik.http.routers.fio.entrypoints=web,websecure"
+
+      # /fio -> /fio/ (os caminhos dos scripts são relativos e precisam da barra final)
+      - "traefik.http.middlewares.fio-barra.redirectregex.regex=^(https?://[^/]+/fio)$$"
+      - "traefik.http.middlewares.fio-barra.redirectregex.replacement=$${1}/"
+      - "traefik.http.middlewares.fio-barra.redirectregex.permanent=true"
+      # Retira o /fio antes de entregar ao nginx
+      - "traefik.http.middlewares.fio-strip.stripprefix.prefixes=/fio"
+      - "traefik.http.routers.fio.middlewares=fio-barra,fio-strip"
+
+      - "traefik.http.services.fio.loadbalancer.server.port=80"
+
+networks:
+  common_network:
+    external: true

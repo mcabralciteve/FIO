@@ -375,9 +375,9 @@ const Sync = {
       pilotoLembretes: !!r.piloto_lembretes,
       // Pessoas inativas (supabase/pessoas_inativas.sql): sem as colunas, toda a gente é "ativa".
       ativo: r.ativo !== false, dataSaida: r.data_saida || null,
-      // Acesso ao CRM atribuído a esta pessoa (supabase/crm_acesso_pessoas.sql); sem a coluna, ninguém tem a marca.
+      // Acesso ao CRM atribuído a esta pessoa (supabase/crm/crm_acesso_pessoas.sql); sem a coluna, ninguém tem a marca.
       crmAcesso: !!r.crm_acesso,
-      // CRM em "Só ver" (supabase/crm_so_ver.sql).
+      // CRM em "Só ver" (supabase/crm/crm_so_ver.sql).
       crmSoVer: !!r.crm_so_ver
     }));
     this.temInativos = rec.data.length === 0 || 'ativo' in rec.data[0];
@@ -559,8 +559,8 @@ const Sync = {
   // marca de ninguém) — escreve-se aqui, uma pessoa de cada vez, por um Administrador. A base de dados é que decide
   // realmente quem entra no CRM (crm_tem_acesso); isto só diz a quem acrescentar acesso, para além do cargo.
   async definirAcessoCrm(recursoId, acesso, soVer) {
-    if (!this.temCrmAcesso) throw new Error('A base de dados ainda não tem a coluna de acesso ao CRM — corre primeiro supabase/crm_acesso_pessoas.sql no Supabase.');
-    if (soVer && !this.temCrmSoVer) throw new Error('A base de dados ainda não tem o nível "Só ver" — corre primeiro supabase/crm_so_ver.sql no Supabase.');
+    if (!this.temCrmAcesso) throw new Error('A base de dados ainda não tem a coluna de acesso ao CRM — corre primeiro supabase/crm/crm_acesso_pessoas.sql no Supabase.');
+    if (soVer && !this.temCrmSoVer) throw new Error('A base de dados ainda não tem o nível "Só ver" — corre primeiro supabase/crm/crm_so_ver.sql no Supabase.');
     const linha = this.temCrmSoVer ? { crm_acesso: !!acesso, crm_so_ver: !!soVer } : { crm_acesso: !!acesso };
     const { data, error } = await supabaseClient.from('recursos').update(linha).eq('id', recursoId).select('id');
     if (error) throw error;

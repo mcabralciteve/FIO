@@ -559,11 +559,13 @@ const App = {
       Licencas.carregarEmFundo();
       Interesses.carregarEmFundo();
       OrcprevEstado.aoEntrar();
+      TempoReal.iniciar();     // atualiza sozinho quando outra pessoa grava alguma coisa
       Crm.abrirPorLigacao();   // ligação direta "#oportunidade=<id>" (só faz algo se o endereço a trouxer)
       this._backup.lidoEm = 0;
       this.verEstadoBackup();
     } else if (!autenticadoAgora && this.sessaoAtiva) {
       this.sessaoAtiva = false;
+      TempoReal.parar();
       Crm.limpar();
       Reunioes.limpar();
       Licencas.limpar();
@@ -642,13 +644,14 @@ const App = {
     // Conta gravações ainda a decorrer — "atualizarDaNuvem" usa isto para avisar antes de
     // substituir o estado local por dados do servidor enquanto ainda há algo a caminho.
     this._pendentesSincronizacao = (this._pendentesSincronizacao || 0) + 1;
+    TempoReal.inicioEscrita('estado');   // os avisos de tempo real desta gravação são eco dela, não mudanças de outra pessoa
     this._filaSincronizacao = (this._filaSincronizacao || Promise.resolve())
       .then(() => Sync.sincronizarComSupabase(anteriorJSON, atualJSON))
       .catch(err => {
         console.error(err);
         if (this.sessaoAtiva) this.toast('Erro ao guardar na nuvem: ' + err.message);
       })
-      .finally(() => { this._pendentesSincronizacao = Math.max(0, (this._pendentesSincronizacao || 1) - 1); });
+      .finally(() => { this._pendentesSincronizacao = Math.max(0, (this._pendentesSincronizacao || 1) - 1); TempoReal.fimEscrita('estado'); });
   },
   // Recarrega tudo a partir do Supabase — para quando o próprio (ex.: por SQL direto) ou outra
   // pessoa mudou algo na base de dados e a app ainda mostra a versão antiga em memória.
@@ -689,6 +692,8 @@ const App = {
       this.renderTudo();
       Crm.renderAtual(); // se estás num separador do CRM, relê-o e redesenha-o (renderTudo não o faz)
       this.atualizarBotaoMigracao();
+      TempoReal.grupos.clear();          // já está tudo lido: as mudanças em espera ficaram carregadas
+      TempoReal.mostrarNovidades(false);
       if (!opts.silencioso) this.toast('Dados atualizados.');
     } catch (err) {
       console.error(err);
@@ -2739,7 +2744,7 @@ const App = {
         <span>Recebe os lembretes automáticos por email <span class="hint">(enquanto o Modo piloto estiver ligado em Configurações → Definições)</span></span>
       </label>
       ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">' + Icones.svg('check', 14) + ' Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
-      ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
+      ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
         <select id="pessoaCrm"${semSqlCrm ? ' disabled' : ''}>${opcoesCrm}</select>
       </label>` : ''}
       ${novo ? '<p class="hint" style="margin:0;">O acesso ao CRM e à plataforma definem-se depois de a pessoa existir (o acesso à plataforma, só quando criar conta).</p>' : ''}
@@ -5033,14 +5038,15 @@ const App = {
     { key: 'registoRapido', label: 'Registar horas de hoje' },
     { key: 'meusDiasIncompletos', label: 'Os meus dias por preencher' },
     { key: 'minhasAusencias', label: 'As minhas ausências' },
-    { key: 'ausenciasParaAprovar', label: 'Pedidos de ausência para aprovar (Team Leader/Diretor/Admin)' },
-    { key: 'faturacaoAVencer', label: 'Faturação a vencer (Gestor/Admin)' },
-    { key: 'ausenciasEquipa', label: 'Ausências da equipa (Gestor/Admin)' },
-    { key: 'equipaDiasIncompletos', label: 'Registos incompletos da equipa (Team Leader/Diretor/Admin)' },
-    { key: 'consultoresRisco', label: 'Consultores em risco de sobre-alocação (Gestor/Admin)' },
-    { key: 'crmComercial', label: 'Comercial: as minhas oportunidades e follow-ups (Team Leader/Diretor/Admin)' },
-    { key: 'interessesID', label: 'Interesses de I&D: registar e os que tenho para rever' },
-    { key: 'saidasPorResolver', label: 'Saídas por resolver: pessoas que saem e o que tens de passar (Gestor/Team Leader/Diretor/Admin)' }
+    { key: 'interessesID', label: 'Interesses de I&D', nota: 'Registar e os que tenho para rever' },
+    // Grupo "equipa": cartões de quem gere ou lidera. "nota" diz a quem se destinam (antes ia entre parênteses no rótulo).
+    { key: 'ausenciasParaAprovar', label: 'Pedidos de ausência para aprovar', nota: 'Team Leader, Diretor, Admin', grupo: 'equipa' },
+    { key: 'faturacaoAVencer', label: 'Faturação a vencer', nota: 'Gestor, Admin', grupo: 'equipa' },
+    { key: 'ausenciasEquipa', label: 'Ausências da equipa', nota: 'Gestor, Admin', grupo: 'equipa' },
+    { key: 'equipaDiasIncompletos', label: 'Registos incompletos da equipa', nota: 'Team Leader, Diretor, Admin', grupo: 'equipa' },
+    { key: 'consultoresRisco', label: 'Consultores em risco de sobre-alocação', nota: 'Gestor, Admin', grupo: 'equipa' },
+    { key: 'crmComercial', label: 'Comercial: oportunidades e follow-ups', nota: 'Team Leader, Diretor, Admin', grupo: 'equipa' },
+    { key: 'saidasPorResolver', label: 'Saídas por resolver', nota: 'Quem sai e o que tens de passar · Gestor, Team Leader, Diretor, Admin', grupo: 'equipa' }
   ],
   // Visível para quem gere projetos OU lidera equipas (ou é Administrador) — ao contrário dos dois grupos acima, que são só de um deles.
   WIDGETS_RESPONSAVEL: ['saidasPorResolver'],
@@ -5066,15 +5072,31 @@ const App = {
       (gestorOuAdmin || !this.WIDGETS_GESTOR_ADMIN.includes(w.key)) &&
       (liderOuAdmin || !this.WIDGETS_LIDER_ADMIN.includes(w.key)) &&
       (gestorOuAdmin || liderOuAdmin || !this.WIDGETS_RESPONSAVEL.includes(w.key)));
-    this.els.painelPersonalizarDashboard.innerHTML = widgets.map(w => `
-      <label style="display:flex;gap:8px;align-items:center;padding:5px 12px;font-size:12.5px;cursor:pointer;">
-        <input type="checkbox" data-widget="${w.key}" ${ocultos.has(w.key) ? '' : 'checked'}> ${escapeHtml(w.label)}
-      </label>`).join('');
-    this.els.painelPersonalizarDashboard.insertAdjacentHTML('beforeend', '<div style="padding:6px 12px 2px;font-size:12px;border-top:1px solid var(--cinza-200);margin-top:4px;"><a href="#" data-dash-repor-ordem="1">' + Icones.svg('refresh', 14) + ' Repor a ordem dos cartões</a><div class="hint" style="margin:2px 0 0;">Arrasta a pega ' + Icones.svg('grip-vertical', 14) + ' de um cartão para o mudar de sítio.</div></div>');
-    const reporOrdem = this.els.painelPersonalizarDashboard.querySelector('[data-dash-repor-ordem]');
-    if (reporOrdem) reporOrdem.addEventListener('click', (ev) => { ev.preventDefault(); this.reporOrdemDashboard(); });
-    this.els.painelPersonalizarDashboard.querySelectorAll('input[data-widget]').forEach(chk => {
-      chk.addEventListener('change', () => this.alternarWidgetDashboard(chk.dataset.widget));
+    // Interruptores (efeito imediato, sem botão de gravar), agrupados em "Para mim" / "Equipa e gestão"; o grupo da equipa
+    // só aparece a quem tem algum desses cartões. O papel a quem o cartão se destina vai numa nota por baixo do nome.
+    const p = this.els.painelPersonalizarDashboard;
+    const item = w => `
+      <label class="pers-item">
+        <span class="pers-txt"><span class="pers-nome">${escapeHtml(w.label)}</span>${w.nota ? `<span class="pers-nota">${escapeHtml(w.nota)}</span>` : ''}</span>
+        <input type="checkbox" role="switch" class="pers-switch" data-widget="${w.key}" ${ocultos.has(w.key) ? '' : 'checked'}>
+      </label>`;
+    const grupo = (titulo, lista) => lista.length ? `<div class="pers-grupo" role="group" aria-label="${titulo}"><div class="pers-grupo-tit">${titulo}</div>${lista.map(item).join('')}</div>` : '';
+    const meus = widgets.filter(w => w.grupo !== 'equipa'), equipa = widgets.filter(w => w.grupo === 'equipa');
+    p.innerHTML = `
+      <div class="pers-cab"><span class="pers-titulo">Cartões do Início</span><span class="pers-contagem" aria-live="polite"></span></div>
+      <div class="pers-lista">${grupo('Para mim', meus)}${grupo('Equipa e gestão', equipa)}</div>
+      <div class="pers-rodape">
+        <button type="button" class="pers-repor" data-dash-repor-ordem="1">${Icones.svg('refresh', 14)} Repor a ordem dos cartões</button>
+        <p class="pers-dica">Para mudar um cartão de sítio, arrasta a pega ${Icones.svg('grip-vertical', 14)} no canto dele.</p>
+      </div>`;
+    const atualizarContagem = () => {
+      const chks = [...p.querySelectorAll('input[data-widget]')];
+      p.querySelector('.pers-contagem').textContent = chks.filter(c => c.checked).length + ' de ' + chks.length + ' visíveis';
+    };
+    atualizarContagem();
+    p.querySelector('[data-dash-repor-ordem]').addEventListener('click', () => this.reporOrdemDashboard());
+    p.querySelectorAll('input[data-widget]').forEach(chk => {
+      chk.addEventListener('change', () => { this.alternarWidgetDashboard(chk.dataset.widget); atualizarContagem(); });
     });
   },
   // ---------- Início: ordem dos cartões (arrastar) ----------
@@ -5197,7 +5219,7 @@ const App = {
   // Soma tudo o que já é mostrado nos cartões do Dashboard num único número, para o sino da topbar
   // — não introduz nenhum critério novo, só agrega os já existentes (registo incompleto, next
   // steps atrasados, e para quem gere algo, faturação a vencer e sobre-alocação).
-  // Interesses de I&D de que sou responsável com a data "Rever em" já chegada (ver js/interesses.js).
+  // Interesses de I&D de que sou responsável com a data "Rever em" já chegada (ver js/crm/interesses.js).
   interessesARever() {
     const eu = (this.perfilAtual() || {}).recursoId;
     return eu && Interesses.carregado ? InteressesLogica.aRever(Interesses.d.interesses, DateUtil.todayISO(), eu).length : 0;
@@ -6190,7 +6212,7 @@ const App = {
           : `<input type="text" value="${escapeAttr(p.cliente || '')}" data-campo="cliente" ${Sync.temContaId !== false ? 'readonly' : dis}>`}</td>
         <td><input type="text" value="${escapeAttr(p.nome)}" data-campo="nome" ${dis}></td>
         <td>${this.seloTipoProjeto(p)}</td>
-        <td style="white-space:nowrap;"><input type="text" value="${escapeAttr(p.idInterno || '')}" data-campo="idInterno" autocomplete="new-password" spellcheck="false" readonly ${p.tipoReferencia === 'interno' ? 'disabled' : dis} style="width:${p.tipoReferencia === 'interno' ? '78' : '100'}%;">${p.tipoReferencia === 'interno' ? ' <span class="badge-interno" title="Projeto interno — sem referência GIAF">INT</span>' : ''}</td>
+        <td><div class="id-interno-cel"><input type="text" value="${escapeAttr(p.idInterno || '')}" data-campo="idInterno" autocomplete="new-password" spellcheck="false" readonly ${p.tipoReferencia === 'interno' ? 'disabled' : dis} title="${escapeAttr(p.idInterno || '')}">${p.tipoReferencia === 'interno' ? '<span class="badge-interno" title="Projeto interno — sem referência GIAF">INT</span>' : ''}</div></td>
         <td>${escapeHtml(this.nomesGestoresProjeto(p))}${admin ? ' <button type="button" class="btn-icon" data-acao="gestores" title="Alterar os gestores deste projeto">' + Icones.svg('pencil', 14) + '</button>' : ''}</td>
         <td><input type="date" value="${p.dataInicio}" data-campo="dataInicio" ${dis}></td>
         <td><input type="date" value="${p.dataFim}" data-campo="dataFim" ${dis}></td>
@@ -12395,7 +12417,7 @@ const App = {
     const bVoltar = document.getElementById('modalVoltar');
     if (bVoltar) bVoltar.style.display = 'none'; // só as janelas do CRM o mostram (Crm.abrir), quando há para onde voltar
     this.els.modal.classList.toggle('modal-largo', !!(opts && opts.largo));
-    this.els.modalBackdrop.classList.toggle('como-painel', !!(opts && opts.painel)); // janelas do CRM: painel lateral à direita
+    this.els.modalBackdrop.classList.toggle('como-painel', !!(opts && opts.painel)); // janelas do CRM: caixa ao centro de tamanho fixo (ver CSS "Janelas do CRM")
     this.els.modal.classList.remove('modal-orc');
     this.els.modal.style.transform = ''; // recomeça centrado, mesmo que o anterior tenha sido arrastado
     this.els.modalBackdrop.classList.add('aberto');
@@ -12504,7 +12526,7 @@ const App = {
     let arrastando = false, startX = 0, startY = 0, origX = 0, origY = 0;
     header.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return; // não interfere com o "" de fechar
-      if (this.els.modalBackdrop.classList.contains('como-painel')) return; // o painel lateral fica encostado à direita
+      if (this.els.modalBackdrop.classList.contains('como-painel')) return; // as janelas do CRM ficam ao centro, não se arrastam
       arrastando = true;
       startX = e.clientX; startY = e.clientY;
       const atual = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(modal.style.transform || '');
@@ -13817,6 +13839,14 @@ const App = {
     });
 
     document.getElementById('modalFechar').addEventListener('click', () => this.pedirFecharModal());
+    // Clicar fora da janela (no fundo escuro) fecha-a, como o ✕: se houver alterações por guardar, pergunta primeiro.
+    // Só conta se o clique começou E acabou no fundo — selecionar texto ou arrastar a janela e largar fora não fecha.
+    let premidoNoFundo = false;
+    e.modalBackdrop.addEventListener('pointerdown', ev => { premidoNoFundo = ev.target === e.modalBackdrop; });
+    e.modalBackdrop.addEventListener('click', ev => {
+      if (ev.target === e.modalBackdrop && premidoNoFundo) this.pedirFecharModal();
+      premidoNoFundo = false;
+    });
     this.ligarArrastarModal();
     // isTrusted: só conta o que a pessoa escreve/escolhe, não o que o código preenche.
     ['input', 'change'].forEach(tipo => e.modalCorpo.addEventListener(tipo, (ev) => { if (ev.isTrusted) this._modalSujo = true; }));

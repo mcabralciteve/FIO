@@ -753,6 +753,11 @@ body.menu-recolhido .grupo-recolher .gi{transform:rotate(180deg);}
   animation:girar-spinner .7s linear infinite;
 }
 @keyframes girar-spinner{to{transform:rotate(360deg);}}
+/* Botão "Atualizar": roda enquanto a atualização automática (tempo real) recarrega; ponto laranja quando
+   há alterações de outra pessoa à espera de um momento seguro (ex.: formulário aberto). Ver js/tempo-real.js. */
+#btnAtualizarDados{position:relative;}
+#btnAtualizarDados.a-atualizar .ico{animation:girar-spinner .9s linear infinite;}
+#btnAtualizarDados.tem-novidades::after{content:'';position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--laranja, #f59e0b);border:2px solid var(--branco, #fff);}
 
 .modal-backdrop{
   /* Fundo quase transparente de propósito — só para capturar o clique "fora" e fechar o modal;
@@ -1590,7 +1595,7 @@ td .reu-estado[class*="lic-estado"]{white-space:nowrap;}
 .ib[data-tip]:hover{z-index:60;}
 .sel-projeto-fatura{max-width:270px;font:inherit;}
 
-/* ---------- Interesses de I&D (js/interesses.js) ---------- */
+/* ---------- Interesses de I&D (js/crm/interesses.js) ---------- */
 .row-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0;}
 .row-3>label{min-width:0;}
 .row-3 input,.row-3 select{min-width:0;width:100%;}
@@ -1607,7 +1612,7 @@ td .reu-estado[class*="lic-estado"]{white-space:nowrap;}
 .int-kpi-alerta{border-color:var(--vermelho);}
 .int-kpi-alerta b{color:var(--vermelho);}
 
-/* ---- Calls de financiamento + Radar (js/calls.js) ---- */
+/* ---- Calls de financiamento + Radar (js/crm/calls.js) ---- */
 .call-trl{display:flex;gap:6px;}
 .call-trl select{flex:1;}
 .call-checks{display:flex;flex-direction:column;justify-content:center;gap:4px;}
@@ -2230,24 +2235,170 @@ tr.empty-row td{padding:36px 20px !important;font-size:13.5px;color:var(--cinza-
   mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14'/%3E%3Cpath d='m19 12-7 7-7-7'/%3E%3C/svg%3E");
 }
 
-/* ---------- Painel lateral (Drawer) para as janelas do CRM (interface.md, passo 5) ----------
-   Mesmo #modal de sempre, encostado à direita com a altura toda: formulários a 512px, fichas a 960px.
-   Fundo escurecido, entra a deslizar da direita; não se arrasta (ver ligarArrastarModal). */
-@keyframes fio-slide-in{from{opacity:0;transform:translateX(24px);}to{opacity:1;transform:none;}}
-.modal-backdrop.como-painel{justify-content:flex-end;align-items:stretch;background:rgba(15,23,42,.35);}
+/* ---------- Janelas do CRM: caixa ao centro, de tamanho fixo ----------
+   Mesmo #modal de sempre (a classe continua "como-painel" por compatibilidade com App.abrirModal({painel:true})).
+   Formulários a 560px de largura e altura pelo conteúdo; fichas (modal-largo) a 960px e com ALTURA FIXA, para a caixa
+   não mudar de tamanho ao trocar de aba (Resumo, Contactos, Oportunidades, Atividade): o conteúdo faz scroll lá dentro.
+   Fundo escurecido, entra com um pequeno zoom; não se arrasta (ver ligarArrastarModal). */
+@keyframes fio-janela-in{from{opacity:0;transform:scale(.98) translateY(8px);}to{opacity:1;transform:none;}}
+.modal-backdrop.como-painel{justify-content:center;align-items:center;padding:24px;background:rgba(15,23,42,.45);}
 .modal-backdrop.como-painel .modal{
-  display:flex;flex-direction:column;height:100%;max-height:none;
-  width:min(512px,100vw);max-width:100vw;min-width:0;
-  border:0;border-left:1px solid var(--cinza-200);border-radius:0;box-shadow:var(--shadow-lg);
+  display:flex;flex-direction:column;max-height:calc(100vh - 48px);
+  width:min(560px,100%);max-width:100%;min-width:0;
+  border:1px solid var(--cinza-200);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);overflow:hidden;
 }
-.modal-backdrop.como-painel .modal.modal-largo{width:min(960px,100vw);max-width:100vw;}
-.modal-backdrop.como-painel .modal-header{cursor:default;border-radius:0;padding:16px 20px;flex-shrink:0;}
+.modal-backdrop.como-painel .modal.modal-largo{width:min(960px,100%);height:min(820px,calc(100vh - 48px));}
+.modal-backdrop.como-painel .modal-header{cursor:default;padding:16px 20px;flex-shrink:0;}
 .modal-backdrop.como-painel .modal-body{flex:1;min-height:0;max-height:none;}
 @media (prefers-reduced-motion:no-preference){
-  .modal-backdrop.como-painel.aberto .modal{animation:fio-slide-in 200ms ease-out;}
+  .modal-backdrop.como-painel.aberto .modal{animation:fio-janela-in 180ms ease-out;}
+}
+@media (max-width:640px){
+  .modal-backdrop.como-painel{padding:0;}
+  .modal-backdrop.como-painel .modal,.modal-backdrop.como-painel .modal.modal-largo{width:100%;height:100%;max-height:none;border-radius:0;border:0;}
 }
 /* Topo fixo das fichas alinhado com o padding do corpo da janela (16px 20px) */
 .modal-body .crm-ficha-topo{top:-16px;margin:-16px -20px 16px;padding:14px 20px 0;}
+
+/* ---------- Início: painel "Personalizar" ----------
+   Interruptores à direita (efeito imediato), nome + nota (a quem se destina) à esquerda, em dois grupos.
+   Espaçamento na grelha de 4/8 px. O label global é flex em coluna: aqui volta a linha. */
+.conta-menu.pers-painel{width:340px;max-width:calc(100vw - 24px);padding:0;}
+.pers-cab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:12px 16px 8px;}
+.pers-titulo{font-size:13px;font-weight:600;color:var(--texto);}
+.pers-contagem{font-size:12px;color:var(--subtle);font-variant-numeric:tabular-nums;}
+.pers-lista{max-height:min(60vh,480px);overflow-y:auto;padding:0 8px 8px;}
+.pers-grupo + .pers-grupo{margin-top:8px;padding-top:8px;border-top:1px solid var(--cinza-200);}
+.pers-grupo-tit{padding:4px 8px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--subtle);}
+label.pers-item{
+  flex-direction:row;align-items:center;justify-content:space-between;gap:12px;
+  margin:0;padding:8px;border-radius:var(--radius);cursor:pointer;font-size:13px;color:var(--texto);
+}
+label.pers-item:hover{background:var(--surface-2);}
+.pers-txt{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.pers-nome{line-height:1.3;}
+.pers-nota{font-size:12px;line-height:1.3;color:var(--subtle);}
+/* Interruptor: checkbox nativa com role="switch" (teclado e leitores de ecrã continuam a funcionar) */
+.pers-switch{
+  -webkit-appearance:none;appearance:none;flex-shrink:0;position:relative;margin:0;
+  width:32px;height:20px;border-radius:var(--radius-pill);background:var(--cinza-300);cursor:pointer;
+  transition:background-color 150ms ease;
+}
+.pers-switch::before{
+  content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform 150ms ease;
+}
+.pers-switch:checked{background:var(--accent);}
+.pers-switch:checked::before{transform:translateX(12px);}
+.pers-switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media (prefers-reduced-motion:reduce){.pers-switch,.pers-switch::before{transition:none;}}
+.pers-rodape{padding:8px 16px 12px;border-top:1px solid var(--cinza-200);background:var(--surface-2);}
+.conta-menu .pers-repor{
+  display:inline-flex;align-items:center;gap:8px;width:auto;margin:0 -8px;padding:4px 8px;border-radius:var(--radius);
+  font-size:13px;font-weight:500;color:var(--accent);
+}
+.conta-menu .pers-repor:hover{background:var(--cinza-100);}
+.pers-dica{margin:4px 0 0;font-size:12px;line-height:1.4;color:var(--subtle);}
+.pers-dica svg{vertical-align:-3px;}
+
+/* ---------- Logo: foto do cone de fio (assets/logo-fio.webp) ----------
+   Substitui o ícone e a palavra "FIO" (o nome fica no alt e no title). O cone é branco: em fundo claro
+   (login no telemóvel, barra de topo do tema claro se deixar de ser escura) leva um quadrado azul por trás. */
+.logo-fio{display:block;width:auto;object-fit:contain;}
+.logo-fio-auth{height:104px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35));}
+.logo-fio-topo{height:40px;}
+.logo-fio-mobile{height:56px;padding:8px 12px;border-radius:12px;background:var(--primaria);}
+/* Logo da CITEVE no fundo do painel azul do login (branco, fundo transparente) */
+.auth-marca{position:relative;}
+.auth-marca-citeve{position:absolute;left:56px;bottom:40px;height:36px;width:auto;opacity:.9;}
+
+/* ---------- CRM, Painel: 10 indicadores em caixas iguais (5×2; 2 colunas em ecrã estreito) ----------
+   Rótulo em cima, número numa só linha (encolhe com a largura em vez de partir) e linha de contexto por baixo. */
+.crm-kpis.crm-kpis-dash{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr;gap:16px;}
+.crm-kpis-dash .crm-kpi{flex-direction:column;justify-content:flex-start;gap:4px;padding:16px;}
+.crm-kpis-dash .crm-kpi-rotulo{font-size:13px;font-weight:600;line-height:1.3;color:var(--cinza-500);}
+.crm-kpis-dash .crm-kpi b{margin-top:4px;font-size:clamp(20px,1.6vw,26px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.crm-kpis-dash .crm-kpi-sub{margin-top:auto;font-size:12px;font-weight:400;line-height:1.3;color:var(--subtle);}
+.crm-kpis-dash .crm-kpi-sub::first-letter{text-transform:none;}
+@media (max-width:1100px){.crm-kpis.crm-kpis-dash{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* ---------- Listas de escolha (select) com o desenho da app ----------
+   "appearance: base-select" deixa estilizar a lista que abre (Chrome/Edge). Os browsers que não o suportam ficam com a
+   lista nativa, sem perder nada. Só as listas simples: as de escolha múltipla ([multiple]/[size]) ficam como estão. */
+@supports (appearance:base-select){
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select){appearance:base-select;}
+  /* :where() = especificidade zero, para não passar à frente de estilos de listas concretas (ex.: um select a negrito).
+     Sem isto o texto herdava o negrito da etiqueta onde a lista está (a lista nativa não herda). */
+  :where(select:not([multiple]):not([size])){cursor:pointer;font-weight:400;white-space:nowrap;}  /* nowrap: o texto escolhido nunca parte em duas linhas (a lista nativa também não partia) */
+  /* Seta fina igual à dos filtros (lá já é imagem de fundo, por isso aqui fica escondida); roda ao abrir */
+  select:not([multiple]):not([size])::picker-icon{
+    content:'';flex-shrink:0;width:14px;height:14px;margin-left:auto;padding-left:8px;background-color:var(--subtle);transition:rotate 150ms ease;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/14px no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/14px no-repeat;
+  }
+  select:not([multiple]):not([size]):open::picker-icon{rotate:180deg;}
+  .crm-barra select::picker-icon,.pagina .filters select::picker-icon{display:none;}
+  /* A lista */
+  select:not([multiple]):not([size])::picker(select){
+    margin:4px 0;padding:4px;min-width:anchor-size(width);max-height:min(320px,60vh);overflow-y:auto;
+    border:1px solid var(--cinza-200);border-radius:var(--radius);background:var(--branco);color:var(--texto);
+    box-shadow:var(--shadow-lg);
+  }
+  select:not([multiple]):not([size]) option{
+    display:flex;align-items:center;gap:8px;min-height:32px;padding:6px 8px 6px 12px;border-radius:6px;
+    font-size:inherit;font-weight:400;color:var(--texto);background:transparent;cursor:pointer;white-space:nowrap;
+  }
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible{background:var(--surface-2);outline:none;}
+  select:not([multiple]):not([size]) option:checked{background:var(--accent-soft);color:var(--accent);font-weight:600;}
+  select:not([multiple]):not([size]) option:disabled{color:var(--subtle);cursor:default;background:transparent;}
+  /* Visto à direita (por omissão vem à esquerda) */
+  select:not([multiple]):not([size]) option::checkmark{order:1;margin-left:auto;padding-left:12px;color:var(--accent);}
+  select:not([multiple]):not([size]) optgroup{padding:4px 0;font-size:12px;font-weight:600;color:var(--subtle);}
+  select:not([multiple]):not([size]) optgroup + optgroup{margin-top:4px;border-top:1px solid var(--cinza-200);}
+  select:not([multiple]):not([size]) optgroup option{font-weight:400;}
+  select:not([multiple]):not([size]) optgroup option:checked{font-weight:600;}
+}
+@media (prefers-reduced-motion:reduce){select::picker-icon{transition:none;}}
+
+/* ---------- CRM, Painel: caixas que se escondem (Personalizar) e se arrastam (pega) ---------- */
+.crm-barra .crm-dash-pers{margin-left:auto;}
+.crm-dash-pers .conta-menu.pers-painel{right:0;}
+.crm-kpis-dash .crm-kpi,.crm-grelha-dash .crm-painel{position:relative;}
+.crm-arrastar{
+  display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;flex-shrink:0;
+  border:0;border-radius:var(--radius);background:none;color:var(--subtle);cursor:grab;
+  opacity:0;transition:opacity 120ms ease;
+}
+.crm-arrastar:hover{background:var(--surface-2);color:var(--texto);}
+.crm-arrastar:active{cursor:grabbing;}
+.crm-kpi:hover .crm-arrastar,.crm-painel:hover .crm-arrastar,.crm-arrastar:focus-visible{opacity:1;}
+@media (hover:none){.crm-arrastar{opacity:1;}}
+.crm-kpis-dash .crm-arrastar{position:absolute;top:8px;right:8px;}
+.crm-kpis-dash .crm-kpi-rotulo{padding-right:24px;}
+.crm-painel-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 14px;}
+.crm-painel-cab h3{margin:0;}
+.crm-painel-cab .crm-arrastar{margin:-4px -8px 0 0;}
+.crm-kpis-dash .crm-kpi.a-arrastar,.crm-grelha-dash .crm-painel.a-arrastar{opacity:.45;outline:2px dashed var(--cinza-300);outline-offset:2px;}
+@media (prefers-reduced-motion:reduce){.crm-arrastar{transition:none;}}
+
+/* ---------- Propostas: botões da linha (Orçamento / Criar orçamento / Editar) todos da mesma largura ---------- */
+.prop-acoes{display:grid;grid-template-columns:repeat(2,128px);gap:8px;justify-content:end;}
+.prop-acoes .btn{width:100%;justify-content:center;text-align:center;white-space:nowrap;}
+
+/* Projetos: ID interno + selo "INT" dentro da mesma coluna (o selo já não salta para cima do Gestor) */
+.id-interno-cel{display:flex;align-items:center;gap:4px;min-width:0;}
+.id-interno-cel input{flex:1 1 auto;min-width:0;width:auto;}
+.id-interno-cel .badge-interno{flex-shrink:0;margin-left:0;}
+
+/* ---------- Formulários em secções (ex.: Reserva de Viatura): caixas a ocupar a largura toda, todas do mesmo tamanho ----------
+   Antes era grelha "auto-fit": a barra do botão (grid-column:1/-1) segurava uma coluna vazia e as caixas não esticavam.
+   Em flex, cada secção cresce por igual (mín. 360px) e as da mesma linha ficam com a mesma altura. */
+.form-secoes{display:flex;flex-wrap:wrap;align-items:stretch;gap:16px;}
+.form-secoes>.form-secao{flex:1 1 360px;min-width:0;}
+.form-secoes>.aviso-alteracao,.form-secoes>.barra-guardar,.form-secoes>.hint{flex:1 1 100%;}
+@media (max-width:520px){.form-secoes>.form-secao{flex-basis:100%;}}
 
 /* Configurações → Pessoas → Acessos por módulo */
 .ac-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 10px;font-size:12px;color:var(--cinza-600,#64748b);}
