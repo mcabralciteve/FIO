@@ -26,8 +26,8 @@ const estado = () => ({
 const nivel = (e, id, m) => A.nivelDe(m, e.recursos.find(r => r.id === id), e, P);
 const n = (e, id, m) => nivel(e, id, m).nivel;
 
-test('catálogo: os 8 módulos pedidos, pela ordem do menu', () => {
-  assert.deepEqual(A.MODULOS.map(m => m.id), ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos', 'configuracoes']);
+test('catálogo: os 9 módulos, pela ordem do menu (o Observatório I&D logo a seguir ao Comercial)', () => {
+  assert.deepEqual(A.MODULOS.map(m => m.id), ['comercial', 'observatorio', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos', 'configuracoes']);
   assert.equal(A.nomeModulo('planeamento'), 'Projetos');   // o módulo Planeamento chama-se Projetos no ecrã
   assert.equal(A.nomeModulo('ativos'), 'Ativos');
 });
@@ -135,6 +135,33 @@ test('Ativos: exceção dá, limita ou retira o acesso; sem exceção vale o car
   assert.equal(nivel(e, 'con', 'ativos').editavel, true);
   const r = A.resumo(A.matriz(e, P, HOJE));
   assert.equal(r.ativos.total, 3);   // adm, con, lid (dir ficou sem acesso)
+});
+
+test('Observatório I&D: por omissão só o Administrador; qualquer pessoa pode receber Ver, Editar ou Gerir', () => {
+  const e = estado();
+  assert.equal(n(e, 'adm', 'observatorio'), 'gerir');
+  // nem diretores, líderes, gestores, nem quem tem o Comercial o têm por cargo
+  ['dir', 'lid', 'ges', 'crm', 'crmv', 'con'].forEach(id => assert.equal(n(e, id, 'observatorio'), 'nao', id));
+  assert.equal(nivel(e, 'con', 'observatorio').editavel, true);
+  e.acessosModulo = [
+    { recursoId: 'con', modulo: 'observatorio', nivel: 'ver' },
+    { recursoId: 'bru', modulo: 'observatorio', nivel: 'editar' },
+    { recursoId: 'ges', modulo: 'observatorio', nivel: 'gerir' },
+    { recursoId: 'adm', modulo: 'observatorio', nivel: 'nao' }    // o Administrador nunca perde o acesso
+  ];
+  assert.deepEqual([n(e, 'con', 'observatorio'), nivel(e, 'con', 'observatorio').via], ['ver', 'atribuído']);
+  assert.equal(n(e, 'bru', 'observatorio'), 'editar');
+  assert.equal(n(e, 'ges', 'observatorio'), 'gerir');
+  assert.equal(n(e, 'adm', 'observatorio'), 'gerir');
+  assert.equal(n(e, 'dir', 'observatorio'), 'nao');
+  assert.equal(A.resumo(A.matriz(e, P, HOJE)).observatorio.total, 4);   // adm, con, bru, ges
+});
+
+test('Observatório I&D: o que gravar ao escolher um nível (sem acesso apaga a exceção)', () => {
+  const e = estado(), get = id => e.recursos.find(r => r.id === id);
+  assert.deepEqual(A.excecaoParaGravar('observatorio', get('con'), e, P, 'editar'), { nivel: 'editar' });
+  assert.deepEqual(A.excecaoParaGravar('observatorio', get('con'), e, P, 'nao'), { nivel: null });
+  assert.ok(A.excecaoParaGravar('observatorio', get('adm'), e, P, 'ver').erro);
 });
 
 test('Ativos: o que gravar ao escolher um nível (exceção, ou apagar a exceção quando iguala o cargo)', () => {

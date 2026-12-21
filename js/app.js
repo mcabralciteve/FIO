@@ -241,6 +241,7 @@ const App = {
       grupoBtnComercial: document.getElementById('grupoBtnComercial'),
       grupoBtnFaturacao: document.getElementById('grupoBtnFaturacao'),
       grupoBtnAtivos: document.getElementById('grupoBtnAtivos'),
+      grupoBtnObservatorio: document.getElementById('grupoBtnObservatorio'),
       tabBtnAcompanhamento: document.getElementById('tabBtnAcompanhamento'),
       acompanhamentoProjetoNome: document.getElementById('acompanhamentoProjetoNome'),
       acompanhamentoSemProjeto: document.getElementById('acompanhamentoSemProjeto'),
@@ -697,6 +698,7 @@ const App = {
       this.renderProjetoSelect();
       this.renderTudo();
       Crm.renderAtual(); // se estás num separador do CRM, relê-o e redesenha-o (renderTudo não o faz)
+      Observatorio.recarregar(); // o mesmo para Interesses e Calls (Observatório I&D)
       this.atualizarBotaoMigracao();
       TempoReal.grupos.clear();          // já está tudo lido: as mudanças em espera ficaram carregadas
       TempoReal.mostrarNovidades(false);
@@ -4966,6 +4968,10 @@ const App = {
     const verCrm = Crm.podeVer();
     if (e.grupoBtnComercial) e.grupoBtnComercial.style.display = verCrm ? '' : 'none';
     if (!verCrm && this.abaAtiva && (this.abaAtiva.startsWith('crm') || this.abaAtiva === 'forecast')) this.irParaAba('dashboard');
+    // Observatório I&D (Interesses e Calls): módulo próprio, escondido a quem não tem acesso (Configurações → Pessoas → Acessos por módulo).
+    const verObs = Observatorio.podeVer();
+    if (e.grupoBtnObservatorio) e.grupoBtnObservatorio.style.display = verObs ? '' : 'none';
+    if (!verObs && (this.abaAtiva === 'obsInteresses' || this.abaAtiva === 'obsCalls')) this.irParaAba('dashboard');
     if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
@@ -5004,7 +5010,7 @@ const App = {
     // Configurações por módulo: cada separador (e cada bloco das Definições) só aparece a quem tem «Gerir» nesse módulo.
     const cfgOk = m => this.podeConfigurarModulo(m);
     const defOk = cfgOk('equipa') || cfgOk('viaturas') || cfgOk('horas') || cfgOk('planeamento');
-    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), tiposTrabalho: cfgOk('horas'), orcprev: cfgOk('horas'), definicoes: defOk };
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), tiposTrabalho: cfgOk('horas'), orcprev: cfgOk('horas'), definicoes: defOk };
     Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
     if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = Object.values(cfgTabs).some(Boolean) ? '' : 'none';
     document.querySelectorAll('[data-cfg-modulo]').forEach(el => { el.style.display = cfgOk(el.dataset.cfgModulo) ? '' : 'none'; });
@@ -5081,7 +5087,8 @@ const App = {
     const widgets = this.DASHBOARD_WIDGETS.filter(w =>
       (gestorOuAdmin || !this.WIDGETS_GESTOR_ADMIN.includes(w.key)) &&
       (liderOuAdmin || !this.WIDGETS_LIDER_ADMIN.includes(w.key)) &&
-      (gestorOuAdmin || liderOuAdmin || !this.WIDGETS_RESPONSAVEL.includes(w.key)));
+      (gestorOuAdmin || liderOuAdmin || !this.WIDGETS_RESPONSAVEL.includes(w.key)) &&
+      (w.key !== 'interessesID' || Observatorio.podeVer()));
     // Interruptores (efeito imediato, sem botão de gravar), agrupados em "Para mim" / "Equipa e gestão"; o grupo da equipa
     // só aparece a quem tem algum desses cartões. O papel a quem o cartão se destina vai numa nota por baixo do nome.
     const p = this.els.painelPersonalizarDashboard;
@@ -5232,7 +5239,7 @@ const App = {
   // Interesses de I&D de que sou responsável com a data "Rever em" já chegada (ver js/crm/interesses.js).
   interessesARever() {
     const eu = (this.perfilAtual() || {}).recursoId;
-    return eu && Interesses.carregado ? InteressesLogica.aRever(Interesses.d.interesses, DateUtil.todayISO(), eu).length : 0;
+    return eu && Interesses.carregado && Observatorio.podeVer() ? InteressesLogica.aRever(Interesses.d.interesses, DateUtil.todayISO(), eu).length : 0;
   },
   contarNotificacoes() {
     const perfil = this.perfilAtual();
@@ -5519,8 +5526,8 @@ const App = {
       html += this.cartaoDashboard('Comercial', corpo, null, 'crmComercial');
     }
 
-    if (!ocultos.has('interessesID')) {
-      // Para toda a gente: quem visita empresas regista aqui o interesse, mesmo sem acesso ao CRM.
+    if (!ocultos.has('interessesID') && Observatorio.podeVer()) {
+      // Só para quem tem o Observatório I&D (registar interesses, e os que tenho para rever).
       if (!Interesses.carregado && !Interesses.erro) Interesses.carregarEmFundo();
       html += this.cartaoDashboard('Interesses de I&D', Interesses.htmlCartaoInicio(), null, 'interessesID');
     }
@@ -6706,7 +6713,7 @@ const App = {
       const dica = x.nivel === 'nao' ? 'Sem acesso' : `${rotulo} — ${x.via}`;
       if (x.editavel && souAdmin && !l.inativa && x.via !== 'Administrador') {
         let opcoes;
-        if (['planeamento', 'equipa', 'horas', 'financeiro'].includes(m.id)) {
+        if (['planeamento', 'equipa', 'horas', 'financeiro', 'observatorio'].includes(m.id)) {
           opcoes = [['nao', 'Sem acesso'], ['ver', 'Só ver'], ['editar', 'Editar'], ['gerir', 'Gerir']];
         } else if (m.id === 'viaturas') {
           opcoes = [['nao', 'Sem acesso'], ['editar', 'Editar'], ['gerir', 'Gerir']];
@@ -12344,8 +12351,8 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
-  primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
   grupoDaAba(nome) { return nome === 'reunioes' ? this.ultimoGrupoReunioes : this.gruposAbas[nome]; },
@@ -12381,6 +12388,8 @@ const App = {
     if (nome === 'reunioes') Reunioes.aoAbrir();
     if (nome === 'licencas') Licencas.aoAbrir();
     if (nome === 'orcprevEstado') OrcprevEstado.aoAbrir();
+    if (nome === 'obsInteresses' || nome === 'obsCalls') Observatorio.aoAbrirAba(nome);
+    if (nome === 'obsConfig') Observatorio.aoAbrirConfig();
     if (nome.startsWith('crm')) Crm.aoAbrirAba(nome);
   },
   // Ao abrir um ecrã com calendário mensal, ou ao carregar em "Hoje"/mudar de mês, o dia de hoje

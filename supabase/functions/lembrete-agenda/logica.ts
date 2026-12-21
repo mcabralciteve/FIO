@@ -112,7 +112,8 @@ export interface ContextoResumo {
   // Reuniões (não canceladas) com as suas ações; em falta (módulo não instalado) = sem a secção.
   reunioes?: Reuniao[];
   // Interesses de I&D em aberto com "Rever em" até hoje (e os nomes das contas); em falta (tabela por criar) = sem a secção.
-  interesses?: { lista: Interesse[]; contas: { id: string; nome: string }[] };
+  // "comAcesso": quem tem o módulo Observatório I&D (Só ver ou mais); só essas pessoas (e os Administradores) recebem a secção.
+  interesses?: { lista: Interesse[]; contas: { id: string; nome: string }[]; comAcesso?: Set<string> };
 }
 
 // Tudo o que a pessoa deve ver hoje. Tudo vazio se estiver ausente (de férias não se manda nada).
@@ -148,7 +149,8 @@ export function resumoDoDia(rec: { id: string; nome: string; acesso?: string | n
   const aprovacoes = c.org ? aprovacoesPendentes(pessoa, c.ausencias, c.org) : [];
   const comercial = c.org && c.comercial && temAcessoCrm(pessoa, c.org.equipas, c.org.departamentos)
     ? resumoComercial(rec, hojeISO, c.comercial, c.diasAFrente ?? 7) : { followups: [], oportunidades: [] };
-  const interesses = c.interesses ? interessesARever(rec, hojeISO, c.interesses.lista, c.interesses.contas) : [];
+  const veObservatorio = !!c.interesses && (rec.acesso === 'admin' || !!c.interesses.comAcesso?.has(rec.id));
+  const interesses = c.interesses && veObservatorio ? interessesARever(rec, hojeISO, c.interesses.lista, c.interesses.contas) : [];
   return { hoje, atrasadas, proximas, passos, acoes, aprovacoes, followups: comercial.followups, oportunidades: comercial.oportunidades, interesses };
 }
 

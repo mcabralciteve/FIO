@@ -1,4 +1,4 @@
-// Interesses de I&D (Comercial → Interesses I&D, supabase/crm/crm_interesses.sql) cuja data "Rever em" já chegou: entram no
+// Interesses de I&D (Observatório I&D → Interesses, supabase/crm/crm_interesses.sql) cuja data "Rever em" já chegou: entram no
 // resumo diário de quem é o RESPONSÁVEL — tenha ou não acesso ao CRM (qualquer pessoa pode registar e acompanhar interesses).
 // Lógica pura. Espelha a app (js/crm/interesses-logica.js, aRever): só os "em aberto", com rever_em até hoje, o mais antigo primeiro.
 

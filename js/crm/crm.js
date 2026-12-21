@@ -36,7 +36,7 @@ const Crm = {
   },
   ABAS: {
     crmDashboard: 'crmDashboardCorpo', crmOportunidades: 'crmOportunidadesCorpo', crmContas: 'crmContasCorpo', crmContactos: 'crmContactosCorpo',
-    crmPropostas: 'crmPropostasCorpo', crmFollowups: 'crmFollowupsCorpo', crmFunil: 'crmFunilCorpo', crmInteresses: 'crmInteressesCorpo', crmCalls: 'crmCallsCorpo'
+    crmPropostas: 'crmPropostasCorpo', crmFollowups: 'crmFollowupsCorpo', crmFunil: 'crmFunilCorpo'
   },
   ORIGENS: ['Cliente existente', 'Recomendação', 'Evento / feira', 'Prospeção ativa', 'Candidatura / aviso', 'Parceiro', 'Outro'],
   TIPOS_INTERACAO: { chamada: 'Chamada', reuniao: 'Reunião', email: 'Email', visita: 'Visita', outro: 'Outro' },
@@ -333,8 +333,7 @@ const Crm = {
     const el = document.getElementById(this.ABAS[aba]);
     if (!el) return;
     this.ligarEventos(el, aba);
-    // Interesses de I&D: quem tem o CRM em "Só ver" continua a poder registar (ver js/crm/interesses.js).
-    if (typeof CrmSoVer !== 'undefined' && aba !== 'crmInteresses') CrmSoVer.observar(el, true);
+    if (typeof CrmSoVer !== 'undefined') CrmSoVer.observar(el, true);
     if (!this.carregado) {
       el.innerHTML = this.vazioHtml('A carregar o CRM…');
       App.mostrarCarregamento('A carregar o CRM…');
@@ -357,9 +356,7 @@ const Crm = {
       crmContactos: () => this.renderContactos(el),
       crmPropostas: () => this.renderPropostas(el),
       crmFollowups: () => this.renderFollowups(el),
-      crmFunil: () => this.renderFunil(el),
-      crmInteresses: () => Interesses.renderAba(),
-      crmCalls: () => Calls.renderAba()
+      crmFunil: () => this.renderFunil(el)
     })[aba]();
   },
   renderAtual() {
@@ -1534,7 +1531,7 @@ const Crm = {
       ${this.htmlPrevisaoOp(o)}
       ${op ? '' : this.htmlPrimeiroContacto()}
       ${projNome ? `<p class="hint" style="margin:6px 0;">${Icones.svg('link', 14)} Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
-      ${o.call_id && typeof Calls !== 'undefined' ? Calls.htmlLigacaoOp(o.call_id) : ''}
+      ${o.call_id && typeof Calls !== 'undefined' && Observatorio.podeVer() ? Calls.htmlLigacaoOp(o.call_id) : ''}
       ${op ? this.htmlAutoriaOp(op) : ''}
       <div class="crm-acoes-form barra-guardar">
         <span id="opMsg" class="calc-line barra-msg" style="color:var(--vermelho);"></span>
@@ -2597,7 +2594,10 @@ const Crm = {
     raiz.innerHTML = painel('contactos', '<div id="ctSecCont"></div>')
       + painel('oportunidades', '<h4 class="crm-h crm-h-topo">Oportunidades</h4><div id="ctSecOp"></div><h4 class="crm-h">Projetos</h4><div id="ctSecProj"></div><h4 class="crm-h">Interesses de I&amp;D</h4><div id="ctSecIntId"></div>')
       + painel('atividade', '<div id="ctSecAtiv"></div>');
-    Interesses.secConta(raiz.querySelector('#ctSecIntId'), contaId);
+    // Interesses de I&D: só para quem tem o Observatório (a base de dados também os esconde a quem não o tem).
+    const secInt = raiz.querySelector('#ctSecIntId');
+    if (Observatorio.podeVer()) Interesses.secConta(secInt, contaId);
+    else if (secInt) { const t = secInt.previousElementSibling; if (t && t.tagName === 'H4') t.remove(); secInt.remove(); }
     this.secContactos(raiz.querySelector('#ctSecCont'), contaId);
     this.secOportunidadesDaConta(raiz.querySelector('#ctSecOp'), contaId);
     this.secProjetosDaConta(raiz.querySelector('#ctSecProj'), contaId);
@@ -2972,10 +2972,9 @@ const Crm = {
           <button type="button" class="btn btn-sm" data-crm-acao="funil-novo" data-chave="motivos" data-tipo="${escapeAttr(t.id)}">+ Motivo de perda</button>
         </section>`;
       }).join('')}
-      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="catParametros"></div><div id="orcParametros"></div><div id="intTemas"></div>`;
+      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="catParametros"></div><div id="orcParametros"></div>`;
     CrmCatalogos.renderParametros(el.querySelector('#catParametros'));
     if (typeof Orc !== 'undefined') Orc.renderParametros(el.querySelector('#orcParametros'));
-    Interesses.renderTemas(el.querySelector('#intTemas'));
     if (!el._funilLigado) {
       el._funilLigado = true;
       el.addEventListener('change', ev => { const c = ev.target.closest('[data-funil]'); if (c) this.alterarFunil(c); });

@@ -100,6 +100,7 @@
   <div class="menu-itens" id="menuItens">
   <button class="grupo-btn active" data-grupo="inicio" title="Início"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></span><span class="gl">Início</span></button>
   <button class="grupo-btn" data-grupo="comercial" id="grupoBtnComercial" style="display:none;" title="Comercial"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9"/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"/><path d="M3 13a20 20 0 0 0 18 0"/></svg></span><span class="gl">Comercial</span></button>
+  <button class="grupo-btn" data-grupo="observatorio" id="grupoBtnObservatorio" style="display:none;" title="Observatório I&amp;D"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6 -6"/></svg></span><span class="gl">Observatório I&amp;D</span></button>
   <button class="grupo-btn" data-grupo="planeamento" title="Projetos"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg></span><span class="gl">Projetos</span></button>
   <button class="grupo-btn" data-grupo="equipa" id="grupoBtnEquipa" title="Equipa"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></span><span class="gl">Equipa</span></button>
   <button class="grupo-btn" data-grupo="horas" title="Horas"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/></svg></span><span class="gl">Horas</span></button>
@@ -130,9 +131,11 @@
     <button class="tab-btn" data-tab="crmContactos">Contactos</button>
     <button class="tab-btn" data-tab="crmPropostas">Propostas</button>
     <button class="tab-btn" data-tab="crmFollowups">Follow-ups</button>
-    <button class="tab-btn" data-tab="crmInteresses">Interesses I&amp;D</button>
-    <button class="tab-btn" data-tab="crmCalls">Calls I&amp;D</button>
     <button class="tab-btn" data-tab="reunioes">Reuniões</button>
+  </div>
+  <div class="tabs-grupo" data-grupo="observatorio">
+    <button class="tab-btn" data-tab="obsInteresses">Interesses</button>
+    <button class="tab-btn" data-tab="obsCalls">Calls</button>
   </div>
   <div class="tabs-grupo" data-grupo="planeamento">
     <button class="tab-btn" data-tab="gantt">Gantt do Projeto</button>
@@ -169,6 +172,7 @@
   <div class="tabs-grupo" data-grupo="configuracoes">
     <button class="tab-btn" data-tab="recursos">Pessoas <small class="cfg-tag">Global</small></button>
     <button class="tab-btn" data-tab="crmFunil" id="tabBtnCrmFunil">Funil CRM <small class="cfg-tag">Comercial</small></button>
+    <button class="tab-btn" data-tab="obsConfig" id="tabBtnObsConfig">Observatório I&amp;D <small class="cfg-tag">Observatório</small></button>
     <button class="tab-btn" data-tab="tiposTrabalho">Tipos de Trabalho <small class="cfg-tag">Horas</small></button>
     <button class="tab-btn" data-tab="orcprev">ORCPREV <small class="cfg-tag">Horas</small></button>
     <button class="tab-btn" data-tab="definicoes">Definições <small class="cfg-tag">por módulo</small></button>
@@ -834,16 +838,22 @@
     <div id="crmFollowupsCorpo"></div>
   </div>
 </section>
-<section class="tab-panel" id="tab-crmInteresses">
+<section class="tab-panel" id="tab-obsInteresses">
   <div class="pagina">
-    <div class="pagina-head"><div class="pagina-titulo"><h2>Interesses de I&amp;D</h2><p class="pagina-sub">Empresas que mostraram vontade de fazer I&amp;D, ou que têm uma necessidade e só investem com financiamento. Classificadas por temas, para quando abrir uma call sabermos quem pode encaixar. Qualquer pessoa pode registar um interesse (cartão "Interesses de I&amp;D" no Início).</p></div></div>
-    <div id="crmInteressesCorpo"></div>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Interesses de I&amp;D</h2><p class="pagina-sub">Empresas que mostraram vontade de fazer I&amp;D, ou que têm uma necessidade e só investem com financiamento. Classificadas por temas, para quando abrir uma call sabermos quem pode encaixar. Quem tem o Observatório I&amp;D em «Editar» regista e altera; em «Só ver» consulta.</p></div></div>
+    <div id="obsInteressesCorpo"></div>
   </div>
 </section>
-<section class="tab-panel" id="tab-crmCalls">
+<section class="tab-panel" id="tab-obsCalls">
   <div class="pagina">
     <div class="pagina-head"><div class="pagina-titulo"><h2>Calls de financiamento</h2><p class="pagina-sub">Avisos e concursos de I&amp;D, nacionais e europeus. Ao registar uma call, o radar mostra que empresas com interesses de I&amp;D podem encaixar (e porquê), para as contactarmos e propormos a candidatura com o CITEVE.</p></div></div>
-    <div id="crmCallsCorpo"></div>
+    <div id="obsCallsCorpo"></div>
+  </div>
+</section>
+<section class="tab-panel" id="tab-obsConfig">
+  <div class="pagina">
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Observatório I&amp;D</h2><p class="pagina-sub">Os temas de I&amp;D classificam os interesses das empresas e as calls (o radar usa-os para cruzar uns com as outras). Só o Administrador e quem tem «Gerir» no Observatório os altera; quem lá tem «Editar» ou «Só ver» usa-os.</p></div></div>
+    <div id="obsTemas"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmFunil">
@@ -1744,14 +1754,16 @@
 <script src="js/tempo-real-logica.js?v=20261221a"></script>
 <script src="js/tempo-real.js?v=20261221a"></script>
 <script src="js/arrastar-cartoes.js?v=20261221a"></script>
-<script src="js/crm/crm.js?v=20261222r"></script>
+<script src="js/crm/crm.js?v=20261222ob"></script>
 <script src="js/crm/crm-catalogos-logica.js?v=20261222s"></script>
 <script src="js/crm/crm-catalogos.js?v=20261222s"></script>
 <script src="js/crm/crm-lead-logica.js?v=20261221h"></script>
+<script src="js/crm/observatorio-logica.js?v=20261222a"></script>
+<script src="js/crm/observatorio.js?v=20261222a"></script>
 <script src="js/crm/interesses-logica.js?v=20261210a"></script>
-<script src="js/crm/interesses.js?v=20261218ic"></script>
+<script src="js/crm/interesses.js?v=20261222a"></script>
 <script src="js/crm/calls-logica.js?v=20261218a"></script>
-<script src="js/crm/calls.js?v=20261218ic"></script>
+<script src="js/crm/calls.js?v=20261222a"></script>
 <script src="js/orcamento-logica.js?v=20261218o"></script>
 <script src="js/orcamento-academia.js?v=20261222x"></script>
 <script src="js/orcamento-export.js?v=20261218d"></script>
@@ -1760,7 +1772,7 @@
 <script src="js/pasta-local.js?v=20261123a"></script>
 <script src="js/orcamentos.js?v=20261222{"></script>
 <script src="js/pessoas-logica.js?v=20261222m"></script>
-<script src="js/acessos-logica.js?v=20261222b"></script>
+<script src="js/acessos-logica.js?v=20261222ob"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261130e"></script>
@@ -1789,7 +1801,7 @@
 <script src="js/licencas.js?v=20261221a"></script>
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
-<script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261222s"></script>
+<script src="js/menu-lateral.js?v=20261222ob"></script>
+<script src="js/app.js?v=20261222ob"></script>
 </body>
 </html>

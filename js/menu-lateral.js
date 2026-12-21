@@ -133,7 +133,7 @@ const MenuLateral = {
     crmFollowups: ['crmFollowups', true],
     minhasAcoes: ['reunioes', true],
     meusDiasIncompletos: ['dia', true],
-    interessesRever: ['crmInteresses', false],
+    interessesRever: ['obsInteresses', false],
     licencasAprovar: ['licencas', false],
     faturacaoAVencer: ['faturacao', false],
     ausenciasParaAprovar: ['ausencias', false],

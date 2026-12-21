@@ -1,9 +1,10 @@
-// Calls de financiamento + Radar (Comercial → Calls I&D) — Interesses de I&D, Fase 2.
+// Calls de financiamento + Radar (Observatório I&D → Calls) — Interesses de I&D, Fase 2.
 // Uma call é um aviso/concurso registado à mão. A ficha da call mostra o RADAR: os interesses de I&D em aberto que encaixam,
 // com a pontuação explicada (regras em calls-logica.js). Para cada empresa regista-se a decisão (a contactar, contactada,
 // interessada, confirmada, descartada); confirmar pode criar uma oportunidade "Projetos de I&D" ligada à call e ao interesse.
-// Acesso como o resto do CRM (supabase/crm/crm_calls.sql): vê quem tem CRM, altera quem o edita. Os botões usam data-call-* e
-// cada um verifica Crm.podeEditar() — não dependem do CrmSoVer.
+// Acesso pelo módulo Observatório I&D (js/crm/observatorio.js; regras na base de dados em supabase/crm/observatorio.sql): vê quem tem
+// «Só ver» ou mais, altera quem tem «Editar» ou «Gerir». Criar/abrir oportunidades continua a exigir o CRM (Crm.podeEditar / podeVer).
+// Os botões usam data-call-* e cada um verifica as suas permissões — não dependem do CrmSoVer.
 const Calls = {
   TABELA: 'crm_calls', TABELA_DEC: 'crm_call_correspondencias',
   d: { calls: [], decisoes: [] },
@@ -15,7 +16,7 @@ const Calls = {
   L() { return CallsLogica; },
   hoje() { return DateUtil.todayISO(); },
   eu() { return (App.perfilAtual() || {}).recursoId || null; },
-  edita() { return Crm.podeEditar(); },
+  edita() { return Observatorio.podeEditar(); },
 
   // ============================ Dados ============================
   limpar() { this.d = { calls: [], decisoes: [] }; this.carregado = false; this.erro = null; this._aCarregar = null; },
@@ -24,7 +25,9 @@ const Calls = {
     if (this._aCarregar) return this._aCarregar;
     this._aCarregar = (async () => {
       try {
-        const [calls, decisoes] = await Promise.all([Interesses._lerTudo(this.TABELA), Interesses._lerTudo(this.TABELA_DEC), Interesses.carregar(), Crm.carregar()]);
+        // O CRM só se carrega a quem o tem (contas e oportunidades): quem só tem o Observatório trabalha com interesses e calls.
+        const [calls, decisoes] = await Promise.all([Interesses._lerTudo(this.TABELA), Interesses._lerTudo(this.TABELA_DEC), Interesses.carregar(),
+          Crm.podeVer() ? Crm.carregar() : Promise.resolve()]);
         this.d = { calls, decisoes };
         this.carregado = true; this.erro = null;
       } catch (err) {
@@ -118,7 +121,7 @@ const Calls = {
   },
   // Na ficha do interesse (js/crm/interesses.js): as calls ativas que encaixam.
   htmlCallsDoInteresse(i) {
-    if (!this.carregado || !i || !i.id || !Crm.podeVer()) return '';
+    if (!this.carregado || !i || !i.id || !Observatorio.podeVer()) return '';
     const lista = this.callsDoInteresse(i), hoje = this.hoje();
     return `<div class="call-do-int"><span class="rotulo-campo">${Icones.svg('megaphone', 14)} Calls abertas ou previstas que encaixam</span>
       ${lista.length ? lista.map(x => `<div class="call-do-int-linha" data-call-acao="abrir" data-id="${escapeAttr(x.call.id)}" title="${escapeAttr(x.avaliacao.razoes.map(r => r.texto).join('\n'))}">
@@ -128,7 +131,7 @@ const Calls = {
 
   // ============================ Separador "Calls I&D" ============================
   async renderAba() {
-    const el = document.getElementById('crmCallsCorpo');
+    const el = document.getElementById('obsCallsCorpo');
     if (!el) return;
     this.ligarAba(el);
     if (!this.carregado) {
@@ -211,13 +214,13 @@ const Calls = {
     });
   },
   aposMudanca() {
-    if (App.abaAtiva === 'crmCalls') this.renderAba();
-    if (App.abaAtiva === 'crmInteresses') Interesses.renderAba();
+    if (App.abaAtiva === 'obsCalls') this.renderAba();
+    if (App.abaAtiva === 'obsInteresses') Interesses.renderAba();
   },
 
   // ============================ Ficha da call ============================
   async abrir(id) {
-    if (!Crm.podeVer()) return;
+    if (!Observatorio.podeVer()) return;
     try { await this.carregar(); } catch (e) { App.toast(this.erro || 'Erro ao carregar.'); return; }
     const c = id ? this.d.calls.find(x => x.id === id) : null;
     if (id && !c) { App.toast('Esta call já não existe.'); return; }
@@ -268,7 +271,7 @@ const Calls = {
     const opt = (mapa, v) => Object.entries(mapa).map(([k, r]) => `<option value="${escapeAttr(k)}"${k === (v || '') ? ' selected' : ''}>${escapeHtml(r)}</option>`).join('');
     const url = this.link(c.ligacao);
     return `<div class="call-form">
-      ${so ? '<p class="crm-aviso-so-ver">Só quem edita o CRM pode alterar as calls.</p>' : ''}
+      ${so ? '<p class="crm-aviso-so-ver">Tens o Observatório I&D em «Só ver»: podes consultar a call, mas não alterá-la.</p>' : ''}
       <div class="row-2">
         <label><span class="rotulo-campo"><span class="obrig">*</span> Título</span><input type="text" data-cf="titulo" value="${escapeAttr(c.titulo)}" placeholder="Ex.: Inovação produtiva — economia circular"${dis}></label>
         <label>Programa <input type="text" data-cf="programa" list="callProgramas" value="${escapeAttr(c.programa)}" placeholder="Ex.: Portugal 2030, Horizonte Europa…"${dis}>
@@ -385,7 +388,7 @@ const Calls = {
     const dis = edita ? '' : ' disabled';
     let acaoOp = '';
     if (op) acaoOp = `<button type="button" class="btn btn-sm" data-call-acao="abrir-op" data-id="${escapeAttr(op.id)}">Ver oportunidade</button>`;
-    else if (edita && d && ['interessada', 'confirmada'].includes(d.estado)) {
+    else if (edita && Crm.podeEditar() && d && ['interessada', 'confirmada'].includes(d.estado)) {
       acaoOp = i.conta_id ? `<button type="button" class="btn btn-sm btn-primary" data-call-criar-op="${escapeAttr(i.id)}">Criar oportunidade</button>`
         : '<span class="hint" title="Cria primeiro a conta no CRM e liga-a ao interesse">Sem conta no CRM</span>';
     }
@@ -404,6 +407,7 @@ const Calls = {
     const el = raiz.querySelector('[data-call-ops]');
     if (!el) return;
     const ops = (Crm.d.oportunidades || []).filter(o => o.call_id === call.id);
+    if (!Crm.podeVer()) { el.innerHTML = Crm.vazioHtml('As oportunidades nascidas desta call são do CRM (módulo Comercial), a que não tens acesso.'); this.renderTopo(call); return; }
     el.innerHTML = ops.length ? `<h4 class="crm-h">Oportunidades desta call</h4><div class="crm-lista">${ops.map(o => `<div class="crm-item crm-item-linha">
         <span class="crm-item-texto"><b>${escapeHtml(o.titulo)}</b> · ${escapeHtml(Interesses.nomeConta(o.conta_id))}</span>
         <button type="button" class="btn btn-sm" data-call-acao="abrir-op" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>` : Crm.vazioHtml('Ainda nenhuma oportunidade criada a partir desta call (faz-se no Radar, numa empresa confirmada).');
@@ -435,7 +439,7 @@ const Calls = {
       const a = b.dataset.callAcao;
       if (a === 'abrir') { ev.preventDefault(); this.abrir(b.dataset.id); }
       else if (a === 'nova') { ev.preventDefault(); if (this.edita()) this.abrir(null); }
-      else if (a === 'abrir-op') { ev.preventDefault(); Crm.abrirOportunidade(b.dataset.id); }
+      else if (a === 'abrir-op') { ev.preventDefault(); if (Crm.podeVer()) Crm.abrirOportunidade(b.dataset.id); }
     });
   }
 };

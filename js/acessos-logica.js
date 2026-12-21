@@ -7,6 +7,7 @@ const AcessosLogica = {
   // Ordem do menu do FIO.
   MODULOS: [
     { id: 'comercial', nome: 'Comercial' },
+    { id: 'observatorio', nome: 'Observatório I&D' },   // Interesses e Calls de I&D; escondido por omissão (só o Administrador)
     { id: 'planeamento', nome: 'Projetos' },   // o id fica 'planeamento' (guardado na base); o nome visível é Projetos
     { id: 'equipa', nome: 'Equipa' },
     { id: 'horas', nome: 'Horas' },
@@ -20,10 +21,10 @@ const AcessosLogica = {
   ROTULO_NIVEL: { nao: 'Sem acesso', ver: 'Ver', editar: 'Editar', gerir: 'Gerir' },
   // Módulos cujo nível se pode escolher já: Comercial (marca na ficha da pessoa) e Ativos (exceção guardada em
   // `acessos_modulo`, que a base de dados já respeita — supabase/acessos_modulo.sql + acessos_modulo_ativar.sql).
-  EDITAVEIS: ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos'],
+  EDITAVEIS: ['comercial', 'observatorio', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos'],
   // Módulos cuja exceção se guarda em `acessos_modulo`. No Comercial só conta a exceção «Gerir» (ver/editar vêm das marcas da ficha);
   // em Planeamento, Equipa, Horas e Viaturas a exceção serve para dar «Gerir» (configurar o módulo).
-  COM_EXCECAO: ['comercial', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos'],
+  COM_EXCECAO: ['comercial', 'observatorio', 'planeamento', 'equipa', 'horas', 'financeiro', 'viaturas', 'ativos'],
 
   nomeModulo(id) { return (this.MODULOS.find(m => m.id === id) || {}).nome || id; },
   rotuloNivel(n) { return this.ROTULO_NIVEL[n] || ''; },

@@ -83,12 +83,14 @@ Deno.serve(async (req) => {
   // Interesses de I&D a rever (supabase/crm/crm_interesses.sql). Sem a tabela (ou se falhar), o resumo segue sem a secção.
   let interesses;
   try {
-    const [lista, contas] = await Promise.all([
+    const [lista, contas, acessos] = await Promise.all([
       lerTudo<Interesse>((de, ate) => db.from('crm_interesses').select('id,titulo,conta_id,empresa_nome,natureza,responsavel_id,rever_em,estado')
         .eq('estado', 'aberto').lte('rever_em', hoje).range(de, ate)),
       comercial ? Promise.resolve(comercial.contas) : lerTudo<CrmConta>((de, ate) => db.from('crm_contas').select('id,nome').range(de, ate)),
+      // Quem tem o Observatório I&D (supabase/crm/observatorio.sql): só essas pessoas (e os Administradores) recebem esta secção.
+      lerTudo<{ recurso_id: string; nivel: string }>((de, ate) => db.from('acessos_modulo').select('recurso_id,nivel').eq('modulo', 'observatorio').range(de, ate)),
     ]);
-    interesses = { lista, contas };
+    interesses = { lista, contas, comAcesso: new Set(acessos.filter(a => a.nivel !== 'nao').map(a => a.recurso_id)) };
   } catch (_) { interesses = undefined; }
   const contexto = {
     indice: indexarAgenda(projetos, tarefas, atribuicoes), ausencias, passos, projetos, tarefas, registadas: indexarRegistadas(registos),

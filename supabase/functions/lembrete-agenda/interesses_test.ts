@@ -24,7 +24,7 @@ Deno.test('interesses a rever: só os em aberto desta pessoa com a data a chegar
 Deno.test('resumo: a secção entra mesmo sem CRM, conta no total, desliga-se nas preferências e aparece no email', () => {
   const c: ContextoResumo = {
     indice: new Map(), ausencias: [], passos: [], projetos: [], tarefas: [], registadas: new Map(),
-    interesses: { lista: [int('Reciclar malha')], contas: [] },
+    interesses: { lista: [int('Reciclar malha')], contas: [], comAcesso: new Set(['r1']) },
   };
   const r = resumoDoDia(eu, HOJE, c);
   assertEquals(r.interesses?.length, 1);
@@ -36,6 +36,16 @@ Deno.test('resumo: a secção entra mesmo sem CRM, conta no total, desliga-se na
   assertStringIncludes(e.texto, 'INTERESSES DE I&D PARA REVER (1)');
   assertStringIncludes(e.html, 'Malhas Lda');
   assertStringIncludes(e.html, 'Interesses de I&amp;D para rever');
+});
+
+Deno.test('resumo: só quem tem o Observatório I&D (ou é Administrador) leva a secção dos interesses', () => {
+  const base = { indice: new Map(), ausencias: [], passos: [], projetos: [], tarefas: [], registadas: new Map() };
+  const lista = [int('Reciclar malha')];
+  const com = (comAcesso?: Set<string>): ContextoResumo => ({ ...base, interesses: { lista, contas: [], comAcesso } });
+  assertEquals(resumoDoDia(eu, HOJE, com(new Set(['r1']))).interesses?.length, 1);        // tem o módulo
+  assertEquals(resumoDoDia(eu, HOJE, com(new Set(['r9']))).interesses?.length, 0);        // não tem
+  assertEquals(resumoDoDia(eu, HOJE, com(undefined)).interesses?.length, 0);             // acessos por ler: não envia
+  assertEquals(resumoDoDia({ ...eu, acesso: 'admin' }, HOJE, com(new Set())).interesses?.length, 1);   // o Administrador tem sempre
 });
 
 Deno.test('resumo: de férias não leva interesses', () => {

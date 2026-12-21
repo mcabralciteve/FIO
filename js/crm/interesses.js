@@ -1,7 +1,7 @@
-// Interesses de I&D (Comercial → Interesses I&D): manifestações de vontade de clientes para projetos de I&D / candidaturas.
-// Qualquer pessoa com conta regista (quem visita empresas nem sempre tem CRM): pelo cartão do Início ou pela ficha da conta.
-// Quem tem CRM vê todos no separador; sem CRM, cada um vê os que registou ou de que é responsável (regras na base de dados:
-// supabase/crm/crm_interesses.sql). Fala diretamente com "crm_interesses" e "crm_temas", como o resto do CRM.
+// Interesses de I&D (Observatório I&D → Interesses): manifestações de vontade de clientes para projetos de I&D / candidaturas.
+// Só quem tem acesso ao módulo Observatório I&D vê e regista (Só ver / Editar / Gerir: js/crm/observatorio.js; regras na base de dados:
+// supabase/crm/observatorio.sql). Regista-se pelo separador, pelo cartão do Início ou pela ficha da conta. Fala diretamente com
+// "crm_interesses" e "crm_temas", como o resto do CRM.
 // Regras puras em interesses-logica.js. Os botões usam data-int-* (não data-crm-*/data-f) de propósito: quem tem o CRM em
 // "Só ver" continua a poder registar os seus interesses (a base de dados deixa), por isso o CrmSoVer não os esconde.
 const Interesses = {
@@ -16,14 +16,10 @@ const Interesses = {
   hoje() { return DateUtil.todayISO(); },
   eu() { return (App.perfilAtual() || {}).recursoId || null; },
   meuRecurso() { const id = this.eu(); return (id && App.state.recursos.find(r => r.id === id)) || null; },
-  verTodos() { return Crm.podeVer(); },
-  // Pode alterar este interesse: quem edita o CRM, ou quem o registou / é responsável.
-  podeEditar(i) {
-    if (!i || !i.id) return true;
-    const eu = this.eu();
-    return Crm.podeEditar() || (!!eu && (i.criado_por === eu || i.responsavel_id === eu));
-  },
-  podeApagar(i) { return !!i && !!i.id && (Crm.podeEditar() || i.criado_por === this.eu()); },
+  verTodos() { return Observatorio.podeVer(); },
+  // Quem edita o Observatório regista, altera e apaga qualquer interesse; em «Só ver» consulta apenas.
+  podeEditar() { return Observatorio.podeEditar(); },
+  podeApagar(i) { return !!i && !!i.id && Observatorio.podeEditar(); },
 
   // ============================ Dados ============================
   limpar() {
@@ -64,7 +60,7 @@ const Interesses = {
   },
   // Ao entrar na app: carrega em fundo para o sino saber se há interesses a rever.
   carregarEmFundo() {
-    if (this.carregado || this._aCarregar) return;
+    if (this.carregado || this._aCarregar || !Observatorio.podeVer()) return;
     this.carregar().then(() => { App.renderNotificacoes(); if (App.abaAtiva === 'dashboard') App.renderDashboard(); }).catch(() => {});
   },
   // Contas para escolher a empresa: as do CRM (quem tem acesso) ou só nome/localidade (viaturas_clientes, para toda a gente).
@@ -94,8 +90,8 @@ const Interesses = {
   aposMudanca() {
     App.renderNotificacoes();
     if (App.abaAtiva === 'dashboard') App.renderDashboard();
-    if (App.abaAtiva === 'crmInteresses') this.renderAba();
-    if (App.abaAtiva === 'crmCalls' && typeof Calls !== 'undefined' && Calls.carregado) Calls.renderAba();
+    if (App.abaAtiva === 'obsInteresses') this.renderAba();
+    if (App.abaAtiva === 'obsCalls' && typeof Calls !== 'undefined' && Calls.carregado) Calls.renderAba();
     const sec = document.getElementById('ctSecIntId');
     if (sec && sec.dataset.conta) this.secConta(sec, sec.dataset.conta);
   },
@@ -136,6 +132,7 @@ const Interesses = {
   // ============================ Formulário ============================
   // pre: { conta_id } para abrir já com a empresa (vindo da ficha da conta). vista: para o "← Voltar" das janelas do CRM.
   async abrir(id, pre) {
+    if (!Observatorio.podeVer() || (!id && !Observatorio.podeEditar())) { App.toast(id ? 'Não tens acesso ao Observatório I&D.' : 'Tens o Observatório I&D em «Só ver»: não podes registar interesses.'); return; }
     try { await this.carregar(); } catch (e) { App.toast(this.erro || 'Erro ao carregar.'); return; }
     const L = this.L(), eu = this.meuRecurso();
     const existente = id ? this.d.interesses.find(x => x.id === id) : null;
@@ -148,7 +145,7 @@ const Interesses = {
       id ? { chave: 'interesse:' + id, rotulo: titulo, reabrir: () => this.abrir(id) } : null);
     await this.carregarContas();
     // Quem tem CRM vê, no interesse, as calls que lhe encaixam (js/crm/calls.js).
-    if (id && Crm.podeVer()) { try { await Calls.carregar(); } catch (e) { /* sem calls: o resto funciona */ } }
+    if (id && Observatorio.podeVer()) { try { await Calls.carregar(); } catch (e) { /* sem calls: o resto funciona */ } }
     const corpo = Crm.corpo();
     if (!corpo.querySelector('p.hint') || App.els.modalTitulo.textContent !== titulo) return;   // a pessoa já abriu outra coisa
     corpo.innerHTML = this.htmlForm(i);
@@ -289,16 +286,16 @@ const Interesses = {
     });
   },
 
-  // ============================ Separador "Interesses I&D" (quem tem CRM) ============================
+  // ============================ Separador "Interesses" do Observatório I&D ============================
   async renderAba() {
-    const el = document.getElementById('crmInteressesCorpo');
+    const el = document.getElementById('obsInteressesCorpo');
     if (!el) return;
     this.ligarAba(el);
     if (!this.carregado) {
       el.innerHTML = '<p class="hint" style="padding:12px 0;">A carregar os interesses…</p>';
       try { await this.carregar(); } catch (e) { el.innerHTML = `<p class="hint" style="color:var(--vermelho);padding:12px 0;">${escapeHtml(this.erro)}</p>`; return; }
     }
-    if (!this.contasLista.length) this.carregarContas().then(() => { if (App.abaAtiva === 'crmInteresses') this.desenharAba(el); }).catch(() => {});
+    if (!this.contasLista.length) this.carregarContas().then(() => { if (App.abaAtiva === 'obsInteresses') this.desenharAba(el); }).catch(() => {});
     this.desenharAba(el);
   },
   desenharAba(el) {
@@ -335,7 +332,7 @@ const Interesses = {
         <label class="zoom-label">Pesquisar <input type="text" data-int-filtro="texto" value="${escapeAttr(f.texto)}" placeholder="Empresa, título, tema, call…"></label>
         <label class="zoom-label" style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" data-int-filtro="aRever"${f.aRever ? ' checked' : ''}> Só a rever</label>
         <span class="crm-barra-fim"><span class="hint">${lista.length} de ${todos.length}</span>
-          <button type="button" class="ib ib-pri" data-int-acao="novo" data-tip="Registar um interesse de I&D" aria-label="Novo interesse">${Icones.svg('plus')}<span>Novo interesse</span></button></span>
+          ${Observatorio.podeEditar() ? `<button type="button" class="ib ib-pri" data-int-acao="novo" data-tip="Registar um interesse de I&D" aria-label="Novo interesse">${Icones.svg('plus')}<span>Novo interesse</span></button>` : ''}</span>
       </div>
       <div class="crm-kpis">
         <div class="crm-kpi"><b>${abertos.length}</b><span>em aberto</span></div>
@@ -390,18 +387,16 @@ const Interesses = {
       else if (a === 'so-rever') { this.filtros.aRever = !this.filtros.aRever; if (this.filtros.aRever) this.filtros.estado = 'abertos'; this.desenharAba(el); }
     });
   },
-  // O sino: abre o separador (quem tem CRM) só com os meus por rever; sem CRM, vai ao cartão do Início.
+  // O sino: abre o separador só com os meus por rever.
   verARever() {
-    if (Crm.podeVer()) {
-      this.filtros = Object.assign({}, this.filtros, { estado: 'abertos', aRever: true, resp: this.eu() || '', texto: '' });
-      App.irParaAba('crmInteresses');
-    } else App.irParaCartaoDashboard('interessesID');
+    this.filtros = Object.assign({}, this.filtros, { estado: 'abertos', aRever: true, resp: this.eu() || '', texto: '' });
+    App.irParaAba('obsInteresses');
   },
 
-  // ============================ Cartão do Início (toda a gente) ============================
+  // ============================ Cartão do Início (quem tem o Observatório) ============================
   htmlCartaoInicio() {
     const L = this.L(), eu = this.eu(), hoje = this.hoje();
-    const botao = `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm btn-primary" data-int-acao="novo">${Icones.svg('bulb', 14)} Registar interesse de I&D</button></p>`;
+    const botao = !Observatorio.podeEditar() ? '' : `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm btn-primary" data-int-acao="novo">${Icones.svg('bulb', 14)} Registar interesse de I&D</button></p>`;
     if (this.erro) return botao.replace('<button', '<button disabled') + `<p class="hint">${escapeHtml(this.erro)}</p>`;
     if (!this.carregado) return botao + '<p class="hint">A carregar…</p>';
     const linha = i => `<div class="dash-linha dash-linha-link" data-int-acao="abrir" data-id="${escapeAttr(i.id)}">
@@ -412,7 +407,7 @@ const Interesses = {
       .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em))).slice(0, 4);
     return `${botao}<p class="dash-sub"><b>Por rever</b> (és o responsável)</p>${rever.length ? rever.slice(0, 6).map(linha).join('') : '<p class="hint">Nenhum.</p>'}
       ${meus.length ? `<p class="dash-sub" style="margin-top:8px;"><b>Registados por mim</b></p>${meus.map(linha).join('')}` : ''}
-      ${Crm.podeVer() ? '<p class="hint" style="margin-top:6px;">Todos os interesses: Comercial → Interesses I&D.</p>' : ''}`;
+      <p class="hint" style="margin-top:6px;">Todos os interesses: Observatório I&D → Interesses.</p>`;
   },
 
   // ============================ Secção na ficha da conta ============================
@@ -432,7 +427,7 @@ const Interesses = {
         <span class="hint">${this.data(i.data_registo)}${i.estado === 'aberto' && i.rever_em ? ' · rever ' + this.htmlRever(i, hoje) : ''}</span> ${this.htmlEstado(i)}
         <button type="button" class="btn btn-sm" data-int-acao="abrir" data-id="${escapeAttr(i.id)}">Abrir</button></div>`).join('')}</div>`
       : Crm.vazioHtml('Sem interesses de I&D registados.')}
-      <button type="button" class="btn btn-sm" data-int-acao="novo" data-conta="${escapeAttr(contaId)}">+ Interesse de I&D</button>`;
+      ${Observatorio.podeEditar() ? `<button type="button" class="btn btn-sm" data-int-acao="novo" data-conta="${escapeAttr(contaId)}">+ Interesse de I&D</button>` : ''}`;
   },
 
   // ============================ Temas (Configurações → Funil CRM, só Administrador) ============================
