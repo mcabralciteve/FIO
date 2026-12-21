@@ -4956,13 +4956,14 @@ const App = {
     ['tab-dia', 'tab-registo'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('horas-so-ver', !this.podeRegistarHoras()); });
     const secFat = document.getElementById('tab-faturacao');
     if (secFat) secFat.classList.toggle('fin-so-ver', !this.podeEditarFaturas());
-    // O grupo "Equipa" fica sempre visível a toda a gente — "Feriados & Ausências" (as tuas
-    // próprias ausências) já é para qualquer pessoa. Alocações/Capacidade, dentro dele, continuam
-    // só para quem gere algo (Gestor de Projeto ou Team Leader/Diretor) — ver
+    // O grupo "Equipa" segue o nível do módulo Equipa (Acessos por módulo): «Sem acesso» esconde-o por inteiro.
+    // As ausências de cada pessoa (Calendário de Ausências) vivem no grupo Horas, para ficarem ao alcance de todos.
+    // Alocações/Capacidade, dentro dele, continuam só para quem gere algo (Gestor de Projeto ou Team Leader/Diretor) — ver
     // recursosDaMinhaEquipaGestao/recursosDaMinhaLideranca e a nota grande em renderCapacidade.
     // "Faturação" fica só para Gestor de Projeto — um Team Leader puro (sem ser também gestor de
     // nenhum projeto) não gere dinheiro de projeto nenhum só por liderar pessoas.
-    if (e.grupoBtnEquipa) e.grupoBtnEquipa.style.display = '';
+    if (e.grupoBtnEquipa) e.grupoBtnEquipa.style.display = equipaOk ? '' : 'none';
+    if (!equipaOk && ['alocacoes', 'capacidade', 'recursosPortefolio', 'feriados'].includes(this.abaAtiva)) this.irParaAba('dashboard');
     // "Comercial" (CRM): só Administradores, Diretores e Team Leaders — o mesmo critério das regras da
     // base de dados (ver crm_tem_acesso em schema.sql), que é quem realmente protege os dados.
     const verCrm = Crm.podeVer();
@@ -12356,7 +12357,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12408,12 +12409,10 @@ const App = {
   },
   irParaGrupo(grupo) {
     if (this.grupoDaAba(this.abaAtiva) === grupo) return;
-    // "Equipa" está sempre visível (ver aplicarPermissoesUI), mas o primeiro separador por omissão
-    // (Alocações) só é para quem gere algo — quem não gere nada entra antes em Ausências (as suas
-    // próprias), senão ficava a saltar logo para o Dashboard sem nunca lá chegar.
-    if (grupo === 'equipa' && !this.souGestorDeAlgumProjeto() && !this.souLiderDeAlgumaEquipa()) {
-      this.irParaAba('ausencias');
-      return;
+    // O primeiro separador por omissão de "Equipa" (Alocações) só é para quem gere algo: aos outros abre o primeiro visível.
+    if (grupo === 'equipa') {
+      const primeiro = [...document.querySelectorAll('.tabs-grupo[data-grupo="equipa"] .tab-btn')].find(b => b.style.display !== 'none');
+      if (primeiro) { this.irParaAba(primeiro.dataset.tab); return; }
     }
     this.irParaAba(this.primeiroTabDoGrupo[grupo]);
   },
