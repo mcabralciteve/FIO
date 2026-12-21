@@ -8,3 +8,7 @@ supabase/.temp/
 # Ficheiros de sistema
 .DS_Store
 Thumbs.db
+
+# Relatórios de segurança — confidenciais, o repositório é público
+AUDITORIA-SEGURANCA.md
+analise-FIO-*.md

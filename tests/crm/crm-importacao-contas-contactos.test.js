@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../js/crm/crm-logica.js');
 
-const recursos = [{ id: 'R1', nome: 'Milton Cabral', email: 'mcabral@citeve.pt' }];
+const recursos = [{ id: 'R1', nome: 'Milton Cabral', email: 'mcabral@exemplo.pt' }];
 const conta = (extra) => Object.assign({ id: 'C1', nome: 'Alfa, Lda.', nif: '501234567', setor: 'Têxtil', dimensao: '', morada: '', website: '', estado: 'prospeto', responsavel_id: null, notas: '' }, extra);
 const contas = (cabecalho, linhas, existentes, opts) => {
   const m = C.parseCsv(cabecalho + '\n' + linhas.join('\n'));

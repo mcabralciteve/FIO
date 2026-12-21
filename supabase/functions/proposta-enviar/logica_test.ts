@@ -25,7 +25,7 @@ Deno.test('nomes de pastas aceites pelo SharePoint', () => {
 
 const b64 = (t: string) => btoa(t);
 const pedidoBase = (): PedidoEnvio => ({
-  para: ['cliente@empresa.pt'], cc: ['milton@citeve.pt'], responderPara: ['milton@citeve.pt'], assunto: 'Proposta', corpoHtml: '<p>Olá</p>',
+  para: ['cliente@empresa.pt'], cc: ['milton@exemplo.pt'], responderPara: ['milton@exemplo.pt'], assunto: 'Proposta', corpoHtml: '<p>Olá</p>',
   anexos: [{ nome: 'p.xlsx', tipo: 'application/octet-stream', base64: b64('conteudo') }],
   pasta: { cliente: 'Alfa', proposta: '2026-829-01', ficheiros: [{ nome: 'p.xlsx', base64: b64('conteudo') }, { nome: 'interno.xlsx', base64: b64('margens'), subpasta: 'Interno' }] },
 });
