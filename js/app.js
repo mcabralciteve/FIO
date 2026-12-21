@@ -241,6 +241,7 @@ const App = {
       grupoBtnComercial: document.getElementById('grupoBtnComercial'),
       grupoBtnFaturacao: document.getElementById('grupoBtnFaturacao'),
       grupoBtnAtivos: document.getElementById('grupoBtnAtivos'),
+      grupoBtnBdt: document.getElementById('grupoBtnBdt'),
       tabBtnAcompanhamento: document.getElementById('tabBtnAcompanhamento'),
       acompanhamentoProjetoNome: document.getElementById('acompanhamentoProjetoNome'),
       acompanhamentoSemProjeto: document.getElementById('acompanhamentoSemProjeto'),
@@ -568,6 +569,7 @@ const App = {
       Reunioes.limpar();
       Licencas.limpar();
       Interesses.limpar();
+      Leads.limpar();
       Calls.limpar();
       ReservaClientes.limpar();
       ReservaPessoas.reiniciar();
@@ -2704,6 +2706,8 @@ const App = {
     const crmEditavel = !!existente && this.souAdmin() && crmVia !== 'admin';
     const crmNivel = (existente && PessoasLogica.nivelCrm(r, this.state)) || 'nao';
     const semSqlCrm = typeof Sync !== 'undefined' && Sync.temCrmAcesso === false;
+    // BDT (leads): só o Administrador marca. Sem a coluna (supabase/leads.sql por correr), a caixa fica desativada.
+    const bdtEditavel = !!existente && this.souAdmin(), semSqlBdt = typeof Sync !== 'undefined' && Sync.temBdt === false;
     const opcoesCrm = (crmVia === 'cargo' ? [] : [['nao', 'Sem acesso']]).concat([['ver', 'Só ver — consulta, não altera'], ['editar', 'Editar']])
       .map(([v, t]) => `<option value="${v}"${v === crmNivel ? ' selected' : ''}>${t}</option>`).join('');
     const html = `
@@ -2733,6 +2737,10 @@ const App = {
       ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">' + Icones.svg('check', 14) + ' Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
       ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
         <select id="pessoaCrm"${semSqlCrm ? ' disabled' : ''}>${opcoesCrm}</select>
+      </label>` : ''}
+      ${bdtEditavel ? `<label style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="pessoaBdt" ${r.bdt ? 'checked' : ''}${semSqlBdt ? ' disabled' : ''}>
+        <span>Pertence ao BDT <span class="hint">${semSqlBdt ? '— corre primeiro supabase/leads.sql no Supabase' : '(vê e regista as Leads, em BDT → Leads)'}</span></span>
       </label>` : ''}
       ${novo ? '<p class="hint" style="margin:0;">O acesso ao CRM e à plataforma definem-se depois de a pessoa existir (o acesso à plataforma, só quando criar conta).</p>' : ''}
       <div class="barra-guardar">
@@ -2818,6 +2826,11 @@ const App = {
         const acesso = crmVia === 'cargo' ? !!r.crmAcesso : selCrm.value !== 'nao', soVer = selCrm.value === 'ver';
         try { await Sync.definirAcessoCrm(r.id, acesso, soVer); r.crmAcesso = acesso; r.crmSoVer = soVer; }
         catch (err) { erros.push('CRM: ' + err.message); }
+      }
+      const cbBdt = q('#pessoaBdt');
+      if (cbBdt && !cbBdt.disabled && cbBdt.checked !== !!r.bdt) {
+        try { await Sync.definirBdt(r.id, cbBdt.checked); r.bdt = cbBdt.checked; }
+        catch (err) { erros.push('BDT: ' + err.message); }
       }
       this.fecharModal();
       this.renderTudo();
@@ -4962,6 +4975,10 @@ const App = {
     // Ativos → Licenças: valores de custo, só Administrador e Diretores (a base de dados aplica a mesma regra — ver supabase/licencas.sql).
     const verLicencas = Licencas.podeVer();
     if (e.grupoBtnAtivos) e.grupoBtnAtivos.style.display = verLicencas ? '' : 'none';
+    // BDT → Leads: só as pessoas marcadas "Pertence ao BDT" e o Administrador (a base de dados aplica a mesma regra — supabase/leads.sql).
+    const verLeads = Leads.podeVer();
+    if (e.grupoBtnBdt) e.grupoBtnBdt.style.display = verLeads ? '' : 'none';
+    if (!verLeads && this.abaAtiva === 'leads') this.irParaAba('dashboard');
     if (!verLicencas && this.abaAtiva === 'licencas') this.irParaAba('dashboard');
     if (e.tabBtnAcompanhamento) e.tabBtnAcompanhamento.style.display = gestorDeAlgo ? '' : 'none';
     // "Recursos" (portefólio): custo e proveito por pessoa — só para quem vê os valores de algum projeto (administrador, gestor, diretor).
@@ -12152,8 +12169,8 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
-  primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
+  gruposAbas: { leads: 'bdt', dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', crmInteresses: 'comercial', crmCalls: 'comercial', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'equipa', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'faturacao', financeiro: 'faturacao', previsao: 'faturacao', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  primeiroTabDoGrupo: { bdt: 'leads', inicio: 'dashboard', comercial: 'crmDashboard', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'faturacao', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
   grupoDaAba(nome) { return nome === 'reunioes' ? this.ultimoGrupoReunioes : this.gruposAbas[nome]; },
@@ -12187,6 +12204,7 @@ const App = {
     if (nome === 'previsao') Previsao.aoAbrir();
     if (nome === 'reunioes') Reunioes.aoAbrir();
     if (nome === 'licencas') Licencas.aoAbrir();
+    if (nome === 'leads') Leads.aoAbrir();
     if (nome === 'orcprevEstado') OrcprevEstado.aoAbrir();
     if (nome.startsWith('crm')) Crm.aoAbrirAba(nome);
   },

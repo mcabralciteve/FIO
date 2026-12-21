@@ -98,6 +98,7 @@
   <div class="menu-itens" id="menuItens">
   <button class="grupo-btn active" data-grupo="inicio" title="Início"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></span><span class="gl">Início</span></button>
   <button class="grupo-btn" data-grupo="comercial" id="grupoBtnComercial" style="display:none;" title="Comercial"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9"/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"/><path d="M3 13a20 20 0 0 0 18 0"/></svg></span><span class="gl">Comercial</span></button>
+  <button class="grupo-btn" data-grupo="bdt" id="grupoBtnBdt" style="display:none;" title="BDT"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></svg></span><span class="gl">BDT</span></button>
   <button class="grupo-btn" data-grupo="planeamento" title="Planeamento"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg></span><span class="gl">Planeamento</span></button>
   <button class="grupo-btn" data-grupo="equipa" id="grupoBtnEquipa" title="Equipa"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></span><span class="gl">Equipa</span></button>
   <button class="grupo-btn" data-grupo="horas" title="Horas"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/></svg></span><span class="gl">Horas</span></button>
@@ -130,6 +131,9 @@
     <button class="tab-btn" data-tab="crmInteresses">Interesses I&amp;D</button>
     <button class="tab-btn" data-tab="crmCalls">Calls I&amp;D</button>
     <button class="tab-btn" data-tab="reunioes">Reuniões</button>
+  </div>
+  <div class="tabs-grupo" data-grupo="bdt">
+    <button class="tab-btn" data-tab="leads">Leads</button>
   </div>
   <div class="tabs-grupo" data-grupo="planeamento">
     <button class="tab-btn" data-tab="gantt">Gantt do Projeto</button>
@@ -811,6 +815,12 @@
   <div class="pagina">
     <div class="pagina-head"><div class="pagina-titulo"><h2>Interesses de I&amp;D</h2><p class="pagina-sub">Empresas que mostraram vontade de fazer I&amp;D, ou que têm uma necessidade e só investem com financiamento. Classificadas por temas, para quando abrir uma call sabermos quem pode encaixar. Qualquer pessoa pode registar um interesse (cartão "Interesses de I&amp;D" no Início).</p></div></div>
     <div id="crmInteressesCorpo"></div>
+  </div>
+</section>
+<section class="tab-panel" id="tab-leads">
+  <div class="pagina">
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Leads do BDT</h2><p class="pagina-sub">Contactos úteis e necessidades observadas, antes do funil comercial. Regista uma linha por contacto; o BDT faz a triagem e acompanha as que têm potencial. Ferramenta experimental do piloto (janeiro–junho 2027).</p></div></div>
+    <div id="leadsCorpo"></div>
   </div>
 </section>
 <section class="tab-panel" id="tab-crmCalls">
@@ -1671,7 +1681,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/reunioes-logica.js?v=20261126a"></script>
 <script src="js/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261218a"></script>
+<script src="js/sync.js?v=20261221a"></script>
 <script src="js/gantt.js?v=20261218mg"></script>
 <script src="js/capacidade.js?v=20261216e"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
@@ -1689,6 +1699,8 @@
 <script src="js/interesses.js?v=20261218mg"></script>
 <script src="js/calls-logica.js?v=20261218a"></script>
 <script src="js/calls.js?v=20261218mg"></script>
+<script src="js/leads-logica.js?v=20261221a"></script>
+<script src="js/leads.js?v=20261221a"></script>
 <script src="js/orcamento-logica.js?v=20261218o"></script>
 <script src="js/orcamento-academia.js?v=20261218a"></script>
 <script src="js/orcamento-export.js?v=20261218d"></script>
@@ -1724,6 +1736,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261218mg"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261218mg"></script>
+<script src="js/app.js?v=20261221a"></script>
 </body>
 </html>
