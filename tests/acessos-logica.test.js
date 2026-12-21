@@ -178,9 +178,8 @@ test('Ativos: o que gravar ao escolher um nível (exceção, ou apagar a exceç�
 
 test('Financeiro: exceção dá, limita ou retira o acesso; sem exceção vale o cargo', () => {
   const e = estado();
-  // por omissão: diretor, líder de área e quem tem Comercial; gestor de projeto e consultor não
-  assert.deepEqual(['dir', 'lid', 'crm', 'crmv', 'ges', 'con'].map(id => n(e, id, 'financeiro')), ['ver', 'ver', 'ver', 'ver', 'nao', 'nao']);
-  assert.equal(nivel(e, 'crm', 'financeiro').via, 'comercial');
+  // por omissão: só diretor e líder de área; quem tem Comercial, gestor de projeto e consultor não
+  assert.deepEqual(['dir', 'lid', 'crm', 'crmv', 'ges', 'con'].map(id => n(e, id, 'financeiro')), ['ver', 'ver', 'nao', 'nao', 'nao', 'nao']);
   assert.equal(nivel(e, 'con', 'financeiro').editavel, true);
   e.acessosModulo = [
     { recursoId: 'con', modulo: 'financeiro', nivel: 'gerir' },   // pessoa da área financeira, sem cargo

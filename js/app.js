@@ -12137,18 +12137,20 @@ const App = {
   // registos, faturas, histórico de equipas) e se agrega pelos filtros escolhidos. Só leitura, só
   // Administrador (dados sensíveis, cruza faturação com horas de toda a empresa).
   filtrosFinanceiro: { preset: '6m', de: '', ate: '', dept: '', equipa: '', projeto: '', agrupar: 'equipa' },
-  // Financeiro = Acompanhamento e Previsão (Configurações → Pessoas → Acessos por módulo). Por omissão diretores de departamento, líderes de área
-  // e quem tem Comercial; o Administrador pode dar ou tirar a cada pessoa: Sem acesso, Só ver (as suas áreas), ou Gerir (toda a empresa).
+  // Financeiro = Acompanhamento e Previsão (Configurações → Pessoas → Acessos por módulo). Por omissão diretores de departamento (organização
+  // toda) e líderes de área (o departamento da sua área); o Administrador pode dar ou tirar a cada pessoa: Sem acesso, Só ver (as suas áreas), ou Gerir (toda a empresa).
   nivelFinanceiro() { return this.souAdmin() ? 'gerir' : this.meuNivelModulo('financeiro'); },
   // As faturas editam-se em Projetos (Faturação): quem tem Projetos em «Só ver» consulta mas não altera.
   podeEditarFaturas() { return this.souAdmin() || ['editar', 'gerir'].includes(this.meuNivelModulo('planeamento')); },
-  // Financeiro (Acompanhamento e Previsão): o nível decide quem vê e a quantidade — null = toda a empresa (Administrador, «Gerir» e quem não
-  // lidera nem dirige nada); senão, só as equipas que a pessoa lidera ou dirige.
+  // Financeiro (Acompanhamento e Previsão): o nível decide quem vê e a quantidade — null = toda a empresa (Administrador, «Gerir» e diretores de
+  // departamento); um líder de área vê as equipas de todo o departamento da(s) sua(s) área(s) (ou só a sua equipa, se não tiver departamento).
+  // Quem tem acesso mas não dirige nem lidera nada (dado pelo Administrador em «Só ver») não vê nenhuma equipa: conjunto vazio, nunca «tudo».
   podeVerFinanceiro() { return this.souAdmin() || this.nivelFinanceiro() !== 'nao'; },
   ambitoFinanceiro() {
-    if (this.souAdmin() || this.nivelFinanceiro() === 'gerir') return null;
-    if (!this.souLiderDeAlgumaEquipa()) return null;
-    return new Set(this.state.equipas.filter(e => this.souLiderDe(e.id)).map(e => e.id));
+    if (this.souAdmin() || this.nivelFinanceiro() === 'gerir' || this.souDiretorDeAlgumDepartamento()) return null;
+    const lideradas = this.state.equipas.filter(e => this.souLiderDe(e.id));
+    const departamentos = new Set(lideradas.map(e => e.departamentoId).filter(Boolean));
+    return new Set(this.state.equipas.filter(e => lideradas.includes(e) || (e.departamentoId && departamentos.has(e.departamentoId))).map(e => e.id));
   },
   // Monta os inputs de UM projeto (horas já com a equipa HISTÓRICA de quem as lançou — ver
   // orgDoRecursoEm — e faturas já a valor em €, via valorFatura) e pede a curva mensal a

@@ -70,12 +70,13 @@ const AcessosLogica = {
         return diretor || lider || gestor ? res('ver', diretor ? 'diretor' : lider ? 'líder de equipa' : 'gestor de projeto') : res('nao', '');
       case 'horas': return res('editar', 'todos');
       case 'viaturas': return res('editar', 'todos');
-      // Financeiro = Acompanhamento e Previsão. Por omissão só diretores de departamento, líderes de área e quem tem Comercial
-      // (a Faturação vive em Projetos). Quem lidera/dirige vê as suas áreas; os restantes (e «Gerir») veem toda a empresa.
+      // Financeiro = Acompanhamento e Previsão. Por omissão só diretores de departamento (veem a organização toda) e líderes de área
+      // (veem o departamento da sua área); quem tem só o Comercial NÃO entra (a Faturação vive em Projetos). O Administrador pode dar
+      // ou tirar a cada pessoa. «Gerir» dá sempre a empresa toda.
       case 'financeiro': {
         if (diretor) return res('ver', 'diretor');
         if (lider) return res('ver', 'líder de equipa');
-        return pessoasLogica.acessoCrm(r, estado) ? res('ver', 'comercial') : res('nao', '');
+        return res('nao', '');
       }
       case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
       case 'configuracoes': return res('nao', '');

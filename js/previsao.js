@@ -2,7 +2,7 @@
 // passados (e no atual) e a PREVISÃO dos restantes — contratado (projetos) e, conforme o cenário, oportunidades do CRM ponderadas
 // pela probabilidade da etapa.
 // As contas estão em js/previsao-logica.js (puras, testadas); aqui junta-se o que vem do estado da app e desenha-se.
-// Cruza valores de venda e custos: o Administrador vê tudo; um diretor, o seu departamento; um team leader, as suas áreas (ver ambito).
+// Cruza valores de venda e custos: o Administrador e os diretores veem tudo; um team leader, o departamento da sua área (ver ambito).
 const Previsao = {
   MESES: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
   filtros: { tipo: '', dept: '', equipa: '', ano: null, serie: 'rec', cenario: 'pond' },   // ano null = o atual
@@ -13,10 +13,10 @@ const Previsao = {
   avisosAbertos: (() => { try { return localStorage.getItem('prevAvisosAbertos') !== '0'; } catch (e) { return true; } })(),
   ligado: false,
 
-  // Financeiro (Acessos por módulo): por omissão diretores, líderes de área e Comercial; o Administrador pode dar ou tirar a cada pessoa.
+  // Financeiro (Acessos por módulo): por omissão diretores e líderes de área; o Administrador pode dar ou tirar a cada pessoa.
   podeVer() { return App.podeVerFinanceiro(); },
-  // null = sem restrição (Administrador). Senão, as equipas que a pessoa pode ver (App.souLiderDe junta as do departamento que dirige
-  // às que lidera). O que não tem equipa atribuída só o Administrador vê. Vale para o mapa, os custos, os avisos e o Excel.
+  // null = sem restrição (Administrador e diretores). Senão, as equipas do departamento da área que a pessoa lidera (App.ambitoFinanceiro).
+  // O que não tem equipa atribuída só o Administrador e os diretores veem. Vale para o mapa, os custos, os avisos e o Excel.
   ambito() { return App.ambitoFinanceiro(); },
   noAmbito(equipaId, ambito) { return !ambito || ambito.has(equipaId || ''); },
   nomesDoAmbito(ambito) { return App.state.equipas.filter(e => ambito.has(e.id)).map(e => e.nome).sort((a, b) => a.localeCompare(b, 'pt')).join(', '); },
