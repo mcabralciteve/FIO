@@ -306,7 +306,7 @@ const Orc = {
       <div><h5>Custos</h5>${custos || '<p class="hint">Sem custos.</p>'}${li('Custo direto', m(c.direto))}${li('Custos gerais', m(c.gerais), 'orc-res-sub')}${li('Custo total', m(c.custo), 'orc-res-total')}</div>
       <div><h5>Preço</h5>${li('Mínimo', m(c.minimo), 'orc-res-sub')}${li('Recomendado', m(c.recomendado), 'orc-res-sub')}${li('Premium', m(c.premium), 'orc-res-sub')}
         ${li('Monitoria', `${m(c.monitoria)}${c.monitoriaFixada ? '' : ' (automática)'}`, 'orc-res-sub')}${li('Preço final ao cliente', m(c.final), 'orc-res-total')}
-        ${li('Margem', `${m(c.margem)} · ${E.pct(c.margemPct)} <span class="orc-acao-estado orc-acao-${c.estado || 'nd'}">${estado}</span>`)}
+        ${li('Margem', `${m(c.margem)} · ${E.pct(c.margemPct)} <span class="orc-acao-estado orc-acao-${OrcAcademia.classeEstado(c.estado)}">${estado}</span>`)}
         ${n0(d.trainees) > 0 ? li('Por formando', m(c.final / n0(d.trainees)), 'orc-res-sub') : ''}${n0(d.hours) > 0 ? li('Por hora de formação', m(c.final / n0(d.hours)), 'orc-res-sub') : ''}</div>
       <div><h5>Rubricas da proposta</h5>${rub || '<p class="hint">—</p>'}</div></div>`;
   },
@@ -374,7 +374,7 @@ const Orc = {
     const cartoes = linhas.map(l => {
       const c = l.dados.calc || {};
       return `<details class="orc-acao" open data-acao-id="${l.id}"><summary><input type="text" class="orc-txt" data-orc="linha|${area.id}|${l.id}|descricao" value="${escapeAttr(l.descricao || '')}" placeholder="Designação da ação, ex.: Excel avançado — turma 1"${dis} onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()">
-        <span class="orc-acao-sum" data-acao-sum="${l.id}">${E.euro(c.final)} · ${E.pct(c.margemPct)} <span class="orc-acao-estado orc-acao-${c.estado || 'nd'}">${OrcAcademia.rotuloEstado(c.estado)}</span></span>
+        <span class="orc-acao-sum" data-acao-sum="${l.id}">${E.euro(c.final)} · ${E.pct(c.margemPct)} <span class="orc-acao-estado orc-acao-${OrcAcademia.classeEstado(c.estado)}">${OrcAcademia.rotuloEstado(c.estado)}</span></span>
         ${editavel ? `<button type="button" class="btn-icon" title="Remover ação" data-orc-acao="rm-linha|${area.id}|${l.id}">🗑</button>` : ''}</summary>${corpo(l)}</details>`;
     }).join('');
     if (!linhas.length && !editavel) return '';
@@ -671,7 +671,7 @@ const Orc = {
     this.marcarSujo();
     const res = document.querySelector(`[data-acao-res="${l}"]`); if (res) res.innerHTML = this.htmlAcaoRes(ln);
     const sum = document.querySelector(`[data-acao-sum="${l}"]`);
-    if (sum) { const cc = d.calc; sum.innerHTML = `${OrcLogica.euro(cc.final)} · ${OrcLogica.pct(cc.margemPct)} <span class="orc-acao-estado orc-acao-${cc.estado || 'nd'}">${OrcAcademia.rotuloEstado(cc.estado)}</span>`; }
+    if (sum) { const cc = d.calc; sum.innerHTML = `${OrcLogica.euro(cc.final)} · ${OrcLogica.pct(cc.margemPct)} <span class="orc-acao-estado orc-acao-${OrcAcademia.classeEstado(cc.estado)}">${OrcAcademia.rotuloEstado(cc.estado)}</span>`; }
     if (tipo === 'acaoimp') {
       const cc = OrcAcademia.calcAcao(d, this.ctxAcademia()), base = { monitoria: cc.monitorBase, travel: cc.travelCost + cc.extraTravelCost };
       ['monitoria', 'travel'].forEach(t => {

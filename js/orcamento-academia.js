@@ -188,6 +188,8 @@ const OrcAcademia = {
     const m = (linhas || []).reduce((mx, l) => Math.max(mx, this.n(((l.dados || {}).numero))), 0);
     return m + 1;
   },
-  rotuloEstado(estado) { return this.ESTADOS[estado] || '—'; }
+  rotuloEstado(estado) { return Object.prototype.hasOwnProperty.call(this.ESTADOS, estado) ? this.ESTADOS[estado] : '—'; },
+  // Para a classe CSS: o estado vem de dados.calc (gravado na base) e vai para o HTML, por isso só passam os conhecidos.
+  classeEstado(estado) { return Object.prototype.hasOwnProperty.call(this.ESTADOS, estado) ? estado : 'nd'; }
 };
 if (typeof module !== 'undefined') module.exports = OrcAcademia;
