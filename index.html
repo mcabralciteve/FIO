@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261222p">
+<link rel="stylesheet" href="css/style.css?v=20261222o">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -157,6 +157,7 @@
   <div class="tabs-grupo" data-grupo="faturacao">
     <button class="tab-btn" data-tab="financeiro" id="tabBtnFinanceiro">Acompanhamento</button>
     <button class="tab-btn" data-tab="previsao" id="tabBtnPrevisao">Previsão</button>
+    <button class="tab-btn" data-tab="forecast" id="tabBtnForecast" title="Quanto se espera fechar em cada mês: bruto, ponderado e ganho">Forecast comercial</button>
   </div>
   <div class="tabs-grupo" data-grupo="viaturas">
     <button class="tab-btn" data-tab="viaturas">Pedido</button>
@@ -1470,6 +1471,29 @@
 </section>
 
 <!-- ===================== TAB: PREVISÃO ===================== -->
+<section class="tab-panel" id="tab-forecast">
+  <div class="pagina">
+    <div class="pagina-head">
+      <div class="pagina-titulo"><h2>Forecast comercial</h2><p class="pagina-sub">Quanto se espera fechar em cada mês, pela <b>data prevista de fecho</b> das oportunidades em curso: o valor <b>bruto</b> e o <b>ponderado</b> (valor × probabilidade da etapa), mais o que já foi <b>ganho</b> (pela data de fecho). Só vês as áreas que podes ver no Financeiro. Os filtros de Direção e Área apanham a oportunidade que a tenha indicada, ou cuja área pertença à direção.</p></div>
+    </div>
+    <div id="forecastCorpo">
+      <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
+        <label class="zoom-label">Período
+          <span class="prev-seg" id="fcPeriodo">
+            <button type="button" data-fc-periodo="ano" aria-pressed="true">Ano civil</button>
+            <button type="button" data-fc-periodo="6m" aria-pressed="false">Próximos 6 meses</button>
+            <button type="button" data-fc-periodo="12m" aria-pressed="false">Próximos 12 meses</button>
+          </span></label>
+        <label class="zoom-label">Tipo <select id="fcTipo"><option value="">Todos</option></select></label>
+        <label class="zoom-label">Direção <select id="fcDept"><option value="">Todas</option></select></label>
+        <label class="zoom-label">Área <select id="fcEquipa"><option value="">Todas</option></select></label>
+        <label class="zoom-label" style="flex-direction:row;align-items:center;gap:6px;"><input type="checkbox" id="fcMinhas"> Só as que giro</label>
+        <button type="button" id="btnFcLimpar" class="ib" data-icone="filter-off" data-tip="Limpar filtros" aria-label="Limpar filtros"></button>
+      </div>
+      <div id="fcConteudo"></div>
+    </div>
+  </div>
+</section>
 <section class="tab-panel" id="tab-previsao">
   <div class="pagina">
     <div class="pagina-head">
@@ -1748,6 +1772,8 @@
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261216i"></script>
 <script src="js/previsao.js?v=20261222d"></script>
+<script src="js/forecast-comercial-logica.js?v=20261222a"></script>
+<script src="js/forecast-comercial.js?v=20261222b"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
@@ -1764,6 +1790,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261218mg"></script>
-<script src="js/app.js?v=20261222p"></script>
+<script src="js/app.js?v=20261222q"></script>
 </body>
 </html>

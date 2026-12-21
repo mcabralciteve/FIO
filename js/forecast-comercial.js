@@ -1,0 +1,153 @@
+// Ecrã "Forecast comercial" (Financeiro): quanto se espera fechar em cada mês, em bruto e ponderado pela probabilidade da etapa,
+// e o que já se ganhou. As contas estão em js/forecast-comercial-logica.js (puras, testadas); aqui junta-se o que vem do CRM e desenha-se.
+// Mesmo âmbito do resto do Financeiro: o Administrador vê tudo; quem dirige ou lidera, as suas áreas (ver Previsao.ambito).
+const ForecastComercial = {
+  MESES: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
+  filtros: { periodo: 'ano', tipoId: '', deptId: '', equipaId: '', soMinhas: false },
+  ligado: false,
+
+  podeVer() { return App.podeVerFinanceiro() && Crm.podeVer(); },
+  ambito() { return App.ambitoFinanceiro(); },
+  eur(v) { return (Math.round(v) || 0).toLocaleString('pt-PT') + ' €'; },
+  kk(v) { return (v / 1000).toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' k€'; },
+  rotuloMes(m) { return this.MESES[Number(m.slice(5)) - 1]; },
+
+  async aoAbrir() {
+    this.ligarEventos();
+    this.render();
+    if (Crm.podeVer() && !Crm.carregado && !Crm.erroCarga) {
+      try { await Crm.carregar(); } catch (e) { /* o erro fica em Crm.erroCarga e o ecrã di-lo */ }
+      if (App.abaAtiva === 'forecast') this.render();
+    }
+  },
+
+  meses(hojeISO) {
+    const L = ForecastComercialLogica;
+    return this.filtros.periodo === '6m' ? L.mesesSeguintes(hojeISO, 6) : this.filtros.periodo === '12m' ? L.mesesSeguintes(hojeISO, 12) : L.mesesDoAno(hojeISO);
+  },
+
+  contexto(hojeISO) {
+    const S = App.state, f = this.filtros;
+    return {
+      hojeISO, meses: this.meses(hojeISO),
+      categoriaDe: op => CrmLogica.categoriaDe(op, Crm.idx.etapa),
+      probabilidade: op => CrmLogica.probabilidadeDe(op, Crm.idx.etapa),
+      // Valor da proposta vigente (reflexo dos orçamentos); senão o valor estimado — como na Previsão.
+      valorDe: op => {
+        const vigente = CrmLogica.propostaVigente(Crm.d.propostas, op.id);
+        const vp = vigente ? Crm.valorProposta(vigente) : 0;
+        return vp > 0 ? vp : (Number(op.valor_estimado) || 0);
+      },
+      ambito: this.ambito(),
+      deptDaArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.departamentoId || '' : ''; },
+      filtros: { tipoId: f.tipoId, deptId: f.deptId, equipaId: f.equipaId, soMinhas: f.soMinhas },
+      meuRecursoId: Crm.meuRecursoId()
+    };
+  },
+
+  desenharFiltros() {
+    const f = this.filtros, S = App.state, ambito = this.ambito();
+    const opt = (valor, rotulo, sel) => `<option value="${escapeAttr(valor)}"${sel ? ' selected' : ''}>${escapeHtml(rotulo)}</option>`;
+    const tipos = [...Crm.d.tipos].sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+    if (f.tipoId && !tipos.some(t => t.id === f.tipoId)) f.tipoId = '';
+    document.getElementById('fcTipo').innerHTML = opt('', 'Todos', !f.tipoId) + tipos.map(t => opt(t.id, t.nome, f.tipoId === t.id)).join('');
+    const visiveis = S.equipas.filter(e => !ambito || ambito.has(e.id));
+    const depts = S.departamentos.filter(d => !ambito || visiveis.some(e => e.departamentoId === d.id));
+    if (f.deptId && !depts.some(d => d.id === f.deptId)) f.deptId = '';
+    document.getElementById('fcDept').innerHTML = opt('', 'Todas', !f.deptId) + [...depts].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(d => opt(d.id, d.nome, f.deptId === d.id)).join('');
+    const equipas = visiveis.filter(e => !f.deptId || e.departamentoId === f.deptId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    if (f.equipaId && !equipas.some(e => e.id === f.equipaId)) f.equipaId = '';
+    document.getElementById('fcEquipa').innerHTML = opt('', 'Todas', !f.equipaId) + equipas.map(e => opt(e.id, e.nome, f.equipaId === e.id)).join('');
+    document.querySelectorAll('#fcPeriodo [data-fc-periodo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fcPeriodo === f.periodo ? 'true' : 'false'));
+    document.getElementById('fcMinhas').checked = !!f.soMinhas;
+  },
+
+  // Três barras por mês: ganho, ponderado e bruto (a tracejado, para se ver o que falta converter).
+  grafico(linhas) {
+    const H = 230, W = Math.max(620, linhas.length * 54), pl = 36, pr = 6, pt = 14, pb = 22, n = linhas.length;
+    const maxV = Math.max(...linhas.flatMap(l => [l.bruto, l.ponderado, l.ganho]), 1) / 1000;
+    const teto = Math.max(10, Math.ceil(maxV / 10) * 10);
+    const bw = (W - pl - pr) / n, y = v => pt + (H - pt - pb) * (1 - v / teto), h = v => (H - pt - pb) * v / teto;
+    const cor = { ganho: 'var(--verde)', pond: '#2a6ea6', bruto: '#2a6ea6' };
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="prev-grafico" role="img" aria-label="Forecast por mês de fecho previsto"><defs><pattern id="fcHach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--branco)"/><line x1="0" y1="0" x2="0" y2="6" stroke="${cor.bruto}" stroke-width="2.4"/></pattern></defs>`;
+    [0, .5, 1].forEach(fr => { const v = teto * fr; s += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" class="prev-grelha"/><text x="${pl - 5}" y="${y(v) + 3}" text-anchor="end" class="prev-eixo">${Math.round(v)}</text>`; });
+    linhas.forEach((l, i) => {
+      const x0 = pl + i * bw, w = bw * .26, gap = bw * .04, ini = x0 + bw * .1;
+      const quando = `${this.rotuloMes(l.mes)}/${l.mes.slice(0, 4)}`;
+      [[l.ganho, `fill="${cor.ganho}"`, 'ganho'], [l.ponderado, `fill="${cor.pond}"`, 'ponderado'], [l.bruto, `fill="url(#fcHach)" stroke="${cor.bruto}"`, 'bruto']].forEach(([v, estilo, nome], k) => {
+        const alt = h(v / 1000);
+        if (!(alt > 0)) return;
+        const x = ini + k * (w + gap);
+        s += `<rect x="${x}" y="${H - pb - alt}" width="${w}" height="${alt}" ${estilo} rx="2"><title>${quando} · ${nome} ${this.kk(v)}</title></rect>`;
+        if (v >= 500) s += `<text x="${x + w / 2}" y="${H - pb - alt - 3}" text-anchor="middle" class="prev-valor" style="font-size:8.5px;">${Math.round(v / 1000)}</text>`;
+      });
+      s += `<text x="${x0 + bw / 2}" y="${H - 7}" text-anchor="middle" class="prev-eixo">${this.rotuloMes(l.mes)}</text>`;
+    });
+    return s + '</svg>';
+  },
+
+  render() {
+    const corpo = document.getElementById('forecastCorpo');
+    if (!corpo || !this.podeVer()) return;
+    const msg = t => { document.getElementById('fcConteudo').innerHTML = `<p class="prev-sub">${t}</p>`; };
+    this.desenharFiltros();
+    if (!Crm.carregado) { msg(Crm.erroCarga ? 'Não consegui carregar o CRM. Volta a abrir este separador daqui a pouco.' : 'A carregar as oportunidades…'); return; }
+    const hojeISO = DateUtil.todayISO(), ambito = this.ambito();
+    const r = ForecastComercialLogica.calcular(Crm.d.oportunidades, this.contexto(hojeISO));
+    const kpi = (valor, rot, sub) => `<div class="an-kpi"><b>${valor}</b><span>${rot}</span>${sub ? `<small class="prev-sub">${sub}</small>` : ''}</div>`;
+    const periodo = this.filtros.periodo === 'ano' ? `em ${hojeISO.slice(0, 4)}` : 'no período';
+    const conv = r.total.bruto > 0 ? Math.round(r.total.ponderado / r.total.bruto * 100) : 0;
+    let h = (ambito ? `<p class="prev-sub">A mostrar só as tuas áreas: <b>${escapeHtml(Previsao.nomesDoAmbito(ambito))}</b>.</p>` : '');
+    h += `<div class="an-kpis">` +
+      kpi(this.kk(r.total.ponderado), 'Forecast ponderado', `${r.total.n} oportunidades em curso ${periodo} · ${conv}% do bruto`) +
+      kpi(this.kk(r.total.bruto), 'Pipeline bruto', 'valor total das que se espera fechar no período') +
+      kpi(this.kk(r.ganho.valor), 'Já ganho', `${r.ganho.n} fechada${r.ganho.n === 1 ? '' : 's'} ${periodo}`) +
+      kpi(this.kk(r.atrasadas.bruto), 'Em atraso', `${r.atrasadas.n} com a data de fecho já passada`) +
+      kpi(String(r.semData.n), 'Sem data de fecho', r.semData.n ? `${this.kk(r.semData.bruto)} fora do mapa` : 'tudo com data') +
+      `</div>`;
+    const avisos = [];
+    if (r.semValor) avisos.push(`${r.semValor} oportunidade${r.semValor === 1 ? '' : 's'} em curso <b>sem valor</b> não ${r.semValor === 1 ? 'entra' : 'entram'} nas contas.`);
+    if (r.atrasadas.n) avisos.push(`${r.atrasadas.n} em curso com a <b>data de fecho já passada</b> (${this.kk(r.atrasadas.bruto)}): atualiza a data para entrarem no mês certo.`);
+    if (r.semData.n) avisos.push(`${r.semData.n} em curso <b>sem data prevista de fecho</b> (${this.kk(r.semData.bruto)}).`);
+    if (r.depois.n) avisos.push(`${r.depois.n} ${r.depois.n === 1 ? 'fecha' : 'fecham'} depois deste período (${this.kk(r.depois.bruto)}).`);
+    h += avisos.map(a => `<p class="prev-aviso">${a}</p>`).join('');
+    h += `<div class="card" style="margin-bottom:14px;"><h3 style="margin-top:0;">Forecast por mês de fecho previsto (k€)</h3>${this.grafico(r.meses)}
+      <div class="an-legenda"><span><i style="background:var(--verde)"></i>Ganho (pela data de fecho)</span><span><i style="background:#2a6ea6"></i>Ponderado (valor × probabilidade da etapa)</span><span><i style="background:repeating-linear-gradient(45deg,#2a6ea6 0 2px,#fff 2px 5px);border:1px solid #2a6ea6"></i>Bruto (em curso)</span></div></div>`;
+    const linhas = r.meses.map(l => `<tr><td>${this.rotuloMes(l.mes)}/${l.mes.slice(0, 4)}</td><td>${l.n}</td><td>${this.eur(l.bruto)}</td><td>${this.eur(l.ponderado)}</td><td>${l.ganhoN}</td><td>${this.eur(l.ganho)}</td></tr>`).join('');
+    h += `<div class="card" style="margin-bottom:14px;"><h3 style="margin-top:0;">Por mês</h3><div class="table-scroll"><table class="fc-tabela"><thead><tr><th>Mês</th><th>Em curso</th><th>Bruto</th><th>Ponderado</th><th>Ganhas</th><th>Ganho</th></tr></thead><tbody>${linhas}
+      <tr class="fc-total"><td>Total</td><td>${r.total.n}</td><td>${this.eur(r.total.bruto)}</td><td>${this.eur(r.total.ponderado)}</td><td>${r.ganho.n}</td><td>${this.eur(r.ganho.valor)}</td></tr></tbody></table></div></div>`;
+    if (r.maiores.length) {
+      const nomeConta = op => (Crm.idx.conta.get(op.conta_id) || {}).nome || '';
+      const etapaNome = op => (Crm.idx.etapa.get(op.etapa_id) || {}).nome || '';
+      h += `<div class="card"><h3 style="margin-top:0;">Maiores no período (por valor ponderado)</h3><div class="table-scroll"><table class="fc-tabela"><thead><tr><th>Oportunidade</th><th>Conta</th><th>Etapa</th><th>Fecho previsto</th><th>Valor</th><th>Ponderado</th></tr></thead><tbody>` +
+        r.maiores.map(m => `<tr><td><a href="#" data-fc-op="${escapeAttr(m.op.id)}">${escapeHtml(m.op.titulo || '(sem título)')}</a></td><td>${escapeHtml(nomeConta(m.op))}</td><td>${escapeHtml(etapaNome(m.op))}</td><td>${escapeHtml(m.op.data_prevista_fecho || '')}</td><td>${this.eur(m.valor)}</td><td>${this.eur(m.ponderado)}</td></tr>`).join('') +
+        `</tbody></table></div></div>`;
+    }
+    document.getElementById('fcConteudo').innerHTML = h;
+  },
+
+  ligarEventos() {
+    if (this.ligado) return;
+    const raiz = document.getElementById('tab-forecast');
+    if (!raiz) return;
+    this.ligado = true;
+    const f = this.filtros;
+    raiz.addEventListener('change', ev => {
+      const id = ev.target.id;
+      if (id === 'fcTipo') f.tipoId = ev.target.value;
+      else if (id === 'fcDept') { f.deptId = ev.target.value; f.equipaId = ''; }
+      else if (id === 'fcEquipa') f.equipaId = ev.target.value;
+      else if (id === 'fcMinhas') f.soMinhas = ev.target.checked;
+      else return;
+      this.render();
+    });
+    raiz.addEventListener('click', ev => {
+      const op = ev.target.closest('[data-fc-op]');
+      if (op) { ev.preventDefault(); App.empurrarRetorno({ rotulo: 'Forecast', aba: 'forecast' }); Crm.irPara('op', op.dataset.fcOp); return; }
+      const per = ev.target.closest('[data-fc-periodo]');
+      if (per) { f.periodo = per.dataset.fcPeriodo; this.render(); return; }
+      if (ev.target.closest('#btnFcLimpar')) { Object.assign(f, { tipoId: '', deptId: '', equipaId: '', soMinhas: false }); this.render(); }
+    });
+  }
+};
+if (typeof module !== 'undefined') module.exports = ForecastComercial;
