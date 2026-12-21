@@ -2068,6 +2068,15 @@ const Crm = {
   },
 
   // ---------- Tarefas de follow-up ----------
+  // A que cliente e oportunidade pertence o follow-up (o cliente vem da oportunidade quando a tarefa só tem a oportunidade).
+  htmlContextoTarefa(t) {
+    const op = t.oportunidade_id ? this.idx.op.get(t.oportunidade_id) : null;
+    const conta = this.idx.conta.get(t.conta_id || (op && op.conta_id));
+    const linha = (rotulo, valor) => `<div><span class="hint">${rotulo}</span> <b>${valor ? escapeHtml(valor) : '—'}</b></div>`;
+    const etapa = op && this.idx.etapa.get(op.etapa_id);
+    return `<div class="crm-ctx-tarefa" style="margin:0 0 12px;padding:2px 0 2px 10px;border-left:3px solid var(--accent);line-height:1.5;">
+      ${linha('Cliente', conta && conta.nome)}${linha('Oportunidade', op && (op.titulo + (etapa ? ' · ' + etapa.nome : '')))}</div>`;
+  },
   htmlFormTarefa(t) {
     return `<label><span class="rotulo-campo"><span class="obrig">*</span> O que fazer</span><input type="text" data-f="descricao" value="${escapeAttr(t.descricao || '')}" placeholder="Ex.: Enviar proposta revista"></label>
       <div class="row-2">
@@ -2095,7 +2104,7 @@ const Crm = {
   abrirTarefa(id, ctx) {
     const t = id ? this.d.tarefas.find(x => x.id === id) : this.novaTarefa(ctx || {});
     if (id && !t) return;
-    this.abrir(id ? 'Follow-up' : 'Novo follow-up', this.htmlFormTarefa(t) + this.botoesForm(!!id), false, id ? { chave: 'tarefa:' + id, rotulo: 'Follow-up', reabrir: () => this.abrirTarefa(id) } : null);
+    this.abrir(id ? 'Follow-up' : 'Novo follow-up', this.htmlContextoTarefa(t) + this.htmlFormTarefa(t) + this.botoesForm(!!id), false, id ? { chave: 'tarefa:' + id, rotulo: 'Follow-up', reabrir: () => this.abrirTarefa(id) } : null);
     this.ligarFormTarefa(this.corpo(), t, () => { this.fecharOuVoltar(); this.renderAtual(); });
   },
   async alternarTarefa(id) {
