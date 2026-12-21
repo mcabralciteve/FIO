@@ -558,7 +558,7 @@ const Crm = {
   renderOportunidades(el) {
     const f = this.filtros.op;
     const tipos = this.tiposAtivos();
-    if (!tipos.length) { el.innerHTML = this.vazioHtml('Ainda não há tipos de oportunidade. O Administrador define-os em Configurações → Funil CRM.'); return; }
+    if (!tipos.length) { el.innerHTML = this.vazioHtml('Ainda não há tipos de oportunidade. O Administrador define-os em Configurações → Comercial.'); return; }
     // O quadro precisa de UM tipo (cada tipo tem as suas etapas); na lista pode ver-se tudo.
     if (f.tipoId === null || (f.vista === 'quadro' && !this.idx.tipo.get(f.tipoId))) f.tipoId = CrmLogica.tipoPorDefeito(tipos).id;
     const kpis = this.htmlKpisOps();
@@ -788,7 +788,7 @@ const Crm = {
   htmlQuadro() {
     const f = this.filtros.op;
     const etapas = CrmLogica.etapasDoTipo(this.d.etapas, f.tipoId);
-    if (!etapas.length) return this.vazioHtml('Este tipo ainda não tem etapas. O Administrador define-as em Configurações → Funil CRM.');
+    if (!etapas.length) return this.vazioHtml('Este tipo ainda não tem etapas. O Administrador define-as em Configurações → Comercial.');
     const grupos = CrmLogica.agruparPorEtapa(this.opsFiltradas(true), etapas);
     return `<div class="crm-quadro">${etapas.map(e => {
       const ops = (grupos.get(e.id) || []).slice().sort((a, b) => String(a.data_prevista_fecho || '9999').localeCompare(String(b.data_prevista_fecho || '9999')));
@@ -1167,7 +1167,7 @@ const Crm = {
       atrasoFat: t.prev_fat_atraso_meses === undefined || t.prev_fat_atraso_meses === null ? 1 : Number(t.prev_fat_atraso_meses)
     };
   },
-  // Valores por defeito da previsão, por tipo (Configurações → Funil CRM): quando a oportunidade não tem início/duração/plano.
+  // Valores por defeito da previsão, por tipo (Configurações → Comercial → Funil): quando a oportunidade não tem início/duração/plano.
   htmlDefeitosPrevisao(t) {
     if (!('prev_duracao_meses' in t)) return '<p class="hint" style="margin:4px 0;">Previsão (defeitos por tipo): corre primeiro <b>supabase/previsao_oportunidades.sql</b> no Supabase.</p>';
     const temAtraso = 'prev_fat_atraso_meses' in t;
@@ -1472,7 +1472,7 @@ const Crm = {
 
   abrirOportunidade(id, contaPre, pre) {
     const tipos = this.tiposAtivos();
-    if (!tipos.length) { App.toast('Define primeiro os tipos de oportunidade em Configurações → Funil CRM.'); return; }
+    if (!tipos.length) { App.toast('Define primeiro os tipos de oportunidade em Configurações → Comercial.'); return; }
     const op = id ? this.idx.op.get(id) : null;
     if (id && !op) return;
     const filtroTipo = this.filtros.op.tipoId;
@@ -2943,7 +2943,13 @@ const Crm = {
     if (!App.podeConfigurarModulo('comercial')) { el.innerHTML = this.vazioHtml('Só quem tem o nível «Gerir» no Comercial altera os parâmetros do funil.'); return; }
     const tipos = this.d.tipos.slice().sort(CrmLogica._porOrdem);
     const usos = (chave, campo, id) => this.d[chave].filter(x => x[campo] === id).length;
-    el.innerHTML = `<p class="pagina-sub" style="margin-top:0;">Define, para cada tipo de oportunidade, as etapas do funil (com a probabilidade de fecho de cada uma) e os motivos de perda. As alterações gravam-se logo. A <b>categoria</b> é o que a app usa: "em curso", "ganha" (permite criar o projeto) ou "perdida" (exige motivo) — por isso podes renomear e reordenar etapas à vontade. Exceção: uma etapa "perdida" com <b>Abandon</b> no nome (ex.: "Abandonada") conta como abandonada, à parte das perdidas (na taxa de conversão entra como elas).</p>
+    // Três abas: Funil (tipos, etapas e motivos), Serviços e mercados, Orçamentação. Trocar de aba só mostra/esconde — não volta a desenhar nada.
+    const abas = [['funil', 'Funil'], ['servicos', 'Serviços e mercados'], ['orcamentacao', 'Orçamentação']].filter(([k]) => k !== 'servicos' || this.souAdmin());
+    if (!abas.some(([k]) => k === this.funilAba)) this.funilAba = 'funil';
+    const subAba = k => `data-funil-sub="${k}"${this.funilAba === k ? '' : ' hidden'}`;
+    el.innerHTML = `<div class="crm-abas" role="tablist" style="border-bottom:1px solid var(--contorno);margin-bottom:14px;">${abas.map(([k, t]) =>
+      `<button type="button" class="crm-aba-btn${this.funilAba === k ? ' ativo' : ''}" role="tab" data-funil-aba="${k}">${t}</button>`).join('')}</div>
+      <div ${subAba('funil')}><p class="pagina-sub" style="margin-top:0;">Define, para cada tipo de oportunidade, as etapas do funil (com a probabilidade de fecho de cada uma) e os motivos de perda. As alterações gravam-se logo. A <b>categoria</b> é o que a app usa: "em curso", "ganha" (permite criar o projeto) ou "perdida" (exige motivo) — por isso podes renomear e reordenar etapas à vontade. Exceção: uma etapa "perdida" com <b>Abandon</b> no nome (ex.: "Abandonada") conta como abandonada, à parte das perdidas (na taxa de conversão entra como elas).</p>
       ${tipos.map(t => {
         const etapas = CrmLogica.etapasDoTipo(this.d.etapas, t.id, false), motivos = CrmLogica.motivosDoTipo(this.d.motivos, t.id, false);
         const semMotivo = etapas.some(e => e.categoria === 'perdida' && e.ativo !== false) && !motivos.some(m => m.ativo !== false);
@@ -2981,11 +2987,20 @@ const Crm = {
           <button type="button" class="btn btn-sm" data-crm-acao="funil-novo" data-chave="motivos" data-tipo="${escapeAttr(t.id)}">+ Motivo de perda</button>
         </section>`;
       }).join('')}
-      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button><div id="catParametros"></div><div id="orcParametros"></div>`;
+      <button type="button" class="btn" data-crm-acao="funil-novo-tipo" style="margin-top:12px;">+ Novo tipo de oportunidade</button></div>
+      <div ${subAba('servicos')}><div id="catParametros"></div></div>
+      <div ${subAba('orcamentacao')}><div id="orcParametros"></div></div>`;
     CrmCatalogos.renderParametros(el.querySelector('#catParametros'));
     if (typeof Orc !== 'undefined') Orc.renderParametros(el.querySelector('#orcParametros'));
     if (!el._funilLigado) {
       el._funilLigado = true;
+      el.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-funil-aba]');
+        if (!b) return;
+        this.funilAba = b.dataset.funilAba;
+        el.querySelectorAll('[data-funil-aba]').forEach(x => x.classList.toggle('ativo', x === b));
+        el.querySelectorAll('[data-funil-sub]').forEach(p => { p.hidden = p.dataset.funilSub !== this.funilAba; });
+      });
       el.addEventListener('change', ev => { const c = ev.target.closest('[data-funil]'); if (c) this.alterarFunil(c); });
     }
   },

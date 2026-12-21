@@ -57,7 +57,7 @@ const Orc = {
       if (p.error) throw p.error;
       a.matriz = (m.data || []).map(r => Object.assign({}, r, { valor: Number(r.valor) || 0 }));
       if (p.data) { Object.assign(a.parametros, p.data.parametros || {}); Object.assign(a.listas, p.data.listas || {}); }
-      if (!a.matriz.length) a.indisponivel = 'A matriz de custos da Academia ainda está vazia — o administrador preenche-a em Configurações → Orçamentação.';
+      if (!a.matriz.length) a.indisponivel = 'A matriz de custos da Academia ainda está vazia — o administrador preenche-a em Configurações → Comercial → Orçamentação.';
     } catch (err) { a.indisponivel = 'A Academia ainda não está instalada na base de dados (falta correr supabase/orcamentos_academia.sql no Supabase).'; }
     return (this.academia = a);
   },
@@ -1006,7 +1006,7 @@ const Orc = {
     });
   },
 
-  // ============================ Parâmetros (Configurações → Funil CRM, só Administrador) ============================
+  // ============================ Parâmetros (Configurações → Comercial → Orçamentação, só Administrador) ============================
   async renderParametros(el) {
     const p = await this.carregarParametros(true);
     el.innerHTML = `<h3 style="margin:18px 0 4px;">Orçamentação — parâmetros</h3>

@@ -178,7 +178,7 @@ const Interesses = {
       <label data-int-call${i.natureza === 'call_concreta' ? '' : ' style="display:none;"'}><span class="rotulo-campo"><span class="obrig">*</span> Que call</span><input type="text" data-if="call_referencia" value="${escapeAttr(i.call_referencia || '')}" placeholder="Nome ou referência do aviso (ex.: HORIZON-CL4-2027-…)"${dis}></label>
       <label>O que a empresa precisa ou quer fazer <textarea data-if="descricao" rows="3" placeholder="Necessidade, produto/processo, o que já tentaram, restrições…"${dis}>${escapeHtml(i.descricao || '')}</textarea></label>
       <div class="int-temas-campo"><span class="rotulo-campo">Temas</span>
-        <div class="int-temas">${temas.length ? temas.map(t => `<label class="chip-projeto int-tema${(i.tema_ids || []).includes(t.id) ? ' ativo' : ''}"><input type="checkbox" data-if-tema value="${escapeAttr(t.id)}"${(i.tema_ids || []).includes(t.id) ? ' checked' : ''}${dis}>${escapeHtml(t.nome)}</label>`).join('') : '<span class="hint">Ainda não há temas (o Administrador define-os em Configurações → Funil CRM).</span>'}</div></div>
+        <div class="int-temas">${temas.length ? temas.map(t => `<label class="chip-projeto int-tema${(i.tema_ids || []).includes(t.id) ? ' ativo' : ''}"><input type="checkbox" data-if-tema value="${escapeAttr(t.id)}"${(i.tema_ids || []).includes(t.id) ? ' checked' : ''}${dis}>${escapeHtml(t.nome)}</label>`).join('') : '<span class="hint">Ainda não há temas (quem gere o Observatório define-os em Configurações → Observatório I&amp;D).</span>'}</div></div>
       <div class="row-3">
         <label>Maturidade <select data-if="maturidade"${dis}>${this.sel(L.MATURIDADES, i.maturidade)}</select></label>
         <label><span class="rotulo-campo">TRL aproximado <span class="nota">(1 investigação … 9 mercado)</span></span><select data-if="trl"${dis}>${trl}</select></label>
@@ -430,7 +430,7 @@ const Interesses = {
       ${Observatorio.podeEditar() ? `<button type="button" class="btn btn-sm" data-int-acao="novo" data-conta="${escapeAttr(contaId)}">+ Interesse de I&D</button>` : ''}`;
   },
 
-  // ============================ Temas (Configurações → Funil CRM, só Administrador) ============================
+  // ============================ Temas (Configurações → Observatório I&D, só quem tem «Gerir») ============================
   async renderTemas(el) {
     if (!el) return;
     if (!this.carregado) {

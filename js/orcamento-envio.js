@@ -56,7 +56,7 @@ const OrcEnvio = {
   avisos(ctx) {
     const a = [];
     if (!ctx.referencia) a.push('A proposta ainda não tem referência GIAF — a pasta no SharePoint ficará só com o título.');
-    if (!ctx.sharepointConfigurado) a.push('O link da pasta CLIENTES do SharePoint não está configurado (Configurações → Funil CRM): os ficheiros não serão copiados.');
+    if (!ctx.sharepointConfigurado) a.push('O link da pasta CLIENTES do SharePoint não está configurado (Configurações → Comercial → Orçamentação): os ficheiros não serão copiados.');
     return a;
   },
   // Endereços separados por vírgula/ponto e vírgula -> lista sem repetidos.

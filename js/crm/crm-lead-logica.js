@@ -55,7 +55,7 @@ const CrmLeadLogica = (() => {
     planear(f, estado, opcoes) {
       const novoId = opcoes.novoId, meu = f.meuId || null;
       const etapa = CL.etapasDoTipo(estado.etapas, f.tipoId).find(e => e.categoria === 'aberta');
-      if (!etapa) return { erro: 'Este tipo de oportunidade não tem uma etapa em curso: define-a em Configurações → Funil CRM.' };
+      if (!etapa) return { erro: 'Este tipo de oportunidade não tem uma etapa em curso: define-a em Configurações → Comercial.' };
       const empresa = String(f.empresa).trim(), giaf = String(f.giaf || '').trim();
       const existente = this.contaPorNome(estado.contas, empresa);
       const conta = existente

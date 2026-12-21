@@ -502,7 +502,7 @@ const Capacidade = {
   },
 
   // Os 3 limiares (%) que separam as bandas de ocupação — parametrizáveis pelo Administrador em
-  // Configurações → Definições (state.configuracoes); com valores por omissão sensatos caso ainda
+  // Configurações → Equipa (state.configuracoes); com valores por omissão sensatos caso ainda
   // não estejam definidos. Devolvidos já como frações (0..1) para comparar direto com "pct".
   limiaresOcupacao() {
     const c = (App.state && App.state.configuracoes) || {};

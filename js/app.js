@@ -450,7 +450,8 @@ const App = {
       defLembreteAgendaHora: document.getElementById('defLembreteAgendaHora'),
       defLembretePiloto: document.getElementById('defLembretePiloto'),
       btnGuardarDefinicoes: document.getElementById('btnGuardarDefinicoes'),
-      defMsg: document.getElementById('defMsg'),
+      btnGuardarDefEquipa: document.getElementById('btnGuardarDefEquipa'),
+      btnGuardarDefViaturas: document.getElementById('btnGuardarDefViaturas'),
       ocupLimiteBaixo: document.getElementById('ocupLimiteBaixo'),
       ocupLimiteAlto: document.getElementById('ocupLimiteAlto'),
       ocupLimiteCritico: document.getElementById('ocupLimiteCritico'),
@@ -2749,7 +2750,7 @@ const App = {
       </label>` : ''}
       <label style="flex-direction:row;align-items:center;gap:8px;">
         <input type="checkbox" id="pessoaPiloto" ${r.pilotoLembretes ? 'checked' : ''}>
-        <span>Recebe os lembretes automáticos por email <span class="hint">(enquanto o Modo piloto estiver ligado em Configurações → Definições)</span></span>
+        <span>Recebe os lembretes automáticos por email <span class="hint">(enquanto o Modo piloto estiver ligado em Configurações → Horas → Lembretes por email)</span></span>
       </label>
       ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">' + Icones.svg('check', 14) + ' Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
       ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
@@ -3992,7 +3993,7 @@ const App = {
     this.toast('Ausência rejeitada.');
   },
   // Endereços a notificar sobre uma ausência: o Team Leader da equipa da pessoa, o Diretor do
-  // departamento dessa equipa, e o email de RH configurado em Configurações → Definições — cada um
+  // departamento dessa equipa, e o email de RH configurado em Configurações → Equipa — cada um
   // só entra se existir e tiver email preenchido (nunca bloqueia o fluxo por faltar algum).
   destinatariosAusencia(ausencia) {
     return this.destinatariosParaRecurso(ausencia.recursoId);
@@ -4892,9 +4893,9 @@ const App = {
   //  - REFEITAS_AO_ABRIR: o irParaAba já as desenha de qualquer maneira — basta não as desenhar enquanto o separador está escondido;
   //  - ABAS_SUJAS: o irParaAba não as desenha, por isso ficam marcadas e refazem-se na abertura (refazerAbaSuja).
   // O que é barato, ou que alimenta caixas de escolha usadas noutros sítios, continua a refazer-se sempre.
-  REFEITAS_AO_ABRIR: { dashboard: ['renderDashboard'], gantt: ['renderGanttAtual'], dia: ['renderRegistoDia'], alocacoes: ['renderCalendarioAlocacoes'], definicoes: ['verEstadoBackup'] },
+  REFEITAS_AO_ABRIR: { dashboard: ['renderDashboard'], gantt: ['renderGanttAtual'], dia: ['renderRegistoDia'], alocacoes: ['renderCalendarioAlocacoes'], cfgBackup: ['verEstadoBackup'] },
   ABAS_SUJAS: {
-    gantt: ['renderTabelaTarefas'], projetos: ['renderTabelaProjetos'], portefolio: ['renderPortefolio'], orcprev: ['renderQuadroOrcprev'],
+    gantt: ['renderTabelaTarefas'], projetos: ['renderTabelaProjetos'], portefolio: ['renderPortefolio'], cfgHoras: ['renderQuadroOrcprev'],
     ausencias: ['renderTabelaAusencias', 'renderCalendarioEquipaAusencias', 'renderCalendarioFerias'],
     capacidade: ['renderFiltroEquipaCap', 'renderCapacidade'], registo: ['renderTabelaRegistos'], faturacao: ['renderFaturacao'],
     acompanhamento: ['renderAcompanhamento']
@@ -5008,10 +5009,9 @@ const App = {
     if (e.grupoBtnFaturacao) e.grupoBtnFaturacao.style.display = (Previsao.podeVer() || this.podeVerFinanceiro()) ? '' : 'none';
     const tabFaturacao = document.querySelector('.tab-btn[data-tab="faturacao"]');
     if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';   // Faturação = parte de Projetos
-    // Configurações por módulo: cada separador (e cada bloco das Definições) só aparece a quem tem «Gerir» nesse módulo.
+    // Configurações por módulo: cada separador só aparece a quem tem «Gerir» nesse módulo (Pessoas e Cópias de segurança: só o Administrador).
     const cfgOk = m => this.podeConfigurarModulo(m);
-    const defOk = cfgOk('equipa') || cfgOk('viaturas') || cfgOk('horas') || cfgOk('planeamento');
-    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), tiposTrabalho: cfgOk('horas'), orcprev: cfgOk('horas'), definicoes: defOk };
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgProjetos: cfgOk('planeamento'), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
     Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
     if (e.grupoBtnConfiguracoes) e.grupoBtnConfiguracoes.style.display = Object.values(cfgTabs).some(Boolean) ? '' : 'none';
     document.querySelectorAll('[data-cfg-modulo]').forEach(el => { el.style.display = cfgOk(el.dataset.cfgModulo) ? '' : 'none'; });
@@ -5287,7 +5287,7 @@ const App = {
     const meuRecurso = perfil ? this.state.recursos.find(r => r.id === perfil.recursoId) : null;
     const itens = [];
     const backup = this.avisoBackup();
-    if (backup) itens.push({ key: 'backup', texto: backup, sub: 'Configurações → Definições' });
+    if (backup) itens.push({ key: 'backup', texto: backup, sub: 'Configurações → Cópias de segurança' });
     if (meuRecurso) {
       const n = this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
       if (n) itens.push({ key: 'meusDiasIncompletos', n: n, texto: `${n} dia(s) por preencher`, sub: 'Os meus dias por preencher' });
@@ -5343,8 +5343,7 @@ const App = {
     if (key === 'interessesRever') { Interesses.verARever(); return; }
     if (key === 'licencasAprovar') { Licencas.verParaAprovar(); return; }
     if (key === 'backup') {
-      this.irParaAba('definicoes');
-      requestAnimationFrame(() => document.getElementById('backupEstado')?.scrollIntoView({ block: 'center' }));
+      this.irParaAba('cfgBackup');
       return;
     }
     if (this.dashboardWidgetsOcultosSet().has(key)) this.alternarWidgetDashboard(key);
@@ -7673,7 +7672,7 @@ const App = {
     this.renderCapacidade();
   },
   // Legenda dinâmica de ocupação/alocação — usada tanto na Capacidade como nas Alocações, sempre
-  // com os mesmos limiares configuráveis (Configurações → Definições) e as mesmas cores; nunca
+  // com os mesmos limiares configuráveis (Configurações → Equipa) e as mesmas cores; nunca
   // hardcoded, para nunca poder ficar dessincronizada dos valores reais (ver Capacidade.classeResumo).
   renderLegendaOcupacao(elId) {
     const el = document.getElementById(elId);
@@ -8055,7 +8054,7 @@ const App = {
           ({ v: t, e: { negrito: true, cor: AZ, fundo: mi % 2 ? 'E3EEF8' : 'D3E3F3', alinha: 'center', quebra: true, borda: 'fina' } }))), [])) }
       ].concat(modeloExcel.linhas, (d.libertadas || []).some(h => h > 0.5) ? [{ celulas: [{ v: 'Libertadas pelos I&D, só serviços (h)', e: { italico: true }, colspan: 2 }].concat(d.libertadas.map(h => ({ v: r1(h), e: { italico: true, alinha: 'center' }, colspan: 5 }))) }] : [], d.comOcupacao ? [nota('Nos I&D com ocupação prevista contam só as horas que se espera gastar.')] : [], [{ altura: 8, celulas: [] },
         nota('Total = todas as horas alocadas ao consultor no mês (inclui projetos sem tipo e outras atividades), por isso não é a soma de Serviços + I&D.'),
-        nota('Ocupação = Total ÷ Capacidade. Cores: verde confortável · amarelo subutilizado · laranja perto do limite · vermelho sobre-alocado (limiares das Definições).'),
+        nota('Ocupação = Total ÷ Capacidade. Cores: verde confortável · amarelo subutilizado · laranja perto do limite · vermelho sobre-alocado (limiares em Configurações → Equipa).'),
         nota('Capacidade = dias úteis × 8h, a descontar feriados, ausências e horas registadas fora de projetos.')], modeloExcel.notas.map(t => nota(t)));
       const spec = {
         nome: 'Capacidade', paisagem: true,
@@ -10132,7 +10131,7 @@ const App = {
         this.abrirEmailReservaViatura(dados, nomeFicheiro, emails, Object.assign({ participantes }, opcoesEmail));
         e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). A abrir o email${emCopia ? `, com ${emCopia} em conhecimento` : ''} — não te esqueças de anexar o ficheiro antes de enviar.${faltaAvisar}`;
       } else {
-        e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). Não há emails da equipa de viaturas configurados (o Administrador configura em "Definições") — envia o ficheiro manualmente${emCopia ? `, com ${emCopia} em conhecimento` : ''}.${faltaAvisar}`;
+        e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). Não há emails da equipa de viaturas configurados (o Administrador configura em Configurações → Viaturas) — envia o ficheiro manualmente${emCopia ? `, com ${emCopia} em conhecimento` : ''}.${faltaAvisar}`;
       }
       e.reservaMsg.style.color = 'var(--verde)';
       e.formReservaViatura.reset();
@@ -12357,7 +12356,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', tiposTrabalho: 'configuracoes', orcprev: 'configuracoes', definicoes: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgProjetos: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12379,7 +12378,8 @@ const App = {
     document.querySelectorAll('.tabs-grupo').forEach(g => g.classList.toggle('active', g.dataset.grupo === grupo));
     this.refazerAbaSuja(nome); // o que mudou enquanto este separador estava escondido (ver renderTudo)
     if (nome === 'dashboard') this.renderDashboard();
-    if (nome === 'definicoes') this.verEstadoBackup();
+    if (nome === 'cfgBackup') this.verEstadoBackup();
+    if (nome === 'cfgHoras') this.subAbaCfg('cfgHoras');
     if (nome === 'gantt' && this._ganttSegmentoPendente) { this._ganttSegmentoPendente = false; this.renderProjetoSelect(); }
     if (nome === 'gantt') this.renderGanttAtual();
     if (nome === 'dia') { this.renderRegistoDia(); this.renderCalendarioRegisto(); this.centrarHojeCalendario(); }
@@ -12407,11 +12407,23 @@ const App = {
       if (hoje) hoje.scrollIntoView({ block: 'center', inline: 'nearest' });
     });
   },
+  // Sub-abas dentro de um separador de Configurações (ex.: Horas → Tipos de trabalho / ORCPREV / Lembretes): mostra um painel e esconde os outros.
+  subAbaCfg(painel, sub) {
+    const raiz = document.getElementById('tab-' + painel);
+    if (!raiz) return;
+    this._cfgSub = this._cfgSub || {};
+    const botoes = [...raiz.querySelectorAll('[data-cfg-sub-btn]')];
+    if (!botoes.length) return;
+    sub = sub || this._cfgSub[painel] || botoes[0].dataset.cfgSubBtn;
+    this._cfgSub[painel] = sub;
+    botoes.forEach(b => { const ativo = b.dataset.cfgSubBtn === sub; b.classList.toggle('ativo', ativo); b.setAttribute('aria-selected', String(ativo)); });
+    raiz.querySelectorAll('[data-cfg-sub]').forEach(p => { p.hidden = p.dataset.cfgSub !== sub; });
+  },
   irParaGrupo(grupo) {
     if (this.grupoDaAba(this.abaAtiva) === grupo) return;
     // O primeiro separador por omissão de "Equipa" (Alocações) só é para quem gere algo: aos outros abre o primeiro visível.
-    if (grupo === 'equipa') {
-      const primeiro = [...document.querySelectorAll('.tabs-grupo[data-grupo="equipa"] .tab-btn')].find(b => b.style.display !== 'none');
+    if (grupo === 'equipa' || grupo === 'configuracoes') {   // o primeiro separador por omissão pode não ser para esta pessoa: abre o primeiro visível
+      const primeiro = [...document.querySelectorAll('.tabs-grupo[data-grupo="' + grupo + '"] .tab-btn')].find(b => b.style.display !== 'none');
       if (primeiro) { this.irParaAba(primeiro.dataset.tab); return; }
     }
     this.irParaAba(this.primeiroTabDoGrupo[grupo]);
@@ -12652,8 +12664,8 @@ const App = {
       }
     });
   },
-  // Definições gerais da app (separador "Configurações → Definições", só Administrador): emails
-  // da equipa de viaturas, e os limiares (%) de ocupação/alocação usados em toda a app.
+  // Definições dos módulos, repartidas por Configurações → Horas (lembretes), Equipa (email de RH, limiares de ocupação) e Viaturas
+  // (emails de reserva): cada uma só para quem tem «Gerir» nesse módulo.
   renderDefinicoes() {
     const e = this.els;
     if (!e.defEmail1) return;
@@ -12672,32 +12684,45 @@ const App = {
     if (document.activeElement !== e.ocupLimiteAlto) e.ocupLimiteAlto.value = c.ocupacaoLimiteAlto ?? 80;
     if (document.activeElement !== e.ocupLimiteCritico) e.ocupLimiteCritico.value = c.ocupacaoLimiteCritico ?? 100;
   },
-  async guardarDefinicoes() {
+  // Cada cartão (Viaturas, Equipa, Horas → Lembretes) grava só os seus campos.
+  async guardarDefinicoes(secao) {
     const e = this.els;
-    const email1 = e.defEmail1.value.trim();
-    const email2 = e.defEmail2.value.trim();
-    const emailRH = e.defEmailRH.value.trim();
-    e.defMsg.style.color = 'var(--cinza-500)';
-    e.defMsg.textContent = 'A guardar...';
+    const botao = { viaturas: e.btnGuardarDefViaturas, equipa: e.btnGuardarDefEquipa, horas: e.btnGuardarDefinicoes }[secao];
+    if (!botao) return;
+    const cartao = botao.closest('.card'), msg = cartao.querySelector('[data-def-msg]');
+    msg.style.color = 'var(--cinza-500)';
+    msg.textContent = 'A guardar...';
     try {
-      const lembreteHorasAtivo = !!(e.defLembreteHoras && e.defLembreteHoras.checked);
-      const lembreteHorasHora = (e.defLembreteHorasHora && e.defLembreteHorasHora.value) || '08:00';
-      const lembreteAgendaAtivo = !!(e.defLembreteAgenda && e.defLembreteAgenda.checked);
-      const lembreteAgendaHora = (e.defLembreteAgendaHora && e.defLembreteAgendaHora.value) || '07:30';
-      const lembretesPilotoAtivo = !!(e.defLembretePiloto && e.defLembretePiloto.checked);
-      await Sync.atualizarConfiguracoes({
-        email_viaturas_1: email1, email_viaturas_2: email2, email_rh: emailRH,
-        lembrete_horas_ativo: lembreteHorasAtivo, lembrete_horas_hora: lembreteHorasHora,
-        lembrete_agenda_ativo: lembreteAgendaAtivo, lembrete_agenda_hora: lembreteAgendaHora,
-        lembretes_piloto_ativo: lembretesPilotoAtivo
-      });
-      Object.assign(this.state.configuracoes, { emailViaturas1: email1, emailViaturas2: email2, emailRH, lembreteHorasAtivo, lembreteHorasHora, lembreteAgendaAtivo, lembreteAgendaHora, lembretesPilotoAtivo });
-      e.defMsg.style.color = 'var(--verde)';
-      e.defMsg.textContent = 'Definições guardadas.';
-      this.formGuardado(e.btnGuardarDefinicoes.closest('.card'));
+      let campos, estado;
+      if (secao === 'viaturas') {
+        const emailViaturas1 = e.defEmail1.value.trim(), emailViaturas2 = e.defEmail2.value.trim();
+        campos = { email_viaturas_1: emailViaturas1, email_viaturas_2: emailViaturas2 };
+        estado = { emailViaturas1, emailViaturas2 };
+      } else if (secao === 'equipa') {
+        const emailRH = e.defEmailRH.value.trim();
+        campos = { email_rh: emailRH };
+        estado = { emailRH };
+      } else {
+        const lembreteHorasAtivo = !!(e.defLembreteHoras && e.defLembreteHoras.checked);
+        const lembreteHorasHora = (e.defLembreteHorasHora && e.defLembreteHorasHora.value) || '08:00';
+        const lembreteAgendaAtivo = !!(e.defLembreteAgenda && e.defLembreteAgenda.checked);
+        const lembreteAgendaHora = (e.defLembreteAgendaHora && e.defLembreteAgendaHora.value) || '07:30';
+        const lembretesPilotoAtivo = !!(e.defLembretePiloto && e.defLembretePiloto.checked);
+        campos = {
+          lembrete_horas_ativo: lembreteHorasAtivo, lembrete_horas_hora: lembreteHorasHora,
+          lembrete_agenda_ativo: lembreteAgendaAtivo, lembrete_agenda_hora: lembreteAgendaHora,
+          lembretes_piloto_ativo: lembretesPilotoAtivo
+        };
+        estado = { lembreteHorasAtivo, lembreteHorasHora, lembreteAgendaAtivo, lembreteAgendaHora, lembretesPilotoAtivo };
+      }
+      await Sync.atualizarConfiguracoes(campos);
+      Object.assign(this.state.configuracoes, estado);
+      msg.style.color = 'var(--verde)';
+      msg.textContent = 'Definições guardadas.';
+      this.formGuardado(cartao);
     } catch (err) {
-      e.defMsg.style.color = 'var(--vermelho)';
-      e.defMsg.textContent = 'Erro: ' + err.message;
+      msg.style.color = 'var(--vermelho)';
+      msg.textContent = 'Erro: ' + err.message;
     }
   },
   async guardarLimiaresOcupacao() {
@@ -12765,7 +12790,7 @@ const App = {
       e.btnExportarBackup.disabled = false;
     }
   },
-  // Estado das cópias automáticas (Configurações → Definições). Também alimenta o aviso no sino do Administrador, para uma
+  // Estado das cópias automáticas (Configurações → Cópias de segurança). Também alimenta o aviso no sino do Administrador, para uma
   // falha não passar despercebida. Lê no máximo de 5 em 5 minutos.
   _backup: { lidoEm: 0, estado: null, erro: '' },
   async verEstadoBackup() {
@@ -12787,6 +12812,26 @@ const App = {
     }
     this.mostrarEstadoBackup();
   },
+  // Faixa no topo de «Cópias de segurança» e ponto no separador: tudo em dia (verde) ou a verificar (vermelho), com a data da última cópia automática.
+  pintarResumoBackup() {
+    const faixa = document.getElementById('backupResumo'), ponto = document.getElementById('cfgBackupPonto');
+    const { estado, erro } = this._backup;
+    let html = 'A verificar o estado das cópias…', cor = '';
+    if (!estado) {
+      if (erro) { html = Icones.svg('alert-triangle', 14) + ' <b style="color:var(--vermelho);">Não foi possível ler o estado das cópias automáticas.</b>'; cor = 'var(--vermelho)'; }
+    } else {
+      const datas = estado.partes.filter(p => p.quando).map(p => new Date(p.quando).getTime());
+      const ultima = datas.length ? new Date(Math.max(...datas)).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nenhuma';
+      if (estado.ok) { html = `<b style="color:var(--verde);">Tudo em dia.</b> Última cópia automática: ${ultima}.`; cor = 'var(--verde)'; }
+      else {
+        const falhas = estado.partes.filter(p => p.situacao !== 'ok').map(p => p.nome.toLowerCase()).join(', ');
+        html = `${Icones.svg('alert-triangle', 14)} <b style="color:var(--vermelho);">A verificar:</b> ${escapeHtml(falhas)} sem cópia recente. Última cópia automática: ${ultima}.`;
+        cor = 'var(--vermelho)';
+      }
+    }
+    if (faixa) faixa.innerHTML = html;
+    if (ponto) { ponto.textContent = estado || erro ? '●' : ''; ponto.style.color = cor; }
+  },
   avisoBackup() {
     const estado = this._backup.estado;
     if (!this.souAdmin() || !estado || estado.ok) return '';
@@ -12796,6 +12841,7 @@ const App = {
     const el = document.getElementById('backupEstado');
     if (!el) return;
     const { estado, erro } = this._backup;
+    this.pintarResumoBackup();
     if (!estado) { el.innerHTML = erro ? `<p class="backup-erro">Não foi possível ler o estado dos backups: ${escapeHtml(erro)}</p>` : ''; return; }
     const quando = iso => new Date(iso).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const tamanho = n => n >= 1048576 ? (n / 1048576).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
@@ -13758,7 +13804,14 @@ const App = {
     this.ligarHistoricoReservas();
     if (e.reservaProjeto) e.reservaProjeto.addEventListener('change', () => this.preencherAutomaticosReserva());
     if (e.reservaTipoAssociacao) e.reservaTipoAssociacao.addEventListener('change', () => { this.renderFormReservaViatura(); this.preencherAutomaticosReserva(); });
-    if (e.btnGuardarDefinicoes) e.btnGuardarDefinicoes.addEventListener('click', () => this.guardarDefinicoes());
+    if (e.btnGuardarDefinicoes) e.btnGuardarDefinicoes.addEventListener('click', () => this.guardarDefinicoes('horas'));
+    if (e.btnGuardarDefEquipa) e.btnGuardarDefEquipa.addEventListener('click', () => this.guardarDefinicoes('equipa'));
+    if (e.btnGuardarDefViaturas) e.btnGuardarDefViaturas.addEventListener('click', () => this.guardarDefinicoes('viaturas'));
+    document.addEventListener('click', (ev) => {   // sub-abas de Configurações (Horas, …)
+      const b = ev.target.closest('[data-cfg-sub-btn]');
+      const painel = b && b.closest('.tab-panel');
+      if (painel) this.subAbaCfg(painel.id.replace(/^tab-/, ''), b.dataset.cfgSubBtn);
+    });
     if (e.btnGuardarOcupacao) e.btnGuardarOcupacao.addEventListener('click', () => this.guardarLimiaresOcupacao());
     if (e.btnAlocSemHoras) e.btnAlocSemHoras.addEventListener('click', () => this.abrirModalAlocacoesSemHoras());
     if (e.anKpis) {

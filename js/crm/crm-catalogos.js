@@ -2,7 +2,7 @@
 // as tabelas são supabase/crm/crm_servicos_mercados.sql. Sem esse SQL (Crm.temCatalogos === false) nada disto aparece e a
 // oportunidade grava-se como antes.
 //   1) campos no formulário da oportunidade (htmlCampos / ligarCampos / lerCampos);
-//   2) editor das listas, só para o Administrador, em Configurações → Funil CRM (renderParametros).
+//   2) editor das listas, só para o Administrador, em Configurações → Comercial (renderParametros).
 // Os botões do editor usam data-cat-* (e só o Administrador os vê).
 const CrmCatalogos = {
   TABELAS: { servicos: 'crm_servicos', mercados: 'crm_mercados', opServicos: 'crm_oportunidade_servicos' },

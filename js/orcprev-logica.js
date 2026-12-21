@@ -197,7 +197,7 @@ const OrcprevLogica = {
       || String((a.projeto && a.projeto.nome) || a.atividade || '').localeCompare(String((b.projeto && b.projeto.nome) || b.atividade || ''), 'pt'));
 
     const avisos = [];
-    semAtividade.forEach((h, nome) => avisos.push(`O tipo "${nome}" não tem atividade do orcprev definida: ${this._fmt(h)} h não serão enviadas (Configurações → Tipos de Trabalho).`));
+    semAtividade.forEach((h, nome) => avisos.push(`O tipo "${nome}" não tem atividade do orcprev definida: ${this._fmt(h)} h não serão enviadas (Configurações → Horas → Tipos de trabalho).`));
     if (semHoras) avisos.push(`${semHoras} linha(s) com menos de 0,25 h foram absorvidas no arredondamento do dia.`);
     const totalEnvio = linhas.reduce((s, l) => s + l.horas, 0);
     return { inicio, fim, linhas, avisos, totalGestor, totalEnvio };
