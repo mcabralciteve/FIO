@@ -48,6 +48,13 @@ const CrmCatalogosLogica = {
     return (e && e.departamentoId) || '';
   },
 
+  // Ao escolher a Área: se o departamento ainda está por escolher, passa a ser o da área (que pertence a um departamento). Se já
+  // havia um departamento, mantém-se — quem escolhe a área só vê as áreas desse departamento, e o que já estava não se troca à força.
+  departamentoAoEscolherArea(departamentoAtual, equipaId, equipas) {
+    if (departamentoAtual) return departamentoAtual;
+    return this.departamentoDaOp({ equipa_id: equipaId }, equipas);
+  },
+
   // Ao mudar de departamento, o serviço só se mantém se pertencer ao novo.
   servicoAposMudarDepartamento(servicos, servicoId, departamentoId) {
     const s = (servicos || []).find(x => x.id === servicoId);

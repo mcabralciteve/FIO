@@ -111,3 +111,11 @@ test('rótulo: Departamento · Serviço · Mercado, saltando o que falta', () =>
   assert.equal(C.rotulo({ equipa_id: 'e1' }, deps, servicos, mercados, equipas), 'DTD');
   assert.equal(C.rotulo({}, deps, servicos, mercados, equipas), '');
 });
+
+test('ao escolher a Área sem departamento, o departamento passa a ser o da área; se já havia, mantém-se', () => {
+  const equipas = [{ id: 'a1', departamentoId: 'd1' }, { id: 'a2', departamentoId: 'd2' }, { id: 'a3' }];
+  assert.equal(C.departamentoAoEscolherArea('', 'a1', equipas), 'd1');
+  assert.equal(C.departamentoAoEscolherArea('d2', 'a1', equipas), 'd2');
+  assert.equal(C.departamentoAoEscolherArea('', 'a3', equipas), '');
+  assert.equal(C.departamentoAoEscolherArea('', '', equipas), '');
+});

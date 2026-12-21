@@ -81,13 +81,26 @@ const CrmCatalogos = {
       preencherAreas();
     });
     preencherAreas();
+    // Escolher a Área sem departamento escolhido preenche o departamento da área (e, com ele, a lista de serviços).
+    const selAreaDep = m.querySelector('#opEquipaPrev');
+    if (selAreaDep) selAreaDep.addEventListener('change', () => {
+      const dep = this.L.departamentoAoEscolherArea(selDep.value, selAreaDep.value, App.state.equipas);
+      if (dep && dep !== selDep.value) {
+        selDep.value = dep;
+        preencherServicos(marcados().filter(id => this.L.servicoAposMudarDepartamento(Crm.d.servicos, id, dep)));
+        preencherAreas();
+      }
+    });
   },
   // { campos } com os três valores a gravar, ou { erro }. Sem o SQL, não acrescenta nada.
   lerCampos(m, ehNova) {
     const selDep = m.querySelector('#opDepartamento');
     if (!this.ativo() || !selDep) return { campos: {} };
     const servicoIds = Array.from(m.querySelectorAll('#opServicos input[type=checkbox]:checked')).map(c => c.value);
-    const c = { departamentoId: selDep.value, servicoIds, mercadoId: m.querySelector('#opMercado').value };
+    // Rede de segurança: com Área escolhida e sem departamento, grava o departamento da área.
+    const selArea = m.querySelector('#opEquipaPrev');
+    const dep = this.L.departamentoAoEscolherArea(selDep.value, selArea ? selArea.value : '', App.state.equipas);
+    const c = { departamentoId: dep, servicoIds, mercadoId: m.querySelector('#opMercado').value };
     const erro = this.L.validar(c, Crm.d.servicos, Crm.d.mercados, ehNova);
     if (erro) return { erro };
     return { campos: { departamento_id: c.departamentoId || null, servico_id: null, mercado_id: c.mercadoId || null }, servicoIds };
