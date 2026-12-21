@@ -24,7 +24,7 @@ os últimos 30 dias + o primeiro de cada mês durante 12 meses.
 5. Dá erro (código de saída 1) se a cópia mais recente de alguma pasta tiver mais de um dia, ou seja, se o backup do Supabase
    tiver parado.
 
-Ficheiros e pastas ficam só legíveis pelo dono (`600` e `700`). Precisa só de `python3` (3.8 ou mais recente), sem pacotes.
+Só o dono (`fiobackup`) escreve. Quem correu o instalador com `sudo` pode ler (ACL, vale logo, também para as cópias futuras), para as cópias se verem no gestor de ficheiros e em `backups-servidor/` no projeto. Mais ninguém lhes chega. A configuração (`/etc/fio-backup`) continua só do dono. Precisa só de `python3` (3.8 ou mais recente), sem pacotes.
 
 ## Instalação (uma vez)
 

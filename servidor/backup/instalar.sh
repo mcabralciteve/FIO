@@ -14,7 +14,17 @@ id fiobackup >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin
 echo "2/5 Script e pastas"
 install -d -m 755 /opt/fio-backup
 install -m 755 "$AQUI/copiar_backups.py" /opt/fio-backup/
-install -d -o fiobackup -g fiobackup -m 700 /etc/fio-backup /srv/fio-backups /var/log/fio-backup
+install -d -o fiobackup -g fiobackup -m 700 /etc/fio-backup
+install -d -o fiobackup -g fiobackup -m 750 /srv/fio-backups /var/log/fio-backup
+# Cópias: só o fiobackup escreve; o grupo fiobackup só lê (para se verem no gestor de ficheiros); os outros nada.
+find /srv/fio-backups -type d -exec chmod 750 {} +
+find /srv/fio-backups -type f -exec chmod 640 {} +
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+  # Leitura para quem correu o instalador, já e nas cópias futuras (ACL: vale logo, sem sair da sessão).
+  setfacl -R -m "u:$SUDO_USER:rX" /srv/fio-backups
+  find /srv/fio-backups -type d -exec setfacl -d -m "u:$SUDO_USER:rX" {} +
+  echo "    $SUDO_USER pode LER as cópias em /srv/fio-backups (não as pode apagar nem alterar)"
+fi
 
 echo "3/5 Configuração"
 if [ -s "$CONFIG" ]; then
