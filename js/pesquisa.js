@@ -34,7 +34,7 @@ const Paleta = {
     if (t && !this.crmPronto() && this.crmPossivel()) grupos.unshift({ grupo: 'Comercial', itens: [{ tipo: 'abrir-crm', id: 'crmContas', rotulo: 'Abrir o Comercial para pesquisar contas, contactos e oportunidades', sub: '' }] });
     // Ações rápidas (só com a janela vazia)
     if (!t && this.crmPronto() && Crm.podeEditar()) grupos.unshift({ grupo: 'Criar', itens: [
-      { tipo: 'criar', id: 'conta', rotulo: 'Nova conta', sub: '' }, { tipo: 'criar', id: 'contacto', rotulo: 'Novo contacto', sub: '' }, { tipo: 'criar', id: 'oportunidade', rotulo: 'Nova oportunidade', sub: '' }] });
+      { tipo: 'criar', id: 'conta', rotulo: 'Nova conta', sub: '' }, { tipo: 'criar', id: 'contacto', rotulo: 'Novo contacto', sub: '' }, { tipo: 'criar', id: 'oportunidade', rotulo: 'Registo de oportunidade', sub: '' }] });
     return grupos;
   },
 

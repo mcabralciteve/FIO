@@ -1441,6 +1441,10 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .modal-por-cima .modal{width:min(640px,94vw);border:1px solid var(--cinza-300);}
 .modal-por-cima .modal-header{cursor:default;}
 /* Funil (parâmetros) */
+.crm-servicos-lista{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 8px;border:1px solid var(--cinza-200);border-radius:var(--radius);min-height:34px;align-items:center;background:var(--branco);}
+.crm-servicos-lista .crm-servico-opt{display:inline-flex;flex-direction:row;align-items:center;gap:5px;font-weight:normal;cursor:pointer;}
+.crm-primeiro-contacto{margin:10px 0;padding:8px 10px;border:1px dashed var(--cinza-200);border-radius:var(--radius);}
+.crm-primeiro-contacto summary{cursor:pointer;margin-bottom:6px;}
 .crm-funil-tipo{border:1px solid var(--cinza-200);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;background:var(--branco);}
 .crm-funil-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
 .crm-funil-nome{font-size:15px;font-weight:700;font-family:var(--display);max-width:320px;}

@@ -52,8 +52,8 @@ test('validar: nas oportunidades novas exige departamento, serviço e mercado', 
   const ok = { departamentoId: 'dtd', servicoId: 's1', mercadoId: 'm1' };
   assert.equal(C.validar(ok, servicos, mercados, true), '');
   assert.equal(C.validar({ servicoId: '', mercadoId: '' }, servicos, mercados, true), 'Escolhe o departamento.');
-  assert.equal(C.validar({ departamentoId: 'dtd', servicoId: '', mercadoId: 'm1' }, servicos, mercados, true), 'Escolhe o serviço.');
-  assert.equal(C.validar({ departamentoId: 'dtd', servicoId: 's1', mercadoId: '' }, servicos, mercados, true), 'Escolhe o mercado / setor.');
+  assert.equal(C.validar({ departamentoId: 'dtd', servicoId: '', mercadoId: 'm1' }, servicos, mercados, true), 'Escolhe pelo menos um serviço.');
+  assert.equal(C.validar({ departamentoId: 'dtd', servicoId: 's1', mercadoId: '' }, servicos, mercados, true), 'Escolhe o mercado.');
 });
 
 test('validar: sem o que escolher, o campo não é obrigatório', () => {
@@ -68,6 +68,21 @@ test('validar: as oportunidades antigas guardam-se sem estes campos, mas o que l
   assert.match(C.validar({ departamentoId: 'aca', servicoId: 's1', mercadoId: '' }, servicos, mercados, false), /do departamento/);
   assert.match(C.validar({ departamentoId: 'dtd', servicoId: 'x', mercadoId: '' }, servicos, mercados, false), /já não existe/);
   assert.match(C.validar({ departamentoId: 'dtd', servicoId: '', mercadoId: 'x' }, servicos, mercados, false), /já não existe/);
+});
+
+test('serviços múltiplos: validar, ligações, diferença e mercado herdado da conta', () => {
+  assert.equal(C.validar({ departamentoId: 'dtd', servicoIds: ['s1', 's2'], mercadoId: 'm1' }, servicos, mercados, true), '');
+  assert.match(C.validar({ departamentoId: 'dtd', servicoIds: ['s1', 's4'], mercadoId: 'm1' }, servicos, mercados, true), /do departamento/);
+  assert.equal(C.validar({ departamentoId: 'dtd', servicoIds: [], mercadoId: 'm1' }, servicos, mercados, true), 'Escolhe pelo menos um serviço.');
+  const lig = [{ oportunidade_id: 'o1', servico_id: 's1' }, { oportunidade_id: 'o1', servico_id: 's2' }, { oportunidade_id: 'o2', servico_id: 's1' }];
+  assert.deepEqual(C.servicosDaOp(lig, { id: 'o1' }), ['s1', 's2']);
+  assert.deepEqual(C.servicosDaOp([], { id: 'o9', servico_id: 's4' }), ['s4']);   // antiga, só com o campo único
+  assert.deepEqual(C.diferencaServicos(['s1', 's2'], ['s2', 's3']), { adicionar: ['s3'], remover: ['s1'] });
+  assert.equal(C.usosServico([{ id: 'o1' }, { id: 'o2' }, { id: 'o3', servico_id: 's1' }], lig, 's1'), 3);
+  assert.equal(C.mercadoHerdado({ mercado_id: 'm2' }, mercados), 'm2');
+  assert.equal(C.mercadoHerdado({ mercado_id: 'xx' }, mercados), '');
+  assert.equal(C.nomeMercado({ mercado_id: 'm2' }, mercados), 'Calçado');
+  assert.equal(C.rotulo({ departamento_id: 'dtd', mercado_id: 'm2' }, [{ id: 'dtd', nome: 'DTD' }], servicos, mercados, equipas, ['s1', 's2']), 'DTD · Ensaios, Desenvolvimento de produto · Calçado');
 });
 
 test('usos e nome válido (vazio ou repetido não passa; maiúsculas e espaços não contam)', () => {

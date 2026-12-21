@@ -1,4 +1,4 @@
-// Departamento, serviço e mercado/setor das oportunidades — regras puras (sem ecrã nem rede), para se poderem testar.
+// Departamento, serviço(s) e mercado das oportunidades — regras puras (sem ecrã nem rede), para se poderem testar.
 // As listas de serviços (por departamento) e de mercados são configuráveis pelo Administrador (supabase/crm_servicos_mercados.sql).
 // Os registos têm o formato da base de dados: servicos { id, departamento_id, nome, ordem, ativo }, mercados { id, nome, ordem, ativo }.
 const CrmCatalogosLogica = {
@@ -8,10 +8,33 @@ const CrmCatalogosLogica = {
   mercadosEscolhiveis(mercados, manterId) {
     return (mercados || []).filter(m => m.ativo !== false || m.id === manterId).sort(this.porOrdem);
   },
-  // Serviços do departamento dado (nenhum se não houver departamento), com a mesma regra do que já está escolhido.
-  servicosEscolhiveis(servicos, departamentoId, manterId) {
+  // Serviços do departamento dado (nenhum se não houver departamento), com a mesma regra do que já está escolhido
+  // (manter: um id ou vários — uma oportunidade pode ter mais de um serviço).
+  servicosEscolhiveis(servicos, departamentoId, manter) {
     if (!departamentoId) return [];
-    return (servicos || []).filter(s => s.departamento_id === departamentoId && (s.ativo !== false || s.id === manterId)).sort(this.porOrdem);
+    const manterIds = [].concat(manter || []);
+    return (servicos || []).filter(s => s.departamento_id === departamentoId && (s.ativo !== false || manterIds.includes(s.id))).sort(this.porOrdem);
+  },
+  // Serviços de uma oportunidade (ids), a partir das ligações crm_oportunidade_servicos; sem ligações usa o antigo servico_id.
+  servicosDaOp(ligacoes, op) {
+    const ids = (ligacoes || []).filter(l => l.oportunidade_id === (op && op.id)).map(l => l.servico_id);
+    if (!ids.length && op && op.servico_id) ids.push(op.servico_id);
+    return Array.from(new Set(ids));
+  },
+  // O que mudar nas ligações para passar dos serviços atuais aos novos: { adicionar, remover } (listas de ids).
+  diferencaServicos(atuais, novos) {
+    const a = new Set(atuais || []), n = new Set(novos || []);
+    return { adicionar: [...n].filter(x => !a.has(x)), remover: [...a].filter(x => !n.has(x)) };
+  },
+  // Mercado que a oportunidade herda da conta ('' se a conta não tem ou o mercado já não existe).
+  mercadoHerdado(conta, mercados) {
+    const id = conta && conta.mercado_id;
+    return id && (mercados || []).some(m => m.id === id) ? id : '';
+  },
+  // Mercado da conta, ao nome (para listas e fichas).
+  nomeMercado(conta, mercados) {
+    const m = conta && conta.mercado_id ? (mercados || []).find(x => x.id === conta.mercado_id) : null;
+    return m ? m.nome : '';
   },
   // Todos os serviços de um departamento (ativos ou não), para o editor.
   servicosDoDepartamento(servicos, departamentoId) {
@@ -38,24 +61,31 @@ const CrmCatalogosLogica = {
 
   // Validação ao guardar. Só se exige nas oportunidades novas (as antigas ficam como estão até alguém as completar) e só quando
   // há mesmo o que escolher: sem serviços ativos no departamento, ou sem mercados ativos, o campo não é obrigatório.
-  // c: { departamentoId, servicoId, mercadoId }. Devolve '' se está bem, ou a mensagem de erro.
+  // c: { departamentoId, servicoIds (vários) ou servicoId (um), mercadoId }. Devolve '' se está bem, ou a mensagem de erro.
   validar(c, servicos, mercados, ehNova) {
-    const dep = c.departamentoId || '', serv = c.servicoId || '', merc = c.mercadoId || '';
-    if (serv) {
+    const dep = c.departamentoId || '', merc = c.mercadoId || '';
+    const ids = Array.isArray(c.servicoIds) ? c.servicoIds.filter(Boolean) : (c.servicoId ? [c.servicoId] : []);
+    for (const serv of ids) {
       const s = (servicos || []).find(x => x.id === serv);
-      if (!s) return 'O serviço escolhido já não existe.';
-      if (s.departamento_id !== dep) return 'O serviço tem de ser do departamento escolhido.';
+      if (!s) return 'Um dos serviços escolhidos já não existe.';
+      if (s.departamento_id !== dep) return 'Os serviços têm de ser do departamento escolhido.';
     }
     if (merc && !(mercados || []).some(m => m.id === merc)) return 'O mercado escolhido já não existe.';
     if (!ehNova) return '';
     if (!dep) return 'Escolhe o departamento.';
-    if (!serv && this.servicosEscolhiveis(servicos, dep).length) return 'Escolhe o serviço.';
-    if (!merc && this.mercadosEscolhiveis(mercados).length) return 'Escolhe o mercado / setor.';
+    if (!ids.length && this.servicosEscolhiveis(servicos, dep).length) return 'Escolhe pelo menos um serviço.';
+    if (!merc && this.mercadosEscolhiveis(mercados).length) return 'Escolhe o mercado.';
     return '';
   },
 
   // Quantas oportunidades usam cada valor (para o editor mostrar os usos e impedir apagar o que está em uso).
   usos(oportunidades, campo, id) { return (oportunidades || []).filter(o => o[campo] === id).length; },
+  // Quantas oportunidades têm este serviço (ligações; mais as antigas só com servico_id e sem ligações).
+  usosServico(oportunidades, ligacoes, id) {
+    const ops = new Set((ligacoes || []).filter(l => l.servico_id === id).map(l => l.oportunidade_id));
+    (oportunidades || []).forEach(o => { if (o.servico_id === id && !(ligacoes || []).some(l => l.oportunidade_id === o.id)) ops.add(o.id); });
+    return ops.size;
+  },
 
   // Nome acabado de escrever no editor: aparado; vazio ou repetido (na mesma lista, sem maiúsculas) não é válido.
   nomeValido(nome, existentes, ignorarId) {
@@ -75,12 +105,13 @@ const CrmCatalogosLogica = {
     return l.map((x, k) => (x.ordem !== k ? Object.assign({}, x, { ordem: k }) : null)).filter(Boolean);
   },
 
-  // Rótulo curto "Departamento · Serviço · Mercado" para listas e fichas (partes vazias saem).
-  rotulo(op, departamentos, servicos, mercados, equipas) {
+  // Rótulo curto "Departamento · Serviços · Mercado" para listas e fichas (partes vazias saem). servicoIds: os da oportunidade.
+  rotulo(op, departamentos, servicos, mercados, equipas, servicoIds) {
     const dep = (departamentos || []).find(d => d.id === this.departamentoDaOp(op, equipas));
-    const s = (servicos || []).find(x => x.id === (op && op.servico_id));
+    const ids = servicoIds || (op && op.servico_id ? [op.servico_id] : []);
+    const nomes = ids.map(id => (servicos || []).find(x => x.id === id)).filter(Boolean).map(s => s.nome);
     const m = (mercados || []).find(x => x.id === (op && op.mercado_id));
-    return [dep && dep.nome, s && s.nome, m && m.nome].filter(Boolean).join(' · ');
+    return [dep && dep.nome, nomes.join(', '), m && m.nome].filter(Boolean).join(' · ');
   }
 };
 if (typeof module !== 'undefined') module.exports = CrmCatalogosLogica;

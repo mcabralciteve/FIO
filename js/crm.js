@@ -13,7 +13,10 @@ const Crm = {
   },
   // Tabelas com coluna "atualizado_em" (a app preenche-a em cada gravação).
   COM_ATUALIZADO_EM: ['contas', 'contactos', 'oportunidades', 'propostas'],
-  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [], servicos: [], mercados: [] },
+  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [], servicos: [], mercados: [], opServicos: [] },
+  // Serviços de escolha múltipla (supabase/crm_oportunidade_servicos.sql) e mercado da conta (supabase/crm_contas_mercado.sql): false = SQL por correr.
+  temServicosMulti: undefined,
+  temMercadoConta: undefined,
   // Previsão na oportunidade (supabase/previsao_oportunidades.sql): undefined = ainda não se sabe; false = SQL por correr.
   temPrevisao: undefined,
   // Serviços por departamento e mercados (supabase/crm_servicos_mercados.sql): undefined = ainda não se sabe; false = SQL por correr.
@@ -103,6 +106,9 @@ const Crm = {
         this.d.servicos = servicos; this.d.mercados = mercados;
         this.temCatalogos = this.d.oportunidades.length === 0 || 'servico_id' in this.d.oportunidades[0];
       } catch (e) { this.d.servicos = []; this.d.mercados = []; this.temCatalogos = false; }
+      try { this.d.opServicos = await this._lerTudo(CrmCatalogos.TABELAS.opServicos); this.temServicosMulti = true; }
+      catch (e) { this.d.opServicos = []; this.temServicosMulti = false; }
+      this.temMercadoConta = this.d.contas.length === 0 || 'mercado_id' in this.d.contas[0];
       this.carregado = true;
       this.reindexar();
       this.recalcularFollowups();
@@ -464,7 +470,6 @@ const Crm = {
         this.renderAtual();
       },
       'nova-op': () => this.abrirOportunidade(null, el.dataset.conta || null),
-      'nova-lead': () => CrmLead.abrir(),
       'abrir-op': () => this.abrirOportunidade(id),
       'rever-fechos': () => this.abrirRevisaoFechos({ resp: el.dataset.resp }),
       'nova-conta': () => this.abrirConta(null),
@@ -566,8 +571,7 @@ const Crm = {
         <button type="button" class="ib" data-crm-acao="novo-orcamento-academia" data-tip="Orçamento da Academia (ações de formação): cria a oportunidade e a proposta sozinho" aria-label="Novo orçamento da Academia">${Icones.svg('graduation-cap')}</button>
         <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
         <button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>
-        <button type="button" class="ib" data-crm-acao="nova-lead" data-tip="Nova lead: registo rápido (empresa, contacto, necessidade e serviço). Cria a oportunidade na etapa Lead" aria-label="Nova lead">${Icones.svg('user-plus')}</button>
-        <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Criar uma oportunidade" aria-label="Nova oportunidade">${Icones.svg('plus')}<span>Nova oportunidade</span></button>
+        <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Registo de oportunidade: conta, contacto, necessidade, serviços e mercado. Fica na primeira etapa do funil (Lead)" aria-label="Registo de oportunidade">${Icones.svg('plus')}<span>Registo de oportunidade</span></button>
       </span>
     </div>`;
     el.innerHTML = kpis + barra + (f.vista === 'quadro' ? this.htmlQuadro() : f.vista === 'calendario' ? this.htmlCalendario() : this.htmlListaOps());
@@ -1472,6 +1476,8 @@ const Crm = {
     if (!op && pre) ['titulo', 'descricao', 'origem', 'call_id'].forEach(k => { if (pre[k]) o[k] = pre[k]; });
     if (!op && pre && pre.tipo_id && this.idx.tipo.get(pre.tipo_id)) o.tipo_id = pre.tipo_id;
     if (!o.etapa_id) { const e1 = CrmLogica.etapasDoTipo(this.d.etapas, o.tipo_id)[0]; o.etapa_id = e1 ? e1.id : ''; }
+    // Mercado: a oportunidade nova herda o da conta (e pode alterá-lo).
+    if (!op && o.conta_id && !o.mercado_id) o.mercado_id = CrmCatalogosLogica.mercadoHerdado(this.idx.conta.get(o.conta_id), this.d.mercados) || null;
     const projNome = op ? this.nomeProjetoDaOp(op) : null;
     const catAtual = op ? CrmLogica.categoriaDe(op, this.idx.etapa) : 'aberta';
     const formHtml = `<div data-crm-campos>
@@ -1514,12 +1520,13 @@ const Crm = {
       ${CrmCatalogos.htmlCampos(o)}
       <label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>
       ${this.htmlPrevisaoOp(o)}
+      ${op ? '' : this.htmlPrimeiroContacto()}
       ${projNome ? `<p class="hint" style="margin:6px 0;">${Icones.svg('link', 14)} Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
       ${o.call_id && typeof Calls !== 'undefined' ? Calls.htmlLigacaoOp(o.call_id) : ''}
       ${op ? this.htmlAutoriaOp(op) : ''}
       <div class="crm-acoes-form barra-guardar">
         <span id="opMsg" class="calc-line barra-msg" style="color:var(--vermelho);"></span>
-        <button class="btn btn-primary" id="opGuardar" data-guardar>${op ? 'Guardar' : 'Criar oportunidade'}</button>
+        <button class="btn btn-primary" id="opGuardar" data-guardar>${op ? 'Guardar' : 'Registar oportunidade'}</button>
         ${op && catAtual === 'ganha' && !op.projeto_id && this.souAdmin() ? '<button class="btn" id="opCriarProjeto">Criar projeto</button>' : ''}
         ${op ? '<button class="btn btn-danger" id="opEliminar">Eliminar</button>' : ''}
       </div></div>`;
@@ -1527,8 +1534,8 @@ const Crm = {
     if (op && !(this._abaOp && this._abaOp.id === op.id)) this._abaOp = { id: op.id, aba: (this._voltando && this._abasPorOp.get(op.id)) || 'resumo' };
     const html = op ? `<div class="crm-fichaop" id="opFicha"><div class="crm-ficha-topo" id="opTopo"></div>
         <div class="crm-aba-painel" data-aba-painel="resumo">${formHtml}</div><div id="opSecoes"></div></div>`
-      : `${formHtml}<p class="hint">Depois de criada, podes juntar propostas (candidaturas, nos projetos de I&D), interações e follow-ups.</p>`;
-    this.abrir(op ? `Oportunidade — ${o.titulo}` : 'Nova oportunidade', html, true, op ? { chave: 'op:' + id, rotulo: `Oportunidade — ${o.titulo}`, reabrir: () => this.abrirOportunidade(id) } : null);
+      : `${formHtml}<p class="hint">Depois de registada, podes juntar propostas (candidaturas, nos projetos de I&D), interações e follow-ups.</p>`;
+    this.abrir(op ? `Oportunidade — ${o.titulo}` : 'Registo de oportunidade', html, true, op ? { chave: 'op:' + id, rotulo: `Oportunidade — ${o.titulo}`, reabrir: () => this.abrirOportunidade(id) } : null);
     const m = this.corpo();
     const selConta = m.querySelector('#opConta'), selContacto = m.querySelector('#opContacto');
     const selTipo = m.querySelector('#opTipo'), selEtapa = m.querySelector('#opEtapa'), selMotivo = m.querySelector('#opMotivo');
@@ -1581,6 +1588,7 @@ const Crm = {
     // (O foco no campo depois de o mudar dá o valor novo a conhecer à guarda contra preenchimento automático.)
     m.querySelector('#opNovaConta').addEventListener('click', () => this.criarContaPorCima(conta => {
       selConta.innerHTML = this.opcoes(this.contasOrdenadas(), conta.id, c => c.nome, 'Seleciona…');
+      selConta.dispatchEvent(new Event('change'));   // o mercado da conta nova passa para a oportunidade
       preencherContactos(null);
       App._modalSujo = true;
       selConta.focus();
@@ -1605,6 +1613,19 @@ const Crm = {
       try { await this.apagar('oportunidades', op.id); App.fecharModal(); this.renderAtual(); } catch (err) { this.avisoErro(err); }
     });
     if (op) this.renderSecoesOp(op.id);
+  },
+  // Só no registo de uma oportunidade nova: o primeiro contacto (cria uma interação) e o próximo passo (cria um follow-up).
+  htmlPrimeiroContacto() {
+    return `<details class="crm-primeiro-contacto" open><summary><b>Primeiro contacto e próximo passo</b> <span class="nota">(opcional)</span></summary>
+      <div class="row-3">
+        <label>Tipo de contacto <select id="opCTipo"><option value="">Sem contacto a registar</option>${Object.entries(this.TIPOS_INTERACAO).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join('')}</select></label>
+        <label>Data do contacto <input type="date" id="opCData" value="${escapeAttr(this.hoje())}"></label>
+        <span></span>
+      </div>
+      <div class="row-2">
+        <label>Próximo passo <input type="text" id="opProximo" placeholder="Ex.: Agendar reunião"></label>
+        <label>Data sugerida <input type="date" id="opProximoData"></label>
+      </div></details>`;
   },
   async guardarOportunidadeDoForm(op, m, pre) {
     const msg = m.querySelector('#opMsg');
@@ -1638,7 +1659,10 @@ const Crm = {
       motivo_perda_id: etapaGravar.categoria === 'perdida' ? motivoId : null,
       motivo_perda_notas: etapaGravar.categoria === 'perdida' ? m.querySelector('#opMotivoNotas').value.trim() : ''
     });
-    // Departamento, serviço e mercado — só se o SQL já foi corrido; obrigatórios nas oportunidades novas.
+    const proximo = op || !m.querySelector('#opProximo') ? '' : m.querySelector('#opProximo').value.trim();
+    const proximoData = op || !m.querySelector('#opProximoData') ? '' : m.querySelector('#opProximoData').value;
+    if (proximoData && !proximo) { msg.textContent = 'Indica o próximo passo, ou limpa a data sugerida.'; return; }
+    // Departamento, serviço(s) e mercado — só se o SQL já foi corrido; obrigatórios nas oportunidades novas.
     const cat = CrmCatalogos.lerCampos(m, !op);
     if (cat.erro) { msg.textContent = cat.erro; return; }
     Object.assign(novo, cat.campos);
@@ -1674,6 +1698,8 @@ const Crm = {
     const enviados = new Map(campos());
     try {
       const gravada = await this.gravar('oportunidades', novo);
+      if (cat.servicoIds && CrmCatalogos.ativo()) await CrmCatalogos.gravarServicos(gravada.id, cat.servicoIds);
+      if (!op) await this.gravarContactoInicial(gravada, m, proximo, proximoData);
       if (planoNovo && JSON.stringify(planoNovo) !== planoInicial) await this.gravarPlanoFaturas(gravada, planoNovo);
       const acertadas = await this.acertarReferenciasPropostas(gravada);
       this.renderAtual();
@@ -1688,10 +1714,18 @@ const Crm = {
       }
       else {
         if (pre && pre.aoCriar) { try { await pre.aoCriar(gravada); } catch (e) { console.error(e); App.toast('Oportunidade criada, mas não foi possível ligá-la à call: ' + (e.message || e)); } }
-        this.abrirOportunidade(gravada.id); App.toast('Oportunidade criada.');
+        this.abrirOportunidade(gravada.id); App.toast('Oportunidade registada.');
       }
       if (vaiGanhar) setTimeout(() => this.moverEtapa(gravada.id, etapaId), 0);   // pede o comprovativo do ganho
     } catch (err) { this.avisoErro(err); }
+  },
+  // Oportunidade nova: a interação do primeiro contacto e o follow-up do próximo passo. Se algo falhar, avisa sem desfazer a oportunidade.
+  async gravarContactoInicial(gravada, m, proximo, proximoData) {
+    const tipo = m.querySelector('#opCTipo') ? m.querySelector('#opCTipo').value : '';
+    try {
+      if (tipo) await this.gravar('interacoes', { id: crypto.randomUUID(), conta_id: gravada.conta_id, contacto_id: gravada.contacto_id || null, oportunidade_id: gravada.id, tipo, data: m.querySelector('#opCData').value || null, resumo: gravada.descricao || gravada.titulo, criado_por: this.meuRecursoId() });
+      if (proximo) await this.gravar('tarefas', { id: crypto.randomUUID(), conta_id: gravada.conta_id, oportunidade_id: gravada.id, descricao: proximo, responsavel_id: gravada.responsavel_id, data_limite: proximoData || null, concluida: false, concluida_em: null });
+    } catch (err) { App.toast('Oportunidade registada, mas o contacto ou o próximo passo não ficaram gravados: ' + this.msgErro(err)); }
   },
   // Grava nas propostas de uma oportunidade a referência que dela decorre (ver CrmLogica.referenciasAAcertar). Devolve quantas mudaram.
   async acertarReferenciasPropostas(op) {
@@ -2415,37 +2449,43 @@ const Crm = {
     const f = this.filtros.contas;
     const nDup = CrmLogica.gruposDuplicados(this.d.contas).length;
     let lista = this.d.contas.filter(c => (!f.estado || c.estado === f.estado) && (!f.resp || c.responsavel_id === f.resp) &&
-      this.contem(f.texto, c.nome, c.numero_giaf, c.nif, c.setor));
+      this.contem(f.texto, c.nome, c.numero_giaf, c.nif, this.mercadoDaConta(c)));
     // Contagens por conta (uma passagem), para as colunas e para ordenar por elas.
     const nContactos = new Map(), emCurso = new Map();
     this.d.contactos.forEach(x => nContactos.set(x.conta_id, (nContactos.get(x.conta_id) || 0) + 1));
     this.d.oportunidades.forEach(o => { if (CrmLogica.categoriaDe(o, this.idx.etapa) === 'aberta') { const e = emCurso.get(o.conta_id) || { n: 0, valor: 0 }; e.n++; e.valor += Number(o.valor_estimado) || 0; emCurso.set(o.conta_id, e); } });
     lista = this.ordenar('contas', lista, {
-      nome: c => c.nome, giaf: c => c.numero_giaf || '', nif: c => c.nif || '', estado: c => this.ESTADOS_CONTA[c.estado] || c.estado, setor: c => c.setor || '',
+      nome: c => c.nome, giaf: c => c.numero_giaf || '', nif: c => c.nif || '', estado: c => this.ESTADOS_CONTA[c.estado] || c.estado, setor: c => this.mercadoDaConta(c),
       resp: c => c.responsavel_id ? this.recursoNome(c.responsavel_id) : '', contactos: c => nContactos.get(c.id) || 0,
       opn: c => (emCurso.get(c.id) || { n: 0 }).n, valor: c => (emCurso.get(c.id) || { valor: 0 }).valor
     });
     el.innerHTML = `<div class="filters crm-barra">
         <label class="zoom-label">Estado <select data-crm-filtro="contas.estado"><option value="">Todos</option>${Object.entries(this.ESTADOS_CONTA).map(([k, v]) => `<option value="${k}"${f.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="zoom-label">Responsável <select data-crm-filtro="contas.resp">${this.optResponsaveis(f.resp, 'Todos', true)}</select></label>
-        <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="contas.texto" value="${escapeAttr(f.texto)}" placeholder="Nome, Nº GIAF, NIF ou setor…"></label>
+        <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="contas.texto" value="${escapeAttr(f.texto)}" placeholder="Nome, Nº GIAF, NIF ou mercado…"></label>
         <span class="crm-barra-fim"><span class="hint">${lista.length} de ${this.d.contas.length} contas</span>
           ${nDup ? `<button type="button" class="ib ib-txt" data-crm-acao="duplicados" data-tip="Contas com o mesmo NIF ou nome" aria-label="Duplicados: ${nDup}">${Icones.svg('alert-triangle')}<span>${nDup}</span></button>` : ''}
           <button type="button" class="ib ib-txt" data-crm-acao="contas-projetos" data-tip="Cria contas para os clientes que já aparecem nos projetos" aria-label="Criar contas a partir dos projetos">${Icones.svg('download')}<span>Dos projetos</span></button>
           <button type="button" class="ib" data-crm-acao="importar-contas" data-tip="Importar contas de um ficheiro" aria-label="Importar contas">${Icones.svg('download')}</button>
           <button type="button" class="ib ib-pri" data-crm-acao="nova-conta" data-tip="Criar uma conta" aria-label="Nova conta">${Icones.svg('plus')}<span>Nova conta</span></button></span>
       </div>
-      ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contas', 'nome', 'Conta')}${this.th('contas', 'giaf', 'Nº GIAF')}${this.th('contas', 'nif', 'NIF')}${this.th('contas', 'estado', 'Estado')}${this.th('contas', 'setor', 'Setor')}${this.th('contas', 'resp', 'Responsável')}${this.th('contas', 'contactos', 'Contactos')}${this.th('contas', 'opn', 'Oport. em curso')}${this.th('contas', 'valor', 'Valor em curso')}</tr></thead><tbody>
+      ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contas', 'nome', 'Conta')}${this.th('contas', 'giaf', 'Nº GIAF')}${this.th('contas', 'nif', 'NIF')}${this.th('contas', 'estado', 'Estado')}${this.th('contas', 'setor', 'Mercado')}${this.th('contas', 'resp', 'Responsável')}${this.th('contas', 'contactos', 'Contactos')}${this.th('contas', 'opn', 'Oport. em curso')}${this.th('contas', 'valor', 'Valor em curso')}</tr></thead><tbody>
         ${lista.map(c => {
           const ops = this.d.oportunidades.filter(o => o.conta_id === c.id && CrmLogica.categoriaDe(o, this.idx.etapa) === 'aberta');
           return `<tr class="crm-linha" data-crm-acao="abrir-conta" data-id="${escapeAttr(c.id)}"><td>${this.celulaNome(c.nome, c.website || '', true)}</td><td>${escapeHtml(c.numero_giaf || '—')}</td><td>${escapeHtml(c.nif || '—')}</td>
-            <td><span class="crm-estado crm-estado-${c.estado}">${this.ESTADOS_CONTA[c.estado] || c.estado}</span></td><td>${escapeHtml(c.setor || '—')}</td>
+            <td><span class="crm-estado crm-estado-${c.estado}">${this.ESTADOS_CONTA[c.estado] || c.estado}</span></td><td>${escapeHtml(this.mercadoDaConta(c) || '—')}</td>
             <td>${escapeHtml(this.recursoNome(c.responsavel_id))}</td><td>${this.d.contactos.filter(x => x.conta_id === c.id).length}</td>
             <td>${ops.length}</td><td>${this.euro(ops.reduce((s, o) => s + (Number(o.valor_estimado) || 0), 0))}</td></tr>`;
         }).join('')}</tbody></table></div>` : this.vazioHtml(this.d.contas.length ? 'Nenhuma conta com estes filtros.' : 'Ainda não há contas. Cria a primeira em "+ Nova conta".')}`;
   },
+  // Mercado da conta (nome). Sem o SQL do mercado na conta, mostra o antigo "setor" de texto livre.
+  mercadoDaConta(c) {
+    if (!c) return '';
+    if (this.temMercadoConta === false) return c.setor || '';
+    return CrmCatalogos.L.nomeMercado(c, this.d.mercados) || '';
+  },
   novaConta() {
-    return { id: null, nome: '', numero_giaf: '', nif: '', setor: '', dimensao: '', morada: '', website: '', estado: 'prospeto', responsavel_id: this.meuRecursoId(), notas: '' };
+    return Object.assign({ id: null, nome: '', numero_giaf: '', nif: '', setor: '', dimensao: '', morada: '', website: '', estado: 'prospeto', responsavel_id: this.meuRecursoId(), notas: '' }, this.temMercadoConta === false ? {} : { mercado_id: null });
   },
   htmlFormConta(c) {
     const semGiaf = this.temNumeroGiaf === false;
@@ -2455,7 +2495,9 @@ const Crm = {
         <label>NIF <input type="text" id="ctNif" value="${escapeAttr(c.nif || '')}" inputmode="numeric"></label>
       </div>
       <div class="row-2">
-        <label>Setor <input type="text" id="ctSetor" value="${escapeAttr(c.setor || '')}" placeholder="Ex.: Têxtil, Calçado, Energia…"></label>
+        ${this.temMercadoConta === false
+          ? `<label>Setor <input type="text" id="ctSetor" value="${escapeAttr(c.setor || '')}" placeholder="Ex.: Têxtil, Calçado, Energia…"></label>`
+          : `<label>Mercado <select id="ctMercado">${this.opcoes(CrmCatalogosLogica.mercadosEscolhiveis(this.d.mercados, c.mercado_id), c.mercado_id, m => m.nome + (m.ativo === false ? ' (inativo)' : ''), '—')}</select></label>`}
         <label>Dimensão <select id="ctDimensao">${['', 'Micro', 'PME', 'Pequena', 'Média', 'Grande'].map(v => `<option value="${v}"${c.dimensao === v ? ' selected' : ''}>${v || '—'}</option>`).join('')}</select></label>
       </div>
       <div class="row-2">
@@ -2478,10 +2520,12 @@ const Crm = {
     const dup = CrmLogica.duplicadoConta(this.d.contas, { nome, nif, numero_giaf: numeroGiaf }, c.id);
     if (dup && !confirm(`Já existe a conta "${dup.nome}" (mesmo Nº GIAF, NIF ou nome parecido). Guardar mesmo assim?`)) return null;
     const nova = Object.assign({}, c, this.temNumeroGiaf === false ? {} : { numero_giaf: numeroGiaf }, {
-      nome, nif, setor: valor('#ctSetor'), dimensao: valor('#ctDimensao'),
+      nome, nif, dimensao: valor('#ctDimensao'),
       estado: valor('#ctEstado'), responsavel_id: valor('#ctResp') || null,
       morada: valor('#ctMorada'), website: valor('#ctWebsite'), notas: valor('#ctNotas')
     });
+    if (raiz.querySelector('#ctSetor')) nova.setor = valor('#ctSetor');
+    if (raiz.querySelector('#ctMercado')) nova.mercado_id = valor('#ctMercado') || null;
     const botao = raiz.querySelector('#ctGuardar');
     botao.disabled = true;   // um duplo clique não cria duas contas
     try { return await this.gravar('contas', nova); }
@@ -2554,7 +2598,7 @@ const Crm = {
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'contactos', r: 'Contactos', n: nContactos }, { k: 'oportunidades', r: 'Oportunidades', n: ops.length },
       { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
     const sujo = !!this.corpo().querySelector('#ctFicha [data-crm-campos] > .barra-guardar.form-alterado');
-    const detalhe = [c.setor, c.dimensao, c.nif ? 'NIF ' + c.nif : '', c.numero_giaf ? 'GIAF ' + c.numero_giaf : ''].filter(Boolean).join(' · ');
+    const detalhe = [this.mercadoDaConta(c), c.dimensao, c.nif ? 'NIF ' + c.nif : '', c.numero_giaf ? 'GIAF ' + c.numero_giaf : ''].filter(Boolean).join(' · ');
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_CONTA, cab: `
         <div class="crm-ficha-id">${this.avatar(c.nome, true).replace('crm-avatar', 'crm-avatar crm-avatar-lg')}
           <div class="crm-ficha-id-txt">
@@ -2677,7 +2721,7 @@ const Crm = {
       ${this.htmlFicha([
         ['Nº GIAF', escapeHtml(c.numero_giaf || '')], ['NIF', escapeHtml(c.nif || '')],
         ['Estado', `<span class="crm-estado crm-estado-${escapeAttr(c.estado || '')}">${escapeHtml(this.ESTADOS_CONTA[c.estado] || c.estado || '')}</span>`],
-        ['Setor', escapeHtml(c.setor || '')], ['Dimensão', escapeHtml(c.dimensao || '')],
+        [this.temMercadoConta === false ? 'Setor' : 'Mercado', escapeHtml(this.mercadoDaConta(c))], ['Dimensão', escapeHtml(c.dimensao || '')],
         ['Responsável', c.responsavel_id ? escapeHtml(this.recursoNome(c.responsavel_id)) : ''],
         ['Morada', escapeHtml(c.morada || '')], ['Website', this.htmlSite(c.website)], ['Notas', escapeHtml(c.notas || '')]
       ])}

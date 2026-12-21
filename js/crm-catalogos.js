@@ -1,15 +1,40 @@
-// Departamento, serviço e mercado/setor nas oportunidades (interface). Regras puras em crm-catalogos-logica.js;
+// Departamento, serviço(s) e mercado nas oportunidades (interface). Regras puras em crm-catalogos-logica.js;
 // as tabelas são supabase/crm_servicos_mercados.sql. Sem esse SQL (Crm.temCatalogos === false) nada disto aparece e a
 // oportunidade grava-se como antes.
 //   1) campos no formulário da oportunidade (htmlCampos / ligarCampos / lerCampos);
 //   2) editor das listas, só para o Administrador, em Configurações → Funil CRM (renderParametros).
 // Os botões do editor usam data-cat-* (e só o Administrador os vê).
 const CrmCatalogos = {
-  TABELAS: { servicos: 'crm_servicos', mercados: 'crm_mercados' },
+  TABELAS: { servicos: 'crm_servicos', mercados: 'crm_mercados', opServicos: 'crm_oportunidade_servicos' },
   L: CrmCatalogosLogica,
 
   ativo() { return Crm.temCatalogos === true; },
   departamentos() { return (App.state.departamentos || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); },
+
+  // ============================ Serviços de uma oportunidade (escolha múltipla) ============================
+  // Ligações em Crm.d.opServicos (supabase/crm_oportunidade_servicos.sql); Crm.temServicosMulti === false se a tabela não existir.
+  servicosDaOp(o) { return this.L.servicosDaOp(Crm.d.opServicos, o); },
+  // Grava as ligações da oportunidade: só acrescenta/remove a diferença.
+  async gravarServicos(opId, novosIds) {
+    if (Crm.temServicosMulti === false) return;
+    const atuais = Crm.d.opServicos.filter(l => l.oportunidade_id === opId).map(l => l.servico_id);
+    const dif = this.L.diferencaServicos(atuais, novosIds);
+    if (dif.remover.length) {
+      const { error } = await supabaseClient.from(this.TABELAS.opServicos).delete().eq('oportunidade_id', opId).in('servico_id', dif.remover);
+      if (error) throw error;
+      Crm.d.opServicos = Crm.d.opServicos.filter(l => !(l.oportunidade_id === opId && dif.remover.includes(l.servico_id)));
+    }
+    if (dif.adicionar.length) {
+      const linhas = dif.adicionar.map(servico_id => ({ oportunidade_id: opId, servico_id }));
+      const { error } = await supabaseClient.from(this.TABELAS.opServicos).upsert(linhas);
+      if (error) throw error;
+      Crm.d.opServicos = Crm.d.opServicos.concat(linhas);
+    }
+  },
+  // Nomes dos serviços, para fichas e listas.
+  nomesServicos(o) {
+    return this.servicosDaOp(o).map(id => (Crm.d.servicos.find(s => s.id === id) || {}).nome).filter(Boolean);
+  },
 
   // ============================ Campos na oportunidade ============================
   htmlCampos(o) {
@@ -18,20 +43,31 @@ const CrmCatalogos = {
     const dep = this.L.departamentoDaOp(o, App.state.equipas);
     return `<div class="row-3" id="opCatalogos">
         <label><span class="rotulo-campo">${obrig}Departamento</span><select id="opDepartamento">${Crm.opcoes(this.departamentos(), dep, d => d.nome, 'Seleciona…')}</select></label>
-        <label><span class="rotulo-campo">${obrig}Serviço</span><select id="opServico"></select></label>
-        <label><span class="rotulo-campo">${obrig}Mercado / setor</span><select id="opMercado">${Crm.opcoes(this.L.mercadosEscolhiveis(Crm.d.mercados, o.mercado_id), o.mercado_id, m => m.nome + (m.ativo === false ? ' (inativo)' : ''), 'Seleciona…')}</select></label>
+        <div class="crm-servicos-campo"><span class="rotulo-campo">${obrig}Serviços <span class="nota">(podes escolher vários)</span></span><div id="opServicos" class="crm-servicos-lista"></div></div>
+        <label><span class="rotulo-campo">${obrig}Mercado</span><select id="opMercado">${Crm.opcoes(this.L.mercadosEscolhiveis(Crm.d.mercados, o.mercado_id), o.mercado_id, m => m.nome + (m.ativo === false ? ' (inativo)' : ''), 'Seleciona…')}</select></label>
       </div>`;
   },
   // Serviço depende do departamento; a Área responsável (equipa) também se restringe ao departamento escolhido.
   ligarCampos(m, o) {
-    const selDep = m.querySelector('#opDepartamento'), selServ = m.querySelector('#opServico');
-    if (!selDep || !selServ) return;
-    const preencherServicos = escolhido => {
-      const lista = this.L.servicosEscolhiveis(Crm.d.servicos, selDep.value, escolhido);
-      selServ.disabled = !selDep.value;
-      selServ.innerHTML = Crm.opcoes(lista, escolhido, s => s.nome + (s.ativo === false ? ' (inativo)' : ''),
-        !selDep.value ? 'Escolhe primeiro o departamento' : (lista.length ? 'Seleciona…' : 'Este departamento ainda não tem serviços'));
+    const selDep = m.querySelector('#opDepartamento'), caixaServ = m.querySelector('#opServicos');
+    if (!selDep || !caixaServ) return;
+    const marcados = () => Array.from(caixaServ.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
+    const preencherServicos = escolhidos => {
+      const lista = this.L.servicosEscolhiveis(Crm.d.servicos, selDep.value, escolhidos);
+      caixaServ.innerHTML = !selDep.value ? '<span class="hint">Escolhe primeiro o departamento.</span>'
+        : (lista.length ? lista.map(s => `<label class="crm-servico-opt"><input type="checkbox" value="${escapeAttr(s.id)}"${escolhidos.includes(s.id) ? ' checked' : ''}> ${escapeHtml(s.nome)}${s.ativo === false ? ' (inativo)' : ''}</label>`).join('')
+          : '<span class="hint">Este departamento ainda não tem serviços.</span>');
     };
+    // O Mercado herda o da conta enquanto ninguém o escolher à mão.
+    const selMerc = m.querySelector('#opMercado'), selConta = m.querySelector('#opConta');
+    if (selMerc && selConta) {
+      selMerc.addEventListener('change', ev => { if (ev.isTrusted) selMerc.dataset.manual = '1'; });
+      selConta.addEventListener('change', () => {
+        if (selMerc.dataset.manual === '1' || o.id) return;
+        const herdado = this.L.mercadoHerdado(Crm.idx.conta.get(selConta.value), Crm.d.mercados);
+        if (herdado) selMerc.value = herdado;
+      });
+    }
     const preencherAreas = () => {
       const selArea = m.querySelector('#opEquipaPrev');
       if (!selArea) return;
@@ -39,9 +75,9 @@ const CrmCatalogos = {
       const areas = this.L.areasDoDepartamento(App.state.equipas, selDep.value, atual);
       selArea.innerHTML = '<option value="">Por atribuir</option>' + areas.map(e => `<option value="${escapeAttr(e.id)}"${e.id === atual ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('');
     };
-    preencherServicos(o.servico_id || '');
+    preencherServicos(o.id ? this.servicosDaOp(o) : []);
     selDep.addEventListener('change', () => {
-      preencherServicos(this.L.servicoAposMudarDepartamento(Crm.d.servicos, selServ.value, selDep.value));
+      preencherServicos(marcados().filter(id => this.L.servicoAposMudarDepartamento(Crm.d.servicos, id, selDep.value)));
       preencherAreas();
     });
     preencherAreas();
@@ -50,10 +86,11 @@ const CrmCatalogos = {
   lerCampos(m, ehNova) {
     const selDep = m.querySelector('#opDepartamento');
     if (!this.ativo() || !selDep) return { campos: {} };
-    const c = { departamentoId: selDep.value, servicoId: m.querySelector('#opServico').value, mercadoId: m.querySelector('#opMercado').value };
+    const servicoIds = Array.from(m.querySelectorAll('#opServicos input[type=checkbox]:checked')).map(c => c.value);
+    const c = { departamentoId: selDep.value, servicoIds, mercadoId: m.querySelector('#opMercado').value };
     const erro = this.L.validar(c, Crm.d.servicos, Crm.d.mercados, ehNova);
     if (erro) return { erro };
-    return { campos: { departamento_id: c.departamentoId || null, servico_id: c.servicoId || null, mercado_id: c.mercadoId || null } };
+    return { campos: { departamento_id: c.departamentoId || null, servico_id: null, mercado_id: c.mercadoId || null }, servicoIds };
   },
 
   // ============================ Editor das listas (Administrador) ============================
@@ -70,9 +107,9 @@ const CrmCatalogos = {
     Crm.d[chave] = Crm.d[chave].filter(x => x.id !== id);
   },
   _linhasHtml(chave, itens, nomeUsos) {
-    const ops = Crm.d.oportunidades, campo = chave === 'servicos' ? 'servico_id' : 'mercado_id';
+    const ops = Crm.d.oportunidades;
     return itens.map((x, i) => {
-      const n = this.L.usos(ops, campo, x.id);
+      const n = chave === 'servicos' ? this.L.usosServico(ops, Crm.d.opServicos, x.id) : this.L.usos(ops, 'mercado_id', x.id) + this.L.usos(Crm.d.contas, 'mercado_id', x.id);
       return `<tr>
         <td class="crm-ord"><button type="button" class="btn-icon" data-cat-acao="mover" data-chave="${chave}" data-id="${escapeAttr(x.id)}" data-dir="-1"${i === 0 ? ' disabled' : ''} title="Subir">${Icones.svg('arrow-up', 14)}</button><button type="button" class="btn-icon" data-cat-acao="mover" data-chave="${chave}" data-id="${escapeAttr(x.id)}" data-dir="1"${i === itens.length - 1 ? ' disabled' : ''} title="Descer">${Icones.svg('arrow-down', 14)}</button></td>
         <td><input type="text" data-cat-campo="nome" data-chave="${chave}" data-id="${escapeAttr(x.id)}" value="${escapeAttr(x.nome)}"></td>
@@ -95,10 +132,10 @@ const CrmCatalogos = {
     }
     const mercados = Crm.d.mercados.slice().sort(this.L.porOrdem);
     el.innerHTML = `<h3 class="crm-h" style="margin-top:20px;">Serviços e mercados</h3>
-      <p class="pagina-sub" style="margin-top:0;">Cada oportunidade nova indica o <b>departamento</b>, o <b>serviço</b> (da lista desse departamento) e o <b>mercado / setor</b>. Aqui defines essas listas. As alterações gravam-se logo. Renomear atualiza todas as oportunidades; <b>desativa</b> em vez de eliminar o que já foi usado (deixa de aparecer para escolher, mas as oportunidades mantêm-no).</p>
-      <section class="crm-funil-tipo"><h4 class="crm-h">Mercados / setores</h4>
+      <p class="pagina-sub" style="margin-top:0;">Cada oportunidade nova indica o <b>departamento</b>, os <b>serviços</b> (da lista desse departamento, pode escolher vários) e o <b>mercado</b>, que herda da conta. Cada conta também tem um mercado. Aqui defines essas listas. As alterações gravam-se logo. Renomear atualiza todas as oportunidades; <b>desativa</b> em vez de eliminar o que já foi usado (deixa de aparecer para escolher, mas as oportunidades mantêm-no).</p>
+      <section class="crm-funil-tipo"><h4 class="crm-h">Mercados</h4>
         <table class="tabela-crud crm-funil-tab"><tbody>${this._linhasHtml('mercados', mercados, 'oport.') || '<tr><td class="hint">Ainda não há mercados.</td></tr>'}</tbody></table>
-        ${this._novoHtml('mercados', '', 'Novo mercado / setor')}</section>
+        ${this._novoHtml('mercados', '', 'Novo mercado')}</section>
       ${this.departamentos().map(d => {
         const lista = this.L.servicosDoDepartamento(Crm.d.servicos, d.id);
         return `<section class="crm-funil-tipo"><h4 class="crm-h">Serviços — ${escapeHtml(d.nome)}</h4>
