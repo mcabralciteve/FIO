@@ -18,8 +18,8 @@ Como restaurar, o que fica de fora e como ensaiar: [../../RESTAURAR.md](../../RE
   falhar fica em `erros` na resposta e nos logs, e a app avisa o Administrador quando a cópia passa das 26 horas.
 - **Alerta de quedas:** uma tabela (com 10+ linhas) que perca mais de 20% em relação ao backup anterior fica assinalada em `quedas`
   na resposta e num aviso nos logs da função.
-- Fica no **mesmo** projeto Supabase: protege contra apagões e erros de dados, não contra a perda do próprio projeto — para isso,
-  de vez em quando, descarregar o backup completo pela app e guardá-lo fora.
+- Fica no **mesmo** projeto Supabase: protege contra apagões e erros de dados, não contra a perda do próprio projeto. Para isso,
+  o servidor copia o bucket todas as madrugadas (`servidor/backup/LEIAME.md`).
 
 ## Instalação (uma vez)
 
