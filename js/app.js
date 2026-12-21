@@ -5826,19 +5826,22 @@ const App = {
     this.renderOcupacao(p, podeEditar);
     const origemHoras = document.getElementById('projHorasOrigem');
     if (origemHoras) origemHoras.style.display = p.orcamentoHoras ? '' : 'none';
-    e.projValorVendido.value = p.valorVendido || 0;
-    e.projValorVendido.readOnly = this.valorVemDoCrm(p);
+    // Quem não pode ver o dinheiro do projeto (financeiroOculto, regra da base de dados) vê a caixa vazia e fechada, nunca «0».
+    e.projValorVendido.value = p.financeiroOculto ? '' : (p.valorVendido || 0);
+    e.projValorVendido.placeholder = p.financeiroOculto ? '—' : '';
+    e.projValorVendido.readOnly = !!p.financeiroOculto || this.valorVemDoCrm(p);
     const origemValor = document.getElementById('projValorOrigem');
     if (origemValor) {
       origemValor.style.display = this.valorVemDoCrm(p) ? '' : 'none';
       origemValor.textContent = this.textoValorDoCrm(p);
     }
-    e.projValorHoraMedio.textContent = this.formatarValorHoraMedio(p);
+    e.projValorHoraMedio.textContent = p.financeiroOculto ? '—' : this.formatarValorHoraMedio(p);
     e.projVersao.textContent = DateUtil.formatDateTime(p.versao);
     const totalFaturado = this.totalFaturadoProjeto(p);
     const sobreFaturado = this.projetoSobreFaturado(p);
     const pctFaturado = p.valorVendido > 0 ? Math.round(totalFaturado / p.valorVendido * 100) : null;
-    e.projFaturacaoResumo.textContent = `${totalFaturado.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €` + (p.valorVendido > 0 ? ` de ${p.valorVendido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € (${pctFaturado}%)` : '');
+    if (p.financeiroOculto) e.projFaturacaoResumo.textContent = '—';
+    else e.projFaturacaoResumo.textContent = `${totalFaturado.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €` + (p.valorVendido > 0 ? ` de ${p.valorVendido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} € (${pctFaturado}%)` : '');
     e.projFaturacaoResumo.style.color = sobreFaturado ? 'var(--vermelho)' : '';
     if (e.projOrcBaseLinha) {
       const b = p.orcamentoBase;
@@ -6017,7 +6020,7 @@ const App = {
     txt('dpCabSub', `${p.idInterno || 'sem referência'} · ${p.estado || 'Por iniciar'}`);
     txt('dpResIdentificacao', p.cliente || 'sem cliente');
     txt('dpResPrazos', `${dmy(p.dataInicio)} → ${dmy(p.dataFim)}`);
-    txt('dpResValores', (p.horasVendidas || p.valorVendido) ? `${num(p.horasVendidas)} h · ${euro(p.valorVendido)}` : 'sem valores');
+    txt('dpResValores', p.financeiroOculto ? `${num(p.horasVendidas)} h · —` : (p.horasVendidas || p.valorVendido) ? `${num(p.horasVendidas)} h · ${euro(p.valorVendido)}` : 'sem valores');
     txt('dpResPessoas', `${plural(gestores, 'gestor', 'gestores')} · ${plural(consultores.size, 'consultor', 'consultores')}`);
     txt('dpResDocumentos', link ? 'proposta registada' : 'sem proposta');
     txt('dpResConsumo', orc ? `${num(orc.totalReal)} h` + (p.horasVendidas > 0 ? ` / ${num(p.horasVendidas)} h (${Math.round(orc.pctConsumido * 100)}%)` : '') : '');
@@ -6234,8 +6237,8 @@ const App = {
         <td><input type="date" value="${p.dataInicio}" data-campo="dataInicio" ${dis}></td>
         <td><input type="date" value="${p.dataFim}" data-campo="dataFim" ${dis}></td>
         <td><input type="number" min="0" value="${p.horasVendidas || 0}" data-campo="horasVendidas" style="width:70px" ${dis} ${p.orcamentoHoras ? 'readonly title="Vêm do orçamento do projeto: para as mudar, altera o orçamento no Comercial."' : (this.horasVemDasAreas(p) ? 'readonly title="São a soma da tabela Horas por área (Dados do Projeto, no Gantt)."' : '')}></td>
-        <td><input type="number" min="0" value="${p.valorVendido || 0}" data-campo="valorVendido" style="width:90px" ${dis} ${this.valorVemDoCrm(p) ? `readonly title="${escapeAttr(this.textoValorDoCrm(p))}"` : ''}></td>
-        <td>${this.formatarValorHoraMedio(p)}</td>
+        <td><input type="number" min="0" value="${p.financeiroOculto ? '' : (p.valorVendido || 0)}" data-campo="valorVendido" style="width:90px" ${dis} ${p.financeiroOculto ? 'readonly placeholder="—" title="Não tens acesso ao valor deste projeto."' : this.valorVemDoCrm(p) ? `readonly title="${escapeAttr(this.textoValorDoCrm(p))}"` : ''}></td>
+        <td>${p.financeiroOculto ? '—' : this.formatarValorHoraMedio(p)}</td>
         <td>
           <select data-campo="estado" ${dis}>
             ${['Adjudicado', 'Por iniciar', 'Em curso', 'Concluído', 'Cancelado'].map(op => `<option ${p.estado === op ? 'selected' : ''}>${op}</option>`).join('')}

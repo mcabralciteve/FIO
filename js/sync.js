@@ -198,7 +198,7 @@ const Sync = {
     const linhaProjeto = {
       id: projeto.id, id_interno: projeto.idInterno, nome: projeto.nome, cliente: projeto.cliente,
       descricao: projeto.descricao, data_inicio: projeto.dataInicio || null, data_fim: projeto.dataFim || null,
-      horas_vendidas: projeto.horasVendidas, valor_vendido: projeto.valorVendido, estado: projeto.estado,
+      horas_vendidas: projeto.horasVendidas, estado: projeto.estado,
       gestor_id: projeto.gestorId || null, equipa_id: projeto.equipaId || null, ativo: projeto.ativo !== false, atualizado_em: new Date().toISOString()
     };
     // Só se envia se a coluna já existir na base de dados (detetado ao carregar — ver
@@ -229,12 +229,19 @@ const Sync = {
     // de dados, a não ser que alguém a tenha mudado aqui.
     if (this.temContaId && (projeto.contaId || projeto._contaAlterada)) linhaProjeto.conta_id = projeto.contaId || null;
     // Cópia do orçamento validado (Orçamentação, Fase 2) — só se as colunas já existirem (supabase/orcamentos_fase2.sql).
-    if (this.temOrcamentoBase !== false) {
-      linhaProjeto.orcamento_id = projeto.orcamentoBase ? projeto.orcamentoBase.orcamentoId : null;
-      linhaProjeto.orcamento_base = projeto.orcamentoBase || null;
+    // O valor vendido e o orçamento base (em euros) só se enviam a quem os vê (financeiroOculto): quem não os vê tem 0/vazio em
+    // memória e não pode, ao gravar o projeto, passar-lhes por cima. Nesta fase ainda se escrevem também nas colunas antigas de
+    // `projetos` (supabase/financeiro_protecao_2.sql, parte 3 limpa-as); a tabela `projetos_financeiro` é a que a app lê.
+    if (!projeto.financeiroOculto) {
+      linhaProjeto.valor_vendido = projeto.valorVendido;
+      if (this.temOrcamentoBase !== false) {
+        linhaProjeto.orcamento_id = projeto.orcamentoBase ? projeto.orcamentoBase.orcamentoId : null;
+        linhaProjeto.orcamento_base = projeto.orcamentoBase || null;
+      }
     }
     let r = await supabaseClient.from('projetos').upsert(linhaProjeto);
     if (r.error) throw r.error;
+    await this.gravarFinanceiroProjeto(projeto);
     if (linhaProjeto.proposta_link !== undefined) delete projeto._propostaLinkAlterada;
     if (linhaProjeto.conta_id !== undefined) delete projeto._contaAlterada;
 
@@ -315,8 +322,24 @@ const Sync = {
     }
     return { data: todas, error: null };
   },
+  // Valor vendido e orçamento base de um projeto vão para a tabela protegida (função gravar_financeiro_projeto): só escreve se mudou
+  // desde o que foi lido/gravado e só para quem os vê. Quem não tem direitos recebe 42501: avisa na consola e segue (nunca bloqueia
+  // a gravação do resto do projeto).
+  _finGravado: {},
+  marcaFinanceiro(valor, base) { return JSON.stringify([Number(valor) || 0, base || null]); },
+  async gravarFinanceiroProjeto(projeto) {
+    if (!this.temFinanceiroProjetos || projeto.financeiroOculto) return;
+    const marca = this.marcaFinanceiro(projeto.valorVendido, projeto.orcamentoBase);
+    if (this._finGravado[projeto.id] === marca) return;
+    const { error } = await supabaseClient.rpc('gravar_financeiro_projeto', {
+      p_projeto: projeto.id, p_valor: Number(projeto.valorVendido) || 0, p_base: projeto.orcamentoBase || null
+    });
+    if (error && error.code !== '42501') throw error;
+    if (error) console.warn('Sem acesso ao valor vendido deste projeto: não foi gravado.', error);
+    this._finGravado[projeto.id] = marca;
+  },
   async carregarDeSupabase() {
-    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am] = await Promise.all([
+    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf] = await Promise.all([
       supabaseClient.from('equipas').select('*'),
       supabaseClient.from('departamentos').select('*'),
       supabaseClient.from('recursos').select('*'),
@@ -350,7 +373,10 @@ const Sync = {
       // Cargos (supabase/cargos.sql): mesma regra — sem a tabela, a app continua com o cargo em texto livre em cada pessoa.
       supabaseClient.from('cargos').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
       // Exceções de acesso por módulo (supabase/acessos_modulo.sql): sem a tabela, valem só as regras de sempre.
-      supabaseClient.from('acessos_modulo').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
+      supabaseClient.from('acessos_modulo').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
+      // Valor vendido e orçamento base dos projetos (supabase/financeiro_protecao_2.sql): a base só devolve as linhas dos projetos
+      // cujo dinheiro esta pessoa pode ver. Sem a tabela (SQL por correr), a app continua a ler as colunas antigas de `projetos`.
+      this.lerTudo('projetos_financeiro', [], ['projeto_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
     ]);
     [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt].forEach(r => { if (r.error) throw r.error; });
     if (he.error) { console.warn('historico_equipas ainda não existe no Supabase — corre supabase/schema.sql. A app continua, mas sem histórico de mudanças de equipa.', he.error); he.data = []; }
@@ -426,16 +452,27 @@ const Sync = {
     this.temOcupacao = proj.data.length === 0 || 'ocupacao_prevista' in proj.data[0];
     this.temOrcprevProjetos = proj.data.length === 0 || 'orcprev_ref' in proj.data[0];
     this.temGestorIds = proj.data.length === 0 || 'gestor_ids' in proj.data[0];
+    this.temFinanceiroProjetos = !pf.error;
+    if (pf.error) console.warn('projetos_financeiro ainda não existe no Supabase — corre supabase/financeiro_protecao_2.sql. A app lê o valor vendido das colunas antigas.', pf.error);
+    const financeiroPorProjeto = {};
+    (pf.data || []).forEach(l => { financeiroPorProjeto[l.projeto_id] = l; });
+    this._finGravado = {};
     const projetos = {};
     proj.data.forEach(p => {
+      // Com a tabela nova, um projeto sem linha visível é um projeto cujo valor esta pessoa não pode ver (fica 0/vazio, marcado oculto).
+      const fin = this.temFinanceiroProjetos ? financeiroPorProjeto[p.id] : null;
+      const financeiroOculto = this.temFinanceiroProjetos && !fin;
+      const valorVendido = financeiroOculto ? 0 : Number(fin ? fin.valor_vendido : p.valor_vendido) || 0;
+      const orcamentoBase = financeiroOculto ? null : ((fin ? fin.orcamento_base : p.orcamento_base) || null);
+      if (this.temFinanceiroProjetos && !financeiroOculto) this._finGravado[p.id] = this.marcaFinanceiro(valorVendido, orcamentoBase);
       projetos[p.id] = {
         tipoReferencia: p.tipo_referencia === 'interno' ? 'interno' : 'giaf',
         id: p.id, idInterno: p.id_interno, nome: p.nome, cliente: p.cliente, descricao: p.descricao,
         dataInicio: p.data_inicio, dataFim: p.data_fim, horasVendidas: Number(p.horas_vendidas) || 0,
-        valorVendido: Number(p.valor_vendido) || 0, estado: p.estado, gestorId: p.gestor_id, equipaId: p.equipa_id || null, ativo: p.ativo !== false,
+        valorVendido, financeiroOculto, estado: p.estado, gestorId: p.gestor_id, equipaId: p.equipa_id || null, ativo: p.ativo !== false,
         dataConclusao: p.data_conclusao || '',
         gestorIds: PessoasLogica.gestoresDoProjeto({ gestorId: p.gestor_id, gestorIds: Array.isArray(p.gestor_ids) ? p.gestor_ids : [] }),
-        orcamentoBase: p.orcamento_base || null, orcamentoHoras: p.orcamento_horas || null, horasArea: Array.isArray(p.horas_area) ? p.horas_area : [], orcprevRef: p.orcprev_ref || '',
+        orcamentoBase, orcamentoHoras: p.orcamento_horas || null, horasArea: Array.isArray(p.horas_area) ? p.horas_area : [], orcprevRef: p.orcprev_ref || '',
         ocupacaoPrevista: Number(p.ocupacao_prevista) || null,
         tipoProjeto: p.tipo_projeto || '', semFaturacao: !!p.sem_faturacao, propostaLink: p.proposta_link || '', contaId: p.conta_id || null,
         versao: p.atualizado_em || new Date().toISOString(), tarefas: [], faturas: [],
