@@ -230,13 +230,14 @@ const Sync = {
     if (this.temContaId && (projeto.contaId || projeto._contaAlterada)) linhaProjeto.conta_id = projeto.contaId || null;
     // Cópia do orçamento validado (Orçamentação, Fase 2) — só se as colunas já existirem (supabase/orcamentos_fase2.sql).
     // O valor vendido e o orçamento base (em euros) só se enviam a quem os vê (financeiroOculto): quem não os vê tem 0/vazio em
-    // memória e não pode, ao gravar o projeto, passar-lhes por cima. Nesta fase ainda se escrevem também nas colunas antigas de
-    // `projetos` (supabase/financeiro_protecao_2.sql, parte 3 limpa-as); a tabela `projetos_financeiro` é a que a app lê.
+    // memória e não pode, ao gravar o projeto, passar-lhes por cima. O dinheiro vive na tabela protegida `projetos_financeiro`
+    // (gravarFinanceiroProjeto); as colunas antigas de `projetos` ficam a 0/vazio (supabase/financeiro_protecao_3.sql: um gatilho
+    // zera-as) e só se escrevem se a tabela nova ainda não existir.
     if (!projeto.financeiroOculto) {
-      linhaProjeto.valor_vendido = projeto.valorVendido;
+      if (!this.temFinanceiroProjetos) linhaProjeto.valor_vendido = projeto.valorVendido;
       if (this.temOrcamentoBase !== false) {
         linhaProjeto.orcamento_id = projeto.orcamentoBase ? projeto.orcamentoBase.orcamentoId : null;
-        linhaProjeto.orcamento_base = projeto.orcamentoBase || null;
+        if (!this.temFinanceiroProjetos) linhaProjeto.orcamento_base = projeto.orcamentoBase || null;
       }
     }
     let r = await supabaseClient.from('projetos').upsert(linhaProjeto);

@@ -25,7 +25,7 @@ const projeto = (extra) => Object.assign({ id: 'p1', nome: 'P', estado: 'Em curs
 test('quem vê o valor: segue na linha do projeto e pela função da tabela protegida', async () => {
   const { Sync, linhas, rpcs } = montar();
   await Sync.sincronizarUmProjeto(projeto());
-  assert.equal(linhas[0].valor_vendido, 1000);
+  assert.equal('valor_vendido' in linhas[0], false);   // o dinheiro já não vai nas colunas antigas
   assert.equal(rpcs.length, 1);
   assert.equal(rpcs[0].nome, 'gravar_financeiro_projeto');
   assert.equal(JSON.stringify(rpcs[0].args), JSON.stringify({ p_projeto: 'p1', p_valor: 1000, p_base: null }));
