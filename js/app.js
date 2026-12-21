@@ -6625,10 +6625,10 @@ const App = {
     if (!cab || !tbody || typeof AcessosLogica === 'undefined') return;
     this._sanearFiltrosOrg();
     const hoje = DateUtil.todayISO();
-    const todas = AcessosLogica.matriz(this.state, PessoasLogica, hoje);
+    const todas = AcessosLogica.matriz(this.estadoAcessos(), PessoasLogica, hoje);
     const resumo = AcessosLogica.resumo(todas);
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
-    const linhas = AcessosLogica.filtrar(todas, this.state, this.filtroOrg.acessos, PessoasLogica)
+    const linhas = AcessosLogica.filtrar(todas, this.estadoAcessos(), this.filtroOrg.acessos, PessoasLogica)
       .sort((a, b) => a.recurso.nome.localeCompare(b.recurso.nome, 'pt'));
     cab.innerHTML = '<tr><th>Pessoa</th><th>Equipa</th>' + AcessosLogica.MODULOS.map(m =>
       `<th class="ac-col" title="${escapeAttr(resumo[m.id].total + ' pessoa(s) com acesso a ' + m.nome)}">${escapeHtml(m.nome)}<span class="ac-total">${resumo[m.id].total}</span></th>`).join('') + '</tr>';
@@ -6659,7 +6659,15 @@ const App = {
     }
     this.atualizarFiltrosOrg(document.getElementById('tab-recursos'));
   },
-  // Comercial grava-se como na ficha da pessoa (marcas em "recursos", só o Administrador).
+  // O estado da app + as exceções de acesso por módulo (guardadas à parte, em App.acessosModulo).
+  estadoAcessos() { return Object.assign({}, this.state, { acessosModulo: this.acessosModulo || [] }); },
+  // O meu nível num módulo (Administrador = gerir; senão regra do cargo + exceção, se houver).
+  meuNivelModulo(modulo) {
+    const r = this.state.recursos.find(x => x.id === this.perfilAtual()?.recursoId);
+    if (!r) return this.souAdmin() ? 'gerir' : 'nao';
+    return AcessosLogica.nivelDe(modulo, r, this.estadoAcessos(), PessoasLogica).nivel;
+  },
+  // Comercial grava-se como na ficha da pessoa (marcas em "recursos", só o Administrador); Ativos numa tabela de exceções.
   async alterarAcessoModulo(recursoId, modulo, valor) {
     const r = this.state.recursos.find(x => x.id === recursoId);
     if (!r || !this.souAdmin()) return;
@@ -6669,8 +6677,14 @@ const App = {
         if (m.erro) throw new Error(m.erro);
         await Sync.definirAcessoCrm(r.id, m.acesso, m.soVer);
         r.crmAcesso = m.acesso; r.crmSoVer = m.soVer;
+      } else if (modulo === 'ativos') {
+        const e = AcessosLogica.excecaoParaGravar(modulo, r, this.estadoAcessos(), PessoasLogica, valor);
+        if (e.erro) throw new Error(e.erro);
+        await Sync.definirAcessoModulo(r.id, modulo, e.nivel, this.usuarioAtualId);
+        this.acessosModulo = (this.acessosModulo || []).filter(a => !(a.recursoId === r.id && a.modulo === modulo));
+        if (e.nivel !== null) this.acessosModulo.push({ recursoId: r.id, modulo, nivel: e.nivel });
       } else return;
-      this.toast(`${r.nome}: ${AcessosLogica.nomeModulo(modulo)} — ${AcessosLogica.rotuloNivel(AcessosLogica.nivelDe(modulo, r, this.state, PessoasLogica).nivel).toLowerCase()}.`);
+      this.toast(`${r.nome}: ${AcessosLogica.nomeModulo(modulo)} — ${AcessosLogica.rotuloNivel(AcessosLogica.nivelDe(modulo, r, this.estadoAcessos(), PessoasLogica).nivel).toLowerCase()}.`);
     } catch (err) {
       this.toast(err.message || 'Não foi possível gravar.');
     }

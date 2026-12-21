@@ -113,3 +113,33 @@ test('marcas do Comercial ao escolher um nível', () => {
   assert.ok(A.marcasComercial(get('lid'), e, P, 'nao').erro);                                     // líder tem sempre acesso
   assert.ok(A.marcasComercial(get('adm'), e, P, 'ver').erro);
 });
+
+test('Ativos: exceção dá, limita ou retira o acesso; sem exceção vale o cargo', () => {
+  const e = estado();
+  assert.equal(n(e, 'con', 'ativos'), 'nao');
+  e.acessosModulo = [
+    { recursoId: 'con', modulo: 'ativos', nivel: 'ver' },        // consultor passa a ver
+    { recursoId: 'dir', modulo: 'ativos', nivel: 'nao' },        // diretor perde o acesso
+    { recursoId: 'lid', modulo: 'ativos', nivel: 'editar' },
+    { recursoId: 'adm', modulo: 'ativos', nivel: 'nao' }         // o Administrador nunca perde acesso
+  ];
+  assert.deepEqual([n(e, 'con', 'ativos'), nivel(e, 'con', 'ativos').via], ['ver', 'atribuído']);
+  assert.equal(n(e, 'dir', 'ativos'), 'nao');
+  assert.equal(n(e, 'lid', 'ativos'), 'editar');
+  assert.equal(n(e, 'adm', 'ativos'), 'gerir');
+  assert.equal(nivel(e, 'con', 'ativos').editavel, true);
+  const r = A.resumo(A.matriz(e, P, HOJE));
+  assert.equal(r.ativos.total, 3);   // adm, con, lid (dir ficou sem acesso)
+});
+
+test('Ativos: o que gravar ao escolher um nível (exceção, ou apagar a exceção quando iguala o cargo)', () => {
+  const e = estado();
+  const get = id => e.recursos.find(r => r.id === id);
+  assert.deepEqual(A.excecaoParaGravar('ativos', get('con'), e, P, 'editar'), { nivel: 'editar' });
+  assert.deepEqual(A.excecaoParaGravar('ativos', get('con'), e, P, 'nao'), { nivel: null });     // igual ao cargo → apaga
+  assert.deepEqual(A.excecaoParaGravar('ativos', get('dir'), e, P, 'editar'), { nivel: null });   // diretor já tem editar
+  assert.deepEqual(A.excecaoParaGravar('ativos', get('dir'), e, P, 'nao'), { nivel: 'nao' });
+  assert.ok(A.excecaoParaGravar('ativos', get('adm'), e, P, 'ver').erro);
+  assert.ok(A.excecaoParaGravar('comercial', get('con'), e, P, 'ver').erro);
+  assert.ok(A.excecaoParaGravar('ativos', get('con'), e, P, 'xpto').erro);
+});

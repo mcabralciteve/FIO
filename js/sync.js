@@ -307,7 +307,7 @@ const Sync = {
     return { data: todas, error: null };
   },
   async carregarDeSupabase() {
-    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car] = await Promise.all([
+    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am] = await Promise.all([
       supabaseClient.from('equipas').select('*'),
       supabaseClient.from('departamentos').select('*'),
       supabaseClient.from('recursos').select('*'),
@@ -339,7 +339,9 @@ const Sync = {
       // Comentários das tarefas (supabase/tarefa_comentarios.sql): mesma regra — sem a tabela, a app continua sem comentários.
       this.lerTudo('tarefa_comentarios', ['criado_em']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
       // Cargos (supabase/cargos.sql): mesma regra — sem a tabela, a app continua com o cargo em texto livre em cada pessoa.
-      supabaseClient.from('cargos').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
+      supabaseClient.from('cargos').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
+      // Exceções de acesso por módulo (supabase/acessos_modulo.sql): sem a tabela, valem só as regras de sempre.
+      supabaseClient.from('acessos_modulo').select('*').then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
     ]);
     [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt].forEach(r => { if (r.error) throw r.error; });
     if (he.error) { console.warn('historico_equipas ainda não existe no Supabase — corre supabase/schema.sql. A app continua, mas sem histórico de mudanças de equipa.', he.error); he.data = []; }
@@ -348,6 +350,11 @@ const Sync = {
     this.temComentarios = !co.error;
     if (co.error) console.warn('tarefa_comentarios ainda não existe no Supabase — corre supabase/tarefa_comentarios.sql. A app continua, sem comentários nas tarefas.', co.error);
     App.comentarios = ComentariosLogica.agruparPorTarefa(co.error ? [] : (co.data || []).map(l => ComentariosLogica.deLinha(l)));
+
+    // Fora de App.state (como os comentários): escreve-se à parte, por definirAcessoModulo, nunca pelo diff da app.
+    this.temAcessosModulo = !am.error;
+    if (am.error) console.warn('acessos_modulo ainda não existe no Supabase — corre supabase/acessos_modulo.sql. A app continua com as regras de sempre.', am.error);
+    App.acessosModulo = am.error ? [] : (am.data || []).map(r => ({ recursoId: r.recurso_id, modulo: r.modulo, nivel: r.nivel }));
 
     const departamentos = dep.data.map(r => ({ id: r.id, nome: r.nome, diretorId: r.diretor_id || null }));
     // Só há "cargos" a sério com a tabela E a coluna recursos.cargo_id (as duas vêm de supabase/cargos.sql).
@@ -556,6 +563,23 @@ const Sync = {
     if (soVer && !this.temCrmSoVer) throw new Error('A base de dados ainda não tem o nível "Só ver" — corre primeiro supabase/crm_so_ver.sql no Supabase.');
     const linha = this.temCrmSoVer ? { crm_acesso: !!acesso, crm_so_ver: !!soVer } : { crm_acesso: !!acesso };
     const { data, error } = await supabaseClient.from('recursos').update(linha).eq('id', recursoId).select('id');
+    if (error) throw error;
+    if (!data || data.length !== 1) throw new Error('Não foi possível gravar (sem permissão ou pessoa já não existe).');
+  },
+
+  // ---------- Exceções de acesso por módulo (tabela acessos_modulo) ----------
+  // nivel = 'nao' | 'ver' | 'editar' | 'gerir' (guarda/atualiza a exceção) ou null (apaga-a: volta a valer a regra normal).
+  // Só o Administrador escreve (RLS). Quem decide mesmo o acesso é a base de dados (app_nivel_modulo).
+  async definirAcessoModulo(recursoId, modulo, nivel, porUserId) {
+    if (!this.temAcessosModulo) throw new Error('A base de dados ainda não tem os acessos por módulo — corre primeiro supabase/acessos_modulo.sql no Supabase.');
+    if (nivel === null) {
+      const { error } = await supabaseClient.from('acessos_modulo').delete().eq('recurso_id', recursoId).eq('modulo', modulo);
+      if (error) throw error;
+      return;
+    }
+    const { data, error } = await supabaseClient.from('acessos_modulo')
+      .upsert({ recurso_id: recursoId, modulo, nivel, atualizado_em: new Date().toISOString(), atualizado_por: porUserId || null }, { onConflict: 'recurso_id,modulo' })
+      .select('recurso_id');
     if (error) throw error;
     if (!data || data.length !== 1) throw new Error('Não foi possível gravar (sem permissão ou pessoa já não existe).');
   },

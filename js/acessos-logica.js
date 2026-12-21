@@ -18,8 +18,9 @@ const AcessosLogica = {
   // Do mais baixo para o mais alto.
   NIVEIS: ['nao', 'ver', 'editar', 'gerir'],
   ROTULO_NIVEL: { nao: 'Sem acesso', ver: 'Ver', editar: 'Editar', gerir: 'Gerir' },
-  // Módulos cujo nível se pode escolher já (têm uma marca própria na ficha da pessoa).
-  EDITAVEIS: ['comercial'],
+  // Módulos cujo nível se pode escolher já: Comercial (marca na ficha da pessoa) e Ativos (exceção guardada em
+  // `acessos_modulo`, que a base de dados já respeita — supabase/acessos_modulo.sql + acessos_modulo_ativar.sql).
+  EDITAVEIS: ['comercial', 'ativos'],
 
   nomeModulo(id) { return (this.MODULOS.find(m => m.id === id) || {}).nome || id; },
   rotuloNivel(n) { return this.ROTULO_NIVEL[n] || ''; },
@@ -36,6 +37,11 @@ const AcessosLogica = {
     return Object.values(estado.projetos || {}).some(p => pessoasLogica.ehGestorDoProjeto(p, r.id));
   },
 
+  // Exceção guardada para esta pessoa neste módulo (estado.acessosModulo = [{ recursoId, modulo, nivel }]) ou null.
+  excecaoDe(modulo, r, estado) {
+    const x = (estado.acessosModulo || []).find(a => a.recursoId === r.id && a.modulo === modulo);
+    return x && this.NIVEIS.includes(x.nivel) ? x.nivel : null;
+  },
   // { nivel, via, editavel } de UMA pessoa num módulo. via = de onde vem ('Administrador', 'cargo', 'gestor de projeto',
   // 'atribuído', 'todos'…); '' quando não tem acesso.
   nivelDe(modulo, r, estado, pessoasLogica) {
@@ -59,7 +65,11 @@ const AcessosLogica = {
       case 'financeiro':
         if (diretor || gestor) return res('editar', diretor ? 'diretor' : 'gestor de projeto');
         return lider ? res('ver', 'líder de equipa') : res('nao', '');
-      case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
+      case 'ativos': {
+        const ex = this.excecaoDe('ativos', r, estado);
+        if (ex) return res(ex, 'atribuído');
+        return diretor ? res('editar', 'diretor') : res('nao', '');
+      }
       case 'configuracoes': return res('nao', '');
       default: return res('nao', '');
     }
@@ -107,6 +117,16 @@ const AcessosLogica = {
       }
       return true;
     });
+  },
+
+  // Para o ecrã: o que gravar na tabela de exceções quando se escolhe um nível de Ativos. Devolve { nivel } (guardar essa
+  // exceção) ou { nivel: null } (apagar a exceção: o nível escolhido é o que a pessoa já teria pelo cargo) ou { erro }.
+  excecaoParaGravar(modulo, r, estado, pessoasLogica, nivel) {
+    if (modulo !== 'ativos') return { erro: 'Este módulo ainda não se escolhe aqui.' };
+    if (!this.NIVEIS.includes(nivel)) return { erro: 'Nível inválido.' };
+    if (this.ehAdmin(r, estado)) return { erro: 'O Administrador tem sempre acesso total.' };
+    const padrao = this.nivelDe(modulo, r, Object.assign({}, estado, { acessosModulo: [] }), pessoasLogica).nivel;
+    return { nivel: nivel === padrao ? null : nivel };
   },
 
   // Para o ecrã: o que gravar quando se escolhe um nível do Comercial. Devolve { acesso, soVer } (marcas da ficha) ou
