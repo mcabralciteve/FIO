@@ -1377,9 +1377,16 @@
         <label id="regModoLoteWrap" style="flex-direction:row;align-items:center;gap:8px;display:none;">
           <input type="checkbox" id="regModoLote"> Registar o total de horas da tarefa, a repartir automaticamente pelos dias úteis disponíveis da pessoa (em vez de dia a dia) — para consultores sem acesso à app, por exemplo.
         </label>
+        <label id="regModoRepeteWrap" style="flex-direction:row;align-items:center;gap:8px;">
+          <input type="checkbox" id="regModoRepete"> <span>Repetir em vários dias — as mesmas horas em cada dia útil do período (as horas indicadas abaixo são <b>por dia</b>). Vês e ajustas cada dia antes de gravar, e depois podes editar cada registo à parte.</span>
+        </label>
         <div class="row-2" id="regLotePeriodoWrap" style="display:none;">
           <label>De <input type="date" id="regLoteDe"></label>
           <label>Até <input type="date" id="regLoteAte"></label>
+        </div>
+        <div id="regAtalhosWrap" style="display:none;gap:8px;margin:-4px 0 8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="regAtalhoSemana">Até ao fim da semana</button>
+          <button type="button" class="btn btn-sm" id="regAtalhoMes">Até ao fim do mês</button>
         </div>
         <div id="regIntervaloWrap" style="display:none;">
           <div class="row-2">
@@ -1820,6 +1827,7 @@
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
 <script src="js/intervalo-horas.js?v=20261120a"></script>
+<script src="js/registo-repeticao-logica.js?v=20261222a"></script>
 <script src="js/ausencias-calendario.js?v=20261216a"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
 <script src="js/orcprev-estado.js?v=20261218mg"></script>
@@ -1832,6 +1840,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261222cq"></script>
+<script src="js/app.js?v=20261222cr"></script>
 </body>
 </html>

@@ -367,6 +367,10 @@ const App = {
       regLotePeriodoWrap: document.getElementById('regLotePeriodoWrap'),
       regLoteDe: document.getElementById('regLoteDe'),
       regLoteAte: document.getElementById('regLoteAte'),
+      regModoRepete: document.getElementById('regModoRepete'),
+      regAtalhosWrap: document.getElementById('regAtalhosWrap'),
+      regAtalhoSemana: document.getElementById('regAtalhoSemana'),
+      regAtalhoMes: document.getElementById('regAtalhoMes'),
       regHorasHint: document.getElementById('regHorasHint'),
       regHoras: document.getElementById('regHoras'),
       regIntervaloWrap: document.getElementById('regIntervaloWrap'),
@@ -8249,11 +8253,22 @@ const App = {
     const e = this.els;
     if (!e.regModoLote) return;
     const lote = e.regModoLote.checked;
-    e.regDataWrap.style.display = lote ? 'none' : '';
-    e.regData.required = !lote;
-    e.regLotePeriodoWrap.style.display = lote ? '' : 'none';
-    e.regHorasHint.textContent = lote ? '— total da tarefa, a repartir pelos dias úteis' : '';
-    e.btnSubmeterRegisto.textContent = lote ? 'Pré-visualizar distribuição' : 'Registar Horas';
+    const repete = !!(e.regModoRepete && e.regModoRepete.checked);
+    const periodo = lote || repete;
+    e.regDataWrap.style.display = periodo ? 'none' : '';
+    e.regData.required = !periodo;
+    e.regLotePeriodoWrap.style.display = periodo ? '' : 'none';
+    if (e.regAtalhosWrap) e.regAtalhosWrap.style.display = repete ? 'flex' : 'none';
+    e.regHorasHint.textContent = lote ? '— total da tarefa, a repartir pelos dias úteis' : (repete ? '— por dia útil' : '');
+    e.btnSubmeterRegisto.textContent = lote ? 'Pré-visualizar distribuição' : (repete ? 'Pré-visualizar dias' : 'Registar Horas');
+    // Com repetição o intervalo (das … às …) não se aplica: cada dia leva as mesmas horas.
+    if (repete && e.regIntervaloWrap) {
+      e.regIntervaloWrap.style.display = 'none';
+      if (e.regHoraInicio) { e.regHoraInicio.value = ''; e.regHoraFim.value = ''; }
+    } else if (e.regIntervaloWrap) {
+      const tipoAtual = this.tipoTrabalhoPorId(e.regTipo.value || null);
+      e.regIntervaloWrap.style.display = (tipoAtual.criaAusencia && this.intervaloDisponivel()) ? '' : 'none';
+    }
     // Ao ligar o modo (ou ao trocar de tarefa com o modo já ligado), propõe logo o período da
     // própria tarefa — o caso mais comum de longe; continua editável a seguir, para quem só quer
     // repartir uma parte do período.
@@ -8489,6 +8504,10 @@ const App = {
     const notas = e.regNotas.value.trim();
     const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
 
+    if (e.regModoRepete && e.regModoRepete.checked) {
+      this.prepararPreviaRepeticaoRegisto();
+      return;
+    }
     if (tipo.requerProjeto && e.regModoLote && e.regModoLote.checked) {
       this.prepararPreviaLoteRegisto();
       return;
@@ -8709,6 +8728,124 @@ const App = {
       e.regModoLote.checked = false;
       e.regProjeto.value = '';
       this.renderTarefasRegisto();
+      this.aplicarModoLoteRegisto();
+    });
+  },
+  // Registo com repetição: as mesmas horas em cada dia útil de um período (ex.: 1 h por dia útil da
+  // semana). Valida como o registo normal, planeia os dias (RegistoRepeticao.planear — salta fins de
+  // semana, feriados e ausências) e abre a pré-visualização; só grava ao confirmar.
+  prepararPreviaRepeticaoRegisto() {
+    const e = this.els;
+    const erro = (msg) => { e.regMsg.textContent = msg; e.regMsg.style.color = 'var(--vermelho)'; };
+    const pessoa = e.regPessoa.value;
+    const horas = parseFloat(e.regHoras.value);
+    const de = e.regLoteDe.value, ate = e.regLoteAte.value;
+    const notas = e.regNotas.value.trim();
+    const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
+    if (!pessoa || !horas || horas <= 0) { erro('Preenche a pessoa e as horas por dia.'); return; }
+    if (!de || !ate) { erro('Indica o período (De/Até).'); return; }
+    if (!this.recursosPermitidosRegisto().some(r => r.nome === pessoa)) { erro('Não tens permissão para registar horas nesta pessoa.'); return; }
+    const recurso = this.state.recursos.find(r => r.nome === pessoa);
+    if (!recurso) { erro('Pessoa não encontrada.'); return; }
+
+    let dadosComuns, tarefaId = null, rotuloTrabalho, rc = null;
+    if (tipo.requerProjeto) {
+      const projetoIdInterno = e.regProjeto.value;
+      if (!projetoIdInterno || !e.regTarefa.value) { erro('Preenche o projeto e a tarefa.'); return; }
+      if (!this.projetosRegistoPermitidos().some(p => p.idInterno === projetoIdInterno)) { erro('Não tens permissão para registar horas neste projeto.'); return; }
+      const proj = Object.values(this.state.projetos).find(pr => pr.idInterno === projetoIdInterno);
+      const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === e.regTarefa.value);
+      if (!tarefaReal) { erro('A tarefa escolhida já não está disponível — escolhe-a outra vez.'); this.renderTarefasRegisto(); return; }
+      if (tarefaReal.progresso >= 100 && !confirm(`A tarefa "${tarefaReal.nome}" já está marcada como concluída (100%). Registar horas nela na mesma?`)) return;
+      tarefaId = tarefaReal.id;
+      rotuloTrabalho = tarefaReal.nome;
+      dadosComuns = {
+        pessoa, projetoIdInterno, projetoNome: proj ? proj.nome : projetoIdInterno, projetoId: proj ? proj.id : null,
+        cliente: proj ? (proj.cliente || '') : '', tarefaNome: tarefaReal.nome, tarefaId: tarefaReal.id, tipoTrabalhoId: tipo.id, notas
+      };
+    } else {
+      if (this.faltamNotas(tipo, notas)) { erro(this.AVISO_NOTAS_OBRIGATORIAS); e.regNotas.focus(); return; }
+      if (tipo.criaAusencia && !this.escopoAusenciasPermitido().some(r => r.id === recurso.id)) { erro('Não podes marcar ausências para esta pessoa.'); return; }
+      rc = tipo.comercial && !tipo.criaAusencia && this._rcRegisto ? this._rcRegisto.ler() : null;
+      rotuloTrabalho = tipo.nome;
+      dadosComuns = {
+        pessoa, tipoTrabalhoId: tipo.id, projetoIdInterno: '', projetoNome: '', projetoId: null, cliente: rc ? rc.cliente : '',
+        crmContaId: rc ? rc.crmContaId : null, crmOportunidadeId: rc ? rc.crmOportunidadeId : null, oportunidadeTexto: rc ? rc.oportunidadeTexto : '',
+        tarefaNome: '', tarefaId: null, notas
+      };
+    }
+    const plano = RegistoRepeticao.planear({
+      de, ate, horas,
+      bloqueio: (iso) => this.diaBloqueadoRegisto(iso, recurso),
+      existentes: RegistoRepeticao.existentesDoMesmoTrabalho(this.state.registos, { pessoa, tarefaId, tipoTrabalhoId: tipo.id }),
+      horasDia: RegistoRepeticao.horasPorDia(this.state.registos, pessoa)
+    });
+    if (plano.erro) { erro(plano.erro); return; }
+    this.abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, tipo, rc });
+  },
+  abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, rc }) {
+    const linhas = plano.linhas;
+    const fmtH = (h) => h.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
+    const rotuloDia = (iso) => { const d = DateUtil.parseISO(iso); return `${d.toLocaleDateString('pt-PT', { weekday: 'short' })} ${DateUtil.formatShort(d)}`; };
+    const avisoBloq = plano.bloqueados.length
+      ? `<p class="hint">Ficam de fora ${plano.bloqueados.length} dia(s) em que a pessoa não está disponível: ${plano.bloqueados.map(b => `${DateUtil.formatShort(DateUtil.parseISO(b.data))} (${escapeHtml(b.motivo)})`).join(', ')}.</p>` : '';
+    const html = `
+      <p>Registos de <b>${escapeHtml(dadosComuns.pessoa)}</b> em <b>${escapeHtml(rotuloTrabalho)}</b>, um por dia útil. Ajusta as horas, tira dias ou inclui os que já tinham registo.</p>
+      ${avisoBloq}
+      <div class="table-scroll" style="max-height:42vh;">
+        <table class="tabela-crud" id="tabRepeticao"><thead><tr><th style="width:36px;"></th><th>Dia</th><th style="width:110px;">Horas</th><th>Nota</th></tr></thead>
+          <tbody>${linhas.map((l, i) => `<tr data-i="${i}">
+            <td><input type="checkbox" data-rep-ck ${l.marcado ? 'checked' : ''} aria-label="Incluir este dia"></td>
+            <td>${escapeHtml(rotuloDia(l.data))}</td>
+            <td><input type="number" data-rep-h min="0.25" max="24" step="0.25" value="${l.horas}" style="width:90px;"></td>
+            <td class="hint" data-rep-nota></td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <p id="repResumo" style="margin:10px 0 0;font-weight:600;"></p>
+      <div class="barra-guardar" style="margin-top:12px;">
+        <span id="repMsg" class="calc-line barra-msg"></span>
+        <button type="button" class="btn btn-sm" id="btnCancelarRepeticao">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmarRepeticao" data-guardar>Confirmar e registar</button>
+      </div>`;
+    this.abrirModal('Pré-visualização — repetir em vários dias', html);
+    const m = this.els.modalCorpo;
+    const atualizar = () => {
+      m.querySelectorAll('#tabRepeticao tbody tr').forEach(tr => {
+        const l = linhas[Number(tr.dataset.i)];
+        const partes = [];
+        if (l.jaTem !== null) partes.push(`já tem ${fmtH(l.jaTem)}h neste trabalho`);
+        if (RegistoRepeticao.excedeDia(l)) partes.push(`o dia fica com ${fmtH(RegistoRepeticao.totalDepois(l))}h (mais de ${RegistoRepeticao.HORAS_DIA}h)`);
+        const nota = tr.querySelector('[data-rep-nota]');
+        nota.textContent = partes.join(' · ');
+        nota.style.color = RegistoRepeticao.excedeDia(l) ? 'var(--amarelo)' : '';
+      });
+      const sel = RegistoRepeticao.selecionadas(linhas);
+      m.querySelector('#repResumo').textContent = `${sel.length} registo(s) · ${fmtH(RegistoRepeticao.somaHoras(linhas))}h no total`;
+    };
+    m.querySelectorAll('#tabRepeticao tbody tr').forEach(tr => {
+      const l = linhas[Number(tr.dataset.i)];
+      tr.querySelector('[data-rep-ck]').addEventListener('change', (ev) => { l.marcado = ev.target.checked; atualizar(); });
+      tr.querySelector('[data-rep-h]').addEventListener('input', (ev) => { l.horas = parseFloat(ev.target.value) || 0; atualizar(); });
+    });
+    atualizar();
+    m.querySelector('#btnCancelarRepeticao').addEventListener('click', () => this.fecharModal());
+    m.querySelector('#btnConfirmarRepeticao').addEventListener('click', () => {
+      const sel = RegistoRepeticao.selecionadas(linhas);
+      if (!sel.length) { const msg = m.querySelector('#repMsg'); msg.textContent = 'Seleciona pelo menos um dia, com horas entre 0,25 e 24.'; msg.style.color = 'var(--vermelho)'; return; }
+      const agora = new Date().toISOString();
+      const listaDados = sel.map(l => Object.assign({}, dadosComuns, {
+        data: l.data, horas: l.horas, origem: 'app-gestor-repeticao', userId: this.usuarioAtualId, submetidoEm: agora
+      }));
+      this.submeterRegistosLote(listaDados);
+      this.fecharModal();
+      const e = this.els;
+      e.regMsg.textContent = `${listaDados.length} registo(s) criado(s) (${fmtH(RegistoRepeticao.somaHoras(linhas))}h no total). Cada dia pode ser editado em Registos.`;
+      e.regMsg.style.color = 'var(--verde)';
+      e.regHoras.value = '';
+      e.regNotas.value = '';
+      e.regModoRepete.checked = false;
+      if (e.regProjeto.value) { e.regProjeto.value = ''; this.renderTarefasRegisto(); }
+      if (rc) { this._rcRegisto = null; e.regComercialWrap.innerHTML = ''; this.aplicarTipoRegisto(); }
       this.aplicarModoLoteRegisto();
     });
   },
@@ -13786,7 +13923,25 @@ const App = {
     e.regTipo.addEventListener('change', () => this.aplicarTipoRegisto());
     [e.regHoraInicio, e.regHoraFim].forEach(inp => { if (inp) inp.addEventListener('input', () => this.sincronizarIntervaloUI(e.regHoraInicio, e.regHoraFim, e.regHoras, e.regIntervaloHint)); });
     if (e.regTarefa) e.regTarefa.addEventListener('change', () => this.aplicarModoLoteRegisto());
-    if (e.regModoLote) e.regModoLote.addEventListener('change', () => this.aplicarModoLoteRegisto());
+    if (e.regModoLote) e.regModoLote.addEventListener('change', () => {
+      if (e.regModoLote.checked && e.regModoRepete) e.regModoRepete.checked = false;
+      this.aplicarModoLoteRegisto();
+    });
+    if (e.regModoRepete) e.regModoRepete.addEventListener('change', () => {
+      if (e.regModoRepete.checked) {
+        if (e.regModoLote) e.regModoLote.checked = false;
+        // Por omissão: de hoje (ou da data já escolhida) até ao fim da semana.
+        const p = RegistoRepeticao.atalhoPeriodo('semana', e.regData.value || DateUtil.todayISO());
+        if (p) { e.regLoteDe.value = p.de; e.regLoteAte.value = p.ate; }
+      }
+      this.aplicarModoLoteRegisto();
+    });
+    const atalhoRepeticao = (tipoAtalho) => {
+      const p = RegistoRepeticao.atalhoPeriodo(tipoAtalho, e.regLoteDe.value || DateUtil.todayISO());
+      if (p) { e.regLoteDe.value = p.de; e.regLoteAte.value = p.ate; }
+    };
+    if (e.regAtalhoSemana) e.regAtalhoSemana.addEventListener('click', () => atalhoRepeticao('semana'));
+    if (e.regAtalhoMes) e.regAtalhoMes.addEventListener('click', () => atalhoRepeticao('mes'));
     e.formRegisto.addEventListener('submit', (ev) => { ev.preventDefault(); this.submeterFormRegisto(); });
     [e.fRegPessoa, e.fRegProjeto, e.fRegLigacao, e.fRegDe, e.fRegAte].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosRegisto()));
     e.fRegTexto.addEventListener('input', () => this.aplicarFiltrosRegisto());
