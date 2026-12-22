@@ -2967,7 +2967,8 @@ const App = {
     return PessoasLogica.saidasPorResolver(this.state, {
       admin: this.souAdmin(),
       podeEditarProjeto: pid => this.possoEditarProjeto(pid),
-      podeDecidirGestor: r => this.podeDecidirGestorDe(r)
+      podeDecidirGestor: r => this.podeDecidirGestorDe(r),
+      horasRegistadas: (p, t, rid) => this.horasJaRegistadasTarefa(p, t, rid)
     }, DateUtil.todayISO());
   },
   // <optgroup>s de pessoas candidatas a um cargo (ativas, sem saída marcada, com conta); a equipa de quem sai primeiro.
@@ -3121,7 +3122,8 @@ const App = {
     const hoje = DateUtil.todayISO();
     const opcoesCalc = {
       horasRegistadas: (pr, t, rid) => this.horasJaRegistadasTarefa(pr, t, rid),
-      pendente: pp => this.proximoPassoPendente(pp)
+      pendente: pp => this.proximoPassoPendente(pp),
+      hojeISO: hoje
     };
     const pend = PessoasLogica.pendencias(this.state, deId, opcoesCalc);
     const tarefas = pend.tarefas.filter(t => t.projetoId === projetoId);
@@ -3144,7 +3146,7 @@ const App = {
         <td>${escapeHtml(t.tarefaNome)}</td>
         <td style="white-space:nowrap;">${escapeHtml(DateUtil.formatShort(DateUtil.parseISO(t.inicio)))} → ${escapeHtml(DateUtil.formatShort(DateUtil.parseISO(t.fim)))}</td>
         <td style="text-align:right;white-space:nowrap;">${t.restantes} h <span class="hint">de ${t.previstas} (feitas: ${t.registadas})</span></td>
-        <td><select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option><option value="remover">Deixar por atribuir</option>${opcoesPessoas}</select></td>
+        <td><select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option>${t.semHoras ? '' : '<option value="remover">Deixar por atribuir</option>'}${opcoesPessoas}</select></td>
       </tr>`;
     const linhaNext = n => `
       <tr data-nextstep="${escapeAttr(n.ppId)}">
@@ -3153,7 +3155,7 @@ const App = {
       </tr>`;
     const html = `
       <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(de.nome)}</b> — ${escapeHtml(PessoasLogica.rotuloEstado(de, hoje))} · projeto <b>${escapeHtml(this.rotuloProjetoCompleto(p))}</b></p>
-      <p class="hint" style="margin-top:0;">Só passam as horas <b>por fazer</b>; as já registadas ficam com ${escapeHtml(de.nome)}. Se ele/ela já registou horas numa tarefa, continua associado(a) a ela (histórico); se não, sai da tarefa. Tarefas concluídas não se alteram.</p>
+      <p class="hint" style="margin-top:0;">Só passam as horas <b>por fazer</b>; as já registadas ficam com ${escapeHtml(de.nome)}. Se ele/ela já registou horas numa tarefa, continua associado(a) a ela (histórico); se não, sai da tarefa. Tarefas concluídas não se alteram.${tarefas.some(t => t.semHoras) ? ' Nas linhas com 0 h, quem escolheres entra na tarefa com 0 h: se ela continua, define depois as horas no Gantt.' : ''}</p>
       <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0;">
         <label style="margin:0;flex:1;min-width:200px;"><span class="rotulo-campo">Passar tudo para</span>
           <select id="substTodos"><option value="">Escolhe a pessoa…</option>${opcoesPessoas}</select></label>
@@ -3220,7 +3222,8 @@ const App = {
     const estado = PessoasLogica.estado(r, hoje);
     const pend = PessoasLogica.pendencias(this.state, id, {
       horasRegistadas: (p, t, rid) => this.horasJaRegistadasTarefa(p, t, rid),
-      pendente: pp => this.proximoPassoPendente(pp)
+      pendente: pp => this.proximoPassoPendente(pp),
+      hojeISO: hoje
     });
     const rotuloProj = x => this.montarRotuloProjeto(x.cliente, x.projetoNome || x.nome, x.idInterno);
     const lista = (itens, f, max) => {
@@ -3232,7 +3235,7 @@ const App = {
     const pendHtml = pend.total === 0
       ? '<p class="hint">Esta pessoa não tem tarefas por concluir, projetos, next steps nem liderança em aberto.</p>'
       : `<p style="margin:10px 0 0;font-weight:600;">O que esta pessoa tem em aberto</p>` +
-        bloco('Tarefas por concluir', pend.tarefas, t => `${escapeHtml(rotuloProj(t))} — ${escapeHtml(t.tarefaNome)} · ${t.restantes} h por fazer`) +
+        bloco('Tarefas por concluir', pend.tarefas, t => `${escapeHtml(rotuloProj(t))} — ${escapeHtml(t.tarefaNome)} · ${t.semHoras ? 'sem horas por fazer, falta quem continue a tarefa' : `${t.restantes} h por fazer`}`) +
         bloco('Projetos que gere', pend.projetosGeridos, p => escapeHtml(rotuloProj(p)) + (p.suspenso ? ' (suspenso)' : ''), '— o Team Leader indica o novo gestor') +
         bloco('Next steps abertos', pend.nextSteps, n => `${escapeHtml(rotuloProj(n))} — ${escapeHtml(n.descricao || '(sem descrição)')}`) +
         bloco('Equipas que lidera', pend.equipasLideradas, e => escapeHtml(e.nome), '— altera o líder em Equipas') +
@@ -6183,8 +6186,12 @@ const App = {
     const hoje = DateUtil.todayISO();
     const pode = this.possoEditarProjeto(p.id) && p.ativo !== false;
     const pessoas = [...idsConsultores].map(rid => this.state.recursos.find(r => r.id === rid)).filter(Boolean);
-    const trabalhoAqui = (rid) => p.tarefas.some(t => (t.recursoIds || []).includes(rid) && (t.progresso || 0) < 100)
-      || (p.proximosPassos || []).some(pp => pp.responsavelId === rid && this.proximoPassoPendente(pp));
+    const trabalhoAqui = (rid) => {
+      const pend = PessoasLogica.pendencias(this.state, rid, {
+        horasRegistadas: (pr, t, id) => this.horasJaRegistadasTarefa(pr, t, id), pendente: pp => this.proximoPassoPendente(pp), hojeISO: hoje
+      });
+      return pend.tarefas.some(t => t.projetoId === p.id) || pend.nextSteps.some(n => n.projetoId === p.id);
+    };
     e.listaConsultoresProjeto.innerHTML = pessoas.length
       ? pessoas.map(r => {
         const estado = PessoasLogica.estado(r, hoje);

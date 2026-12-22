@@ -292,3 +292,41 @@ test('CRM "Só ver": vale para cargo e atribuído, nunca para o Administrador; q
   // uma escolha já gravada não desaparece da lista
   assert.deepEqual(P.responsaveisCrm(e, HOJE, 'ver').map(r => r.nome), ['Admin', 'Edita', 'Vê']);
 });
+
+test('depois de passar o trabalho com 0 h por fazer, quem saiu deixa de ter a tarefa pendente', () => {
+  const e = estado();
+  e.recursos.push({ id: 'h', nome: 'Hugo' });
+  e.projetos.p1.tarefas = [
+    { id: 'g', nome: 'Gestão', recursoIds: ['a'], alocacoesHoras: { a: 26 }, progresso: 50, inicio: '2026-06-01', fim: '2027-03-31' }
+  ];
+  const opcoes = { horasRegistadas: (p, t, rid) => (rid === 'a' ? 26 : 0), hojeISO: HOJE };
+  const antes = P.pendencias(e, 'a', opcoes).tarefas;
+  assert.equal(antes.length, 1);                                  // ninguém continua a tarefa: há que resolver
+  assert.equal(antes[0].semHoras, true);
+  const plano = P.planearSubstituicao(e, 'p1', 'a', { tarefas: { g: { acao: 'passar', paraId: 'h' } } }, opcoes);
+  P.aplicarSubstituicao(e, 'p1', 'a', plano);
+  assert.deepEqual(e.projetos.p1.tarefas[0].recursoIds, ['a', 'h']);   // a Ana fica pelo histórico
+  assert.deepEqual(e.projetos.p1.tarefas[0].alocacoesHoras, { a: 26, h: 0 });
+  assert.equal(P.pendencias(e, 'a', opcoes).tarefas.length, 0);
+});
+
+test('com todas as horas feitas, tarefa já terminada não fica pendente; sem registos continua pendente', () => {
+  const e = estado();
+  e.projetos.p1.tarefas = [
+    { id: 'v', nome: 'Terminada', recursoIds: ['a'], alocacoesHoras: { a: 8 }, progresso: 90, inicio: '2026-09-01', fim: '2026-10-01' },
+    { id: 'z', nome: 'Nunca feita', recursoIds: ['a', 'b'], alocacoesHoras: {}, progresso: 0, inicio: '2026-09-01', fim: '2026-10-01' }
+  ];
+  const r = P.pendencias(e, 'a', { horasRegistadas: (p, t) => (t.id === 'v' ? 9 : 0), hojeISO: HOJE });
+  assert.deepEqual(r.tarefas.map(t => t.tarefaId), ['z']);
+});
+
+test('saídas por resolver: usa as horas registadas, para não ficar no cartão para sempre', () => {
+  const e = estado();
+  e.recursos = e.recursos.map(r => (r.id === 'a' ? { ...r, ativo: false } : r));
+  e.projetos.p1.gestorId = 'b';
+  e.projetos.p1.proximosPassos = [];
+  e.projetos.p1.tarefas = [{ id: 'g', nome: 'Gestão', recursoIds: ['a', 'b'], alocacoesHoras: { a: 4, b: 2 }, progresso: 50, fim: '2027-01-01' }];
+  e.equipas = []; e.departamentos = [];
+  const q = { admin: true, horasRegistadas: (p, t, rid) => (rid === 'a' ? 4 : 0) };
+  assert.deepEqual(P.saidasPorResolver(e, q, HOJE), []);
+});

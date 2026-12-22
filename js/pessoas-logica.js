@@ -48,6 +48,10 @@ const PessoasLogica = {
     const projetos = Object.values(estado.projetos || {});
     const r2 = n => Math.round(n * 100) / 100;
     const tarefas = [], projetosGeridos = [], nextSteps = [];
+    const hoje = o.hojeISO || '';
+    // Há mais alguém (que fica) na tarefa?
+    const temQuemContinue = t => (t.recursoIds || []).some(id => id !== recursoId
+      && this.estado((estado.recursos || []).find(r => r.id === id) || { ativo: false }, hoje || '9999-12-31') === 'ativo');
     projetos.forEach(p => {
       if (this.ehGestorDoProjeto(p, recursoId)) projetosGeridos.push({ projetoId: p.id, idInterno: p.idInterno || '', nome: p.nome, cliente: p.cliente || '', suspenso: p.ativo === false });
       (p.tarefas || []).forEach(t => {
@@ -55,9 +59,14 @@ const PessoasLogica = {
         if ((t.progresso || 0) >= 100) return;
         const previstas = Number((t.alocacoesHoras || {})[recursoId]) || 0;
         const registadas = r2(horasRegistadas(p, t, recursoId) || 0);
+        const restantes = Math.max(0, r2(previstas - registadas));
+        // Já fez tudo o que tinha (a pessoa fica na tarefa só pelo histórico): só há algo a resolver se a tarefa ainda não
+        // acabou e não há mais ninguém nela. Sem isto, passar o trabalho com 0 h por fazer nunca a tirava da lista.
+        const semHoras = restantes === 0 && registadas > 0;
+        if (semHoras && ((hoje && t.fim && t.fim < hoje) || temQuemContinue(t))) return;
         tarefas.push({ projetoId: p.id, idInterno: p.idInterno || '', projetoNome: p.nome, cliente: p.cliente || '',
           tarefaId: t.id, tarefaNome: t.nome, inicio: t.inicio, fim: t.fim, progresso: t.progresso || 0,
-          previstas, registadas, restantes: Math.max(0, r2(previstas - registadas)) });
+          previstas, registadas, restantes, semHoras });
       });
       (p.proximosPassos || []).forEach(pp => {
         if (pp.responsavelId === recursoId && pendente(pp)) nextSteps.push({ projetoId: p.id, idInterno: p.idInterno || '', projetoNome: p.nome, ppId: pp.id, descricao: pp.descricao, dataPrevista: pp.dataPrevista || null });
@@ -264,7 +273,7 @@ const PessoasLogica = {
     (estado.recursos || []).forEach(r => {
       const est = this.estado(r, hojeISO);
       if (est === 'ativo') return;
-      const pend = this.pendencias(estado, r.id, {});
+      const pend = this.pendencias(estado, r.id, { horasRegistadas: q.horasRegistadas, hojeISO });
       const porProjeto = new Map();
       const proj = x => {
         if (!porProjeto.has(x.projetoId)) porProjeto.set(x.projetoId, { projetoId: x.projetoId, idInterno: x.idInterno, nome: x.projetoNome, cliente: x.cliente, tarefas: 0, nextSteps: 0 });
