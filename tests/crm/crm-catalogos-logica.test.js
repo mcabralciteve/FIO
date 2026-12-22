@@ -127,3 +127,74 @@ test('mudar de departamento: a Área (opcional) só se mantém se pertencer ao n
   assert.equal(C.areaAposMudarDepartamento(equipas, '', 'dtd'), '');
   assert.equal(C.areaAposMudarDepartamento(equipas, 'nao-existe', 'dtd'), '');
 });
+
+// ---------- Estimativa: departamentos/áreas afetados e valor por linha ----------
+const L = (id, dep, eq, valor, ordem) => ({ id, oportunidade_id: 'op1', departamento_id: dep, equipa_id: eq, valor, ordem });
+
+test('estimativa: linhas da oportunidade por ordem; sem linhas, uma vinda do que a oportunidade já tinha', () => {
+  const linhas = [L('b', 'aca', 'e2', 300, 1), L('a', 'dtd', 'e1', 1000, 0), { ...L('x', 'dtd', null, 5, 0), oportunidade_id: 'outra' }];
+  assert.deepEqual(C.linhasDaOp(linhas, { id: 'op1' }, equipas).map(l => l.id), ['a', 'b']);
+  assert.deepEqual(C.linhasDaOp([], { id: 'op2', equipa_id: 'e1', valor_estimado: 700 }, equipas), [{ id: null, departamento_id: 'dtd', equipa_id: 'e1', valor: 700, ordem: 0 }]);
+  assert.deepEqual(C.linhasDaOp([], { id: 'op3', departamento_id: 'aca', valor_estimado: 0 }, equipas), [{ id: null, departamento_id: 'aca', equipa_id: null, valor: 0, ordem: 0 }]);
+  assert.deepEqual(C.linhasDaOp([], { id: 'op4', valor_estimado: 50 }, equipas), []);
+});
+
+test('estimativa: total em cêntimos e departamento/área principais (linha de maior valor)', () => {
+  assert.equal(C.totalEstimativa([{ valor: 0.1 }, { valor: 0.2 }, { valor: '1000.5' }]), 1000.8);
+  assert.equal(C.totalEstimativa([]), 0);
+  const linhas = [L('a', 'aca', 'e2', 300, 0), L('b', 'dtd', 'e1', 1000, 1), L('c', 'dtd', null, 1000, 2)];
+  assert.deepEqual(C.principal(linhas), { departamentoId: 'dtd', equipaId: 'e1' });
+  assert.deepEqual(C.principal([L('a', 'aca', null, 0, 0), L('b', 'dtd', 'e1', 0, 1)]), { departamentoId: 'aca', equipaId: '' });
+  assert.deepEqual(C.principal([]), { departamentoId: '', equipaId: '' });
+  assert.deepEqual(C.departamentosDe(linhas), ['aca', 'dtd']);
+});
+
+test('estimativa: serviços de vários departamentos, e só se mantêm os de um dos departamentos', () => {
+  assert.deepEqual(C.servicosEscolhiveisDeps(servicos, ['aca', 'dtd']).map(s => s.id), ['s4', 's2', 's1']);
+  assert.deepEqual(C.servicosEscolhiveisDeps(servicos, []), []);
+  assert.deepEqual(C.servicosAposMudarDepartamentos(servicos, ['s1', 's4', 'nao-existe'], ['dtd']), ['s1']);
+  assert.deepEqual(C.servicosAposMudarDepartamentos(servicos, ['s1', 's4'], ['dtd', 'aca']), ['s1', 's4']);
+});
+
+test('estimativa: o que mudar na tabela (adicionar, atualizar, remover)', () => {
+  const atuais = [L('a', 'dtd', 'e1', 1000, 0), L('b', 'aca', null, 300, 1), L('c', 'aca', 'e2', 50, 2)];
+  const novas = [{ id: 'b', departamento_id: 'aca', equipa_id: null, valor: 300 }, { id: 'a', departamento_id: 'dtd', equipa_id: 'e1', valor: '1200' }, { id: null, departamento_id: 'dtd', equipa_id: null, valor: 10 }];
+  const d = C.diferencaEstimativa(atuais, novas);
+  assert.deepEqual(d.remover, ['c']);
+  assert.deepEqual(d.adicionar, [{ id: null, departamento_id: 'dtd', equipa_id: null, valor: 10, ordem: 2 }]);
+  assert.deepEqual(d.atualizar.map(l => [l.id, l.valor, l.ordem]), [['b', 300, 0], ['a', 1200, 1]]);
+  const igual = C.diferencaEstimativa(atuais, atuais.map(l => ({ ...l })));
+  assert.deepEqual(igual, { adicionar: [], atualizar: [], remover: [] });
+});
+
+test('estimativa: validar — linhas completas, sem repetidas, áreas do departamento, serviços dos departamentos', () => {
+  const ok = { linhas: [L(null, 'dtd', 'e1', 100), L(null, 'aca', null, 0)], servicoIds: ['s1', 's4'], mercadoId: 'm1' };
+  assert.equal(C.validarEstimativa(ok, servicos, mercados, equipas, true), '');
+  assert.match(C.validarEstimativa({ ...ok, linhas: [L(null, '', 'e1', 100)] }, servicos, mercados, equipas, true), /departamento em cada linha/);
+  assert.match(C.validarEstimativa({ ...ok, linhas: [L(null, 'dtd', 'e1', 1), L(null, 'dtd', 'e1', 2)] }, servicos, mercados, equipas, true), /repetidas/);
+  assert.match(C.validarEstimativa({ ...ok, linhas: [L(null, 'dtd', 'e2', 1)] }, servicos, mercados, equipas, true), /não pertence/);
+  assert.match(C.validarEstimativa({ ...ok, linhas: [L(null, 'dtd', 'e1', -5)] }, servicos, mercados, equipas, true), /zero ou mais/);
+  assert.match(C.validarEstimativa({ ...ok, servicoIds: ['s4'], linhas: [L(null, 'dtd', 'e1', 1)] }, servicos, mercados, equipas, true), /serviços têm de ser/);
+  assert.match(C.validarEstimativa({ ...ok, mercadoId: 'nao-existe' }, servicos, mercados, equipas, false), /mercado/);
+});
+
+test('estimativa: validar — nas novas exige departamento, serviço e mercado; as antigas guardam-se sem eles', () => {
+  assert.match(C.validarEstimativa({ linhas: [], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), /pelo menos um departamento/);
+  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', null, 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), /pelo menos um serviço/);
+  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', null, 0)], servicoIds: ['s1'], mercadoId: '' }, servicos, mercados, equipas, true), /mercado/);
+  assert.equal(C.validarEstimativa({ linhas: [], servicoIds: [], mercadoId: '' }, servicos, mercados, equipas, false), '');
+  // departamento sem serviços ativos: não se exige serviço
+  assert.equal(C.validarEstimativa({ linhas: [L(null, 'novo', null, 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), '');
+});
+
+test('estimativa: áreas para pré-preencher o orçamento (sem repetir nem as linhas só com departamento)', () => {
+  assert.deepEqual(C.areasParaOrcamento([L('a', 'dtd', 'e1', 1, 0), L('b', 'aca', null, 1, 1), L('c', 'aca', 'e2', 1, 2), L('d', 'dtd', 'e1', 1, 3)]), ['e1', 'e2']);
+  assert.deepEqual(C.areasParaOrcamento([]), []);
+});
+
+test('rótulo: com a estimativa mostra todos os departamentos', () => {
+  const deps = [{ id: 'dtd', nome: 'DTD' }, { id: 'aca', nome: 'ACA' }];
+  const op = { id: 'op1', equipa_id: 'e1', mercado_id: 'm1' };
+  assert.equal(C.rotulo(op, deps, servicos, mercados, equipas, ['s1']), 'DTD · Ensaios · Têxtil / moda');
+  assert.equal(C.rotulo(op, deps, servicos, mercados, equipas, ['s1', 's4'], [L('a', 'dtd', 'e1', 1, 0), L('b', 'aca', null, 1, 1)]), 'DTD + ACA · Ensaios, Formação à medida · Têxtil / moda');
+});

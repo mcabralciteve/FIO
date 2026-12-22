@@ -13,9 +13,10 @@ const Crm = {
   },
   // Tabelas com coluna "atualizado_em" (a app preenche-a em cada gravação).
   COM_ATUALIZADO_EM: ['contas', 'contactos', 'oportunidades', 'propostas'],
-  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [], servicos: [], mercados: [], opServicos: [] },
+  d: { tipos: [], etapas: [], motivos: [], contas: [], contactos: [], oportunidades: [], propostas: [], interacoes: [], tarefas: [], oportunidadeFaturas: [], servicos: [], mercados: [], opServicos: [], estimativa: [] },
   // Serviços de escolha múltipla (supabase/crm/crm_oportunidade_servicos.sql) e mercado da conta (supabase/crm/crm_contas_mercado.sql): false = SQL por correr.
   temServicosMulti: undefined,
+  temEstimativa: undefined,   // supabase/crm/crm_oportunidade_estimativa.sql
   temMercadoConta: undefined,
   // Previsão na oportunidade (supabase/previsao_oportunidades.sql): undefined = ainda não se sabe; false = SQL por correr.
   temPrevisao: undefined,
@@ -108,6 +109,8 @@ const Crm = {
       } catch (e) { this.d.servicos = []; this.d.mercados = []; this.temCatalogos = false; }
       try { this.d.opServicos = await this._lerTudo(CrmCatalogos.TABELAS.opServicos); this.temServicosMulti = true; }
       catch (e) { this.d.opServicos = []; this.temServicosMulti = false; }
+      try { this.d.estimativa = await this._lerTudo(CrmCatalogos.TABELAS.estimativa); this.temEstimativa = true; }
+      catch (e) { this.d.estimativa = []; this.temEstimativa = false; }
       this.temMercadoConta = this.d.contas.length === 0 || 'mercado_id' in this.d.contas[0];
       this.carregado = true;
       this.reindexar();
@@ -1713,6 +1716,7 @@ const Crm = {
     try {
       const gravada = await this.gravar('oportunidades', novo);
       if (cat.servicoIds && CrmCatalogos.ativo()) await CrmCatalogos.gravarServicos(gravada.id, cat.servicoIds);
+      if (cat.linhas && CrmCatalogos.estimativaAtiva()) await CrmCatalogos.gravarEstimativa(gravada.id, cat.linhas);
       if (!op) await this.gravarContactoInicial(gravada, m, proximo, proximoData);
       if (planoNovo && JSON.stringify(planoNovo) !== planoInicial) await this.gravarPlanoFaturas(gravada, planoNovo);
       const acertadas = await this.acertarReferenciasPropostas(gravada);

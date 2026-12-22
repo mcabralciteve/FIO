@@ -194,11 +194,22 @@ const Orc = {
       };
       if (modelo === 'academia') { o.modelo = 'academia'; o.areas.push(this.areaAcademia()); }
       else {
-        if (equipa) o.areas.push(this.areaNova(equipa, 0));
+        // As áreas da Estimativa da oportunidade (de qualquer departamento) entram já como separadores; sem estimativa, a área de quem cria.
+        const daEstimativa = this.areasDaEstimativa(proposta.oportunidade_id);
+        if (daEstimativa.length) daEstimativa.forEach((e, i) => o.areas.push(this.areaNova(e, i)));
+        else if (equipa) o.areas.push(this.areaNova(equipa, 0));
         if (Crm.ehCandidatura(Crm.idx.op.get(proposta.oportunidade_id))) { o.taxa_financiamento = 100; o.taxa_alocacao = 100; }
       }
       this.mostrar(o, proposta, true);
     } catch (err) { App.toast(this.msgErro(err)); }
+  },
+  // Áreas (equipas) escolhidas na Estimativa da oportunidade, pela ordem das linhas (nenhuma sem o SQL da Estimativa).
+  areasDaEstimativa(oportunidadeId) {
+    if (Crm.temEstimativa !== true) return [];
+    const op = Crm.idx.op.get(oportunidadeId);
+    if (!op) return [];
+    const linhas = CrmCatalogosLogica.linhasDaOp(Crm.d.estimativa, op, App.state.equipas);
+    return CrmCatalogosLogica.areasParaOrcamento(linhas).map(id => App.state.equipas.find(e => e.id === id)).filter(Boolean);
   },
   // "Orçamento primeiro": a oportunidade e a proposta v1 só se criam na primeira vez que se guarda (ver gravarOportunidadeDoEditor).
   async novoSemOportunidade(tipoId, modelo) {

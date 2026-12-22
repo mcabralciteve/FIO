@@ -5,7 +5,7 @@
 //   2) editor das listas, só para o Administrador, em Configurações → Comercial (renderParametros).
 // Os botões do editor usam data-cat-* (e só o Administrador os vê).
 const CrmCatalogos = {
-  TABELAS: { servicos: 'crm_servicos', mercados: 'crm_mercados', opServicos: 'crm_oportunidade_servicos' },
+  TABELAS: { servicos: 'crm_servicos', mercados: 'crm_mercados', opServicos: 'crm_oportunidade_servicos', estimativa: 'crm_oportunidade_estimativa' },
   L: CrmCatalogosLogica,
 
   ativo() { return Crm.temCatalogos === true; },
@@ -37,8 +37,12 @@ const CrmCatalogos = {
   },
 
   // ============================ Campos na oportunidade ============================
+  // Com a tabela da Estimativa (supabase/crm/crm_oportunidade_estimativa.sql): departamentos/áreas afetados, cada um com o seu valor
+  // estimado, e os serviços desses departamentos. Sem ela: um departamento, uma área opcional e os serviços (como antes).
+  estimativaAtiva() { return this.ativo() && Crm.temEstimativa === true; },
   htmlCampos(o) {
     if (!this.ativo()) return '';
+    if (this.estimativaAtiva()) return this.htmlEstimativa(o);
     const nova = !o.id, obrig = nova ? '<span class="obrig">*</span> ' : '';
     const dep = this.L.departamentoDaOp(o, App.state.equipas);
     // Ordem de preenchimento: Departamento, depois a Área (opcional, só as desse departamento) e só depois os Serviços.
@@ -50,8 +54,126 @@ const CrmCatalogos = {
         <label><span class="rotulo-campo">${obrig}Mercado</span><select id="opMercado">${Crm.opcoes(this.L.mercadosEscolhiveis(Crm.d.mercados, o.mercado_id), o.mercado_id, m => m.nome + (m.ativo === false ? ' (inativo)' : ''), 'Seleciona…')}</select></label>
       </div></div>`;
   },
+  htmlEstimativa(o) {
+    const nova = !o.id, obrig = nova ? '<span class="obrig">*</span> ' : '';
+    const grelha = 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px 32px;gap:6px;align-items:center;';
+    return `<div id="opCatalogos">
+      <div class="crm-est" id="opEstimativa" style="margin:6px 0;">
+        <span class="rotulo-campo">${obrig}Estimativa <span class="nota">(departamentos e áreas afetados e o valor de cada parte, antes de haver proposta)</span></span>
+        <div class="hint" style="${grelha}margin-top:4px;"><span>Departamento</span><span>Área (opcional)</span><span>Valor (€)</span><span></span></div>
+        <div id="opEstLinhas"></div>
+        <button type="button" class="btn btn-sm" id="opEstAdd">+ Departamento / área</button>
+        <p class="hint" id="opEstNota" style="margin:4px 0 0;"></p>
+      </div>
+      <div class="row-2">
+        <div class="crm-servicos-campo"><span class="rotulo-campo">${obrig}Serviços <span class="nota">(dos departamentos da estimativa; podes escolher vários)</span></span><div id="opServicos" class="crm-servicos-lista"></div></div>
+        <label><span class="rotulo-campo">${obrig}Mercado</span><select id="opMercado">${Crm.opcoes(this.L.mercadosEscolhiveis(Crm.d.mercados, o.mercado_id), o.mercado_id, m => m.nome + (m.ativo === false ? ' (inativo)' : ''), 'Seleciona…')}</select></label>
+      </div></div>`;
+  },
+  // As linhas da estimativa como estão no ecrã (as vazias incluídas: quem valida é a lógica).
+  lerLinhas(m) {
+    return Array.from(m.querySelectorAll('#opEstLinhas [data-est-id]')).map(r => ({
+      id: r.dataset.estId || null, departamento_id: r.querySelector('[data-est="dep"]').value, equipa_id: r.querySelector('[data-est="area"]').value || null,
+      valor: Number(r.querySelector('[data-est="valor"]').value) || 0
+    }));
+  },
+  ligarEstimativa(m, o) {
+    const caixa = m.querySelector('#opEstLinhas'), caixaServ = m.querySelector('#opServicos'), inpValor = m.querySelector('#opValor'), nota = m.querySelector('#opEstNota');
+    if (!caixa || !caixaServ) return;
+    const valorDoOrcamento = !!(inpValor && inpValor.readOnly);   // já há proposta com orçamento: o valor da oportunidade é o do orçamento
+    const grelha = 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px 32px;gap:6px;align-items:center;margin:4px 0;';
+    const opcoesArea = (dep, sel) => '<option value="">' + (dep ? 'Todo o departamento' : 'Escolhe o departamento') + '</option>'
+      + (dep ? this.L.areasDoDepartamento(App.state.equipas, dep, sel).map(e => `<option value="${escapeAttr(e.id)}"${e.id === sel ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('') : '');
+    const htmlLinha = l => `<div class="crm-est-linha" data-est-id="${escapeAttr(l.id || '')}" style="${grelha}">
+        <select data-est="dep" aria-label="Departamento">${Crm.opcoes(this.departamentos(), l.departamento_id, d => d.nome, 'Departamento…')}</select>
+        <select data-est="area" aria-label="Área (opcional)"${l.departamento_id ? '' : ' disabled'}>${opcoesArea(l.departamento_id, l.equipa_id)}</select>
+        <input type="number" data-est="valor" min="0" step="0.01" value="${Number(l.valor) || 0}" aria-label="Valor estimado (€)" style="text-align:right;">
+        <button type="button" class="btn-icon" data-est="del" title="Retirar esta linha" aria-label="Retirar esta linha">${Icones.svg('x', 14)}</button></div>`;
+    const marcados = () => Array.from(caixaServ.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
+    const preencherServicos = escolhidos => {
+      const deps = this.L.departamentosDe(this.lerLinhas(m));
+      if (!deps.length) { caixaServ.innerHTML = '<span class="hint">Escolhe primeiro o departamento.</span>'; return; }
+      const nomeDep = id => (this.departamentos().find(d => d.id === id) || {}).nome || '';
+      const blocos = deps.map(d => {
+        const lista = this.L.servicosEscolhiveis(Crm.d.servicos, d, escolhidos);
+        const cab = deps.length > 1 ? `<b class="nota" style="display:block;margin-top:4px;">${escapeHtml(nomeDep(d))}</b>` : '';
+        return cab + (lista.length ? lista.map(s => `<label class="crm-servico-opt"><input type="checkbox" value="${escapeAttr(s.id)}"${escolhidos.includes(s.id) ? ' checked' : ''}> ${escapeHtml(s.nome)}${s.ativo === false ? ' (inativo)' : ''}</label>`).join('')
+          : (deps.length > 1 ? '<span class="hint">Ainda sem serviços.</span>' : ''));
+      });
+      caixaServ.innerHTML = blocos.join('') || '<span class="hint">Este departamento ainda não tem serviços.</span>';
+    };
+    // Total, nota e serviços: a seguir a qualquer mudança nas linhas.
+    const atualizar = (refazerServicos) => {
+      const cheias = this.lerLinhas(m).filter(l => l.departamento_id);
+      if (inpValor && !valorDoOrcamento) {
+        inpValor.readOnly = cheias.length > 0;
+        inpValor.title = cheias.length ? 'Soma dos valores das linhas da estimativa.' : '';
+        if (cheias.length) inpValor.value = this.L.totalEstimativa(cheias);
+      }
+      nota.textContent = valorDoOrcamento ? 'Já há orçamento: o valor da oportunidade é o do orçamento; estas linhas ficam como estimativa inicial.'
+        : (cheias.length ? 'O valor estimado da oportunidade é a soma dos valores das linhas. Quando houver proposta com orçamento, passa a valer o do orçamento.' : '');
+      if (refazerServicos) preencherServicos(this.L.servicosAposMudarDepartamentos(Crm.d.servicos, marcados(), this.L.departamentosDe(cheias)));
+    };
+    const linhas = this.L.linhasDaOp(Crm.d.estimativa, o, App.state.equipas);
+    caixa.innerHTML = (linhas.length ? linhas : [{ id: null, departamento_id: '', equipa_id: null, valor: 0 }]).map(htmlLinha).join('');
+    preencherServicos(o.id ? this.servicosDaOp(o) : []);
+    atualizar(false);
+    caixa.addEventListener('change', ev => {
+      const campo = ev.target.dataset && ev.target.dataset.est, linha = ev.target.closest('.crm-est-linha');
+      if (!linha) return;
+      if (campo === 'dep') {
+        const selArea = linha.querySelector('[data-est="area"]'), dep = ev.target.value;
+        selArea.innerHTML = opcoesArea(dep, ''); selArea.disabled = !dep;
+        atualizar(true);
+      } else if (campo === 'area') atualizar(false);
+    });
+    caixa.addEventListener('input', ev => { if (ev.target.dataset && ev.target.dataset.est === 'valor') atualizar(false); });
+    caixa.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-est="del"]');
+      if (!b) return;
+      b.closest('.crm-est-linha').remove();
+      atualizar(true);
+    });
+    m.querySelector('#opEstAdd').addEventListener('click', () => {
+      caixa.insertAdjacentHTML('beforeend', htmlLinha({ id: null, departamento_id: '', equipa_id: null, valor: 0 }));
+      const nova = caixa.lastElementChild.querySelector('[data-est="dep"]');
+      if (nova) nova.focus();
+    });
+    const selMerc = m.querySelector('#opMercado'), selConta = m.querySelector('#opConta');
+    if (selMerc && selConta) {
+      selMerc.addEventListener('change', ev => { if (ev.isTrusted) selMerc.dataset.manual = '1'; });
+      selConta.addEventListener('change', () => {
+        if (selMerc.dataset.manual === '1' || o.id) return;
+        const herdado = this.L.mercadoHerdado(Crm.idx.conta.get(selConta.value), Crm.d.mercados);
+        if (herdado) selMerc.value = herdado;
+      });
+    }
+  },
+  // Grava as linhas da estimativa: só o que mudou (apaga, atualiza e acrescenta).
+  async gravarEstimativa(opId, linhas) {
+    if (Crm.temEstimativa !== true) return;
+    const T = this.TABELAS.estimativa;
+    const dif = this.L.diferencaEstimativa(Crm.d.estimativa.filter(l => l.oportunidade_id === opId), linhas);
+    if (dif.remover.length) {
+      const { error } = await supabaseClient.from(T).delete().eq('oportunidade_id', opId).in('id', dif.remover);
+      if (error) throw error;
+      Crm.d.estimativa = Crm.d.estimativa.filter(l => !dif.remover.includes(l.id));
+    }
+    for (const l of dif.atualizar) {
+      const { data, error } = await supabaseClient.from(T).update({ departamento_id: l.departamento_id, equipa_id: l.equipa_id, valor: l.valor, ordem: l.ordem }).eq('id', l.id).select().single();
+      if (error) throw error;
+      Crm.d.estimativa = Crm.d.estimativa.map(x => (x.id === l.id ? data : x));
+    }
+    if (dif.adicionar.length) {
+      const novas = dif.adicionar.map(l => ({ id: crypto.randomUUID(), oportunidade_id: opId, departamento_id: l.departamento_id, equipa_id: l.equipa_id, valor: l.valor, ordem: l.ordem }));
+      const { data, error } = await supabaseClient.from(T).insert(novas).select();
+      if (error) throw error;
+      Crm.d.estimativa = Crm.d.estimativa.concat(data || novas);
+    }
+  },
   // Serviço depende do departamento; a Área responsável (equipa) também se restringe ao departamento escolhido.
   ligarCampos(m, o) {
+    if (this.estimativaAtiva()) { this.ligarEstimativa(m, o); return; }
     const selDep = m.querySelector('#opDepartamento'), caixaServ = m.querySelector('#opServicos');
     if (!selDep || !caixaServ) return;
     const marcados = () => Array.from(caixaServ.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
@@ -98,6 +220,21 @@ const CrmCatalogos = {
   },
   // { campos } com os três valores a gravar, ou { erro }. Sem o SQL, não acrescenta nada.
   lerCampos(m, ehNova) {
+    if (this.estimativaAtiva() && m.querySelector('#opEstLinhas')) {
+      const todas = this.lerLinhas(m), cheias = todas.filter(l => l.departamento_id);
+      const servicoIds = Array.from(m.querySelectorAll('#opServicos input[type=checkbox]:checked')).map(c => c.value);
+      const mercadoId = m.querySelector('#opMercado').value;
+      const erro = this.L.validarEstimativa({ linhas: todas, servicoIds, mercadoId }, Crm.d.servicos, Crm.d.mercados, App.state.equipas, ehNova);
+      if (erro) return { erro };
+      const campos = { servico_id: null, mercado_id: mercadoId || null };
+      // O departamento e a área «principais» (linha de maior valor) vão para a oportunidade: Previsão, Capacidade, Forecast e filtros usam-nos.
+      if (cheias.length || ehNova) {
+        const p = this.L.principal(cheias);
+        campos.departamento_id = p.departamentoId || null;
+        if (Crm.temPrevisao !== false) campos.equipa_id = p.equipaId || null;
+      }
+      return { campos, servicoIds, linhas: cheias };
+    }
     const selDep = m.querySelector('#opDepartamento');
     if (!this.ativo() || !selDep) return { campos: {} };
     const servicoIds = Array.from(m.querySelectorAll('#opServicos input[type=checkbox]:checked')).map(c => c.value);
