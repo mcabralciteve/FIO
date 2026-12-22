@@ -324,12 +324,18 @@ const PessoasLogica = {
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
 
-  // Departamento de uma pessoa: o da sua equipa; sem equipa, o que lhe foi dado diretamente (recursos.departamento_id). '' = nenhum.
-  departamentoDaPessoa(r, estado) {
-    if (!r) return '';
+  // Departamentos de uma pessoa: o da sua equipa (sem equipa, o que lhe foi dado diretamente, recursos.departamento_id) e
+  // todos aqueles de que é Diretor (departamentos.diretor_id) — o Diretor atribuído em Departamentos aparece logo em Pessoas.
+  // O primeiro é o "principal". [] = nenhum.
+  departamentosDaPessoa(r, estado) {
+    if (!r) return [];
     const eq = r.equipaId ? (estado.equipas || []).find(e => e.id === r.equipaId) : null;
-    return (eq && eq.departamentoId) || r.departamentoId || '';
+    const ids = [(eq && eq.departamentoId) || r.departamentoId || ''];
+    (estado.departamentos || []).filter(d => r.id && d.diretorId === r.id).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt')).forEach(d => ids.push(d.id));
+    return ids.filter((id, i) => id && ids.indexOf(id) === i);
   },
+  // O departamento principal ('' = nenhum).
+  departamentoDaPessoa(r, estado) { return this.departamentosDaPessoa(r, estado)[0] || ''; },
 
   // ---- Configurações → Pessoas: abas Pessoas / Equipas / Departamentos ----
   // Contagens que se mostram nas abas e nas colunas. Contam-se as pessoas que ainda estão na empresa (ativas ou a sair).
@@ -337,18 +343,16 @@ const PessoasLogica = {
   // das equipas do departamento.
   contagensOrganizacao(estado, hojeISO) {
     const ativas = (estado.recursos || []).filter(r => !this.estaInativo(r, hojeISO));
-    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {}, semEquipaPorDep = {};
+    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {};
     ativas.forEach(r => {
       if (r.equipaId) porEquipa[r.equipaId] = (porEquipa[r.equipaId] || 0) + 1;
-      else if (r.departamentoId) semEquipaPorDep[r.departamentoId] = (semEquipaPorDep[r.departamentoId] || 0) + 1;   // sem equipa, conta no departamento que lhe foi dado
+      this.departamentosDaPessoa(r, estado).forEach(d => { pessoasPorDep[d] = (pessoasPorDep[d] || 0) + 1; });   // pela equipa, pelo departamento dado ou por ser Diretor
       if (r.cargoId) porCargo[r.cargoId] = (porCargo[r.cargoId] || 0) + 1;
     });
     (estado.equipas || []).forEach(eq => {
       if (!eq.departamentoId) return;
       equipasPorDep[eq.departamentoId] = (equipasPorDep[eq.departamentoId] || 0) + 1;
-      pessoasPorDep[eq.departamentoId] = (pessoasPorDep[eq.departamentoId] || 0) + (porEquipa[eq.id] || 0);
     });
-    Object.keys(semEquipaPorDep).forEach(d => { pessoasPorDep[d] = (pessoasPorDep[d] || 0) + semEquipaPorDep[d]; });
     return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, cargos: (estado.cargos || []).length, porEquipa, equipasPorDep, pessoasPorDep, porCargo };
   },
   // Filtros das listas (Configurações → Pessoas). Todos opcionais e combinados com "e"; valor vazio = sem filtro.
@@ -362,7 +366,7 @@ const PessoasLogica = {
     const cargo = this._norm(f.cargo);
     return recursos.filter(r => {
       if (texto && !this._norm(r.nome).includes(texto) && !this._norm(r.email).includes(texto)) return false;
-      if (f.departamentoId && this.departamentoDaPessoa(r, estado) !== f.departamentoId) return false;
+      if (f.departamentoId && !this.departamentosDaPessoa(r, estado).includes(f.departamentoId)) return false;
       if (f.equipaId === '__sem' ? !!r.equipaId : (f.equipaId && r.equipaId !== f.equipaId)) return false;
       if (f.cargoId === '__sem' ? !!r.cargoId : (f.cargoId && r.cargoId !== f.cargoId)) return false;
       if (cargo && this._norm(r.papel) !== cargo) return false;
@@ -391,7 +395,7 @@ const PessoasLogica = {
   },
   filtrarDepartamentos(departamentos, filtro) {
     const texto = this._norm((filtro || {}).texto);
-    return texto ? departamentos.filter(d => this._norm(d.nome).includes(texto)) : departamentos;
+    return texto ? departamentos.filter(d => this._norm(d.nome).includes(texto) || this._norm(d.descricao).includes(texto)) : departamentos;
   },
   filtrarCargos(cargos, filtro) {
     const texto = this._norm((filtro || {}).texto);

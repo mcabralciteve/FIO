@@ -221,3 +221,29 @@ test('quem tem departamento mas não tem equipa aparece no filtro e conta no dep
   assert.equal(c.pessoasPorDep.d2, 1);
   assert.equal(c.pessoasPorDep.d1, 2);
 });
+
+test('o Diretor atribuído a um departamento (em Departamentos) aparece nesse departamento em Pessoas', () => {
+  const s = estado();
+  s.departamentos = [{ id: 'd1', nome: 'DTD', diretorId: 'f' }, { id: 'd2', nome: 'DQB', diretorId: 'f' }, { id: 'd3', nome: 'LAB', diretorId: null }];
+  const f = s.recursos.find(r => r.id === 'f');   // sem equipa nem departamento próprio
+  assert.deepEqual(P.departamentosDaPessoa(f, s), ['d2', 'd1']);   // por ordem de nome (DQB, DTD)
+  assert.equal(P.departamentoDaPessoa(f, s), 'd2');
+  assert.deepEqual(P.filtrarPessoas(s, s.recursos, { departamentoId: 'd2' }).map(r => r.id), ['f']);
+  assert.deepEqual(P.filtrarPessoas(s, s.recursos, { departamentoId: 'd1' }).map(r => r.id), ['a', 'b', 'c', 'd', 'f']);
+  const c = P.contagensOrganizacao(s, HOJE);
+  assert.equal(c.pessoasPorDep.d2, 1);
+  assert.equal(c.pessoasPorDep.d1, 3);   // Ana, Carla e o Diretor (Bruno e Duarte já não estão)
+});
+
+test('quem é Diretor de um departamento a que já pertence pela equipa não conta duas vezes', () => {
+  const s = estado();
+  s.departamentos = [{ id: 'd1', nome: 'DTD', diretorId: 'a' }];
+  assert.deepEqual(P.departamentosDaPessoa(s.recursos.find(r => r.id === 'a'), s), ['d1']);
+  assert.equal(P.contagensOrganizacao(s, HOJE).pessoasPorDep.d1, 2);
+});
+
+test('filtrar departamentos também procura na descrição', () => {
+  const deps = [{ id: 'x', nome: 'ACA', descricao: 'Formação e Academia' }, { id: 'y', nome: 'DTD', descricao: '' }];
+  assert.deepEqual(P.filtrarDepartamentos(deps, { texto: 'formacao' }).map(d => d.id), ['x']);
+  assert.deepEqual(P.filtrarDepartamentos(deps, { texto: 'dtd' }).map(d => d.id), ['y']);
+});

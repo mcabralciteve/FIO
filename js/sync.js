@@ -45,7 +45,7 @@ const Sync = {
     // existir, por isso "departamentos" vai só a seguir a "recursos" (nunca antes de "equipas", já
     // que "equipas.departamento_id" depende de "departamentos" existir — ver o segundo passo abaixo).
     await this.sincronizarListaSimples('departamentos', antes.departamentos, depois.departamentos,
-      d => ({ id: d.id, nome: d.nome, diretor_id: d.diretorId || null }));
+      d => Object.assign({ id: d.id, nome: d.nome, diretor_id: d.diretorId || null }, this.temDescricaoDepartamento ? { descricao: d.descricao || '' } : {}));
     // "equipas.lider_id"/"departamento_id" referenciam recursos.id/departamentos.id — só podem ser
     // gravados DEPOIS de ambos existirem, mas "equipas" tem de ser sincronizada ANTES de "recursos"
     // (por causa de recursos.equipa_id, acima). Por isso vão sempre num segundo passo — que inclui
@@ -417,7 +417,9 @@ const Sync = {
     if (am.error) console.warn('acessos_modulo ainda não existe no Supabase — corre supabase/acessos_modulo.sql. A app continua com as regras de sempre.', am.error);
     App.acessosModulo = am.error ? [] : (am.data || []).map(r => ({ recursoId: r.recurso_id, modulo: r.modulo, nivel: r.nivel }));
 
-    const departamentos = dep.data.map(r => ({ id: r.id, nome: r.nome, diretorId: r.diretor_id || null }));
+    // Descrição do departamento (supabase/departamento_descricao.sql); sem a coluna, não se guarda.
+    this.temDescricaoDepartamento = dep.data.length === 0 || 'descricao' in dep.data[0];
+    const departamentos = dep.data.map(r => ({ id: r.id, nome: r.nome, diretorId: r.diretor_id || null, descricao: r.descricao || '' }));
     // Só há "cargos" a sério com a tabela E a coluna recursos.cargo_id (as duas vêm de supabase/cargos.sql).
     this.temCargos = !car.error && (rec.data.length === 0 || 'cargo_id' in rec.data[0]);
     // Departamento próprio da pessoa (supabase/pessoa_departamento.sql); sem a coluna, só vale o da equipa.

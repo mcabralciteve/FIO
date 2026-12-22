@@ -700,17 +700,18 @@
       <button type="button" class="btn btn-sm" data-pes-acao="departamentos:pessoas" title="Ver as pessoas das equipas deste departamento">👥 Ver pessoas</button>
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="departamentos:eliminar" title="Eliminar o departamento (as equipas ficam sem departamento)">🗑 Eliminar</button>
     </div>
-    <p class="pagina-sub">Um departamento agrupa várias equipas/unidades. O Diretor tem acesso total (consulta e edição) a tudo o que é do seu departamento — projetos, equipas e recursos — tal como um Administrador, mas só dentro dele. O nome e o Diretor mudam-se na própria linha.</p>
+    <p class="pagina-sub">Um departamento agrupa várias equipas/unidades. O Diretor tem acesso total (consulta e edição) a tudo o que é do seu departamento — projetos, equipas e recursos — tal como um Administrador, mas só dentro dele. O nome, o Diretor e a descrição mudam-se na própria linha.</p>
     <div class="pes-filtros" data-pes-filtros="departamentos">
       <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar departamento…" aria-label="Pesquisar departamentos">
       <button type="button" class="btn btn-sm" data-pes-limpar="departamentos">Limpar filtros</button>
       <span class="pes-contagem" data-pes-contagem="departamentos"></span>
     </div>
-    <div class="table-scroll" style="max-width:640px;">
+    <div class="table-scroll" style="max-width:980px;">
       <table class="tabela-crud" id="tabelaDepartamentos">
         <thead><tr>
           <th data-col="nome" data-sort="nome">Nome<span class="col-resizer"></span></th>
           <th data-col="diretor" data-sort="diretor">Diretor<span class="col-resizer"></span></th>
+          <th data-col="descricao">Descrição<span class="col-resizer"></span></th>
           <th data-col="nEquipas">Equipas<span class="col-resizer"></span></th>
           <th data-col="nPessoas">Pessoas<span class="col-resizer"></span></th>
         </tr></thead>
@@ -1766,7 +1767,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/crm/reunioes-logica.js?v=20261126a"></script>
 <script src="js/crm/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261222cn"></script>
+<script src="js/sync.js?v=20261222co"></script>
 <script src="js/estado-local-logica.js?v=20261222a"></script>
 <script src="js/gantt.js?v=20261218a"></script>
 <script src="js/capacidade.js?v=20261222cf"></script>
@@ -1800,7 +1801,7 @@
 <script src="js/orcamento-envio.js?v=20261222cf"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
 <script src="js/orcamentos.js?v=20261222cl"></script>
-<script src="js/pessoas-logica.js?v=20261222cn"></script>
+<script src="js/pessoas-logica.js?v=20261222co"></script>
 <script src="js/acessos-logica.js?v=20261222oc"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
@@ -1831,6 +1832,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261222cn"></script>
+<script src="js/app.js?v=20261222co"></script>
 </body>
 </html>

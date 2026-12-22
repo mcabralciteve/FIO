@@ -764,7 +764,7 @@ const App = {
     // Compatibilidade com estados guardados antes da introdução de Equipas / Registos de horas.
     if (!this.state.departamentos) this.state.departamentos = [];
     if (!this.state.cargos) this.state.cargos = [];
-    this.state.departamentos.forEach(d => { if (d.diretorId === undefined) d.diretorId = null; });
+    this.state.departamentos.forEach(d => { if (d.diretorId === undefined) d.diretorId = null; if (d.descricao === undefined) d.descricao = ''; });
     if (!this.state.equipas) this.state.equipas = [];
     this.state.equipas.forEach(eq => {
       delete eq.unidade; // sinónimo de "nome" — deixou de ser um campo à parte
@@ -1455,7 +1455,7 @@ const App = {
     return { id: crypto.randomUUID(), nome: nome || 'Nova equipa', departamentoId: null, liderId: null };
   },
   novoDepartamentoObj(nome) {
-    return { id: crypto.randomUUID(), nome: nome || 'Novo departamento', diretorId: null };
+    return { id: crypto.randomUUID(), nome: nome || 'Novo departamento', diretorId: null, descricao: '' };
   },
   // "estado"/"criadoPor" ficam por preencher aqui de propósito — quem chama isto decide-os
   // (ver adicionarAusencia/abrirModalBlocoDia), consoante for a própria pessoa a pedir ou não.
@@ -2749,6 +2749,7 @@ const App = {
         <label>Equipa <select id="pessoaEquipa"></select></label>
       </div>
       <p class="hint" style="margin:0;" id="pessoaEquipaDica"></p>
+      <p class="hint" style="margin:0;" id="pessoaDiretorDe" hidden></p>
       <div class="row-2">
         <label>Preço custo (€/h) <input type="number" id="pessoaCusto" min="0" step="0.5" value="${r.precoCusto}"></label>
         <label>Preço venda (€/h) <input type="number" id="pessoaVenda" min="0" step="0.5" value="${r.precoVenda}"></label>
@@ -2790,7 +2791,9 @@ const App = {
       selEq.value = lista.some(e => e.id === valor) ? valor : '';
       dicaEq.textContent = dep && !lista.length ? 'Este departamento ainda não tem equipas (cria-as em Configurações → Pessoas → Equipas). A pessoa fica no departamento na mesma.' : (dep && semColuna && !selEq.value ? 'Corre primeiro supabase/pessoa_departamento.sql no Supabase: sem ele, o departamento só se guarda através de uma equipa.' : '');
     };
-    selDep.value = deptDaEquipa(r.equipaId) || r.departamentoId || '';
+    selDep.value = deptDaEquipa(r.equipaId) || r.departamentoId || PessoasLogica.departamentoDaPessoa(r, this.state) || '';
+    const dirige = this.state.departamentos.filter(d => d.diretorId === r.id).map(d => d.nome);
+    if (dirige.length) { const pDir = q('#pessoaDiretorDe'); pDir.textContent = `É Diretor de ${dirige.join(', ')} (definido em Configurações → Pessoas → Departamentos).`; pDir.hidden = false; }
     encherEquipas(r.equipaId);
     selDep.addEventListener('change', () => encherEquipas(selEq.value));
     selEq.addEventListener('change', () => {
@@ -6391,7 +6394,7 @@ const App = {
     tbody.innerHTML = '';
     this._sanearFiltrosOrg();
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
-    const nomeDeptDe = (r) => (this.state.departamentos.find(d => d.id === PessoasLogica.departamentoDaPessoa(r, this.state)) || {}).nome || '';
+    const nomeDeptDe = (r) => PessoasLogica.departamentosDaPessoa(r, this.state).map(id => (this.state.departamentos.find(d => d.id === id) || {}).nome).filter(Boolean).join(', ');
     const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas, DateUtil.todayISO()), (r, campo) => {
       switch (campo) {
         case 'email': return (r.email || '').toLowerCase();
@@ -6665,6 +6668,7 @@ const App = {
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(d.nome)}" data-campo="nome"></td>
         <td><select data-campo="diretorId">${this.opcoesRecursos('— nenhum —', d.diretorId)}</select></td>
+        <td><input type="text" value="${escapeAttr(d.descricao || '')}" data-campo="descricao" placeholder="Para que serve este departamento…" autocomplete="off"></td>
         <td data-cont="equipasPorDep" data-cid="${escapeAttr(d.id)}">0</td>
         <td data-cont="pessoasPorDep" data-cid="${escapeAttr(d.id)}">0</td>`;
       tr.querySelector('[data-campo="diretorId"]').value = d.diretorId || '';
@@ -6673,7 +6677,7 @@ const App = {
       });
       tbody.appendChild(tr);
     });
-    if (!departamentos.length && this.state.departamentos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhum departamento com estes filtros.</td></tr>';
+    if (!departamentos.length && this.state.departamentos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="5">Nenhum departamento com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
 
