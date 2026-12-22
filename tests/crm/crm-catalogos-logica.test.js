@@ -168,7 +168,7 @@ test('estimativa: o que mudar na tabela (adicionar, atualizar, remover)', () => 
 });
 
 test('estimativa: validar — linhas completas, sem repetidas, áreas do departamento, serviços dos departamentos', () => {
-  const ok = { linhas: [L(null, 'dtd', 'e1', 100), L(null, 'aca', null, 0)], servicoIds: ['s1', 's4'], mercadoId: 'm1' };
+  const ok = { linhas: [L(null, 'dtd', 'e1', 100), L(null, 'aca', 'e2', 0)], servicoIds: ['s1', 's4'], mercadoId: 'm1' };
   assert.equal(C.validarEstimativa(ok, servicos, mercados, equipas, true), '');
   assert.match(C.validarEstimativa({ ...ok, linhas: [L(null, '', 'e1', 100)] }, servicos, mercados, equipas, true), /departamento em cada linha/);
   assert.match(C.validarEstimativa({ ...ok, linhas: [L(null, 'dtd', 'e1', 1), L(null, 'dtd', 'e1', 2)] }, servicos, mercados, equipas, true), /repetidas/);
@@ -180,11 +180,16 @@ test('estimativa: validar — linhas completas, sem repetidas, áreas do departa
 
 test('estimativa: validar — nas novas exige departamento, serviço e mercado; as antigas guardam-se sem eles', () => {
   assert.match(C.validarEstimativa({ linhas: [], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), /pelo menos um departamento/);
-  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', null, 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), /pelo menos um serviço/);
-  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', null, 0)], servicoIds: ['s1'], mercadoId: '' }, servicos, mercados, equipas, true), /mercado/);
+  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', 'e1', 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), /pelo menos um serviço/);
+  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', 'e1', 0)], servicoIds: ['s1'], mercadoId: '' }, servicos, mercados, equipas, true), /mercado/);
+  // a área é obrigatória em cada linha das oportunidades novas; nas antigas, as linhas só com departamento guardam-se como estão
+  assert.match(C.validarEstimativa({ linhas: [L(null, 'dtd', 'e1', 0), L(null, 'aca', null, 0)], servicoIds: ['s1', 's4'], mercadoId: 'm1' }, servicos, mercados, equipas, true), /área em cada linha/);
+  assert.equal(C.validarEstimativa({ linhas: [L(null, 'dtd', null, 0)], servicoIds: [], mercadoId: '' }, servicos, mercados, equipas, false), '');
   assert.equal(C.validarEstimativa({ linhas: [], servicoIds: [], mercadoId: '' }, servicos, mercados, equipas, false), '');
   // departamento sem serviços ativos: não se exige serviço
-  assert.equal(C.validarEstimativa({ linhas: [L(null, 'novo', null, 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), '');
+  assert.match(C.validarEstimativa({ linhas: [L(null, 'novo', null, 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, equipas, true), /área em cada linha/);
+  const eqNovo = [{ id: 'en', nome: 'Nova', departamentoId: 'novo' }];
+  assert.equal(C.validarEstimativa({ linhas: [L(null, 'novo', 'en', 0)], servicoIds: [], mercadoId: 'm1' }, servicos, mercados, eqNovo, true), '');
 });
 
 test('estimativa: áreas para pré-preencher o orçamento (sem repetir nem as linhas só com departamento)', () => {
@@ -197,4 +202,23 @@ test('rótulo: com a estimativa mostra todos os departamentos', () => {
   const op = { id: 'op1', equipa_id: 'e1', mercado_id: 'm1' };
   assert.equal(C.rotulo(op, deps, servicos, mercados, equipas, ['s1']), 'DTD · Ensaios · Têxtil / moda');
   assert.equal(C.rotulo(op, deps, servicos, mercados, equipas, ['s1', 's4'], [L('a', 'dtd', 'e1', 1, 0), L('b', 'aca', null, 1, 1)]), 'DTD + ACA · Ensaios, Formação à medida · Têxtil / moda');
+});
+
+test('partes da oportunidade: uma por área da Estimativa, na proporção dos valores (soma 1)', () => {
+  const op = { id: 'op1' };
+  const linhas = [L('a', 'dtd', 'e1', 600, 0), L('b', 'aca', 'e2', 300, 1), L('c', 'dtd', 'e1', 100, 2)];
+  const p = C.partesDaOp(linhas, op, equipas);
+  assert.deepEqual(p.map(x => [x.equipaId, x.deptId, x.fracao]), [['e1', 'dtd', 0.7], ['e2', 'aca', 0.3]]);
+  assert.ok(Math.abs(p.reduce((s, x) => s + x.fracao, 0) - 1) < 1e-9);
+});
+
+test('partes da oportunidade: valores a zero repartem-se em partes iguais; linha só com departamento fica «por atribuir»', () => {
+  const op = { id: 'op1' };
+  const p = C.partesDaOp([L('a', 'dtd', 'e1', 0, 0), L('b', 'aca', null, 0, 1)], op, equipas);
+  assert.deepEqual(p, [{ equipaId: 'e1', deptId: 'dtd', fracao: 0.5 }, { equipaId: '', deptId: 'aca', fracao: 0.5 }]);
+});
+
+test('partes da oportunidade: sem Estimativa, uma só parte com a área e o departamento que já tinha', () => {
+  assert.deepEqual(C.partesDaOp([], { id: 'x', equipa_id: 'e1', valor_estimado: 10 }, equipas), [{ equipaId: 'e1', deptId: 'dtd', fracao: 1 }]);
+  assert.deepEqual(C.partesDaOp([], { id: 'x' }, equipas), [{ equipaId: '', deptId: '', fracao: 1 }]);
 });

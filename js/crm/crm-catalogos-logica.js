@@ -185,6 +185,8 @@ const CrmCatalogosLogica = {
       if (!e) return 'Uma das áreas escolhidas já não existe.';
       if (e.departamentoId !== l.departamento_id) return `A área ${e.nome} não pertence ao departamento escolhido.`;
     }
+    // A área é obrigatória em cada linha (nas oportunidades novas; as antigas, criadas só com departamento, guardam-se como estão).
+    if (ehNova && cheias.some(l => !l.equipa_id)) return 'Escolhe a área em cada linha da estimativa.';
     const deps = this.departamentosDe(cheias);
     const ids = (c.servicoIds || []).filter(Boolean);
     for (const serv of ids) {
@@ -198,6 +200,24 @@ const CrmCatalogosLogica = {
     if (!ids.length && deps.some(d => this.servicosEscolhiveis(servicos, d).length)) return 'Escolhe pelo menos um serviço.';
     if (!merc && this.mercadosEscolhiveis(mercados).length) return 'Escolhe o mercado.';
     return '';
+  },
+  // As partes de uma oportunidade, para repartir o seu valor (Previsão, Capacidade, Forecast): uma por área da Estimativa (linhas da
+  // mesma área somam-se), cada uma com a fração do valor (soma 1: a proporção dos valores das linhas; em partes iguais se todos forem 0).
+  // Uma linha só com departamento (antigas) é uma parte «por atribuir» desse departamento (equipaId ''). Sem Estimativa: uma só parte,
+  // a da área/departamento que a oportunidade já tinha. [{ equipaId, deptId, fracao }]
+  partesDaOp(linhas, op, equipas) {
+    const ls = this.linhasDaOp(linhas, op, equipas);
+    if (!ls.length) return [{ equipaId: (op && op.equipa_id) || '', deptId: this.departamentoDaOp(op, equipas) || '', fracao: 1 }];
+    const mapa = new Map();
+    ls.forEach(l => {
+      const k = l.equipa_id ? 'e:' + l.equipa_id : 'd:' + l.departamento_id;
+      const eq = l.equipa_id ? (equipas || []).find(x => x.id === l.equipa_id) : null;
+      const p = mapa.get(k) || { equipaId: l.equipa_id || '', deptId: l.departamento_id || (eq && eq.departamentoId) || '', valor: 0 };
+      p.valor += Number(l.valor) || 0;
+      mapa.set(k, p);
+    });
+    const partes = [...mapa.values()], soma = partes.reduce((s, p) => s + p.valor, 0);
+    return partes.map(p => ({ equipaId: p.equipaId, deptId: p.deptId, fracao: soma > 0 ? p.valor / soma : 1 / partes.length }));
   },
   // Áreas da estimativa, para pré-preencher o orçamento: as áreas (equipas) escolhidas, pela ordem das linhas, sem repetir.
   areasParaOrcamento(linhas) {

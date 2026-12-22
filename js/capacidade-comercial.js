@@ -21,7 +21,8 @@ const CapacidadeComercial = {
   //   incluir(op) → (opcional) só entram as oportunidades que cumprem (ex.: só as de Serviços);
   //   equipasIds: Set de ids das equipas no ecrã, ou null para todas;   valorHora: € por hora;
   //   meses: ['AAAA-MM', …] do horizonte;   hojeISO: 'AAAA-MM-DD'.
-  // Só entram as oportunidades da(s) equipa(s) pedida(s) (campo "área responsável" da oportunidade). Devolve
+  // Só entra a parte de cada oportunidade que cabe na(s) equipa(s) pedida(s) (as áreas da sua Estimativa; ctx.partesDe(op) →
+  // [{ equipaId, fracao }]). Devolve
   //   { porMes: { 'AAAA-MM': horas }, total, foraDoHorizonte, linhas: [{ op, valor, peso, horas, inicio, duracao }], semArea, semValor }
   // semArea = oportunidades sem área responsável (não se sabe de que equipa são, por isso não entram quando se filtra por equipa).
   projetar(ops, ctx) {
@@ -35,11 +36,17 @@ const CapacidadeComercial = {
       if (cat === 'perdida' || ctx.temProjeto(op)) return;                       // já é projeto: conta pelas tarefas do projeto
       const peso = cat === 'ganha' ? 1 : ctx.probabilidade(op);
       if (!(peso > 0)) return;
+      // Partes da oportunidade (uma por área da Estimativa; sem ctx.partesDe, uma só com a área responsável). Quando se filtra por
+      // equipa, só entra a parte do valor que cabe nessas equipas; as partes sem área não se sabe de quem são.
+      const partes = ctx.partesDe ? ctx.partesDe(op) : [{ equipaId: op.equipa_id || '', fracao: 1 }];
+      let fracao = 1;
       if (ctx.equipasIds) {
-        if (!op.equipa_id) { r.semArea++; return; }
-        if (!ctx.equipasIds.has(String(op.equipa_id))) return;
+        const com = partes.filter(p => p.equipaId);
+        if (!com.length) { r.semArea++; return; }
+        fracao = com.filter(p => ctx.equipasIds.has(String(p.equipaId))).reduce((s, p) => s + p.fracao, 0);
+        if (!(fracao > 0)) return;
       }
-      const valor = Number(ctx.valorDe(op)) || 0;
+      const valor = (Number(ctx.valorDe(op)) || 0) * fracao;
       if (!(valor > 0)) { r.semValor++; return; }
       const def = ctx.defeitosDoTipo(op.tipo_id);
       const ini = P.inicioDaOportunidade({ inicioPrevisto: op.inicio_previsto, dataFecho: op.data_prevista_fecho, aposFecho: def.apos, hojeISO: ctx.hojeISO });

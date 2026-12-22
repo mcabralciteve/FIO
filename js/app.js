@@ -7970,6 +7970,7 @@ const App = {
             valorDe: op => { const v = CrmLogica.propostaVigente(Crm.d.propostas, op.id); const vp = v ? Crm.valorProposta(v) : 0; return vp > 0 ? vp : (Number(op.valor_estimado) || 0); },
             defeitosDoTipo: id => Crm.defeitosDoTipo(id),
             temProjeto: op => !!(op.projeto_id && this.state.projetos[op.projeto_id]),
+            partesDe: op => CrmCatalogosLogica.partesDaOp(Crm.temEstimativa === true ? Crm.d.estimativa : [], op, this.state.equipas),
             equipasIds: todas ? null : equipasIds, valorHora: vh.valor, meses: mesesISO, hojeISO: DateUtil.todayISO()
           });
           horasOp = mesesISO.map(m => proj.porMes[m] || 0);

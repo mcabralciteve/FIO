@@ -59,10 +59,10 @@ const CrmCatalogos = {
     const grelha = 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px 32px;gap:6px;align-items:center;';
     return `<div id="opCatalogos">
       <div class="crm-est" id="opEstimativa" style="margin:6px 0;">
-        <span class="rotulo-campo">${obrig}Estimativa <span class="nota">(departamentos e áreas afetados e o valor de cada parte, antes de haver proposta)</span></span>
-        <div class="hint" style="${grelha}margin-top:4px;"><span>Departamento</span><span>Área (opcional)</span><span>Valor (€)</span><span></span></div>
+        <span class="rotulo-campo">${obrig}Estimativa <span class="nota">(áreas afetadas e o valor de cada parte, antes de haver proposta; podes pôr várias áreas do mesmo departamento)</span></span>
+        <div class="hint" style="${grelha}margin-top:4px;"><span>Departamento</span><span>Área</span><span>Valor (€)</span><span></span></div>
         <div id="opEstLinhas"></div>
-        <button type="button" class="btn btn-sm" id="opEstAdd">+ Departamento / área</button>
+        <button type="button" class="btn btn-sm" id="opEstAdd">+ Área</button>
         <p class="hint" id="opEstNota" style="margin:4px 0 0;"></p>
       </div>
       <div class="row-2">
@@ -82,11 +82,11 @@ const CrmCatalogos = {
     if (!caixa || !caixaServ) return;
     const valorDoOrcamento = !!(inpValor && inpValor.readOnly);   // já há proposta com orçamento: o valor da oportunidade é o do orçamento
     const grelha = 'display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px 32px;gap:6px;align-items:center;margin:4px 0;';
-    const opcoesArea = (dep, sel) => '<option value="">' + (dep ? 'Todo o departamento' : 'Escolhe o departamento') + '</option>'
+    const opcoesArea = (dep, sel) => '<option value="">' + (dep ? 'Escolhe a área…' : 'Escolhe o departamento') + '</option>'
       + (dep ? this.L.areasDoDepartamento(App.state.equipas, dep, sel).map(e => `<option value="${escapeAttr(e.id)}"${e.id === sel ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('') : '');
     const htmlLinha = l => `<div class="crm-est-linha" data-est-id="${escapeAttr(l.id || '')}" style="${grelha}">
         <select data-est="dep" aria-label="Departamento">${Crm.opcoes(this.departamentos(), l.departamento_id, d => d.nome, 'Departamento…')}</select>
-        <select data-est="area" aria-label="Área (opcional)"${l.departamento_id ? '' : ' disabled'}>${opcoesArea(l.departamento_id, l.equipa_id)}</select>
+        <select data-est="area" aria-label="Área"${l.departamento_id ? '' : ' disabled'}>${opcoesArea(l.departamento_id, l.equipa_id)}</select>
         <input type="number" data-est="valor" min="0" step="0.01" value="${Number(l.valor) || 0}" aria-label="Valor estimado (€)" style="text-align:right;">
         <button type="button" class="btn-icon" data-est="del" title="Retirar esta linha" aria-label="Retirar esta linha">${Icones.svg('x', 14)}</button></div>`;
     const marcados = () => Array.from(caixaServ.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
@@ -135,9 +135,12 @@ const CrmCatalogos = {
       atualizar(true);
     });
     m.querySelector('#opEstAdd').addEventListener('click', () => {
-      caixa.insertAdjacentHTML('beforeend', htmlLinha({ id: null, departamento_id: '', equipa_id: null, valor: 0 }));
-      const nova = caixa.lastElementChild.querySelector('[data-est="dep"]');
+      // A linha nova traz o departamento da anterior (para juntar mais áreas do mesmo departamento).
+      const anteriores = this.lerLinhas(m), dep = anteriores.length ? anteriores[anteriores.length - 1].departamento_id : '';
+      caixa.insertAdjacentHTML('beforeend', htmlLinha({ id: null, departamento_id: dep, equipa_id: null, valor: 0 }));
+      const nova = caixa.lastElementChild.querySelector(dep ? '[data-est="area"]' : '[data-est="dep"]');
       if (nova) nova.focus();
+      atualizar(true);
     });
     const selMerc = m.querySelector('#opMercado'), selConta = m.querySelector('#opConta');
     if (selMerc && selConta) {

@@ -138,3 +138,20 @@ test('harmonizar: mês sem capacidade passa tudo ao seguinte; meses antes de "de
   assert.equal(h.sobra, 10);
   assert.deepEqual(C.harmonizar([], [], 0), { carga: [], entrada: [], transita: [], sobra: 0 });
 });
+
+test('oportunidade com várias áreas: cada equipa fica só com a sua parte das horas; sem filtro entra tudo', () => {
+  const partesDe = () => [{ equipaId: 'DCS', fracao: 0.75 }, { equipaId: 'ACA', fracao: 0.25 }];
+  // 400 h × 50% = 200 h no total (50 h/mês); DCS 75% = 37,5 h/mês; ACA 25% = 12,5 h/mês
+  const so = (ids) => C.projetar([op('a')], ctx({ partesDe, equipasIds: ids }));
+  assert.equal(so(null).total, 200);
+  assert.equal(so(new Set(['DCS'])).total, 150);
+  assert.equal(so(new Set(['ACA'])).total, 50);
+  assert.equal(so(new Set(['DCS', 'ACA'])).total, 200);
+  assert.equal(so(new Set(['OUTRA'])).total, 0);
+});
+
+test('partes sem área não se sabe de quem são: com filtro, uma oportunidade só com elas conta como «sem área»', () => {
+  const partesDe = () => [{ equipaId: '', fracao: 1 }];
+  const r = C.projetar([op('a')], ctx({ partesDe, equipasIds: new Set(['DCS']) }));
+  assert.equal(r.semArea, 1); assert.equal(r.total, 0);
+});

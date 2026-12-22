@@ -155,3 +155,19 @@ test('funil respeita o âmbito e os filtros (menos o de tipo, que é o próprio 
   const r = F.funil(ops, ctx, 't1', [{ id: 'e1', nome: 'Lead' }]);
   assert.equal(r.total.n, 1);
 });
+
+test('oportunidade com várias áreas: o valor reparte-se pelas partes, a soma bate e conta-se uma só vez', () => {
+  const partesDe = () => [{ equipaId: 'a1', deptId: 'd1', fracao: 0.6 }, { equipaId: 'a3', deptId: 'd2', fracao: 0.4 }];
+  const ctx = Object.assign({}, base, { partesDe });
+  const ops = [op('a', { valor_estimado: 1000, etapa_id: 'e2', equipa_id: 'a1' })];
+  const r = F.calcular(ops, ctx);
+  assert.equal(r.total.n, 1); assert.equal(r.total.bruto, 1000); assert.equal(r.total.ponderado, 500);
+  assert.equal(r.maiores.length, 1); assert.equal(r.maiores[0].valor, 1000);
+  const porArea = F.porGrupo(ops, Object.assign({ nomeArea: id => id, nomeDept: id => id }, ctx), 'area');
+  assert.deepEqual(porArea.map(g => [g.id, g.n, g.bruto]), [['a1', 1, 600], ['a3', 1, 400]]);
+  const porDept = F.porGrupo(ops, Object.assign({ nomeArea: id => id, nomeDept: id => id }, ctx), 'dept');
+  assert.deepEqual(porDept.map(g => [g.id, g.bruto]), [['d1', 600], ['d2', 400]]);
+  // Filtrando por uma área, só entra a parte dela
+  const filtrado = F.calcular(ops, Object.assign({}, ctx, { filtros: { equipaId: 'a3' } }));
+  assert.equal(filtrado.total.bruto, 400); assert.equal(filtrado.total.n, 1);
+});

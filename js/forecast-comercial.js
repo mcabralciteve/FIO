@@ -39,6 +39,8 @@ const ForecastComercial = {
         return vp > 0 ? vp : (Number(op.valor_estimado) || 0);
       },
       ambito: this.ambito(),
+      // As áreas da Estimativa de cada oportunidade: o valor reparte-se por elas (sem Estimativa, uma só parte).
+      partesDe: op => CrmCatalogosLogica.partesDaOp(Crm.temEstimativa === true ? Crm.d.estimativa : [], op, S.equipas),
       deptDaArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.departamentoId || '' : ''; },
       nomeArea: id => { const e = S.equipas.find(x => x.id === id); return e ? e.nome : ''; },
       nomeDept: id => { const d = S.departamentos.find(x => x.id === id); return d ? d.nome : ''; },

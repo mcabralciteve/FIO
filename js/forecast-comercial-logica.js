@@ -37,6 +37,25 @@ const ForecastComercialLogica = {
 
   _vazio() { return { n: 0, bruto: 0, ponderado: 0 }; },
 
+  // Uma oportunidade com várias áreas (Estimativa) reparte-se em partes: cada uma é uma cópia da oportunidade com a sua área, a sua
+  // direção e a fração do valor (_fracao; soma 1). Só ficam as partes que o âmbito e os filtros deixam ver. A primeira parte que
+  // fica leva _primeira = true: é a que conta como «uma oportunidade» (n), para não se contar a mesma duas vezes.
+  // ctx.partesDe(op) → [{ equipaId, deptId, fracao }] (opcional; sem ele a oportunidade é uma só parte, como estava).
+  partes(ops, ctx) {
+    const out = [];
+    (ops || []).forEach(op => {
+      const ps = ctx.partesDe ? ctx.partesDe(op) : [{ equipaId: op.equipa_id || '', deptId: op.departamento_id || '', fracao: 1 }];
+      let primeira = true;
+      ps.forEach(p => {
+        const copia = Object.assign({}, op, { equipa_id: p.equipaId || null, departamento_id: p.deptId || null, _fracao: p.fracao, _primeira: false });
+        if (!this.entra(copia, ctx)) return;
+        copia._primeira = primeira; primeira = false;
+        out.push(copia);
+      });
+    });
+    return out;
+  },
+
   calcular(ops, ctx) {
     const meses = ctx.meses;
     const hoje = ctx.hojeISO;
@@ -46,32 +65,35 @@ const ForecastComercialLogica = {
       atrasadas: this._vazio(), semData: this._vazio(), depois: this._vazio(), antes: this._vazio(),
       semValor: 0, ganhoFora: { n: 0, valor: 0 }, maiores: [], total: this._vazio(), ganho: { n: 0, valor: 0 }
     };
-    const somar = (o, valor, pond) => { o.n++; o.bruto += valor; o.ponderado += pond; };
     const ultimo = meses[meses.length - 1];
-    (ops || []).forEach(op => {
-      if (!this.entra(op, ctx)) return;
-      const cat = ctx.categoriaDe(op);
+    const maiores = new Map();
+    this.partes(ops, ctx).forEach(op => {
+      const cat = ctx.categoriaDe(op), um = op._primeira ? 1 : 0;
       if (cat === 'perdida') return;
-      const valor = Number(ctx.valorDe(op)) || 0;
+      const valor = (Number(ctx.valorDe(op)) || 0) * op._fracao;
       if (cat === 'ganha') {
         // Ganho no mês em que se fechou.
         const k = (op.data_fecho || '').slice(0, 7);
         const linha = porMes.get(k);
-        if (linha) { linha.ganhoN++; linha.ganho += valor; r.ganho.n++; r.ganho.valor += valor; }
-        else r.ganhoFora.n++, r.ganhoFora.valor += valor;
+        if (linha) { linha.ganhoN += um; linha.ganho += valor; r.ganho.n += um; r.ganho.valor += valor; }
+        else r.ganhoFora.n += um, r.ganhoFora.valor += valor;
         return;
       }
-      if (!(valor > 0)) { r.semValor++; return; }
+      if (!(valor > 0)) { r.semValor += um; return; }
       const pond = valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
-      if (!op.data_prevista_fecho) { somar(r.semData, valor, pond); return; }
-      if (op.data_prevista_fecho < hoje) { somar(r.atrasadas, valor, pond); return; }
+      const somar1 = (o) => { o.n += um; o.bruto += valor; o.ponderado += pond; };
+      if (!op.data_prevista_fecho) { somar1(r.semData); return; }
+      if (op.data_prevista_fecho < hoje) { somar1(r.atrasadas); return; }
       const k = op.data_prevista_fecho.slice(0, 7);
       const linha = porMes.get(k);
-      if (!linha) { somar(k > ultimo ? r.depois : r.antes, valor, pond); return; }
-      linha.n++; linha.bruto += valor; linha.ponderado += pond;
-      somar(r.total, valor, pond);
-      r.maiores.push({ op, valor, ponderado: pond, mes: k });
+      if (!linha) { somar1(k > ultimo ? r.depois : r.antes); return; }
+      linha.n += um; linha.bruto += valor; linha.ponderado += pond;
+      somar1(r.total);
+      // Nos maiores, uma oportunidade com várias áreas aparece uma vez, com a soma das partes que entram.
+      const m = maiores.get(op.id);
+      if (m) { m.valor += valor; m.ponderado += pond; } else maiores.set(op.id, { op, valor, ponderado: pond, mes: k });
     });
+    r.maiores = [...maiores.values()];
     r.maiores.sort((a, b) => b.ponderado - a.ponderado || b.valor - a.valor || String(a.op.titulo || '').localeCompare(String(b.op.titulo || ''), 'pt'));
     r.maiores = r.maiores.slice(0, 10);
     return r;
@@ -87,6 +109,8 @@ const ForecastComercialLogica = {
       if (por === 'area') return op.equipa_id || '';
       return op.departamento_id || (op.equipa_id && ctx.deptDaArea ? ctx.deptDaArea(op.equipa_id) : '') || '';
     };
+    // Cada parte da oportunidade conta no seu grupo (área ou direção); n conta a oportunidade uma vez por grupo.
+    const vistos = new Set();
     const dar = k => {
       if (!grupos.has(k)) {
         const nome = k ? ((por === 'area' ? ctx.nomeArea(k) : ctx.nomeDept(k)) || '(removido)') : (por === 'area' ? 'Sem área' : 'Sem direção');
@@ -95,19 +119,20 @@ const ForecastComercialLogica = {
       return grupos.get(k);
     };
     const nos = new Set(ctx.meses);
-    (ops || []).forEach(op => {
-      if (!this.entra(op, ctx)) return;
+    this.partes(ops, ctx).forEach(op => {
       const cat = ctx.categoriaDe(op);
       if (cat === 'perdida') return;
-      const valor = Number(ctx.valorDe(op)) || 0;
+      const valor = (Number(ctx.valorDe(op)) || 0) * op._fracao;
+      const chave = chaveDe(op), novo = !vistos.has(op.id + '|' + chave);
       if (cat === 'ganha') {
         if (!nos.has((op.data_fecho || '').slice(0, 7))) return;
-        const g = dar(chaveDe(op)); g.ganhoN++; g.ganho += valor;
+        const g = dar(chave); vistos.add(op.id + '|' + chave); if (novo) g.ganhoN++; g.ganho += valor;
         return;
       }
       if (!(valor > 0) || !op.data_prevista_fecho || op.data_prevista_fecho < ctx.hojeISO || !nos.has(op.data_prevista_fecho.slice(0, 7))) return;
-      const g = dar(chaveDe(op));
-      g.n++; g.bruto += valor; g.ponderado += valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
+      const g = dar(chave); vistos.add(op.id + '|' + chave);
+      if (novo) g.n++;
+      g.bruto += valor; g.ponderado += valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
     });
     return [...grupos.values()].sort((a, b) => (a.sem - b.sem) || b.ponderado - a.ponderado || b.ganho - a.ganho || a.nome.localeCompare(b.nome, 'pt'));
   },
@@ -127,27 +152,26 @@ const ForecastComercialLogica = {
     const fech = { ganhas: { n: 0, valor: 0 }, perdidas: { n: 0, valor: 0 }, abandonadas: { n: 0, valor: 0 }, conversao: null, conversaoValor: null };
     const motivos = new Map();
     let ganhasTotal = 0;
-    (ops || []).forEach(op => {
-      if (op.tipo_id !== tipoId || !this.entra(op, ctx2)) return;
-      const res = ctx.resultadoDe(op);
-      const valor = Number(ctx.valorDe(op)) || 0;
+    this.partes((ops || []).filter(op => op.tipo_id === tipoId), ctx2).forEach(op => {
+      const res = ctx.resultadoDe(op), um = op._primeira ? 1 : 0;
+      const valor = (Number(ctx.valorDe(op)) || 0) * op._fracao;
       if (res === 'aberta') {
         const i = idx.get(op.etapa_id);
         if (i === undefined) return;
         const l = linhas[i];
-        l.n++; l.bruto += valor; l.ponderado += valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
+        l.n += um; l.bruto += valor; l.ponderado += valor * Math.min(100, Math.max(0, Number(ctx.probabilidade(op)) || 0)) / 100;
         return;
       }
-      if (res === 'ganha') ganhasTotal++;
+      if (res === 'ganha') ganhasTotal += um;
       const d = op.data_fecho || '';
       if (d < de || d > ate) return;
       const alvo = fech[res + 's'];
       if (!alvo) return;
-      alvo.n++; alvo.valor += valor;
+      alvo.n += um; alvo.valor += valor;
       if (res === 'perdida') {
         const k = op.motivo_perda_id || '';
         if (!motivos.has(k)) motivos.set(k, { id: k, nome: ctx.motivoNome(k) || 'Sem motivo registado', n: 0, valor: 0 });
-        motivos.get(k).n++; motivos.get(k).valor += valor;
+        motivos.get(k).n += um; motivos.get(k).valor += valor;
       }
     });
     // Alcançaram a etapa i: em curso nela ou nas seguintes, mais as ganhas.

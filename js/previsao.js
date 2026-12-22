@@ -296,8 +296,11 @@ const Previsao = {
     if (!Crm.carregado) return Object.assign(vazio, { estado: Crm.erroCarga ? 'erro' : 'a-carregar' });
     const L = PrevisaoLogica, S = App.state, total100 = this.filtros.cenario === 'total';
     const out = vazio, ambito = this.ambito();
+    // Cada oportunidade reparte-se pelas áreas da sua Estimativa: uma linha por área, com a sua parte do valor (soma = o total).
+    const estimativa = Crm.temEstimativa === true ? (Crm.d.estimativa || []) : [];
     Crm.d.oportunidades.forEach(op => {
-      if (!this.noAmbito(op.equipa_id, ambito)) return;
+      const partes = CrmCatalogosLogica.partesDaOp(estimativa, op, S.equipas).filter(p => this.noAmbito(p.equipaId, ambito));
+      if (!partes.length) return;
       const cat = CrmLogica.categoriaDe(op, Crm.idx.etapa);
       if (cat === 'perdida') return;
       if (cat === 'ganha' && op.projeto_id && S.projetos[op.projeto_id]) return;
@@ -313,27 +316,32 @@ const Previsao = {
       const etapa = Crm.idx.etapa.get(op.etapa_id) || {};
       const tipoNome = (Crm.idx.tipo.get(op.tipo_id) || {}).nome;
       const tipoEf = L.tipoDeProjeto({ tipoCrmNome: tipoNome });
-      const equipa = op.equipa_id ? S.equipas.find(e => e.id === op.equipa_id) : null;
-      const dept = equipa && equipa.departamentoId ? S.departamentos.find(d => d.id === equipa.departamentoId) : null;
       const def = Crm.defeitosDoTipo(op.tipo_id);
       const ini = L.inicioDaOportunidade({ inicioPrevisto: op.inicio_previsto, dataFecho: op.data_prevista_fecho, aposFecho: def.apos, hojeISO });
       const duracao = op.duracao_meses || def.duracao;
       const plano = Crm.planoFaturasDaOp(op.id);
       const semFat = tipoEf.codigo === 'id';   // só os serviços se faturam
-      const r = L.oportunidadeNoMapa({ valor, peso, inicioMes: ini.mes, duracao, plano, atrasoFat: def.atrasoFat, hojeISO, meses, semFaturacao: semFat });
-      const linha = {
-        kind: 'op', id: op.id, semFaturacao: semFat, nome, tipo: tipoEf.rotulo, equipaId: op.equipa_id || '', equipa: equipa ? equipa.nome : 'Por atribuir',
-        deptId: dept ? dept.id : '', peso, etapa: etapa.nome || '', valor, valorPonderado: r.total, categoria: cat, rec: { porMes: r.rec }, fat: { porMes: r.fat },
-        inicio: ini.mes, inicioOrigem: ini.origem, duracao, duracaoDefinida: !!op.duracao_meses, temPlano: r.temPlano, plano, planoSoma: r.planoSoma, atrasoFat: def.atrasoFat,
-        fecho: op.data_prevista_fecho || ''
-      };
-      out.linhas.push(linha);
-      if (cat === 'ganha') out.ganhasSemProjeto.push(linha);
-      // Sem início previsto não é problema: começa N meses depois do fecho (defeito do tipo). Só falta informação quando não há
-      // duração, ou quando não há sequer data prevista de fecho de onde partir.
-      if (!op.duracao_meses) out.defeitos.push(linha);
-      if (ini.origem === 'sem-fecho') out.semFecho.push(linha);
-      if (r.temPlano && Math.abs(r.planoSoma - 100) > 0.01) out.planoIncompleto.push(linha);
+      partes.forEach((parte, i) => {
+        const valorParte = valor * parte.fracao, equipa = parte.equipaId ? S.equipas.find(e => e.id === parte.equipaId) : null;
+        const deptId = parte.deptId || (equipa && equipa.departamentoId) || '';
+        const r = L.oportunidadeNoMapa({ valor: valorParte, peso, inicioMes: ini.mes, duracao, plano, atrasoFat: def.atrasoFat, hojeISO, meses, semFaturacao: semFat });
+        const linha = {
+          kind: 'op', id: partes.length > 1 ? `${op.id}#${parte.equipaId || deptId || i}` : op.id, opId: op.id, semFaturacao: semFat, nome, tipo: tipoEf.rotulo,
+          equipaId: parte.equipaId, equipa: equipa ? equipa.nome : 'Por atribuir', deptId, fracao: parte.fracao, peso, etapa: etapa.nome || '', valor: valorParte,
+          valorPonderado: r.total, categoria: cat, rec: { porMes: r.rec }, fat: { porMes: r.fat },
+          inicio: ini.mes, inicioOrigem: ini.origem, duracao, duracaoDefinida: !!op.duracao_meses, temPlano: r.temPlano, plano, planoSoma: r.planoSoma, atrasoFat: def.atrasoFat,
+          fecho: op.data_prevista_fecho || ''
+        };
+        out.linhas.push(linha);
+        // Os avisos contam a oportunidade uma só vez (pela primeira parte), mesmo que tenha várias áreas.
+        if (i > 0) return;
+        if (cat === 'ganha') out.ganhasSemProjeto.push(linha);
+        // Sem início previsto não é problema: começa N meses depois do fecho (defeito do tipo). Só falta informação quando não há
+        // duração, ou quando não há sequer data prevista de fecho de onde partir.
+        if (!op.duracao_meses) out.defeitos.push(linha);
+        if (ini.origem === 'sem-fecho') out.semFecho.push(linha);
+        if (r.temPlano && Math.abs(r.planoSoma - 100) > 0.01) out.planoIncompleto.push(linha);
+      });
     });
     return out;
   },
@@ -464,7 +472,7 @@ const Previsao = {
 
     // avisos
     const avisos = [];
-    const nomes = lista => this.listaAviso(lista.map(l => `<a href="#" data-prev-op="${escapeAttr(l.id)}">${escapeHtml(l.nome)}</a>`));
+    const nomes = lista => this.listaAviso(lista.map(l => `<a href="#" data-prev-op="${escapeAttr(l.opId || l.id)}">${escapeHtml(l.nome)}</a>`));
     // Projetos com faturas por emitir no campo pedido (em atraso, sem data, depois do ano), com o valor de cada um.
     const comFaturas = campo => this.listaAviso(linhasC.filter(l => l.fat[campo] > 0).sort((a, b) => b.fat[campo] - a.fat[campo])
       .map(l => `${this.ligacao('fatura', l.id, escapeHtml(l.nome))} ${this.eur(l.fat[campo])}`));
@@ -651,7 +659,7 @@ const Previsao = {
         ? `Realizado no ano: reconhecido ${this.eur(doAno(l.real.rec))} · faturado ${this.eur(doAno(l.real.fat))}. ` : '';
       if (op) {
         const dataFim = PrevisaoLogica.addMeses(l.inicio, l.duracao - 1);
-        pressup = `${escapeHtml(l.etapa)}${l.categoria === 'ganha' ? ' (ganha, sem projeto)' : ''} · valor ${this.eur(l.valor)} × ${Math.round(l.peso * 100)}% = ${this.eur(l.valorPonderado)} · trabalho de ${this.rotuloMes(l.inicio)}/${l.inicio.slice(0, 4)} a ${this.rotuloMes(dataFim)}/${dataFim.slice(0, 4)} (${l.duracao} meses)${!l.duracaoDefinida ? ' — duração por defeito do tipo' : ''}${l.inicioOrigem === 'sem-fecho' ? ' — sem data de fecho: começa no mês seguinte' : ''} · ${l.semFaturacao ? 'sem faturação (I&amp;D)' : l.temPlano ? 'plano de faturação: ' + l.plano.map(p => p.pct + '% (' + PrevisaoLogica.rotuloMarco(p).toLowerCase() + ') em ' + this.rotuloMes(p.mes) + '/' + p.mes.slice(0, 4)).join(', ') : `sem plano de faturação: a faturação acompanha o trabalho, com ${l.atrasoFat} mês(es) de atraso`}. <a href="#" data-prev-op="${escapeAttr(l.id)}">Abrir oportunidade</a>`;
+        pressup = `${escapeHtml(l.etapa)}${l.categoria === 'ganha' ? ' (ganha, sem projeto)' : ''} · valor ${this.eur(l.valor)}${l.fracao < 0.9999 ? ` (${Math.round(l.fracao * 100)}% da oportunidade, repartida pelas áreas da estimativa)` : ''} × ${Math.round(l.peso * 100)}% = ${this.eur(l.valorPonderado)} · trabalho de ${this.rotuloMes(l.inicio)}/${l.inicio.slice(0, 4)} a ${this.rotuloMes(dataFim)}/${dataFim.slice(0, 4)} (${l.duracao} meses)${!l.duracaoDefinida ? ' — duração por defeito do tipo' : ''}${l.inicioOrigem === 'sem-fecho' ? ' — sem data de fecho: começa no mês seguinte' : ''} · ${l.semFaturacao ? 'sem faturação (I&amp;D)' : l.temPlano ? 'plano de faturação: ' + l.plano.map(p => p.pct + '% (' + PrevisaoLogica.rotuloMarco(p).toLowerCase() + ') em ' + this.rotuloMes(p.mes) + '/' + p.mes.slice(0, 4)).join(', ') : `sem plano de faturação: a faturação acompanha o trabalho, com ${l.atrasoFat} mês(es) de atraso`}. <a href="#" data-prev-op="${escapeAttr(l.opId || l.id)}">Abrir oportunidade</a>`;
       } else if (l.parcial && l.parcial.semTotais) {
         pressup = `Projeto de outra área: só a parte das pessoas de ${l.parcial.equipas.map(escapeHtml).join(' + ')}${l.rec ? ` · por reconhecer ${this.eur(l.rec.porReconhecer)}` : ''}.`;
       } else {
