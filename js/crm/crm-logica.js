@@ -170,6 +170,13 @@ const CrmLogica = {
     if (p.estado === 'enviada' && !p.data_envio) erros.push('Uma proposta enviada precisa de data de envio.');
     return erros;
   },
+  // Validade por omissão: uma proposta enviada sem validade fica válida 30 dias a contar da data de envio (a que alguém escreva nunca se muda).
+  VALIDADE_DIAS: 30,
+  validadePorOmissao(p, dias) {
+    if (!p || p.estado !== 'enviada' || p.data_validade || !/^\d{4}-\d{2}-\d{2}$/.test(p.data_envio || '')) return p ? (p.data_validade || null) : null;
+    const [a, m, d] = p.data_envio.split('-').map(Number);
+    return new Date(Date.UTC(a, m - 1, d + (dias == null ? this.VALIDADE_DIAS : dias))).toISOString().slice(0, 10);
+  },
   // Uma ligação (http/https) abre-se; um caminho de rede/disco (\\servidor\pasta, C:\...) só se pode
   // mostrar e copiar — o browser não abre caminhos locais.
   tipoCaminho(caminho) {

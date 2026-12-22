@@ -107,6 +107,14 @@ test('propostas: versão seguinte, validações e proposta vigente', () => {
   assert.equal(C.validarProposta({ valor: 1, versao: 0 }).length, 1);
   assert.equal(C.validarProposta({ valor: 1, versao: 1, data_envio: '2026-10-10', data_validade: '2026-10-01' }).length, 1);
   assert.equal(C.validarProposta({ valor: 1, versao: 1, estado: 'enviada' }).length, 1);
+  // Validade por omissão: 30 dias após o envio, só se enviada e sem validade
+  assert.equal(C.validadePorOmissao({ estado: 'enviada', data_envio: '2026-12-22', data_validade: null }), '2027-01-21');
+  assert.equal(C.validadePorOmissao({ estado: 'enviada', data_envio: '2026-12-22', data_validade: '' }), '2027-01-21');
+  assert.equal(C.validadePorOmissao({ estado: 'enviada', data_envio: '2026-02-10', data_validade: null }), '2026-03-12');
+  assert.equal(C.validadePorOmissao({ estado: 'enviada', data_envio: '2026-12-22', data_validade: '2026-12-31' }), '2026-12-31');
+  assert.equal(C.validadePorOmissao({ estado: 'rascunho', data_envio: '2026-12-22', data_validade: null }), null);
+  assert.equal(C.validadePorOmissao({ estado: 'enviada', data_envio: null, data_validade: null }), null);
+  assert.equal(C.validadePorOmissao({ estado: 'enviada', data_envio: '2026-12-22' }, 15), '2027-01-06');
 });
 
 test('referências das propostas: vêm da oportunidade, com o nº da versão; sem referência na oportunidade ficam vazias', () => {

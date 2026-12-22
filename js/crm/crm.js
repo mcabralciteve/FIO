@@ -1824,7 +1824,7 @@ const Crm = {
       </div>
       <div class="row-2">
         <label>Data de envio <input type="date" data-f="data_envio" value="${escapeAttr(p.data_envio || '')}"></label>
-        <label>Validade <input type="date" data-f="data_validade" value="${escapeAttr(p.data_validade || '')}"></label>
+        <label><span class="rotulo-campo">Validade <span class="nota">(em branco: 30 dias após o envio)</span></span> <input type="date" data-f="data_validade" value="${escapeAttr(p.data_validade || '')}"></label>
       </div>
       <label>Documento (OneDrive / SharePoint) <input type="text" data-f="caminho_documento" value="${escapeAttr(p.caminho_documento || '')}" placeholder="Ligação https://… ou caminho da pasta/ficheiro"></label>
       <label>Notas <textarea data-f="notas" rows="2">${escapeHtml(p.notas || '')}</textarea></label>
@@ -1922,6 +1922,13 @@ const Crm = {
       selOp.addEventListener('change', () => { if (!p.id) inpV.value = CrmLogica.proximaVersao(this.d.propostas, selOp.value); mostrar(); this.montarPlanoProposta(raiz, p, selOp.value); });
       inpV.addEventListener('input', mostrar);
     }
+    // Ao dar a proposta como enviada, já se vê a validade por omissão (30 dias após o envio); se ficar em branco, grava-se na mesma.
+    const selEstado = raiz.querySelector('[data-f="estado"]'), inpEnvio = raiz.querySelector('[data-f="data_envio"]'), inpVal = raiz.querySelector('[data-f="data_validade"]');
+    const preencherValidade = () => {
+      if (!selEstado || !inpEnvio || !inpVal || inpVal.value) return;
+      inpVal.value = CrmLogica.validadePorOmissao({ estado: selEstado.value, data_envio: inpEnvio.value, data_validade: '' }) || '';
+    };
+    if (selEstado && inpEnvio && inpVal) { selEstado.addEventListener('change', preencherValidade); inpEnvio.addEventListener('change', preencherValidade); }
     this.montarPlanoProposta(raiz, p, selOp ? selOp.value : p.oportunidade_id);
     this.ligarForm(raiz, {
       depois: g => this.gravarPlanoDaProposta(raiz._planoProp, g, !p.id),
@@ -1935,6 +1942,7 @@ const Crm = {
         // A versão é o nº sequencial da referência: não se pode repetir na mesma oportunidade.
         if (this.d.propostas.some(x => x.id !== p.id && x.oportunidade_id === nova.oportunidade_id && Number(x.versao) === Number(nova.versao))) erros.push(`Já existe uma ${this.nomeProposta(nova.oportunidade_id)} com a versão ${nova.versao} nesta oportunidade.`);
         nova.referencia_giaf = this.refDaProposta(nova.oportunidade_id, nova.versao);
+        nova.data_validade = CrmLogica.validadePorOmissao(nova) || nova.data_validade || null;   // enviada sem validade → 30 dias após o envio
         const erroPlano = raiz._planoProp ? this.erroDoPlano(this.planoDoEditor(raiz._planoProp)) : '';
         if (erroPlano) erros.push(erroPlano);
         return erros.length ? erros.join(' ') : nova;
