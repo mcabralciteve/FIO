@@ -2726,7 +2726,7 @@ const App = {
     const cargoAtualId = comCargos ? (r.cargoId || ((this.state.cargos.find(c => PessoasLogica._norm(c.nome) === PessoasLogica._norm(r.papel)) || {}).id) || '') : '';
     const opcoesCargos = '<option value="">Sem cargo</option>' + [...this.state.cargos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.nome)}</option>`).join('');
     const cargoSoTexto = comCargos && r.papel && !cargoAtualId ? r.papel : '';
-    const opcoesEquipas = '<option value="">Sem equipa</option>' + this.state.equipas.map(eq => `<option value="${escapeAttr(eq.id)}">${escapeHtml(eq.nome)}</option>`).join('');
+    const opcoesDepartamentos = '<option value="">Escolhe o departamento</option>' + [...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(d => `<option value="${escapeAttr(d.id)}">${escapeHtml(d.nome)}</option>`).join('') + (this.state.equipas.some(eq => !eq.departamentoId) ? '<option value="__sem">Sem departamento</option>' : '');
     // Nível no CRM (só o Administrador o muda). Quem é diretor ou líder tem sempre acesso: escolhe-se só entre ver e editar.
     const crmVia = existente ? PessoasLogica.acessoCrm(r, this.state) : null;
     const crmEditavel = !!existente && this.souAdmin() && crmVia !== 'admin';
@@ -2744,7 +2744,11 @@ const App = {
           ? `<label>Cargo <select id="pessoaCargo">${opcoesCargos}</select>${cargoSoTexto ? `<span class="hint">Cargo atual (texto antigo): ${escapeHtml(cargoSoTexto)} — escolhe um da lista.</span>` : ''}</label>`
           : `<label>Cargo <input type="text" id="pessoaPapel" value="${escapeAttr(r.papel || '')}" autocomplete="off"></label>`}
       </div>
-      <label>Equipa <select id="pessoaEquipa">${opcoesEquipas}</select></label>
+      <div class="row-2">
+        <label>Departamento <select id="pessoaDepartamento">${opcoesDepartamentos}</select></label>
+        <label>Equipa <select id="pessoaEquipa"></select></label>
+      </div>
+      <p class="hint" style="margin:0;" id="pessoaEquipaDica"></p>
       <div class="row-2">
         <label>Preço custo (€/h) <input type="number" id="pessoaCusto" min="0" step="0.5" value="${r.precoCusto}"></label>
         <label>Preço venda (€/h) <input type="number" id="pessoaVenda" min="0" step="0.5" value="${r.precoVenda}"></label>
@@ -2773,7 +2777,25 @@ const App = {
     const q = sel => corpo.querySelector(sel);
     const inpNome = q('#pessoaNome'), inpEmail = q('#pessoaEmail'), inpCusto = q('#pessoaCusto'), inpVenda = q('#pessoaVenda');
     const msg = q('#pessoaMsg');
-    q('#pessoaEquipa').value = r.equipaId || '';
+    // Departamento primeiro, depois a equipa (só as desse departamento). O departamento da pessoa é o da sua equipa;
+    // sem departamento escolhido, vêem-se todas as equipas (com o departamento ao lado) e, ao escolher uma, o departamento acompanha.
+    const selDep = q('#pessoaDepartamento'), selEq = q('#pessoaEquipa'), dicaEq = q('#pessoaEquipaDica');
+    const deptDaEquipa = eqId => { const e = this.state.equipas.find(x => x.id === eqId); return e ? (e.departamentoId || '__sem') : ''; };
+    const encherEquipas = (valor) => {
+      const dep = selDep.value;
+      const lista = this.state.equipas.filter(e => !dep || (dep === '__sem' ? !e.departamentoId : e.departamentoId === dep)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+      const rotulo = e => { const d = !dep && e.departamentoId ? this.state.departamentos.find(x => x.id === e.departamentoId) : null; return d ? `${e.nome} (${d.nome})` : e.nome; };
+      selEq.innerHTML = '<option value="">Sem equipa</option>' + lista.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(rotulo(e))}</option>`).join('');
+      selEq.value = lista.some(e => e.id === valor) ? valor : '';
+      dicaEq.textContent = dep && !lista.length ? 'Este departamento ainda não tem equipas (cria-as em Configurações → Pessoas → Equipas).' : (dep && !selEq.value ? 'Sem equipa, a pessoa não fica associada a nenhum departamento.' : '');
+    };
+    selDep.value = deptDaEquipa(r.equipaId);
+    encherEquipas(r.equipaId);
+    selDep.addEventListener('change', () => encherEquipas(selEq.value));
+    selEq.addEventListener('change', () => {
+      if (selEq.value && !selDep.value) { selDep.value = deptDaEquipa(selEq.value); encherEquipas(selEq.value); }
+      else if (dicaEq.textContent.startsWith('Sem equipa')) dicaEq.textContent = '';
+    });
     const selCargo = q('#pessoaCargo');
     if (selCargo) selCargo.value = cargoAtualId;
     this.bloquearPreenchimentoAutomatico(inpNome);
@@ -6366,10 +6388,12 @@ const App = {
     tbody.innerHTML = '';
     this._sanearFiltrosOrg();
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
+    const nomeDeptDe = (r) => { const eq = this.state.equipas.find(x => x.id === r.equipaId); return (eq && (this.state.departamentos.find(d => d.id === eq.departamentoId) || {}).nome) || ''; };
     const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas, DateUtil.todayISO()), (r, campo) => {
       switch (campo) {
         case 'email': return (r.email || '').toLowerCase();
         case 'papel': return (r.papel || '').toLowerCase();
+        case 'departamento': return nomeDeptDe(r).toLowerCase();
         case 'equipa': return nomeEquipaDe(r).toLowerCase();
         case 'precoCusto': return r.precoCusto || 0;
         case 'precoVenda': return r.precoVenda || 0;
@@ -6392,6 +6416,7 @@ const App = {
         <td><b>${escapeHtml(r.nome)}</b></td>
         <td>${escapeHtml(r.email || '')}</td>
         <td>${escapeHtml(r.papel || '')}</td>
+        <td>${escapeHtml(nomeDeptDe(r))}</td>
         <td>${escapeHtml(nomeEquipaDe(r))}</td>
         <td>${r.precoCusto}</td>
         <td>${r.precoVenda}</td>
@@ -6400,7 +6425,7 @@ const App = {
         <td><span class="badge-estado-pessoa ${estadoPessoa}">${escapeHtml(PessoasLogica.rotuloEstado(r, DateUtil.todayISO()))}</span></td>`;
       tbody.appendChild(tr);
     });
-    if (!recursos.length && this.state.recursos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="9">Nenhuma pessoa com estes filtros.</td></tr>';
+    if (!recursos.length && this.state.recursos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="10">Nenhuma pessoa com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
 
