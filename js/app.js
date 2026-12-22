@@ -8717,28 +8717,51 @@ const App = {
   // Registo com repetição: as mesmas horas em cada dia útil de um período (ex.: 1 h por dia útil da
   // semana). Valida como o registo normal, planeia os dias (RegistoRepeticao.planear — salta fins de
   // semana, feriados e ausências) e abre a pré-visualização; só grava ao confirmar.
+  // Esta versão lê o formulário "Registar Horas"; o Registo do Dia (calendário) chama
+  // iniciarRepeticaoRegisto com os seus próprios campos.
   prepararPreviaRepeticaoRegisto() {
     const e = this.els;
-    const erro = (msg) => { e.regMsg.textContent = msg; e.regMsg.style.color = 'var(--vermelho)'; };
-    const pessoa = e.regPessoa.value;
-    const horas = parseFloat(e.regHoras.value);
-    const de = e.regLoteDe.value, ate = e.regLoteAte.value;
-    const notas = e.regNotas.value.trim();
     const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
+    const rc = !tipo.requerProjeto && tipo.comercial && !tipo.criaAusencia && this._rcRegisto ? this._rcRegisto.ler() : null;
+    this.iniciarRepeticaoRegisto({
+      pessoa: e.regPessoa.value, horas: parseFloat(e.regHoras.value), de: e.regLoteDe.value, ate: e.regLoteAte.value,
+      notas: e.regNotas.value.trim(), tipo, projetoIdInterno: e.regProjeto.value, tarefaId: e.regTarefa.value, rc,
+      erro: (msg, campo) => {
+        e.regMsg.textContent = msg; e.regMsg.style.color = 'var(--vermelho)';
+        if (campo === 'notas') e.regNotas.focus();
+        if (campo === 'tarefa') this.renderTarefasRegisto();
+      },
+      aoConfirmar: (n, soma) => {
+        e.regMsg.textContent = `${n} registo(s) criado(s) (${soma.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}h no total). Cada dia pode ser editado em Registos.`;
+        e.regMsg.style.color = 'var(--verde)';
+        e.regHoras.value = '';
+        e.regNotas.value = '';
+        e.regModoRepete.checked = false;
+        if (e.regProjeto.value) { e.regProjeto.value = ''; this.renderTarefasRegisto(); }
+        if (rc) { this._rcRegisto = null; e.regComercialWrap.innerHTML = ''; this.aplicarTipoRegisto(); }
+        this.aplicarModoLoteRegisto();
+      }
+    });
+  },
+  // Núcleo partilhado (Registar Horas e Registo do Dia). o: { pessoa, horas, de, ate, notas, tipo,
+  // projetoIdInterno, tarefaId, rc, erro(msg, campo), aoConfirmar(n, soma), aoCancelar? }.
+  iniciarRepeticaoRegisto(o) {
+    const { pessoa, horas, de, ate, notas, tipo, rc } = o;
+    const erro = o.erro;
     if (!pessoa || !horas || horas <= 0) { erro('Preenche a pessoa e as horas por dia.'); return; }
-    if (!de || !ate) { erro('Indica o período (De/Até).'); return; }
+    if (!de || !ate) { erro('Indica o período (de/até).'); return; }
     if (!this.recursosPermitidosRegisto().some(r => r.nome === pessoa)) { erro('Não tens permissão para registar horas nesta pessoa.'); return; }
     const recurso = this.state.recursos.find(r => r.nome === pessoa);
     if (!recurso) { erro('Pessoa não encontrada.'); return; }
 
-    let dadosComuns, tarefaId = null, rotuloTrabalho, rc = null;
+    let dadosComuns, tarefaId = null, rotuloTrabalho;
     if (tipo.requerProjeto) {
-      const projetoIdInterno = e.regProjeto.value;
-      if (!projetoIdInterno || !e.regTarefa.value) { erro('Preenche o projeto e a tarefa.'); return; }
+      const projetoIdInterno = o.projetoIdInterno;
+      if (!projetoIdInterno || !o.tarefaId) { erro('Preenche o projeto e a tarefa.'); return; }
       if (!this.projetosRegistoPermitidos().some(p => p.idInterno === projetoIdInterno)) { erro('Não tens permissão para registar horas neste projeto.'); return; }
       const proj = Object.values(this.state.projetos).find(pr => pr.idInterno === projetoIdInterno);
-      const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === e.regTarefa.value);
-      if (!tarefaReal) { erro('A tarefa escolhida já não está disponível — escolhe-a outra vez.'); this.renderTarefasRegisto(); return; }
+      const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === o.tarefaId);
+      if (!tarefaReal) { erro('A tarefa escolhida já não está disponível — escolhe-a outra vez.', 'tarefa'); return; }
       if (tarefaReal.progresso >= 100 && !confirm(`A tarefa "${tarefaReal.nome}" já está marcada como concluída (100%). Registar horas nela na mesma?`)) return;
       tarefaId = tarefaReal.id;
       rotuloTrabalho = tarefaReal.nome;
@@ -8747,9 +8770,8 @@ const App = {
         cliente: proj ? (proj.cliente || '') : '', tarefaNome: tarefaReal.nome, tarefaId: tarefaReal.id, tipoTrabalhoId: tipo.id, notas
       };
     } else {
-      if (this.faltamNotas(tipo, notas)) { erro(this.AVISO_NOTAS_OBRIGATORIAS); e.regNotas.focus(); return; }
+      if (this.faltamNotas(tipo, notas)) { erro(this.AVISO_NOTAS_OBRIGATORIAS, 'notas'); return; }
       if (tipo.criaAusencia && !this.escopoAusenciasPermitido().some(r => r.id === recurso.id)) { erro('Não podes marcar ausências para esta pessoa.'); return; }
-      rc = tipo.comercial && !tipo.criaAusencia && this._rcRegisto ? this._rcRegisto.ler() : null;
       rotuloTrabalho = tipo.nome;
       dadosComuns = {
         pessoa, tipoTrabalhoId: tipo.id, projetoIdInterno: '', projetoNome: '', projetoId: null, cliente: rc ? rc.cliente : '',
@@ -8764,9 +8786,9 @@ const App = {
       horasDia: RegistoRepeticao.horasPorDia(this.state.registos, pessoa)
     });
     if (plano.erro) { erro(plano.erro); return; }
-    this.abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, tipo, rc });
+    this.abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, aoConfirmar: o.aoConfirmar, aoCancelar: o.aoCancelar });
   },
-  abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, rc }) {
+  abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, aoConfirmar, aoCancelar }) {
     const linhas = plano.linhas;
     const fmtH = (h) => h.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
     const rotuloDia = (iso) => { const d = DateUtil.parseISO(iso); return `${d.toLocaleDateString('pt-PT', { weekday: 'short' })} ${DateUtil.formatShort(d)}`; };
@@ -8787,7 +8809,7 @@ const App = {
       <p id="repResumo" style="margin:10px 0 0;font-weight:600;"></p>
       <div class="barra-guardar" style="margin-top:12px;">
         <span id="repMsg" class="calc-line barra-msg"></span>
-        <button type="button" class="btn btn-sm" id="btnCancelarRepeticao">Cancelar</button>
+        <button type="button" class="btn btn-sm" id="btnCancelarRepeticao">${aoCancelar ? 'Voltar' : 'Cancelar'}</button>
         <button type="button" class="btn btn-primary" id="btnConfirmarRepeticao" data-guardar>Confirmar e registar</button>
       </div>`;
     this.abrirModal('Pré-visualização — repetir em vários dias', html);
@@ -8811,7 +8833,7 @@ const App = {
       tr.querySelector('[data-rep-h]').addEventListener('input', (ev) => { l.horas = parseFloat(ev.target.value) || 0; atualizar(); });
     });
     atualizar();
-    m.querySelector('#btnCancelarRepeticao').addEventListener('click', () => this.fecharModal());
+    m.querySelector('#btnCancelarRepeticao').addEventListener('click', () => { this.fecharModal(); if (aoCancelar) aoCancelar(); });
     m.querySelector('#btnConfirmarRepeticao').addEventListener('click', () => {
       const sel = RegistoRepeticao.selecionadas(linhas);
       if (!sel.length) { const msg = m.querySelector('#repMsg'); msg.textContent = 'Seleciona pelo menos um dia, com horas entre 0,25 e 24.'; msg.style.color = 'var(--vermelho)'; return; }
@@ -8819,17 +8841,10 @@ const App = {
       const listaDados = sel.map(l => Object.assign({}, dadosComuns, {
         data: l.data, horas: l.horas, origem: 'app-gestor-repeticao', userId: this.usuarioAtualId, submetidoEm: agora
       }));
+      const soma = RegistoRepeticao.somaHoras(linhas);
       this.submeterRegistosLote(listaDados);
       this.fecharModal();
-      const e = this.els;
-      e.regMsg.textContent = `${listaDados.length} registo(s) criado(s) (${fmtH(RegistoRepeticao.somaHoras(linhas))}h no total). Cada dia pode ser editado em Registos.`;
-      e.regMsg.style.color = 'var(--verde)';
-      e.regHoras.value = '';
-      e.regNotas.value = '';
-      e.regModoRepete.checked = false;
-      if (e.regProjeto.value) { e.regProjeto.value = ''; this.renderTarefasRegisto(); }
-      if (rc) { this._rcRegisto = null; e.regComercialWrap.innerHTML = ''; this.aplicarTipoRegisto(); }
-      this.aplicarModoLoteRegisto();
+      if (aoConfirmar) aoConfirmar(listaDados.length, soma);
     });
   },
   aplicarFiltrosRegisto() {
@@ -9491,6 +9506,10 @@ const App = {
         <label><span id="blocoDataLabelTxt">Data</span> <input type="date" id="blocoData" value="${dataAlvo}"></label>
         <label id="blocoDataFimWrap" style="display:none;">Data fim <input type="date" id="blocoDataFim" value="${dataAlvo}"></label>
       </div>
+      <div id="blocoAtalhosWrap" style="display:none;gap:8px;margin:-4px 0 8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" id="blocoAtalhoSemana">Até ao fim da semana</button>
+        <button type="button" class="btn btn-sm" id="blocoAtalhoMes">Até ao fim do mês</button>
+      </div>
       <label>Tipo de trabalho
         <select id="blocoTipo">
           ${tipos.map(tt => `<option value="${tt.id || ''}" ${String(tt.id || '') === String(valorSelecionadoInicial) ? 'selected' : ''}>${escapeHtml(tt.nome)}</option>`).join('')}
@@ -9504,6 +9523,9 @@ const App = {
         </div>
         <p class="hint" id="blocoDuracaoHint" style="margin:2px 0 8px;"></p>
       </div>
+      ${!registoExistente ? `<label id="blocoRepeteWrap" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="blocoRepete"> <span>Repetir em vários dias — as mesmas horas em cada dia útil, até à data fim. Vês e ajustas cada dia antes de gravar.</span>
+      </label>` : ''}
       <div id="blocoProjetoWrap" class="row-2">
         <label>Projeto <select id="blocoProjeto"><option value="">Seleciona…</option></select></label>
         <label>Tarefa <select id="blocoTarefa"><option value="">Seleciona…</option></select></label>
@@ -9539,6 +9561,10 @@ const App = {
     const selProjeto = m.querySelector('#blocoProjeto');
     const selTarefa = m.querySelector('#blocoTarefa');
     const wrapDuracao = m.querySelector('#blocoDuracaoWrap');
+    const wrapRepete = m.querySelector('#blocoRepeteWrap');
+    const chkRepete = m.querySelector('#blocoRepete');
+    const wrapAtalhos = m.querySelector('#blocoAtalhosWrap');
+    const btnGuardarBloco = m.querySelector('#blocoGuardar');
     const hintDuracao = m.querySelector('#blocoDuracaoHint');
     // Intervalo de horas (das … às …) — só nas ausências por horas; as horas calculam-se sozinhas quando o intervalo é válido.
     const wrapIntervalo = m.querySelector('#blocoIntervaloWrap');
@@ -9586,6 +9612,10 @@ const App = {
       const tipo = resolverTipoSelecionado();
       const escolheDuracao = !!tipo.criaAusencia && !registoExistente;
       const porDias = escolheDuracao && modoDias();
+      // Repetir em vários dias: só num bloco novo, e não num período de ausência (esse já é um intervalo de dias).
+      const podeRepetir = !registoExistente && !porDias;
+      if (wrapRepete) wrapRepete.style.display = podeRepetir ? '' : 'none';
+      const repete = podeRepetir && !!(chkRepete && chkRepete.checked);
       wrapProjeto.style.display = tipo.requerProjeto ? '' : 'none';
       if (tipo.requerProjeto) preencherProjetos();
       const comercial = !!tipo.comercial && !tipo.criaAusencia;
@@ -9597,10 +9627,12 @@ const App = {
       hintDuracao.textContent = !escolheDuracao ? '' : (porDias
         ? 'Cria uma ausência para esses dias (as tuas passam por aprovação do Team Leader/Diretor).'
         : 'Fica registado como horas neste dia (sem aprovação) — o resto do dia continua disponível para trabalho.');
-      wrapDataFim.style.display = porDias ? '' : 'none';
+      wrapDataFim.style.display = (porDias || repete) ? '' : 'none';
       wrapHoras.style.display = porDias ? 'none' : '';
-      lblData.textContent = porDias ? 'Data início' : 'Data';
-      const comIntervalo = !!tipo.criaAusencia && !porDias && this.intervaloDisponivel();
+      lblData.textContent = (porDias || repete) ? 'Data início' : 'Data';
+      if (wrapAtalhos) wrapAtalhos.style.display = repete ? 'flex' : 'none';
+      btnGuardarBloco.textContent = repete ? 'Pré-visualizar dias' : 'Guardar';
+      const comIntervalo = !!tipo.criaAusencia && !porDias && !repete && this.intervaloDisponivel();
       wrapIntervalo.style.display = comIntervalo ? '' : 'none';
       if (!comIntervalo) { inpHoraInicio.value = ''; inpHoraFim.value = ''; }
       sincronizarIntervalo();
@@ -9617,6 +9649,21 @@ const App = {
       atualizarCamposPorTipo();
     });
     m.querySelectorAll('input[name="blocoDuracao"]').forEach(r => r.addEventListener('change', atualizarCamposPorTipo));
+    if (chkRepete) chkRepete.addEventListener('change', () => {
+      if (chkRepete.checked) {
+        // Por omissão: do dia clicado até ao fim da semana.
+        const p = RegistoRepeticao.atalhoPeriodo('semana', inpData.value || dataAlvo);
+        if (p) { inpData.value = p.de; inpDataFim.value = p.ate; }
+      }
+      atualizarCamposPorTipo();
+    });
+    const atalhoBloco = (tipoAtalho) => {
+      const p = RegistoRepeticao.atalhoPeriodo(tipoAtalho, inpData.value || dataAlvo);
+      if (p) { inpData.value = p.de; inpDataFim.value = p.ate; }
+    };
+    const btnSem = m.querySelector('#blocoAtalhoSemana'), btnMes = m.querySelector('#blocoAtalhoMes');
+    if (btnSem) btnSem.addEventListener('click', () => atalhoBloco('semana'));
+    if (btnMes) btnMes.addEventListener('click', () => atalhoBloco('mes'));
     selProjeto.addEventListener('change', preencherTarefas);
 
     m.querySelector('#blocoGuardar').addEventListener('click', () => {
@@ -9626,6 +9673,19 @@ const App = {
       const notas = m.querySelector('#blocoNotas').value.trim();
       if (this.faltamNotas(tipo, notas)) { this.toast(this.AVISO_NOTAS_OBRIGATORIAS); m.querySelector('#blocoNotas').focus(); return; }
 
+      if (!registoExistente && !(tipo.criaAusencia && modoDias()) && chkRepete && chkRepete.checked) {
+        const dataFimRep = inpDataFim.value;
+        if (!this.anoDataPlausivel(dataFimRep)) { this.toast('Indica uma data de fim válida.'); return; }
+        const rcRep = tipo.comercial && !tipo.criaAusencia && rcModal ? rcModal.ler() : null;
+        this.iniciarRepeticaoRegisto({
+          pessoa, horas: parseFloat(inpHoras.value), de: data, ate: dataFimRep, notas, tipo,
+          projetoIdInterno: selProjeto.value, tarefaId: selTarefa.value, rc: rcRep,
+          erro: (msg, campo) => { this.toast(msg); if (campo === 'notas') m.querySelector('#blocoNotas').focus(); },
+          aoConfirmar: (n, soma) => this.toast(`${n} registo(s) criado(s) (${soma.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}h no total).`),
+          aoCancelar: () => this.abrirModalBlocoDia(null, null, data)
+        });
+        return;
+      }
       if (tipo.criaAusencia && !registoExistente && !this.escopoAusenciasPermitido().some(r => r.id === recurso.id)) { this.toast('Não podes marcar ausências para esta pessoa.'); return; }
       if (tipo.criaAusencia && !registoExistente && modoDias()) {
         const dataFim = inpDataFim.value;
