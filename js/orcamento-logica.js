@@ -46,6 +46,15 @@ const OrcLogica = {
   n(v) { const x = Number(String(v === null || v === undefined ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : 0; },
   arred(v) { return Math.round((Number(v) + Number.EPSILON) * 100) / 100; },
 
+  // ---------- Custo protegido ----------
+  // O custo/hora de cada linha de horas vive numa tabela que só lê quem pode ver o custo dessa pessoa (supabase/orcamentos_custos_1.sql).
+  // Quem não o vê recebe a linha marcada com custoOculto (só na memória: nunca se grava): a linha mantém o preço, mas fica sem custo
+  // nem margem (null, nunca «0»). Numa candidatura de I&D o preço É o custo, por isso o orçamento fica só de leitura.
+  SECCOES_HORAS: ['consultoria', 'formacao', 'deslocacao'],
+  linhaOculta(linha) { return !!linha && !!linha.custoOculto && this.SECCOES_HORAS.includes(linha.seccao); },
+  temCustoOculto(orc) { return (orc.areas || []).some(a => (a.linhas || []).some(l => this.linhaOculta(l))); },
+  soLeituraPorCusto(orc) { return this.porFinanciamento(orc) && this.temCustoOculto(orc); },
+
   // ---------- Uma linha ----------
   // params: { aluguer_saida, custo_km } do orçamento.
   calcLinha(linha, params) {
@@ -53,19 +62,20 @@ const OrcLogica = {
     switch (linha.seccao) {
       case 'consultoria': {
         const horas = n(d.horas), vh = n(d.valor_hora), ch = n(d.custo_hora);
-        return { valor: horas * vh, margem: horas * (vh - ch) };
+        return { valor: horas * vh, margem: this.linhaOculta(linha) ? null : horas * (vh - ch) };   // null = não vês o custo desta linha
       }
       case 'formacao': {
         // (sessão + preparação) × valor/hora é o custo total; o valor/hora efetivo é esse total por hora de SESSÃO.
         const s = n(d.horas_sessao), pr = n(d.horas_prep), vh = n(d.valor_hora), ch = n(d.custo_hora);
         const custoTotal = (s + pr) * vh;
         const vhEfetivo = s > 0 ? custoTotal / s : 0;
-        return { custoTotal, vhEfetivo, valor: s * vhEfetivo, margem: (s + pr) * (vh - ch) };
+        return { custoTotal, vhEfetivo, valor: s * vhEfetivo, margem: this.linhaOculta(linha) ? null : (s + pr) * (vh - ch) };
       }
       case 'deslocacao': {
         const despesas = n(d.saidas) * n(p.aluguer_saida) + n(d.km) * n(p.custo_km) + n(d.portagens) + n(d.refeicoes) + n(d.estadias) + n(d.outros);
         const horas = n(d.horas), vh = n(d.valor_hora), ch = n(d.custo_hora);
-        return { despesas, valorHoras: horas * vh, margemHoras: horas * (vh - ch), valor: despesas + horas * vh, margem: horas * (vh - ch) };
+        const margemH = this.linhaOculta(linha) ? null : horas * (vh - ch);
+        return { despesas, valorHoras: horas * vh, margemHoras: margemH, valor: despesas + horas * vh, margem: margemH };
       }
       case 'consumivel':
         return { valor: n(d.valor), margem: 0 };
@@ -103,6 +113,12 @@ const OrcLogica = {
     }
   },
   calcAreaFinanciada(area, params) {
+    // Sem o custo de alguma linha não há custo, receita nem margem desta área: nada de contas com 0 (ver SECCOES_HORAS).
+    if ((area.linhas || []).some(l => this.linhaOculta(l))) {
+      return { custoOculto: true, custo: null, custoHoras: null, custoReal: null, custosEspecificos: this.n(area.custos_especificos), precoFinal: null, margem: null, margemPct: null,
+        bases: { consultoria: 0, formacao: 0, deslocacoes: 0, consumiveis: 0, produtos: 0 }, consultoria: 0, formacao: 0, consumiveis: 0, produtos: 0,
+        deslocacaoHoras: 0, despesas: 0, horasVendaveis: 0, margemHoras: null, margemProdutos: 0, margemHorasPct: 0, margemProdutosPct: 0 };
+    }
     const f = this.n(params.taxa_financiamento) / 100, a = this.taxaAlocacao(params) / 100;
     const bases = { consultoria: 0, formacao: 0, deslocacoes: 0, consumiveis: 0, produtos: 0 };
     const rubrica = { consultoria: 'consultoria', formacao: 'formacao', deslocacao: 'deslocacoes', consumivel: 'consumiveis', produto: 'produtos' };
@@ -128,11 +144,12 @@ const OrcLogica = {
     if (this.porFinanciamento(params)) return this.calcAreaFinanciada(area, params);
     const t = { consultoria: 0, formacao: 0, deslocacaoHoras: 0, despesas: 0, consumiveis: 0, produtos: 0, margemHoras: 0, margemProdutos: 0, margemAcoes: 0 };
     let acoesForaDaBase = 0;     // da ação, o que cai em despesas e consumíveis (fora da base da margem, como nas outras secções)
+    let semMargem = false;       // alguma linha sem custo à vista: a margem da área não se pode calcular
     (area.linhas || []).forEach(l => {
       const c = this.calcLinha(l, params);
-      if (l.seccao === 'consultoria') { t.consultoria += c.valor; t.margemHoras += c.margem; }
-      else if (l.seccao === 'formacao') { t.formacao += c.valor; t.margemHoras += c.margem; }
-      else if (l.seccao === 'deslocacao') { t.deslocacaoHoras += c.valorHoras; t.despesas += c.despesas; t.margemHoras += c.margemHoras; }
+      if (l.seccao === 'consultoria') { t.consultoria += c.valor; if (c.margem === null) semMargem = true; else t.margemHoras += c.margem; }
+      else if (l.seccao === 'formacao') { t.formacao += c.valor; if (c.margem === null) semMargem = true; else t.margemHoras += c.margem; }
+      else if (l.seccao === 'deslocacao') { t.deslocacaoHoras += c.valorHoras; t.despesas += c.despesas; if (c.margemHoras === null) semMargem = true; else t.margemHoras += c.margemHoras; }
       else if (l.seccao === 'consumivel') t.consumiveis += c.valor;
       else if (l.seccao === 'produto') { t.produtos += c.valor; t.margemProdutos += c.margem; }
       else if (l.seccao === 'acao') {
@@ -144,11 +161,12 @@ const OrcLogica = {
     const custosEspecificos = this.n(area.custos_especificos);
     const horasVendaveis = t.consultoria + t.formacao + t.deslocacaoHoras;
     const precoFinal = horasVendaveis + t.produtos + t.despesas + t.consumiveis + custosEspecificos;
-    const margem = t.margemHoras + t.margemProdutos + t.margemAcoes;
+    const margem = semMargem ? null : t.margemHoras + t.margemProdutos + t.margemAcoes;
     const baseMargem = horasVendaveis + t.produtos + acoesForaDaBase;
     return {
-      ...t, custosEspecificos, horasVendaveis, precoFinal, margem, margemPct: baseMargem ? margem / baseMargem : 0,
-      margemHorasPct: horasVendaveis ? t.margemHoras / horasVendaveis : 0, margemProdutosPct: t.produtos ? t.margemProdutos / t.produtos : 0,
+      ...t, custosEspecificos, horasVendaveis, precoFinal, margem, margemPct: semMargem ? null : (baseMargem ? margem / baseMargem : 0),
+      semMargem, margemHoras: semMargem ? null : t.margemHoras,
+      margemHorasPct: semMargem ? null : (horasVendaveis ? t.margemHoras / horasVendaveis : 0), margemProdutosPct: t.produtos ? t.margemProdutos / t.produtos : 0,
       // Bases por rubrica ANTES de repartir os custos específicos (ver propostaCliente).
       bases: { consultoria: t.consultoria, formacao: t.formacao, deslocacoes: t.deslocacaoHoras + t.despesas, consumiveis: t.consumiveis, produtos: t.produtos }
     };
@@ -160,16 +178,22 @@ const OrcLogica = {
     const areas = (orc.areas || []).map(a => ({ area: a, ...this.calcArea(a, params) }));
     const soma = k => areas.reduce((s, a) => s + a[k], 0);
     if (this.porFinanciamento(orc)) {
+      // Alguma área sem o custo à vista: o preço é o gravado (a pessoa não o recalcula) e não há custo nem margem.
+      if (areas.some(a => a.custoOculto)) {
+        return { areas, custoOculto: true, custo: null, custoReal: null, total: this.n(orc.total), margem: null, margemPct: null,
+          horasVendaveis: 0, produtos: 0, despesas: 0, consumiveis: 0, custosEspecificos: soma('custosEspecificos') };
+      }
       const total = soma('precoFinal'), margem = soma('margem');
       return {
         areas, custo: soma('custo'), custoReal: soma('custoReal'), total, margem, margemPct: total ? margem / total : 0,
         horasVendaveis: soma('horasVendaveis'), produtos: soma('produtos'), despesas: soma('despesas'), consumiveis: soma('consumiveis'), custosEspecificos: soma('custosEspecificos')
       };
     }
-    const horasVendaveis = soma('horasVendaveis'), produtos = soma('produtos'), margem = soma('margem');
+    const horasVendaveis = soma('horasVendaveis'), produtos = soma('produtos');
+    const semMargem = areas.some(a => a.margem === null), margem = semMargem ? null : soma('margem');
     return {
       areas, horasVendaveis, produtos, despesas: soma('despesas'), consumiveis: soma('consumiveis'), custosEspecificos: soma('custosEspecificos'),
-      margem, margemPct: (horasVendaveis + produtos) ? margem / (horasVendaveis + produtos) : 0, total: soma('precoFinal')
+      margem, margemPct: semMargem ? null : ((horasVendaveis + produtos) ? margem / (horasVendaveis + produtos) : 0), total: soma('precoFinal'), semMargem
     };
   },
 
@@ -226,25 +250,31 @@ const OrcLogica = {
     }[seccao] || {};   // 'acao': os campos vêm de OrcAcademia.acaoNova() (ver Orc.linhaNova)
   },
   // aoCusto (candidaturas de I&D): a linha vale o custo, porque o financiamento é sobre os custos com pessoal.
+  // Se a pessoa não vê o custo deste consultor (recurso.custoOculto), a linha fica sem custo (custoOculto): só leva o preço de venda.
+  // Numa candidatura (aoCusto) o preço É o custo, por isso quem o não vê não pode usar esse consultor (ver consultorUsavel).
   aplicarConsultor(linha, recurso, aoCusto) {
     linha.recurso_id = recurso ? recurso.id : null;
     if (linha.dados) delete linha.dados.perfil;
-    if (['consultoria', 'formacao', 'deslocacao'].includes(linha.seccao)) {
-      linha.dados.valor_hora = recurso ? this.n(aoCusto ? recurso.precoCusto : recurso.precoVenda) : 0;
-      linha.dados.custo_hora = recurso ? this.n(recurso.precoCusto) : 0;
+    if (this.SECCOES_HORAS.includes(linha.seccao)) {
+      const oculto = !!(recurso && recurso.custoOculto);
+      linha.custoOculto = oculto;
+      linha.dados.valor_hora = recurso ? this.n(aoCusto ? (oculto ? 0 : recurso.precoCusto) : recurso.precoVenda) : 0;
+      if (oculto) delete linha.dados.custo_hora; else linha.dados.custo_hora = recurso ? this.n(recurso.precoCusto) : 0;
     }
     return linha;
   },
+  consultorUsavel(recurso, aoCusto) { return !(aoCusto && recurso && recurso.custoOculto); },
 
   // Perfil genérico de uma equipa, para quando ainda não se sabe quem vai fazer: média do preço de venda e do custo por hora
   // das pessoas dadas (as ativas da equipa). Quem não tem o valor preenchido não entra na respetiva média.
   perfilMedio(pessoas) {
     const media = k => { const v = (pessoas || []).map(r => this.n(r[k])).filter(x => x > 0); return v.length ? this.arred(v.reduce((s, x) => s + x, 0) / v.length) : 0; };
-    return { n: (pessoas || []).length, precoVenda: media('precoVenda'), precoCusto: media('precoCusto') };
+    // custoOculto: basta uma pessoa sem custo à vista para a média do custo não ser fiável (não se mostra nem se grava).
+    return { n: (pessoas || []).length, precoVenda: media('precoVenda'), precoCusto: media('precoCusto'), custoOculto: (pessoas || []).some(r => r.custoOculto) };
   },
   // A linha fica sem consultor, marcada com a equipa (dados.perfil) e com a média COPIADA.
   aplicarPerfil(linha, equipaId, perfil, aoCusto) {
-    this.aplicarConsultor(linha, { id: null, precoVenda: perfil.precoVenda, precoCusto: perfil.precoCusto }, aoCusto);
+    this.aplicarConsultor(linha, { id: null, precoVenda: perfil.precoVenda, precoCusto: perfil.precoCusto, custoOculto: perfil.custoOculto }, aoCusto);
     linha.dados.perfil = equipaId;
     return linha;
   },
@@ -281,7 +311,7 @@ const OrcLogica = {
     (orc.areas || []).forEach(a => (a.linhas || []).forEach(l => {
       const d = l.dados || {};
       const fin = this.porFinanciamento(orc);
-      if (['consultoria', 'formacao'].includes(l.seccao) && !this.n(fin ? d.custo_hora : d.valor_hora)) avisos.push(`${a.nome}: "${l.descricao || this.rotuloSeccao(l.seccao)}" sem ${fin ? 'custo' : 'valor'}/hora.`);
+      if (['consultoria', 'formacao'].includes(l.seccao) && !this.linhaOculta(l) && !this.n(fin ? d.custo_hora : d.valor_hora)) avisos.push(`${a.nome}: "${l.descricao || this.rotuloSeccao(l.seccao)}" sem ${fin ? 'custo' : 'valor'}/hora.`);
       if (l.seccao === 'consultoria' && !this.n(d.horas)) avisos.push(`${a.nome}: "${l.descricao || 'consultoria'}" sem horas.`);
       if (l.seccao === 'produto' && this.n(d.preco_venda) < this.n(d.preco_custo)) avisos.push(`${a.nome}: "${l.descricao || 'produto'}" vende abaixo do custo.`);
       if (l.seccao === 'acao') {
@@ -329,6 +359,7 @@ const OrcLogica = {
   },
   // Cópia do orçamento que fica no projeto: total e valor de cada rubrica (os da vista do cliente, que somam o total).
   baseDoOrcamento(orc) {
+    if (this.soLeituraPorCusto(orc)) throw new Error('Não tens acesso ao custo de todas as pessoas deste orçamento de I&D: pede a alguém que o veja para o usar no projeto.');
     const pc = this.propostaCliente(orc);
     return {
       orcamentoId: orc.id, versao: orc.versao, total: pc.total, horas: this.arred(this.horasOrcamento(orc)), porArea: this.horasPorArea(orc),
@@ -367,7 +398,8 @@ const OrcLogica = {
   },
 
   // ---------- Formatação ----------
-  euro(v) { return (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' }); },
-  pct(v) { return `${(Math.round((Number(v) || 0) * 1000) / 10).toLocaleString('pt-PT')}%`; }
+  // null = valor reservado (custo/margem sem acesso): mostra-se «—», nunca «0 €».
+  euro(v) { return v === null ? '—' : (Number(v) || 0).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' }); },
+  pct(v) { return v === null ? '—' : `${(Math.round((Number(v) || 0) * 1000) / 10).toLocaleString('pt-PT')}%`; }
 };
 if (typeof module !== 'undefined') module.exports = OrcLogica;

@@ -114,8 +114,9 @@ test('versões, verificação e duplicação', () => {
 
 test('perfil médio da equipa: média de venda e custo, sem contar quem não os tem preenchidos', () => {
   const p = O.perfilMedio([{ precoVenda: 60, precoCusto: 30 }, { precoVenda: 40, precoCusto: 20 }, { precoVenda: 0, precoCusto: null }]);
-  assert.deepEqual(p, { n: 3, precoVenda: 50, precoCusto: 25 });
-  assert.deepEqual(O.perfilMedio([]), { n: 0, precoVenda: 0, precoCusto: 0 });
+  assert.deepEqual(p, { n: 3, precoVenda: 50, precoCusto: 25, custoOculto: false });
+  assert.deepEqual(O.perfilMedio([]), { n: 0, precoVenda: 0, precoCusto: 0, custoOculto: false });
+  assert.equal(O.perfilMedio([{ precoVenda: 60, precoCusto: 30 }, { precoVenda: 40, precoCusto: 0, custoOculto: true }]).custoOculto, true);
 });
 
 test('linha com perfil médio: sem consultor, ao preço de venda; numa candidatura de I&D ao custo; escolher alguém tira o perfil', () => {
@@ -162,6 +163,59 @@ test('I&D: sem alocação conta 100%; a vista do cliente e a base do projeto usa
   assert.equal(O.propostaCliente(o).total, 22500);
   const b = O.baseDoOrcamento(orcID({ taxa_financiamento: 90, taxa_alocacao: 60 }));
   assert.equal(b.total, 22500); assert.equal(b.taxaAlocacao, 60); assert.equal(b.taxaFinanciamento, 90);
+});
+
+// ---- custo protegido: quem não vê o custo de uma linha não vê custo nem margem (null), mas o preço mantém-se ----
+test('custo oculto (serviços): o preço não muda, a margem da linha e do orçamento passa a null', () => {
+  const o = { aluguer_saida: 45, custo_km: 0.16, areas: [{ id: 'a', nome: 'A', custos_especificos: 0, linhas: [
+    linha('consultoria', { horas: 10, valor_hora: 50, custo_hora: 30 }),
+    linha('consultoria', { horas: 10, valor_hora: 60 }, { custoOculto: true }),          // sem custo à vista
+    linha('produto', { quantidade: 1, preco_custo: 10, preco_venda: 20, desconto: 0 })
+  ] }] };
+  const l = O.calcLinha(o.areas[0].linhas[1], P);
+  assert.equal(l.valor, 600); assert.equal(l.margem, null);
+  assert.equal(O.calcLinha(o.areas[0].linhas[0], P).margem, 200);
+  const c = O.calcOrcamento(o);
+  assert.equal(c.total, 500 + 600 + 20);                       // o preço calcula-se na mesma
+  assert.equal(c.margem, null); assert.equal(c.margemPct, null); assert.equal(c.areas[0].margem, null);
+  assert.equal(O.euro(c.margem), '—'); assert.equal(O.pct(c.margemPct), '—');
+  // a mesma linha com o custo à vista continua a dar margem
+  o.areas[0].linhas[1].custoOculto = false; o.areas[0].linhas[1].dados.custo_hora = 35;
+  assert.equal(O.calcOrcamento(o).margem, 200 + 250 + 10);
+  // as linhas de produto/consumível nunca são «ocultas», mesmo com a marca
+  assert.equal(O.linhaOculta(linha('produto', {}, { custoOculto: true })), false);
+});
+
+test('custo oculto (I&D): sem custo não há receita nem margem calculadas; usa-se o preço gravado e fica só de leitura', () => {
+  const o = { taxa_financiamento: 85, taxa_alocacao: 75, total: 21250, aluguer_saida: 45, custo_km: 0.16, areas: [{ id: 'a', nome: 'A', custos_especificos: 0, linhas: [
+    linha('consultoria', { horas: 1000, valor_hora: 20 }, { custoOculto: true })
+  ] }] };
+  assert.equal(O.soLeituraPorCusto(o), true);
+  const c = O.calcOrcamento(o);
+  assert.equal(c.custoOculto, true); assert.equal(c.total, 21250); assert.equal(c.margem, null); assert.equal(c.custo, null);
+  assert.equal(c.areas[0].precoFinal, null);
+  assert.throws(() => O.baseDoOrcamento(o), /custo/);           // não se leva um preço adivinhado para o projeto
+  o.areas[0].linhas[0].custoOculto = false; o.areas[0].linhas[0].dados.custo_hora = 20;
+  assert.equal(O.soLeituraPorCusto(o), false);
+  assert.equal(O.calcOrcamento(o).total, 21250 * 0 + 1000 * 20 * 0.85);
+});
+
+test('custo oculto: consultor sem custo à vista só leva o preço de venda; numa candidatura não se pode usar', () => {
+  const r = { id: 'r1', precoVenda: 70, precoCusto: 0, custoOculto: true };
+  const l = O.aplicarConsultor(linha('consultoria', { horas: 5 }), r, false);
+  assert.equal(l.custoOculto, true); assert.equal(l.dados.valor_hora, 70); assert.ok(!('custo_hora' in l.dados));
+  const v = O.aplicarConsultor(linha('consultoria', { horas: 5 }), { id: 'r2', precoVenda: 70, precoCusto: 30 }, false);
+  assert.equal(v.custoOculto, false); assert.equal(v.dados.custo_hora, 30);
+  assert.equal(O.consultorUsavel(r, true), false); assert.equal(O.consultorUsavel(r, false), true);
+  assert.equal(O.consultorUsavel({ id: 'r2', custoOculto: false }, true), true);
+  // um perfil médio com alguém sem custo à vista também fica sem custo
+  const p = O.aplicarPerfil(linha('consultoria', { horas: 5 }), 'eq', O.perfilMedio([{ precoVenda: 60, precoCusto: 30 }, { precoVenda: 40, precoCusto: 0, custoOculto: true }]), false);
+  assert.equal(p.custoOculto, true);
+});
+
+test('custo oculto: o aviso «sem valor/hora» não dispara por falta de custo que a pessoa não vê', () => {
+  const o = { aluguer_saida: 45, custo_km: 0.16, areas: [{ id: 'a', nome: 'A', custos_especificos: 0, linhas: [linha('consultoria', { horas: 10, valor_hora: 60 }, { custoOculto: true })] }] };
+  assert.deepEqual(O.verificar(o).avisos, []);
 });
 
 test('sem taxa de financiamento o orçamento fica como era (valor/hora)', () => {
