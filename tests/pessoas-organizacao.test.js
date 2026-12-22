@@ -203,3 +203,21 @@ test('estado sem listas não rebenta', () => {
   assert.equal(c.pessoas, 0);
   assert.deepEqual(P.filtrarPessoas({}, [], { departamentoId: 'x' }), []);
 });
+
+test('departamento próprio: com equipa vale o da equipa; sem equipa vale o da própria pessoa', () => {
+  const s = estado();
+  assert.equal(P.departamentoDaPessoa({ equipaId: 'e1', departamentoId: 'd2' }, s), 'd1');   // a equipa manda
+  assert.equal(P.departamentoDaPessoa({ equipaId: null, departamentoId: 'd2' }, s), 'd2');
+  assert.equal(P.departamentoDaPessoa({ equipaId: 'e3', departamentoId: 'd2' }, s), 'd2');   // equipa sem departamento: cai no da pessoa
+  assert.equal(P.departamentoDaPessoa({ equipaId: null }, s), '');
+  assert.equal(P.departamentoDaPessoa(null, s), '');
+});
+
+test('quem tem departamento mas não tem equipa aparece no filtro e conta no departamento', () => {
+  const s = estado();
+  s.recursos.find(r => r.id === 'f').departamentoId = 'd2';
+  assert.deepEqual(P.filtrarPessoas(s, s.recursos, { departamentoId: 'd2' }).map(r => r.id), ['f']);
+  const c = P.contagensOrganizacao(s, HOJE);
+  assert.equal(c.pessoasPorDep.d2, 1);
+  assert.equal(c.pessoasPorDep.d1, 2);
+});

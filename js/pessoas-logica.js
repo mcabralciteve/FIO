@@ -324,15 +324,23 @@ const PessoasLogica = {
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
 
+  // Departamento de uma pessoa: o da sua equipa; sem equipa, o que lhe foi dado diretamente (recursos.departamento_id). '' = nenhum.
+  departamentoDaPessoa(r, estado) {
+    if (!r) return '';
+    const eq = r.equipaId ? (estado.equipas || []).find(e => e.id === r.equipaId) : null;
+    return (eq && eq.departamentoId) || r.departamentoId || '';
+  },
+
   // ---- Configurações → Pessoas: abas Pessoas / Equipas / Departamentos ----
   // Contagens que se mostram nas abas e nas colunas. Contam-se as pessoas que ainda estão na empresa (ativas ou a sair).
   // pessoas = total; porEquipa[equipaId] = pessoas da equipa; equipasPorDep[depId] = nº de equipas; pessoasPorDep[depId] = pessoas
   // das equipas do departamento.
   contagensOrganizacao(estado, hojeISO) {
     const ativas = (estado.recursos || []).filter(r => !this.estaInativo(r, hojeISO));
-    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {};
+    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {}, semEquipaPorDep = {};
     ativas.forEach(r => {
       if (r.equipaId) porEquipa[r.equipaId] = (porEquipa[r.equipaId] || 0) + 1;
+      else if (r.departamentoId) semEquipaPorDep[r.departamentoId] = (semEquipaPorDep[r.departamentoId] || 0) + 1;   // sem equipa, conta no departamento que lhe foi dado
       if (r.cargoId) porCargo[r.cargoId] = (porCargo[r.cargoId] || 0) + 1;
     });
     (estado.equipas || []).forEach(eq => {
@@ -340,6 +348,7 @@ const PessoasLogica = {
       equipasPorDep[eq.departamentoId] = (equipasPorDep[eq.departamentoId] || 0) + 1;
       pessoasPorDep[eq.departamentoId] = (pessoasPorDep[eq.departamentoId] || 0) + (porEquipa[eq.id] || 0);
     });
+    Object.keys(semEquipaPorDep).forEach(d => { pessoasPorDep[d] = (pessoasPorDep[d] || 0) + semEquipaPorDep[d]; });
     return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, cargos: (estado.cargos || []).length, porEquipa, equipasPorDep, pessoasPorDep, porCargo };
   },
   // Filtros das listas (Configurações → Pessoas). Todos opcionais e combinados com "e"; valor vazio = sem filtro.
@@ -350,11 +359,10 @@ const PessoasLogica = {
   filtrarPessoas(estado, recursos, filtro, hojeISO) {
     const f = filtro || {};
     const texto = this._norm(f.texto);
-    const equipasDoDep = f.departamentoId ? new Set((estado.equipas || []).filter(eq => eq.departamentoId === f.departamentoId).map(eq => eq.id)) : null;
     const cargo = this._norm(f.cargo);
     return recursos.filter(r => {
       if (texto && !this._norm(r.nome).includes(texto) && !this._norm(r.email).includes(texto)) return false;
-      if (equipasDoDep && !(r.equipaId && equipasDoDep.has(r.equipaId))) return false;
+      if (f.departamentoId && this.departamentoDaPessoa(r, estado) !== f.departamentoId) return false;
       if (f.equipaId === '__sem' ? !!r.equipaId : (f.equipaId && r.equipaId !== f.equipaId)) return false;
       if (f.cargoId === '__sem' ? !!r.cargoId : (f.cargoId && r.cargoId !== f.cargoId)) return false;
       if (cargo && this._norm(r.papel) !== cargo) return false;

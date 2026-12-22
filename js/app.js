@@ -774,7 +774,7 @@ const App = {
       if (eq.liderId === undefined) eq.liderId = null;
       if (eq.departamentoId === undefined) eq.departamentoId = null;
     });
-    this.state.recursos.forEach(r => { if (r.equipaId === undefined) r.equipaId = null; if (r.email === undefined) r.email = ''; if (r.pilotoLembretes === undefined) r.pilotoLembretes = false; if (r.ativo === undefined) r.ativo = true; if (r.dataSaida === undefined) r.dataSaida = null; if (r.crmAcesso === undefined) r.crmAcesso = false; if (r.crmSoVer === undefined) r.crmSoVer = false; });
+    this.state.recursos.forEach(r => { if (r.equipaId === undefined) r.equipaId = null; if (r.departamentoId === undefined) r.departamentoId = null; if (r.email === undefined) r.email = ''; if (r.pilotoLembretes === undefined) r.pilotoLembretes = false; if (r.ativo === undefined) r.ativo = true; if (r.dataSaida === undefined) r.dataSaida = null; if (r.crmAcesso === undefined) r.crmAcesso = false; if (r.crmSoVer === undefined) r.crmSoVer = false; });
     if (!this.state.registos) this.state.registos = [];
     this.state.registos.forEach(r => {
       if (r.tipoTrabalhoId === undefined) r.tipoTrabalhoId = null;
@@ -2781,20 +2781,20 @@ const App = {
     // sem departamento escolhido, vêem-se todas as equipas (com o departamento ao lado) e, ao escolher uma, o departamento acompanha.
     const selDep = q('#pessoaDepartamento'), selEq = q('#pessoaEquipa'), dicaEq = q('#pessoaEquipaDica');
     const deptDaEquipa = eqId => { const e = this.state.equipas.find(x => x.id === eqId); return e ? (e.departamentoId || '__sem') : ''; };
+    const semColuna = typeof Sync !== 'undefined' && Sync.temDepartamentoPessoa === false;   // SQL por correr: o departamento só se guarda através da equipa
     const encherEquipas = (valor) => {
       const dep = selDep.value;
       const lista = this.state.equipas.filter(e => !dep || (dep === '__sem' ? !e.departamentoId : e.departamentoId === dep)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
       const rotulo = e => { const d = !dep && e.departamentoId ? this.state.departamentos.find(x => x.id === e.departamentoId) : null; return d ? `${e.nome} (${d.nome})` : e.nome; };
       selEq.innerHTML = '<option value="">Sem equipa</option>' + lista.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(rotulo(e))}</option>`).join('');
       selEq.value = lista.some(e => e.id === valor) ? valor : '';
-      dicaEq.textContent = dep && !lista.length ? 'Este departamento ainda não tem equipas (cria-as em Configurações → Pessoas → Equipas).' : (dep && !selEq.value ? 'Sem equipa, a pessoa não fica associada a nenhum departamento.' : '');
+      dicaEq.textContent = dep && !lista.length ? 'Este departamento ainda não tem equipas (cria-as em Configurações → Pessoas → Equipas). A pessoa fica no departamento na mesma.' : (dep && semColuna && !selEq.value ? 'Corre primeiro supabase/pessoa_departamento.sql no Supabase: sem ele, o departamento só se guarda através de uma equipa.' : '');
     };
-    selDep.value = deptDaEquipa(r.equipaId);
+    selDep.value = deptDaEquipa(r.equipaId) || r.departamentoId || '';
     encherEquipas(r.equipaId);
     selDep.addEventListener('change', () => encherEquipas(selEq.value));
     selEq.addEventListener('change', () => {
       if (selEq.value && !selDep.value) { selDep.value = deptDaEquipa(selEq.value); encherEquipas(selEq.value); }
-      else if (dicaEq.textContent.startsWith('Sem equipa')) dicaEq.textContent = '';
     });
     const selCargo = q('#pessoaCargo');
     if (selCargo) selCargo.value = cargoAtualId;
@@ -2846,6 +2846,9 @@ const App = {
         else if (r.cargoId || cargoAtualId) PessoasLogica.atribuirCargo(this.state, r, '');
       } else r.papel = q('#pessoaPapel').value.trim();
       r.equipaId = equipaId;
+      // Com equipa, o departamento é o dela; sem equipa, o que se escolheu ("Sem departamento" = nenhum).
+      const depDaEquipa = deptDaEquipa(equipaId);
+      r.departamentoId = equipaId ? ((depDaEquipa && depDaEquipa !== '__sem') ? depDaEquipa : null) : ((selDep.value && selDep.value !== '__sem') ? selDep.value : null);
       r.precoCusto = parseFloat(inpCusto.value) || 0;
       r.precoVenda = parseFloat(inpVenda.value) || 0;
       r.pilotoLembretes = q('#pessoaPiloto').checked;
@@ -6388,7 +6391,7 @@ const App = {
     tbody.innerHTML = '';
     this._sanearFiltrosOrg();
     const nomeEquipaDe = (r) => (this.state.equipas.find(eq => eq.id === r.equipaId) || {}).nome || '';
-    const nomeDeptDe = (r) => { const eq = this.state.equipas.find(x => x.id === r.equipaId); return (eq && (this.state.departamentos.find(d => d.id === eq.departamentoId) || {}).nome) || ''; };
+    const nomeDeptDe = (r) => (this.state.departamentos.find(d => d.id === PessoasLogica.departamentoDaPessoa(r, this.state)) || {}).nome || '';
     const recursos = this.aplicarOrdenacaoTabela('tabelaRecursosCentral', PessoasLogica.filtrarPessoas(this.state, this.state.recursos, this.filtroOrg.pessoas, DateUtil.todayISO()), (r, campo) => {
       switch (campo) {
         case 'email': return (r.email || '').toLowerCase();
