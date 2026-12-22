@@ -205,7 +205,19 @@ const CrmCatalogosLogica = {
   // mesma área somam-se), cada uma com a fração do valor (soma 1: a proporção dos valores das linhas; em partes iguais se todos forem 0).
   // Uma linha só com departamento (antigas) é uma parte «por atribuir» desse departamento (equipaId ''). Sem Estimativa: uma só parte,
   // a da área/departamento que a oportunidade já tinha. [{ equipaId, deptId, fracao }]
-  partesDaOp(linhas, op, equipas) {
+  // Havendo orçamento (areasOrc: [{ equipa_id, valor }] das áreas do orçamento que dá o valor da proposta) com o preço de TODAS as
+  // áreas calculado, as partes são as do orçamento (a proporção dos preços das áreas); a Estimativa só vale até haver orçamento.
+  partesDaOp(linhas, op, equipas, areasOrc) {
+    if (areasOrc && areasOrc.length && areasOrc.every(a => typeof a.valor === 'number' && isFinite(a.valor)) && areasOrc.reduce((s, a) => s + a.valor, 0) > 0) {
+      const mapa = new Map();
+      areasOrc.forEach(a => {
+        const eq = a.equipa_id ? (equipas || []).find(x => x.id === a.equipa_id) : null;
+        const p = mapa.get(a.equipa_id || '') || { equipaId: a.equipa_id || '', deptId: (eq && eq.departamentoId) || '', valor: 0 };
+        p.valor += a.valor; mapa.set(a.equipa_id || '', p);
+      });
+      const soma = areasOrc.reduce((s, a) => s + a.valor, 0);
+      return [...mapa.values()].map(p => ({ equipaId: p.equipaId, deptId: p.deptId, fracao: p.valor / soma }));
+    }
     const ls = this.linhasDaOp(linhas, op, equipas);
     if (!ls.length) return [{ equipaId: (op && op.equipa_id) || '', deptId: this.departamentoDaOp(op, equipas) || '', fracao: 1 }];
     const mapa = new Map();

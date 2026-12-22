@@ -222,3 +222,15 @@ test('partes da oportunidade: sem Estimativa, uma só parte com a área e o depa
   assert.deepEqual(C.partesDaOp([], { id: 'x', equipa_id: 'e1', valor_estimado: 10 }, equipas), [{ equipaId: 'e1', deptId: 'dtd', fracao: 1 }]);
   assert.deepEqual(C.partesDaOp([], { id: 'x' }, equipas), [{ equipaId: '', deptId: '', fracao: 1 }]);
 });
+
+test('partes da oportunidade: com orçamento (preço de todas as áreas) vale o orçamento, não a Estimativa', () => {
+  const op = { id: 'op1' };
+  const linhas = [L('a', 'dtd', 'e1', 1000, 0)];
+  const areasOrc = [{ equipa_id: 'e1', valor: 600 }, { equipa_id: 'e2', valor: 200 }, { equipa_id: 'e1', valor: 200 }];
+  const p = C.partesDaOp(linhas, op, equipas, areasOrc);
+  assert.deepEqual(p.map(x => [x.equipaId, x.deptId, x.fracao]), [['e1', 'dtd', 0.8], ['e2', 'aca', 0.2]]);
+  // alguma área sem preço calculado, ou tudo a zero: volta à Estimativa
+  assert.deepEqual(C.partesDaOp(linhas, op, equipas, [{ equipa_id: 'e1', valor: 600 }, { equipa_id: 'e2', valor: null }]).map(x => x.equipaId), ['e1']);
+  assert.deepEqual(C.partesDaOp(linhas, op, equipas, [{ equipa_id: 'e2', valor: 0 }]).map(x => x.equipaId), ['e1']);
+  assert.deepEqual(C.partesDaOp(linhas, op, equipas, []).map(x => x.equipaId), ['e1']);
+});

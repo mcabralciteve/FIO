@@ -1853,6 +1853,17 @@ const Crm = {
       this.renderAtual();
     } catch (err) { console.error(err); }
   },
+  // As partes da oportunidade por área (para repartir o valor na Previsão, Capacidade e Forecast): as áreas do orçamento que dá o valor
+  // da proposta vigente, se já têm preço; senão as da Estimativa; senão a área que a oportunidade já tinha.
+  partesDaOp(op) {
+    return CrmCatalogosLogica.partesDaOp(this.temEstimativa === true ? this.d.estimativa : [], op, App.state.equipas, this.areasDoOrcamento(op));
+  },
+  areasDoOrcamento(op) {
+    if (typeof Orc === 'undefined' || Orc.indisponivel || !Orc.d.areasValor || !Orc.d.areasValor.length) return [];
+    const vigente = CrmLogica.propostaVigente(this.d.propostas, op.id);
+    const orc = vigente ? OrcLogica.orcamentoDaProposta(Orc.resumosDaProposta(vigente.id)) : null;
+    return orc ? Orc.d.areasValor.filter(a => a.orcamento_id === orc.id) : [];
+  },
   // Valor da oportunidade aberta que já tem orçamento (null = é o que lá estiver: sem orçamento, ou já ganha/perdida).
   valorPorOrcamento(op) {
     if (!op || typeof Orc === 'undefined' || Orc.indisponivel) return null;

@@ -5,7 +5,7 @@
 // alguém abre uma proposta; o valor/hora de cada consultor vem das Pessoas (preço de venda/custo) e fica COPIADO para a linha.
 const n0 = v => Number(v) || 0;
 const Orc = {
-  d: { resumos: [], carregado: false },
+  d: { resumos: [], carregado: false, areasValor: [] },
   PADRAO: { aluguer_saida: 45, custo_km: 0.16, validade_dias: 30, sharepoint_url: '' },
   parametros: null,
   academia: null,       // matriz de custos, parâmetros e listas da Academia (ver carregarAcademia)
@@ -34,8 +34,14 @@ const Orc = {
       if (error) throw error;
       this.d.resumos = data || []; this.d.carregado = true; this.indisponivel = null;
     } catch (err) { this.indisponivel = this.msgErro(err); this.d.resumos = []; }
+    // Preço final de cada área (supabase/orcamentos_valor_area.sql): reparte o valor da oportunidade por área. Sem a coluna, fica vazio.
+    try {
+      const a = await supabaseClient.from('crm_orc_areas').select('id,orcamento_id,equipa_id,valor');
+      if (a.error) throw a.error;
+      this.d.areasValor = (a.data || []).map(x => ({ id: x.id, orcamento_id: x.orcamento_id, equipa_id: x.equipa_id || '', valor: x.valor === null || x.valor === undefined ? null : Number(x.valor) }));
+    } catch (err) { this.d.areasValor = []; }
   },
-  limpar() { this.d = { resumos: [], carregado: false }; this.parametros = null; this.academia = null; this.atual = null; this.proposta = null; },
+  limpar() { this.d = { resumos: [], carregado: false, areasValor: [] }; this.parametros = null; this.academia = null; this.atual = null; this.proposta = null; },
   async carregarParametros(forcar) {
     if (this.parametros && !forcar) return this.parametros;
     try {
@@ -111,13 +117,14 @@ const Orc = {
   // v: 2 / candidatura: a base tira o custo de cada linha do JSON e guarda-o na tabela protegida. Numa linha cujo custo a pessoa não vê
   // não se envia custo nenhum (a base mantém o que lá está): nunca um «0» que o apagasse.
   payload(o) {
-    const c = OrcLogica.calcOrcamento(o), cand = OrcLogica.porFinanciamento(o);
+    const c = OrcLogica.calcOrcamento(o), cand = OrcLogica.porFinanciamento(o), valores = OrcLogica.valoresPorArea(o);
     return {
       v: 2, candidatura: cand,
       id: o.id, proposta_id: o.proposta_id, versao: o.versao, modelo: o.modelo || 'servicos', titulo: o.titulo || '', validade_dias: o.validade_dias, aluguer_saida: o.aluguer_saida,
       custo_km: o.custo_km, total: OrcLogica.arred(c.total), margem: c.margem === null ? 0 : OrcLogica.arred(c.margem), notas: o.notas || '', criado_por: o.criado_por || null,
       areas: o.areas.map((a, i) => ({
         id: a.id, equipa_id: a.equipa_id || null, nome: a.nome || '', ordem: i, custos_especificos: OrcLogica.n(a.custos_especificos),
+        valor: valores[i] ? valores[i].valor : null,
         linhas: (a.linhas || []).map((l, j) => {
           const dados = Object.assign({}, l.dados || {});
           if (OrcLogica.linhaOculta(l)) { delete dados.custo_hora; if (cand) delete dados.valor_hora; }
@@ -134,6 +141,12 @@ const Orc = {
       const r = await supabaseClient.from('crm_orcamentos').update({ taxa_financiamento: OrcLogica.n(o.taxa_financiamento) || null, taxa_alocacao: OrcLogica.n(o.taxa_alocacao) || null }).eq('id', o.id);
       if (r.error) throw r.error;
     }
+    // Os preços das áreas ficam também na memória (as que a pessoa não consegue calcular mantêm o que lá estava).
+    const antes = new Map((this.d.areasValor || []).filter(x => x.orcamento_id === o.id).map(x => [x.id, x.valor]));
+    this.d.areasValor = (this.d.areasValor || []).filter(x => x.orcamento_id !== o.id).concat(o.areas.map((a, i) => {
+      const v = OrcLogica.valoresPorArea(o)[i];
+      return { id: a.id, orcamento_id: o.id, equipa_id: a.equipa_id || '', valor: v && v.valor !== null ? v.valor : (antes.has(a.id) ? antes.get(a.id) : null) };
+    }));
     const c = OrcLogica.calcOrcamento(o);
     const r = { id: o.id, proposta_id: o.proposta_id, versao: o.versao, titulo: o.titulo, estado: o.estado, total: OrcLogica.arred(c.total), validade_dias: o.validade_dias, criado_em: o.criado_em };
     const i = this.d.resumos.findIndex(x => x.id === o.id);
@@ -1090,6 +1103,28 @@ const Orc = {
     });
   },
 
+  // Preenche o preço de cada área nos orçamentos que ainda não o têm (supabase/orcamentos_valor_area.sql). Só toca na coluna «valor».
+  // Um orçamento fica de fora se alguma área não tem preço calculável (custo reservado) ou se o total gravado não bate com a soma das áreas.
+  async preencherValoresAreas() {
+    await this.carregarResumos(true);
+    const por = new Map();
+    (this.d.areasValor || []).forEach(a => { if (!por.has(a.orcamento_id)) por.set(a.orcamento_id, []); por.get(a.orcamento_id).push(a); });
+    const pendentes = this.d.resumos.filter(r => (por.get(r.id) || []).some(a => a.valor === null));
+    let feitos = 0, semCusto = 0, naoBate = 0;
+    for (const r of pendentes) {
+      const o = await this.carregarCompleto(r.id);
+      const vals = OrcLogica.valoresPorArea(o);
+      if (vals.some(v => v.valor === null)) { semCusto++; continue; }
+      const soma = vals.reduce((s, v) => s + v.valor, 0);
+      if (Math.abs(soma - OrcLogica.n(o.total)) > 1) { naoBate++; continue; }
+      const { error } = await supabaseClient.rpc('crm_orc_definir_valores_areas', { p_orcamento: r.id, p_valores: Object.fromEntries(vals.map(v => [v.id, v.valor])) });
+      if (error) throw error;
+      feitos++;
+    }
+    await this.carregarResumos(true);
+    return `${feitos} orçamento(s) calculado(s)` + (naoBate ? `; ${naoBate} com o total diferente da soma das áreas (abre-os e guarda-os de novo)` : '') + (semCusto ? `; ${semCusto} com o custo reservado` : '') + (!pendentes.length ? ' — já estava tudo calculado' : '') + '.';
+  },
+
   // ============================ Parâmetros (Configurações → Comercial → Orçamentação, só Administrador) ============================
   async renderParametros(el) {
     const p = await this.carregarParametros(true);
@@ -1104,8 +1139,18 @@ const Orc = {
         <input type="text" data-orc-par-txt="sharepoint_url" value="${escapeAttr(p.sharepoint_url || '')}" placeholder="https://citeve2.sharepoint.com/…" spellcheck="false"></label>
       <span class="hint" id="orcSpMsg"></span><br>
       <span class="hint" id="orcParMsg"></span>
+      <h3 style="margin:22px 0 4px;">Valor por área dos orçamentos</h3>
+      <p class="pagina-sub" style="margin:0 0 8px;">A Previsão, a Capacidade e o Forecast repartem o valor de cada oportunidade pelas suas áreas. Havendo orçamento, usam o preço de cada área do orçamento; os orçamentos criados antes desta funcionalidade ainda não o têm guardado. Este botão calcula-o uma vez (não altera preços, margens nem estados). Orçamentos cujo total gravado não bate com a soma das áreas ficam de fora: abre-os e guarda-os de novo.</p>
+      <button type="button" class="btn btn-sm" id="orcValoresAreas"${Crm.souAdmin() ? '' : ' disabled'}>Calcular o valor por área dos orçamentos existentes</button> <span class="hint" id="orcValoresAreasMsg"></span>
       <div id="orcAcademiaCfg"></div>`;
     this.renderAcademiaCfg(el.querySelector('#orcAcademiaCfg'));
+    el.querySelector('#orcValoresAreas').addEventListener('click', async ev => {
+      const b = ev.currentTarget, msg = el.querySelector('#orcValoresAreasMsg');
+      b.disabled = true; msg.style.color = ''; msg.textContent = 'A calcular…';
+      try { const r = await this.preencherValoresAreas(); msg.textContent = r; msg.style.color = 'var(--verde)'; }
+      catch (err) { msg.textContent = this.msgErro(err); msg.style.color = 'var(--vermelho)'; }
+      b.disabled = !Crm.souAdmin();
+    });
     const mostrarSp = () => {
       const el2 = el.querySelector('#orcSpMsg'), l = OrcEnvio.lerLinkSharePoint(el.querySelector('[data-orc-par-txt]').value);
       el2.style.color = ''; el2.textContent = l ? `Site ${l.sitio} · biblioteca "${l.biblioteca}" · pasta ${l.pasta.join('/') || '(raiz)'}` : (el.querySelector('[data-orc-par-txt]').value.trim() ? 'Não reconheço este link (tem de ser um link de uma pasta do SharePoint).' : 'Sem link: os ficheiros não são copiados para o SharePoint.');

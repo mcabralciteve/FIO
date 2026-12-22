@@ -223,3 +223,13 @@ test('sem taxa de financiamento o orçamento fica como era (valor/hora)', () => 
   assert.equal(c.total, 99000 + 5000);
   assert.equal(O.baseDoOrcamento(orcID({})).taxaAlocacao, null);
 });
+
+test('valoresPorArea: o preço final de cada área, na ordem do orçamento; área com custo reservado fica null', () => {
+  const o = orcamento();
+  o.areas.push({ id: 'a2', nome: 'ROB', custos_especificos: 0, linhas: [linha('consultoria', { horas: 10, valor_hora: 70, custo_hora: 50 })] });
+  assert.deepEqual(O.valoresPorArea(o), [{ id: 'a1', valor: 2271 }, { id: 'a2', valor: 700 }]);
+  // candidatura com o custo de uma linha reservado: não se calcula o preço dessa área
+  const c = orcID({ taxa_financiamento: 85, taxa_alocacao: 75 });
+  c.areas[0].id = 'z1'; c.areas[0].linhas[0].custoOculto = true;
+  assert.deepEqual(O.valoresPorArea(c), [{ id: 'z1', valor: null }]);
+});

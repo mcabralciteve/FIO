@@ -290,11 +290,22 @@ const OrcLogica = {
   },
   // O valor de uma proposta é o reflexo dos seus orçamentos — sem orçamento, não tem valor. Conta o validado (adjudicado);
   // enquanto nenhum for validado, o da versão mais recente que não esteja rejeitada. resumos: [{ versao, estado, total }].
-  valorDaProposta(resumos) {
+  // O orçamento que dá o valor da proposta: o validado; senão a versão mais recente que não esteja rejeitada (ou null).
+  orcamentoDaProposta(resumos) {
     const v = (resumos || []).find(o => o.estado === 'validado');
-    if (v) return { valor: this.n(v.total), versao: v.versao, estado: 'validado' };
+    if (v) return v;
     const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado').sort((a, b) => b.versao - a.versao);
-    return vivos.length ? { valor: this.n(vivos[0].total), versao: vivos[0].versao, estado: vivos[0].estado } : { valor: 0, versao: null, estado: null };
+    return vivos.length ? vivos[0] : null;
+  },
+  valorDaProposta(resumos) {
+    const o = this.orcamentoDaProposta(resumos);
+    return o ? { valor: this.n(o.total), versao: o.versao, estado: o.estado } : { valor: 0, versao: null, estado: null };
+  },
+  // Preço final de cada área do orçamento, para a base de dados repartir o valor da oportunidade por área: [{ id, valor }] (€, 2 casas).
+  // Uma área sem preço calculável (linhas com o custo reservado) fica com valor null: a base mantém o que lá estiver.
+  valoresPorArea(orc) {
+    const c = this.calcOrcamento(orc);
+    return (c.areas || []).map(a => ({ id: a.area.id, valor: a.precoFinal === null || a.precoFinal === undefined || !isFinite(a.precoFinal) ? null : this.arred(a.precoFinal) }));
   },
   // Só o rascunho se edita; os restantes são registos fechados (para alterar, nova versão).
   editavel(orc) { return orc.estado === 'rascunho'; },

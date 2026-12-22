@@ -297,9 +297,8 @@ const Previsao = {
     const L = PrevisaoLogica, S = App.state, total100 = this.filtros.cenario === 'total';
     const out = vazio, ambito = this.ambito();
     // Cada oportunidade reparte-se pelas áreas da sua Estimativa: uma linha por área, com a sua parte do valor (soma = o total).
-    const estimativa = Crm.temEstimativa === true ? (Crm.d.estimativa || []) : [];
     Crm.d.oportunidades.forEach(op => {
-      const partes = CrmCatalogosLogica.partesDaOp(estimativa, op, S.equipas).filter(p => this.noAmbito(p.equipaId, ambito));
+      const partes = Crm.partesDaOp(op).filter(p => this.noAmbito(p.equipaId, ambito));
       if (!partes.length) return;
       const cat = CrmLogica.categoriaDe(op, Crm.idx.etapa);
       if (cat === 'perdida') return;

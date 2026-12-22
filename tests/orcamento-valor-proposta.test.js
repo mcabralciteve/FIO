@@ -24,3 +24,11 @@ test('sem validado, vale a versão mais recente que não esteja rejeitada', () =
 test('totais em texto também se leem (vêm da base de dados como string)', () => {
   assert.equal(O.valorDaProposta([o(1, 'validado', '1234.5')]).valor, 1234.5);
 });
+
+test('orcamentoDaProposta: o validado, senão a versão mais recente não rejeitada, senão null (e valorDaProposta continua igual)', () => {
+  const r = (v, estado, total) => ({ versao: v, estado, total });
+  assert.equal(O.orcamentoDaProposta([r(1, 'enviado', 1), r(2, 'validado', 2), r(3, 'rascunho', 3)]).versao, 2);
+  assert.equal(O.orcamentoDaProposta([r(1, 'enviado', 1), r(2, 'rejeitado', 2), r(3, 'rascunho', 3)]).versao, 3);
+  assert.equal(O.orcamentoDaProposta([r(1, 'rejeitado', 1)]), null);
+  assert.equal(O.orcamentoDaProposta([]), null);
+});
