@@ -3,6 +3,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../js/crm/crm-logica.js');
 
+test('o campo da referência GIAF abre com o ano de hoje e "AAAA/" sozinho conta como vazio', () => {
+  assert.equal(C.prefixoRefGiaf('2026-12-22'), '2026/');
+  assert.equal(C.prefixoRefGiaf('2027-01-03'), '2027/');
+  assert.equal(C.refSoComAno('2026/'), true);
+  assert.equal(C.refSoComAno(' 2026 / '), true);
+  assert.equal(C.refSoComAno('2026/829'), false);
+  assert.equal(C.refSoComAno(''), false);
+  assert.equal(C.baseRefProposta('2026/'), '');   // sem número, não é referência
+});
+
 test('a proposta herda a referência GIAF da oportunidade e acrescenta o nº sequencial (2 dígitos)', () => {
   assert.equal(C.referenciaProposta('2026/829', 1), '2026/829-01');
   assert.equal(C.referenciaProposta('2026/0829', 2), '2026/829-02');            // zeros à esquerda normalizados

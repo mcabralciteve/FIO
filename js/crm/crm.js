@@ -30,7 +30,7 @@ const Crm = {
     op: { tipoId: null, vista: 'quadro', resp: 'todos', estado: 'abertas', texto: '', depts: [], areas: [] },   // tipoId null = ainda o por defeito; '' = Todos (lista)
     contas: { texto: '', estado: '', resp: '' },
     contactos: { texto: '' },
-    propostas: { texto: '', estado: '' },
+    propostas: { texto: '', estado: '', tipoId: '', contaId: '', depts: [], areas: [] },
     tarefas: { quem: 'minhas', estado: 'pendentes', ordem: 'prazo', dir: 'asc' },
     dash: { tipoId: '', periodo: 'ano', resp: 'todos' }
   },
@@ -371,6 +371,8 @@ const Crm = {
     if (el._crmLigado) return;
     el._crmLigado = true;
     el.addEventListener('click', ev => {
+      const fila = ev.target.closest('tr[data-fila-proposta]');
+      if (fila && !ev.target.closest('a, button, input, select, summary, details')) { this.abrirProposta(fila.dataset.filaProposta); return; }
       const caixa = ev.target.closest('details.crm-multi > summary');
       if (caixa) { // corre antes de o <details> mudar de estado
         const d = caixa.parentElement;
@@ -487,9 +489,6 @@ const Crm = {
       'abrir-contacto': () => this.abrirContacto(id),
       'nova-proposta': () => this.abrirProposta(null, el.dataset.op || null),
       'abrir-proposta': () => this.abrirProposta(id),
-      'criar-orcamento': () => this.orcamentoDaProposta(id),
-      'criar-orcamento-academia': () => this.orcamentoDaProposta(id, 'academia'),
-      'ver-orcamento': () => this.orcamentoDaProposta(id),
       'nova-tarefa': () => this.abrirTarefa(null, { conta: el.dataset.conta, op: el.dataset.op }),
       'abrir-tarefa': () => this.abrirTarefa(id),
       'concluir-tarefa': () => this.alternarTarefa(id),
@@ -497,7 +496,7 @@ const Crm = {
       'copiar': () => this.copiar(el.dataset.texto),
       'vista': () => { this.filtros.op.vista = el.dataset.valor; this.renderAtual(); },
       'cal-mes': () => this.calNavegar(el.dataset.n === undefined ? 0 : Number(el.dataset.n)),
-      'limpar-multi': () => { this.filtros.op[el.dataset.chave] = []; this.renderAtual(); },
+      'limpar-multi': () => { const m = this._filtroMulti(el.dataset.chave); m.f[m.c] = []; this.renderAtual(); },
       'ir-conta': () => this.abrirConta(id),
       'importar-contas': () => this.abrirImportacao('contas'),
       'importar-contactos': () => this.abrirImportacao('contactos'),
@@ -719,8 +718,11 @@ const Crm = {
     } catch (err) { this.avisoErro(err); this.renderAtual(); }
   },
   // ---------- Filtros de escolha múltipla: departamento e área ----------
+  // chave: 'depts' / 'areas' (filtros das Oportunidades) ou 'propostas.depts' / 'propostas.areas'.
+  _filtroMulti(chave) { const [g, c] = chave.includes('.') ? chave.split('.') : ['op', chave]; return { f: this.filtros[g], c }; },
   htmlMulti(chave, rotulo, todos, opcoes) {
-    const sel = this.filtros.op[chave];
+    const { f: fm, c: ck } = this._filtroMulti(chave);
+    const sel = fm[ck];
     const escolhidas = opcoes.filter(o => sel.includes(o.id));
     const resumo = !escolhidas.length ? todos : (escolhidas.length === 1 ? escolhidas[0].nome : `${escolhidas.length} selecionados`);
     return `<div class="zoom-label crm-multi-wrap">${rotulo}
@@ -732,19 +734,19 @@ const Crm = {
         </div>
       </details></div>`;
   },
-  htmlFiltrosArea() {
-    const f = this.filtros.op, SEM = CrmLogica.SEM_AREA;
+  htmlFiltrosArea(grupo) {
+    const f = this.filtros[grupo || 'op'], SEM = CrmLogica.SEM_AREA, pre = grupo && grupo !== 'op' ? grupo + '.' : '';
     const semArea = { id: SEM, nome: 'Sem área atribuída' };
     const depts = App.state.departamentos.filter(d => App.state.equipas.some(e => e.departamentoId === d.id))
       .slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const areas = CrmLogica.areasDosDepartamentos(App.state.equipas, f.depts);
     const comSem = !f.depts.length || f.depts.includes(SEM);
-    return this.htmlMulti('depts', 'Departamento', 'Todos', depts.concat([semArea])) +
-      this.htmlMulti('areas', 'Área', 'Todas', comSem ? areas.concat([semArea]) : areas);
+    return this.htmlMulti(pre + 'depts', 'Departamento', 'Todos', depts.concat([semArea])) +
+      this.htmlMulti(pre + 'areas', 'Área', 'Todas', comSem ? areas.concat([semArea]) : areas);
   },
   // Marca/desmarca uma opção. Mudar os departamentos retira as áreas escolhidas que deixam de estar à vista.
-  escolherMulti(chave, valor, marcado) {
-    const f = this.filtros.op;
+  escolherMulti(chaveCompleta, valor, marcado) {
+    const { f, c: chave } = this._filtroMulti(chaveCompleta);
     f[chave] = f[chave].filter(x => x !== valor).concat(marcado ? [valor] : []);
     if (chave === 'depts' && f.depts.length) {
       const visiveis = new Set(CrmLogica.areasDosDepartamentos(App.state.equipas, f.depts).map(e => e.id));
@@ -1523,8 +1525,8 @@ const Crm = {
       <div class="row-2">
         <label>Origem <input type="text" id="opOrigem" list="opOrigens" value="${escapeAttr(o.origem || '')}" placeholder="Como surgiu?">
           <datalist id="opOrigens">${this.ORIGENS.map(x => `<option value="${escapeAttr(x)}">`).join('')}</datalist></label>
-        <label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || '')}" placeholder="Ex.: 2026/829"
-          title="As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>
+        <label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO()))}" placeholder="Ex.: 2026/829" autocomplete="off"
+          title="O ano vem preenchido (podes alterá-lo); escreve o número que vem do GIAF. As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>
       </div>
       ${CrmCatalogos.htmlCampos(o)}
       <label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>
@@ -1610,6 +1612,8 @@ const Crm = {
 
     this.ligarPrevisaoOp(m, o, op);
     CrmCatalogos.ligarCampos(m, o);
+    const inpRefGiaf = m.querySelector('#opRefGiaf');   // ao entrar com Tab o browser seleciona tudo; com só o ano posto, o cursor vai para o fim
+    inpRefGiaf.addEventListener('focus', () => { if (CrmLogica.refSoComAno(inpRefGiaf.value)) setTimeout(() => { const n = inpRefGiaf.value.length; inpRefGiaf.setSelectionRange(n, n); }, 0); });
     m.querySelector('#opGuardar').addEventListener('click', () => this.guardarOportunidadeDoForm(op, m, op ? null : pre));
     const bProj = m.querySelector('#opCriarProjeto');
     if (bProj) bProj.addEventListener('click', () => { App.fecharModal(); this.criarProjetoDaOportunidade(op.id); });
@@ -1656,7 +1660,8 @@ const Crm = {
     }
     if (eraGanha && etapa.categoria !== 'ganha' && !confirm('Reabrir esta oportunidade que estava ganha? Fica registado quem a reabriu e, se voltar a ganhar, o comprovativo tem de ser indicado de novo.')) return;
     const motivoId = m.querySelector('#opMotivo').value || null;
-    const refTexto = m.querySelector('#opRefGiaf').value.trim();
+    let refTexto = m.querySelector('#opRefGiaf').value.trim();
+    if (CrmLogica.refSoComAno(refTexto)) refTexto = '';   // só o ano pré-preenchido: sem referência
     const refGiaf = refTexto ? CrmLogica.baseRefProposta(refTexto) : '';
     if (refTexto && !refGiaf) { msg.textContent = 'A referência GIAF tem o formato AAAA/NNN (ex.: 2026/829).'; return; }
     const base = op || { id: null, call_id: (pre && pre.call_id) || null };
@@ -1875,29 +1880,6 @@ const Crm = {
   // Nas oportunidades de I&D a proposta chama-se candidatura (mesmo registo e mesmos orçamentos, outra referência).
   ehCandidatura(op) { return !!op && CrmLogica.ehTipoID((this.idx.tipo.get(op.tipo_id) || {}).nome); },
   nomeProposta(opId) { return this.ehCandidatura(this.idx.op.get(opId)) ? 'candidatura' : 'proposta'; },
-  // Botão do orçamento na linha da proposta/candidatura: cria o primeiro, ou abre o que vale (o validado, senão a versão mais alta).
-  async orcamentoDaProposta(propostaId, modelo) {
-    const p = this.idx.proposta.get(propostaId);
-    if (!p || typeof Orc === 'undefined') return;
-    if (App.els.modalBackdrop.classList.contains('aberto')) {
-      const porGuardar = App._modalAlteracoes ? App._modalAlteracoes() : App.els.modalCorpo.querySelector('.barra-guardar.form-alterado:not(.sem-estado)');
-      if (porGuardar && !confirm('Há alterações por guardar nesta janela. Abrir o orçamento e perder o que escreveste?')) return;
-    }
-    const lista = Orc.resumosDaProposta(p.id);
-    const alvo = lista.find(o => o.estado === 'validado') || lista[lista.length - 1];
-    if (alvo) await Orc.abrir(alvo.id, p); else await Orc.novo(p, modelo);
-  },
-  htmlBotaoOrcamento(p, comOp) {
-    if (typeof Orc === 'undefined' || Orc.indisponivel) return '';
-    const tem = Orc.resumosDaProposta(p.id).length > 0;
-    if (!tem && !this.podeEditar()) return '';
-    const sec = comOp ? 'data-crm-acao' : 'data-sec-acao', id = escapeAttr(p.id);
-    if (tem) return `<button type="button" class="btn btn-sm" ${sec}="${comOp ? 'ver-orcamento' : 'ver-orc'}" data-id="${id}">Orçamento</button> `;
-    // Sem orçamento: escolhe-se logo o tipo (a Academia não existe nas candidaturas de I&D)
-    const op = this.idx.op.get(p.oportunidade_id), pre = comOp ? 'criar-orcamento' : 'criar-orc';
-    return `<button type="button" class="btn btn-sm" ${sec}="${pre}" data-id="${id}" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">Orç. Serviços</button> `
-      + (this.ehCandidatura(op) ? '' : `<button type="button" class="btn btn-sm" ${sec}="${pre}-academia" data-id="${id}" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">Orç. Academia</button> `);
-  },
   novaProposta(opId) {
     const versao = CrmLogica.proximaVersao(this.d.propostas, opId);
     return { id: null, oportunidade_id: opId || '', referencia_giaf: this.refDaProposta(opId, versao), versao, valor: 0, horas_estimadas: null, data_envio: null, data_validade: null, estado: 'rascunho', caminho_documento: '', notas: '' };
@@ -1973,18 +1955,26 @@ const Crm = {
       ${lista.map(p => {
         const op = this.idx.op.get(p.oportunidade_id), c = op && this.idx.conta.get(op.conta_id);
         const expirada = p.estado === 'enviada' && p.data_validade && p.data_validade < this.hoje();
-        return `<tr>${comOp ? `<td>${escapeHtml(op ? op.titulo : '—')}</td><td>${escapeHtml(c ? c.nome : '—')}</td>` : ''}
+        return `<tr${comOp ? ` class="crm-fila-abrir" data-fila-proposta="${escapeAttr(p.id)}" style="cursor:pointer;"` : ''}>${comOp ? `<td>${escapeHtml(op ? op.titulo : '—')}</td><td>${escapeHtml(c ? c.nome : '—')}</td>` : ''}
           <td>${escapeHtml(p.referencia_giaf || '—')}</td><td>${p.versao}</td><td>${this.origemValorProposta(p) === 'sem orçamento' ? '<span class="hint">sem orçamento</span>' : this.euro(this.valorProposta(p))}</td>
           <td><span class="crm-estado crm-estado-${p.estado}">${this.ESTADOS_PROPOSTA[p.estado] || p.estado}</span>${expirada ? ' <span class="crm-atrasada" title="Validade ultrapassada">' + Icones.svg('alert-triangle', 14) + ' validade</span>' : ''}</td>
           <td>${this.data(p.data_envio)}</td><td>${this.data(p.data_validade)}</td><td>${this.caminhoHtml(p.caminho_documento)}</td>
-          <td><div class="prop-acoes">${this.htmlBotaoOrcamento(p, comOp).trim() || '<span></span>'}<button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Editar</button></div></td></tr>`;
+          <td style="text-align:right;"><button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Editar</button></td></tr>`;
       }).join('')}</tbody></table></div>`;
+  },
+  // Clientes que têm pelo menos uma proposta (para o filtro "Cliente" da lista de propostas).
+  contasComPropostas() {
+    const ids = new Set(this.d.propostas.map(p => (this.idx.op.get(p.oportunidade_id) || {}).conta_id).filter(Boolean));
+    return this.d.contas.filter(c => ids.has(c.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
   renderPropostas(el) {
     const f = this.filtros.propostas;
     let lista = this.d.propostas.filter(p => {
       if (f.estado && p.estado !== f.estado) return false;
       const op = this.idx.op.get(p.oportunidade_id), c = op && this.idx.conta.get(op.conta_id);
+      if (f.tipoId && !(op && op.tipo_id === f.tipoId)) return false;
+      if (f.contaId && !(op && op.conta_id === f.contaId)) return false;
+      if ((f.depts.length || f.areas.length) && !(op && CrmLogica.passaFiltroArea(op, f.depts, f.areas, App.state.equipas))) return false;
       return this.contem(f.texto, p.referencia_giaf, op && op.titulo, c && c.nome);
     });
     lista = this.ordenar('propostas', lista, {
@@ -2002,6 +1992,9 @@ const Crm = {
       </div>
       <div class="crm-chips" role="tablist" aria-label="Estado das propostas">${[['', 'Todas', this.d.propostas.length]].concat(Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => [k, v, this.d.propostas.filter(p => p.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="propostas.estado" data-valor="${k}">${escapeHtml(v)} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>
       <div class="filters crm-barra">
+        <label class="zoom-label">Tipo <select data-crm-filtro="propostas.tipoId">${this.opcoes(this.tiposAtivos(), f.tipoId, t => t.nome, 'Todos')}</select></label>
+        <label class="zoom-label">Cliente <select data-crm-filtro="propostas.contaId" style="max-width:220px;">${this.opcoes(this.contasComPropostas(), f.contaId, c => c.nome, 'Todos')}</select></label>
+        ${this.htmlFiltrosArea('propostas')}
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="propostas.texto" value="${escapeAttr(f.texto)}" placeholder="Referência, oportunidade ou conta…"></label>
         <span class="crm-barra-fim"><button type="button" class="ib ib-pri" data-crm-acao="nova-proposta" data-tip="Criar uma proposta" aria-label="Nova proposta">${Icones.svg('plus')}<span>Nova proposta</span></button></span>
       </div>
@@ -2022,10 +2015,7 @@ const Crm = {
     };
     this.ligarAcoes(raiz, {
       'nova-proposta': () => abrirInline(this.novaProposta(opId)),
-      'editar-proposta': b => abrirInline(this.idx.proposta.get(b.dataset.id)),
-      'criar-orc': b => this.orcamentoDaProposta(b.dataset.id),
-      'criar-orc-academia': b => this.orcamentoDaProposta(b.dataset.id, 'academia'),
-      'ver-orc': b => this.orcamentoDaProposta(b.dataset.id)
+      'editar-proposta': b => abrirInline(this.idx.proposta.get(b.dataset.id))
     });
     if (this.corpo().querySelector('#opTopo')) this.renderTopoOp(opId);   // o número da aba e os avisos acompanham as propostas
   },

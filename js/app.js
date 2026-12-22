@@ -216,7 +216,6 @@ const App = {
       projTipoProjeto: document.getElementById('projTipoProjeto'),
       projSemFaturacao: document.getElementById('projSemFaturacao'),
       fProjTipoRef: document.getElementById('fProjTipoRef'),
-      btnAuditoriaCodigos: document.getElementById('btnAuditoriaCodigos'),
       projEstado: document.getElementById('projEstado'),
       projAtivo: document.getElementById('projAtivo'),
       projSuspensoAviso: document.getElementById('projSuspensoAviso'),
@@ -1352,10 +1351,12 @@ const App = {
   // isto — sem esta condição, "sou admin" sobrepunha-se sempre a "lidero a DCS", devolvendo a
   // empresa toda). Um Administrador que não lidera equipa nenhuma continua a ver toda a gente, para
   // este cartão não ficar vazio e inútil para quem só administra, sem liderar ninguém.
+  // Pessoas inativas (saíram da empresa) nunca entram: não há registo de horas a cobrar a quem já
+  // não trabalha cá. Serve só o cartão e o contador de registos incompletos.
   recursosDaMinhaEquipaLideranca() {
     const minhaEquipa = this.recursosDaMinhaLideranca();
-    if (minhaEquipa.length) return minhaEquipa;
-    return this.souAdmin() ? this.state.recursos : [];
+    const lista = minhaEquipa.length ? minhaEquipa : (this.souAdmin() ? this.state.recursos : []);
+    return this.recursosAtivos(lista);
   },
   recursosDaMinhaEquipaGestao() {
     if (this.souAdmin()) return this.state.recursos;
@@ -1589,7 +1590,8 @@ const App = {
     }
     if (opts.nome) inpNome.value = opts.nome;
     if (opts.gestorRecursoId && [...selGestor.options].some(o => o.value === opts.gestorRecursoId)) selGestor.value = opts.gestorRecursoId;
-    if (opts.refGiaf) inpRef.value = opts.refGiaf;
+    inpRef.value = opts.refGiaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO());   // o ano vem posto; falta o número do GIAF
+    inpRef.addEventListener('focus', () => { if (CrmLogica.refSoComAno(inpRef.value)) setTimeout(() => { const n = inpRef.value.length; inpRef.setSelectionRange(n, n); }, 0); });
     inpNome.focus();
     this.els.modalCorpo.querySelector('#btnConfirmarNovoProjeto').addEventListener('click', () => {
       const nome = inpNome.value.trim();
@@ -1620,7 +1622,8 @@ const App = {
       if (p.tipoReferencia === 'interno') {
         p.idInterno = this.proximoCodigoInterno();
       } else {
-        const ref = inpRef.value.trim();
+        let ref = inpRef.value.trim();
+        if (CrmLogica.refSoComAno(ref)) ref = '';   // só o ano pré-preenchido: fica por preencher
         const outro = ref ? this.projetoComCodigo(ref, null) : null;
         if (outro) { infoRef.style.color = 'var(--vermelho)'; infoRef.textContent = `A referência "${ref}" já é usada por ${this.rotuloProjetoCompleto(outro)}.`; inpRef.focus(); return; }
         if (ref && !this.FORMATO_GIAF.test(ref) && !confirm(`"${ref}" não tem o formato GIAF habitual (AAAA/NNN, ex.: 2026/384). Criar com esta referência na mesma?`)) { inpRef.focus(); return; }
@@ -1821,6 +1824,10 @@ const App = {
       }
     });
     return problemas;
+  },
+  // Quantos projetos têm a referência em falta, repetida ou fora do formato (só o Administrador vê o aviso).
+  projetosComCodigoComProblema() {
+    return new Set(this.problemasCodigosProjetos().map(x => x.p.id)).size;
   },
   abrirModalAuditoriaCodigos() {
     if (!this.souAdmin()) return;
@@ -5010,7 +5017,7 @@ const App = {
     if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';   // Faturação = parte de Projetos
     // Configurações por módulo: cada separador só aparece a quem tem «Gerir» nesse módulo (Pessoas e Cópias de segurança: só o Administrador).
     const cfgOk = m => this.podeConfigurarModulo(m);
-    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgProjetos: cfgOk('planeamento'), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
     const subAlocacoes = document.querySelector('#tab-cfgEquipa [data-cfg-sub-btn="alocacoes"]');
     if (subAlocacoes) subAlocacoes.hidden = !admin;   // corrige alocações em todos os projetos: só o Administrador
     Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
@@ -5263,6 +5270,7 @@ const App = {
     }
     if (this.souAdmin() || this.souGestorDeAlgumProjeto() || this.souLiderDeAlgumaEquipa()) n += this.saidasPorResolverLista().length;
     if (this.avisoBackup()) n += 1;
+    if (this.souAdmin() && this.projetosComCodigoComProblema()) n += 1;
     return n;
   },
   // Quantos pedidos de ausência (das pessoas que posso decidir) estão pendentes — mesmo critério do
@@ -5289,6 +5297,10 @@ const App = {
     const itens = [];
     const backup = this.avisoBackup();
     if (backup) itens.push({ key: 'backup', texto: backup, sub: 'Configurações → Cópias de segurança' });
+    if (this.souAdmin()) {
+      const cod = this.projetosComCodigoComProblema();
+      if (cod) itens.push({ key: 'codigosProjeto', texto: `${cod} projeto(s) com a referência em falta, repetida ou fora do formato`, sub: 'Abrir a lista para corrigir' });
+    }
     if (meuRecurso) {
       const n = this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
       if (n) itens.push({ key: 'meusDiasIncompletos', n: n, texto: `${n} dia(s) por preencher`, sub: 'Os meus dias por preencher' });
@@ -5343,6 +5355,7 @@ const App = {
     if (key === 'crmFollowups') { this.irParaAba('crmFollowups'); return; }
     if (key === 'interessesRever') { Interesses.verARever(); return; }
     if (key === 'licencasAprovar') { Licencas.verParaAprovar(); return; }
+    if (key === 'codigosProjeto') { this.abrirModalAuditoriaCodigos(); return; }
     if (key === 'backup') {
       this.irParaAba('cfgBackup');
       return;
@@ -5550,7 +5563,7 @@ const App = {
     }
 
     if (gestorOuAdmin && !ocultos.has('ausenciasEquipa')) {
-      const recursosEquipa = this.recursosDaMinhaEquipaGestao();
+      const recursosEquipa = this.recursosAtivos(this.recursosDaMinhaEquipaGestao());   // quem já saiu não aparece
       const proximas = [];
       this.state.ausencias.forEach(a => {
         if (a.estado === 'rejeitada' || a.dataFim < hojeISO || a.dataInicio > daqui7ISO) return;
@@ -12357,7 +12370,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgProjetos: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -13619,7 +13632,6 @@ const App = {
       if (p.tipoReferencia === 'interno' && !String(p.idInterno || '').trim()) p.idInterno = this.proximoCodigoInterno();
       this.persist(); this.renderProjetoSelect(); this.renderTudo();
     });
-    if (e.btnAuditoriaCodigos) e.btnAuditoriaCodigos.addEventListener('click', () => this.abrirModalAuditoriaCodigos());
     e.projEstado.addEventListener('change', () => { if (this.projetoAtivo()) this.mudarEstadoProjeto(this.projetoAtivo().id, e.projEstado.value); });
     const bConclusao = document.getElementById('btnProjConclusao');
     if (bConclusao) bConclusao.addEventListener('click', () => { if (this.projetoAtivo()) this.abrirModalConclusao(this.projetoAtivo().id); });

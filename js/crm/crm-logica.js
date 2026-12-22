@@ -733,6 +733,10 @@ const CrmLogica = {
     const m = String(s || '').trim().match(/^(\d{4})\s*[\/\-]\s*0*(\d+)$/);
     return m && Number(m[2]) > 0 ? `${m[1]}/${Number(m[2])}` : '';
   },
+  // A referência GIAF escreve-se à mão (vem do sistema externo), mas o ano põe-o a app: o campo abre com "AAAA/"
+  // (ano de hoje) e só falta o número. Pode apagar-se e escrever outro ano. "2026/" sozinho conta como vazio.
+  prefixoRefGiaf(hojeISO) { return `${String(hojeISO || '').slice(0, 4)}/`; },
+  refSoComAno(s) { return /^\d{4}\s*\/$/.test(String(s || '').trim()); },
   // "2026/829-01" (referência da proposta) ou "2026/0829" -> "2026/829": a referência-base, sem o nº sequencial.
   baseRefProposta(s) {
     const m = String(s || '').trim().match(/^(\d{4})\s*\/\s*0*(\d+)(?:\s*-\s*\d+)?$/);

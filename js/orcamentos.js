@@ -109,18 +109,25 @@ const Orc = {
 
   // ============================ Secção "Orçamentos" na ficha da proposta ============================
   async secOrcamentos(raiz, proposta) {
-    raiz.innerHTML = Crm.vazioHtml('A carregar…');
+    // Mostra logo os orçamentos já em memória (só a primeira vez fica "A carregar…") e atualiza em segundo plano.
+    const jaTinha = this.d.carregado;
+    if (jaTinha) this.desenharOrcamentos(raiz, proposta); else raiz.innerHTML = Crm.vazioHtml('A carregar…');
     await this.carregarResumos(true);
+    this.desenharOrcamentos(raiz, proposta);
+  },
+  desenharOrcamentos(raiz, proposta) {
     if (this.indisponivel) { raiz.innerHTML = `<p class="hint" style="color:var(--vermelho);">${escapeHtml(this.indisponivel)}</p>`; return; }
+    // a proposta vem de fora: this.proposta só existe depois de abrir um orçamento, por isso não serve aqui
+    const cand = Crm.ehCandidatura(Crm.idx.op.get(proposta.oportunidade_id));
     const lista = this.resumosDaProposta(proposta.id);
     const validado = lista.find(o => o.estado === 'validado');
     raiz.innerHTML = `${lista.length ? `<div class="crm-lista">${lista.map(o => `<div class="crm-item crm-item-linha">
         <span class="crm-item-texto"><b>v${o.versao}</b>${o.modelo === 'academia' ? ' <span class="crm-estado">Academia</span>' : ''}${o.titulo ? ' · ' + escapeHtml(o.titulo) : ''} <span class="crm-estado orc-estado-${o.estado}">${OrcLogica.ESTADOS[o.estado]}</span></span>
         <span class="hint">${OrcLogica.euro(o.total)}</span><button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
       : Crm.vazioHtml(`Ainda não há orçamentos nesta ${Crm.nomeProposta(proposta.oportunidade_id)}.`)}
-      ${validado ? `<p class="hint">${Icones.svg('check', 14)} O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado${this.ehCandidatura() ? '' : ' — serve de base à faturação'}.</p>` : ''}
+      ${validado ? `<p class="hint">${Icones.svg('check', 14)} O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado${cand ? '' : ' — serve de base à faturação'}.</p>` : ''}
       <button type="button" class="btn btn-sm" data-sec-acao="novo" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">+ Orçamento de serviços</button>
-      ${this.ehCandidatura() ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="novo-academia" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">+ Orçamento da Academia</button>'}`;
+      ${cand ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="novo-academia" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">+ Orçamento da Academia</button>'}`;
     Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), novo: () => this.novo(proposta), 'novo-academia': () => this.novo(proposta, 'academia') });
   },
 

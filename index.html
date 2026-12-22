@@ -175,7 +175,6 @@
     <button class="tab-btn" data-tab="obsConfig" id="tabBtnObsConfig">Observatório I&amp;D</button>
     <button class="tab-btn" data-tab="cfgHoras">Horas</button>
     <button class="tab-btn" data-tab="cfgEquipa">Equipa</button>
-    <button class="tab-btn" data-tab="cfgProjetos">Projetos</button>
     <button class="tab-btn" data-tab="cfgViaturas">Viaturas</button>
     <button class="tab-btn" data-tab="cfgBackup" id="tabBtnCfgBackup" style="font-weight:700;color:var(--azul-esc);" title="Cópias de segurança dos dados, da estrutura, das contas e do código"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Cópias de segurança <span id="cfgBackupPonto" aria-hidden="true"></span></button>
   </div>
@@ -1205,18 +1204,6 @@
   </div>
 </section>
 
-<section class="tab-panel" id="tab-cfgProjetos">
-  <div class="pagina">
-    <div class="pagina-head"><div class="pagina-titulo"><h2>Projetos</h2><p class="pagina-sub">Verificações dos projetos.</p></div></div>
-    <div class="card" style="max-width:480px;margin-top:16px;">
-      <h3 style="margin-top:0;">Auditoria dos códigos de projeto</h3>
-      <p class="pagina-sub" style="margin-top:0;">Lista, só para leitura, os projetos sem referência, com referência repetida ou fora do formato (GIAF: AAAA/NNN; Interno: INT-AAAA-NNN). Nada é alterado.</p>
-      <button class="btn" id="btnAuditoriaCodigos">Auditar códigos…</button>
-    </div>
-
-  </div>
-</section>
-
 <section class="tab-panel" id="tab-cfgViaturas">
   <div class="pagina">
     <div class="pagina-head"><div class="pagina-titulo"><h2>Viaturas</h2><p class="pagina-sub">Definições do módulo Viaturas.</p></div></div>
@@ -1790,12 +1777,12 @@
 <script src="js/backup.js?v=20261218a"></script>
 <script src="js/analise-horas.js?v=20261211b"></script>
 <script src="js/analise-financeira.js?v=20261216j"></script>
-<script src="js/crm/crm-logica.js?v=20261222m"></script>
+<script src="js/crm/crm-logica.js?v=20261222cj"></script>
 <script src="js/crm/crm-so-ver.js?v=20261222o"></script>
 <script src="js/tempo-real-logica.js?v=20261221a"></script>
 <script src="js/tempo-real.js?v=20261221a"></script>
 <script src="js/arrastar-cartoes.js?v=20261221a"></script>
-<script src="js/crm/crm.js?v=20261222cf"></script>
+<script src="js/crm/crm.js?v=20261222ck"></script>
 <script src="js/crm/crm-catalogos-logica.js?v=20261222s"></script>
 <script src="js/crm/crm-catalogos.js?v=20261222cf"></script>
 <script src="js/crm/crm-lead-logica.js?v=20261222cf"></script>
@@ -1811,7 +1798,7 @@
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261222cf"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orcamentos.js?v=20261222cf"></script>
+<script src="js/orcamentos.js?v=20261222cl"></script>
 <script src="js/pessoas-logica.js?v=20261222m"></script>
 <script src="js/acessos-logica.js?v=20261222oc"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
@@ -1843,6 +1830,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261222ch"></script>
+<script src="js/app.js?v=20261222cj"></script>
 </body>
 </html>
