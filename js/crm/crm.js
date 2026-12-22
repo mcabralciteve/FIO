@@ -3429,10 +3429,13 @@ const Crm = {
   resumoProjeto(p) {
     if (!App.estouEnvolvidoEm(p.id)) return { projeto: p, visivel: false };
     const orc = App.avaliarOrcamentoProjeto(p), prazo = App.avaliarPrazoProjeto(p);
+    // financeiroOculto: a base não dá a esta pessoa o valor vendido nem as faturas deste projeto (envolvida, mas sem acesso financeiro).
+    // Sem isto o resumo mostrava «0 € de 0 €»; assim mostra «—» e fica de fora dos totais.
+    const semDinheiro = !!p.financeiroOculto;
     return {
-      projeto: p, visivel: true, valorVendido: p.valorVendido || 0, horasVendidas: p.horasVendidas || 0, horasReais: orc.totalReal,
+      projeto: p, visivel: true, financeiroOculto: semDinheiro, valorVendido: semDinheiro ? null : (p.valorVendido || 0), horasVendidas: p.horasVendidas || 0, horasReais: orc.totalReal,
       eac: orc.eac, saldo: orc.saldoDisponivel, nivelHoras: orc.nivel, motivoHoras: orc.motivo,
-      faturado: App.totalFaturadoProjeto(p), sobreFaturado: App.projetoSobreFaturado(p), prazo
+      faturado: semDinheiro ? null : App.totalFaturadoProjeto(p), sobreFaturado: semDinheiro ? false : App.projetoSobreFaturado(p), prazo
     };
   },
   rotuloProjeto(p) { return App.rotuloProjetoCompleto(p); },
@@ -3443,13 +3446,13 @@ const Crm = {
     const kpi = (n, t, cor) => `<div class="crm-kpi"><b${cor ? ` style="color:${cor}"` : ''}>${n}</b><span>${t}</span></div>`;
     const cor = { verde: 'var(--verde)', amarelo: 'var(--amarelo)', vermelho: 'var(--vermelho)' };
     const horas = r.horasVendidas ? `${this.horasFmt(r.horasReais)} de ${this.horasFmt(r.horasVendidas)} (${Math.round(r.horasReais / r.horasVendidas * 100)}%)` : this.horasFmt(r.horasReais);
-    const fat = r.valorVendido ? `${this.euro(r.faturado)} de ${this.euro(r.valorVendido)} (${Math.round(r.faturado / r.valorVendido * 100)}%)` : this.euro(r.faturado);
+    const fat = r.financeiroOculto ? '—' : r.valorVendido ? `${this.euro(r.faturado)} de ${this.euro(r.valorVendido)} (${Math.round(r.faturado / r.valorVendido * 100)}%)` : this.euro(r.faturado);
     return `<div class="crm-kpis">
       ${kpi(horas, 'horas reais' + (r.horasVendidas ? ' / vendidas' : ''), cor[r.nivelHoras])}
       ${r.horasVendidas ? kpi(this.horasFmt(r.eac), 'reprevisão (EAC)') : ''}
       ${semFat ? '' : kpi(fat, 'faturado' + (r.valorVendido ? ' / vendido' : ''), r.sobreFaturado ? 'var(--vermelho)' : '')}
       ${kpi(Math.round(r.prazo.progresso || 0) + '%', 'concluído', cor[r.prazo.nivel])}
-    </div>${r.motivoHoras && r.nivelHoras !== 'verde' && r.nivelHoras !== 'neutro' ? `<p class="hint">Horas: ${escapeHtml(r.motivoHoras)}</p>` : ''}${r.prazo.motivo && r.prazo.nivel !== 'verde' && r.prazo.nivel !== 'neutro' ? `<p class="hint">Prazo: ${escapeHtml(r.prazo.motivo)}</p>` : ''}`;
+    </div>${r.financeiroOculto && !semFat ? '<p class="hint">O valor e a faturação deste projeto estão reservados a quem tem acesso financeiro.</p>' : ''}${r.motivoHoras && r.nivelHoras !== 'verde' && r.nivelHoras !== 'neutro' ? `<p class="hint">Horas: ${escapeHtml(r.motivoHoras)}</p>` : ''}${r.prazo.motivo && r.prazo.nivel !== 'verde' && r.prazo.nivel !== 'neutro' ? `<p class="hint">Prazo: ${escapeHtml(r.prazo.motivo)}</p>` : ''}`;
   },
   // Salta para o Gantt do projeto. Se havia uma janela do CRM aberta (conta, oportunidade…), guarda-a — com a pilha que tinha —
   // para o botão "↩ Voltar a…" da barra de cima a repor, sem ter de pesquisar outra vez.
@@ -3527,9 +3530,10 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
     const resumos = lista.map(x => Object.assign(this.resumoProjeto(x.projeto), { origem: x.origem, op: x.op }));
     const t = CrmLogica.totaisProjetos(resumos);
     const semPerm = t.n - t.nVisiveis;
-    const totais = `<p class="hint" style="margin:0 0 6px;"><b>${t.n} projeto(s)</b>${t.nVisiveis ? ` · vendido ${this.euro(t.valorVendido)} · faturado ${this.euro(t.faturado)} · horas ${this.horasFmt(t.horasReais)}${t.horasVendidas ? ` de ${this.horasFmt(t.horasVendidas)}` : ''}` : ''}${semPerm ? ` · ${semPerm} sem permissão para ver os números` : ''}</p>`;
+    const totais = `<p class="hint" style="margin:0 0 6px;"><b>${t.n} projeto(s)</b>${t.nVisiveis ? `${t.nVisiveis > t.nSemDinheiro ? ` · vendido ${this.euro(t.valorVendido)} · faturado ${this.euro(t.faturado)}` : ''} · horas ${this.horasFmt(t.horasReais)}${t.horasVendidas ? ` de ${this.horasFmt(t.horasVendidas)}` : ''}` : ''}${semPerm ? ` · ${semPerm} sem permissão para ver os números` : ''}${t.nSemDinheiro ? ` · ${t.nSemDinheiro} sem acesso ao valor e à faturação (não somados)` : ''}</p>`;
     raiz.innerHTML = `${totais}<div class="crm-lista">${resumos.map(r => {
-      const nums = r.visivel ? `${this.euro(r.faturado)} / ${this.euro(r.valorVendido)} · ${this.horasFmt(r.horasReais)}${r.horasVendidas ? ' / ' + this.horasFmt(r.horasVendidas) : ''}` : 'números reservados';
+      const horasTxt = `${this.horasFmt(r.horasReais)}${r.horasVendidas ? ' / ' + this.horasFmt(r.horasVendidas) : ''}`;
+      const nums = r.visivel ? (r.financeiroOculto ? `— · ${horasTxt}` : `${this.euro(r.faturado)} / ${this.euro(r.valorVendido)} · ${horasTxt}`) : 'números reservados';
       return `<div class="crm-item crm-item-linha"><span class="crm-item-texto"><b>${escapeHtml(this.rotuloProjeto(r.projeto))}</b> · ${escapeHtml(r.projeto.estado || '')}
         ${r.origem === 'oportunidade' ? `<span class="crm-badge" title="Ligado à oportunidade">via ${escapeHtml(r.op.titulo)}</span>` : (r.origem === 'conta' ? '<span class="crm-badge" title="Esta conta é o cliente do projeto">cliente</span>' : '<span class="crm-badge" title="Mesmo nome de cliente; o projeto ainda não tem a conta associada">pelo nome</span>')}</span>
         <span class="hint">${nums}</span>${App.possoVerProjeto(r.projeto.id) ? `<button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(r.projeto.id)}">Abrir</button>` : ''}</div>`;
@@ -3562,13 +3566,15 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
   linhasEntrega(ops, de, ate) {
     const ganhas = ops.filter(o => CrmLogica.categoriaDe(o, this.idx.etapa) === 'ganha' && o.projeto_id && App.state.projetos[o.projeto_id] && CrmLogica._dentro(o.data_fecho, de, ate));
     const resumos = ganhas.map(o => this.resumoProjeto(App.state.projetos[o.projeto_id]));
-    const visiveis = resumos.filter(r => r.visivel).sort((a, b) => b.valorVendido - a.valorVendido).slice(0, 10);
+    // Sem permissão = não vê o projeto, ou vê-o mas não vê o dinheiro (aqui só entram projetos com faturado vs vendido).
+    const comDinheiro = resumos.filter(r => r.visivel && !r.financeiroOculto);
+    const visiveis = comDinheiro.sort((a, b) => b.valorVendido - a.valorVendido).slice(0, 10);
     return {
       linhas: visiveis.map(r => ({
         rotulo: App.rotuloProjetoCompleto(r.projeto), valor: r.faturado, valor2: r.valorVendido,
         texto: `${this.euro(r.faturado)} de ${this.euro(r.valorVendido)} faturado · ${this.horasFmt(r.horasReais)}${r.horasVendidas ? ' de ' + this.horasFmt(r.horasVendidas) : ''}`
       })),
-      semPermissao: resumos.length - resumos.filter(r => r.visivel).length
+      semPermissao: resumos.length - comDinheiro.length
     };
   },
 

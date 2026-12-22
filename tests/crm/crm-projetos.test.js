@@ -60,5 +60,13 @@ test('totais: só contam os projetos que a pessoa pode ver em detalhe', () => {
     { visivel: true, valorVendido: '5000', horasVendidas: 0, horasReais: 10, faturado: 5000 },
     { visivel: false }
   ]);
-  assert.deepEqual(t, { n: 3, nVisiveis: 2, valorVendido: 15000, horasVendidas: 100, horasReais: 50.5, faturado: 9000 });
+  assert.deepEqual(t, { n: 3, nVisiveis: 2, nSemDinheiro: 0, valorVendido: 15000, horasVendidas: 100, horasReais: 50.5, faturado: 9000 });
+});
+
+test('totais: um projeto visível sem acesso ao dinheiro soma as horas, mas nunca o vendido/faturado', () => {
+  const t = C.totaisProjetos([
+    { visivel: true, valorVendido: 10000, horasVendidas: 100, horasReais: 40, faturado: 4000 },
+    { visivel: true, financeiroOculto: true, valorVendido: null, horasVendidas: 50, horasReais: 20, faturado: null }
+  ]);
+  assert.deepEqual(t, { n: 2, nVisiveis: 2, nSemDinheiro: 1, valorVendido: 10000, horasVendidas: 150, horasReais: 60, faturado: 4000 });
 });

@@ -1043,14 +1043,17 @@ const CrmLogica = {
     return { sugeridos, outros };
   },
   // Soma de projetos já resumidos ({ visivel, valorVendido, horasVendidas, horasReais, faturado }). Os que a
-  // pessoa não tem permissão para ver em detalhe contam só como projetos (n), nunca nos totais.
+  // pessoa não tem permissão para ver em detalhe contam só como projetos (n), nunca nos totais. Os que vê em detalhe mas
+  // cujo dinheiro não vê (financeiroOculto: consultor sem acesso financeiro) somam as horas, nunca o vendido/faturado
+  // (senão o total ficava com um «0 €» falso); nSemDinheiro conta-os para a interface avisar.
   totaisProjetos(resumos) {
-    const t = { n: resumos.length, nVisiveis: 0, valorVendido: 0, horasVendidas: 0, horasReais: 0, faturado: 0 };
+    const t = { n: resumos.length, nVisiveis: 0, nSemDinheiro: 0, valorVendido: 0, horasVendidas: 0, horasReais: 0, faturado: 0 };
     resumos.forEach(r => {
       if (!r.visivel) return;
       t.nVisiveis++;
-      t.valorVendido += Number(r.valorVendido) || 0; t.horasVendidas += Number(r.horasVendidas) || 0;
-      t.horasReais += Number(r.horasReais) || 0; t.faturado += Number(r.faturado) || 0;
+      t.horasVendidas += Number(r.horasVendidas) || 0; t.horasReais += Number(r.horasReais) || 0;
+      if (r.financeiroOculto) { t.nSemDinheiro++; return; }
+      t.valorVendido += Number(r.valorVendido) || 0; t.faturado += Number(r.faturado) || 0;
     });
     return t;
   },
