@@ -32,7 +32,7 @@ const OrcLogica = {
     const temAcao = ((orc && orc.areas) || []).some(a => (a.linhas || []).some(l => l.seccao === 'acao'));
     return this.SECCOES.filter(s => s.k !== 'acao' || temAcao);
   },
-  ESTADOS: { rascunho: 'Rascunho', enviado: 'Enviado', validado: 'Validado', rejeitado: 'Rejeitado' },
+  ESTADOS: { rascunho: 'Rascunho', enviado: 'Enviado', validado: 'Validado', rejeitado: 'Rejeitado', anulado: 'Anulado' },
   // Áreas de serviço da vista do cliente (as 5 linhas do "Âmbito e Investimento"); são também as rubricas
   // sobre as quais se preverá faturar.
   RUBRICAS: [
@@ -281,11 +281,12 @@ const OrcLogica = {
 
   // ---------- Estados ----------
   // rascunho -> enviado | validado ; enviado -> validado | rejeitado ; rejeitado -> enviado ; validado -> enviado (só Admin)
+  // anulado (a oportunidade recuou de «Proposta enviada»; só a base o põe) -> rascunho (reativar)
   // Só um validado por proposta (a base de dados também o garante).
   podeTransitar(de, para, ctx) {
     ctx = ctx || {};
     if (para === 'validado' && ctx.outroValidado) return false;
-    const mapa = { rascunho: ['enviado', 'validado'], enviado: ['validado', 'rejeitado'], rejeitado: ['enviado'], validado: ctx.souAdmin ? ['enviado'] : [] };
+    const mapa = { rascunho: ['enviado', 'validado'], enviado: ['validado', 'rejeitado'], rejeitado: ['enviado'], anulado: ['rascunho'], validado: ctx.souAdmin ? ['enviado'] : [] };
     return (mapa[de] || []).includes(para);
   },
   // O valor de uma proposta é o reflexo dos seus orçamentos — sem orçamento, não tem valor. Conta o validado (adjudicado);
@@ -294,7 +295,7 @@ const OrcLogica = {
   orcamentoDaProposta(resumos) {
     const v = (resumos || []).find(o => o.estado === 'validado');
     if (v) return v;
-    const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado').sort((a, b) => b.versao - a.versao);
+    const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado' && o.estado !== 'anulado').sort((a, b) => b.versao - a.versao);
     return vivos.length ? vivos[0] : null;
   },
   valorDaProposta(resumos) {

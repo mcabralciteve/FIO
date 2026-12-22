@@ -186,9 +186,45 @@ const CrmLogica = {
     return { tipo: 'caminho', texto: c };
   },
   // A proposta "em vigor" de uma oportunidade: a aceite, senão a de versão mais alta.
+  // Uma proposta anulada (a oportunidade recuou de «Proposta enviada») fica no histórico mas já não está em vigor.
   propostaVigente(propostas, oportunidadeId) {
-    const doOp = propostas.filter(p => p.oportunidade_id === oportunidadeId);
+    const doOp = propostas.filter(p => p.oportunidade_id === oportunidadeId && p.estado !== 'anulada');
     return doOp.find(p => p.estado === 'aceite') || doOp.slice().sort((a, b) => (b.versao || 0) - (a.versao || 0))[0] || null;
+  },
+
+  // ---------- «Proposta enviada» é uma ação com pré-requisitos (supabase/crm/crm_proposta_enviada.sql) ----------
+  // A etapa «Proposta enviada» de um tipo: a que a base marca (crm_etapas.marco = 'proposta_enviada'), porque o Administrador pode
+  // renomear etapas. Enquanto a coluna não existir (nenhuma etapa a traz), serve a etapa em curso com esse nome. null = o tipo não tem.
+  etapaEnviada(etapas, tipoId) {
+    const todas = etapas || [];
+    const doTipo = todas.filter(e => e.tipo_id === tipoId && e.categoria === 'aberta');
+    if (todas.some(e => 'marco' in e)) return doTipo.find(e => e.marco === 'proposta_enviada') || null;
+    return doTipo.find(e => this.normalizarNome(e.nome) === 'proposta enviada') || null;
+  },
+  // O que muda ao passar uma oportunidade de uma etapa para outra: 'enviar' (entra em «Proposta enviada» ou mais além, vindo de antes:
+  // só se faz com a ação e os pré-requisitos), 'anular' (recua dessa zona: o orçamento e a proposta enviados ficam anulados) ou null.
+  efeitoMudancaEtapa(etapas, origem, destino) {
+    if (!origem || !destino || origem.tipo_id !== destino.tipo_id || origem.categoria !== 'aberta' || destino.categoria !== 'aberta') return null;
+    const m = this.etapaEnviada(etapas, destino.tipo_id);
+    if (!m) return null;
+    if (destino.ordem >= m.ordem && origem.ordem < m.ordem) return 'enviar';
+    if (origem.ordem >= m.ordem && destino.ordem < m.ordem) return 'anular';
+    return null;
+  },
+  // Pré-requisitos para marcar a proposta como enviada (o mesmo critério da função crm_marcar_proposta_enviada da base): uma proposta
+  // ativa (a aceite, senão a de versão mais alta em rascunho/enviada) com um orçamento ativo (o validado, senão o de versão mais alta
+  // em rascunho/enviado) de preço final maior que 0. orcamentos = resumos [{ proposta_id, versao, estado, total }].
+  prerequisitosEnvio(propostas, orcamentos, oportunidadeId) {
+    const maisAlta = lista => lista.slice().sort((a, b) => (b.versao || 0) - (a.versao || 0))[0] || null;
+    const props = (propostas || []).filter(p => p.oportunidade_id === oportunidadeId && ['rascunho', 'enviada', 'aceite'].includes(p.estado));
+    const proposta = props.find(p => p.estado === 'aceite') || maisAlta(props);
+    const orcs = proposta ? (orcamentos || []).filter(o => o.proposta_id === proposta.id && ['rascunho', 'enviado', 'validado'].includes(o.estado)) : [];
+    const orcamento = orcs.find(o => o.estado === 'validado') || maisAlta(orcs);
+    const erros = [];
+    if (!proposta) erros.push('Falta uma proposta: cria uma, ou reativa uma anulada.');
+    else if (!orcamento) erros.push('A proposta não tem nenhum orçamento ativo: cria um, ou reativa um anulado.');
+    else if (!(Number(orcamento.total) > 0)) erros.push('O orçamento tem preço final 0 €: preenche-o antes de o enviar.');
+    return { ok: !erros.length, erros, proposta, orcamento };
   },
 
   // O tipo de oportunidade com que os ecrãs abrem: Serviços; se não houver nenhum com esse nome, o primeiro da lista.

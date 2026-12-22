@@ -1339,7 +1339,7 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .crm-estado-ativo,.crm-estado-aceite{background:rgba(31,138,91,.16);color:var(--verde);}
 .crm-estado-enviada,.crm-estado-prospeto{background:rgba(2,132,199,.12);color:#0369a1;}
 :root[data-tema="escuro"] .crm-estado-enviada,:root[data-tema="escuro"] .crm-estado-prospeto{color:#38bdf8;}
-.crm-estado-rejeitada,.crm-estado-expirada{background:rgba(192,57,43,.14);color:var(--vermelho);}
+.crm-estado-rejeitada,.crm-estado-expirada,.crm-estado-anulada{background:rgba(192,57,43,.14);color:var(--vermelho);}
 .crm-caminho{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-size:12px;}
 /* Quadro por etapas */
 /* Todas as etapas cabem no ecrã: as colunas repartem a largura (mínimo 170px); só se o ecrã for mesmo estreito
@@ -1503,6 +1503,7 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .orc-estado-enviado{background:#dbeafe;color:#1e40af;}
 .orc-estado-validado{background:#dcfce7;color:#166534;}
 .orc-estado-rejeitado{background:#fee2e2;color:#991b1b;}
+.orc-estado-anulado{background:#e5e7eb;color:#4b5563;}
 @media (max-width: 1000px){.orc-corpo{grid-template-columns:1fr;}.orc-lateral{position:static;}}
 
 /* Reuniões */

@@ -32,3 +32,9 @@ test('orcamentoDaProposta: o validado, senão a versão mais recente não rejeit
   assert.equal(O.orcamentoDaProposta([r(1, 'rejeitado', 1)]), null);
   assert.equal(O.orcamentoDaProposta([]), null);
 });
+
+test('um orçamento anulado não dá valor à proposta (só o histórico)', () => {
+  assert.equal(O.orcamentoDaProposta([o(1, 'anulado', 900)]), null);
+  assert.equal(O.orcamentoDaProposta([o(1, 'enviado', 500), o(2, 'anulado', 900)]).versao, 1);
+  assert.deepEqual(O.valorDaProposta([o(1, 'anulado', 900)]), { valor: 0, versao: null, estado: null });
+});

@@ -52,7 +52,7 @@ const SugestaoGanttLogica = (() => {
   }
   // O orçamento a usar: o validado; senão o da proposta em vigor (versão mais alta não rejeitada); senão o mais recente.
   function escolherOrcamento(resumos, propostaVigenteId) {
-    const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado');
+    const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado' && o.estado !== 'anulado');
     const recente = lista => lista.slice().sort((a, b) => (b.versao - a.versao) || String(b.criado_em || '').localeCompare(String(a.criado_em || '')))[0] || null;
     return vivos.find(o => o.estado === 'validado') || recente(vivos.filter(o => o.proposta_id === propostaVigenteId)) || recente(vivos);
   }

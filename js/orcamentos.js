@@ -602,7 +602,7 @@ const Orc = {
         ${o.estado === 'rascunho' ? '<button type="button" class="btn btn-primary" data-orc-acao="enviar" title="Envia a proposta por email ao contacto da oportunidade e copia os ficheiros para a pasta da proposta no SharePoint">' + Icones.svg('mail', 14) + ' Enviar ao cliente</button>' : ''}
         ${o.estado === 'enviado' ? '<button type="button" class="btn" data-orc-acao="enviar" title="Volta a enviar o email com a proposta">' + Icones.svg('mail', 14) + ' Reenviar ao cliente</button>' : ''}
         ${btnEstado('enviado', o.estado === 'rascunho' ? 'Marcar como enviado (sem email)' : 'Reabrir como enviado')}
-        ${btnEstado('validado', 'Validar (adjudicado)', 'btn-primary')}${btnEstado('rejeitado', 'Rejeitar')}
+        ${btnEstado('validado', 'Validar (adjudicado)', 'btn-primary')}${btnEstado('rejeitado', 'Rejeitar')}${btnEstado('rascunho', 'Reativar (volta a rascunho)')}
         ${!editavel ? '<button type="button" class="btn" data-orc-acao="nova-versao">Nova versão a partir deste</button>' : ''}
         ${editavel ? '<button type="button" class="btn" data-orc-acao="atualizar-tarifas" title="Volta a copiar o valor/hora de cada consultor, ou perfil médio, das Pessoas">Atualizar valores/hora</button>' : ''}
         <button type="button" class="btn" data-orc-acao="excel" title="Só a parte para o cliente: sem margem, custos específicos nem valores/hora. Fica na pasta da proposta (se a pasta CLIENTES estiver ligada neste computador); senão, nas Transferências.">${Icones.svg('download', 14)} Proposta cliente (Excel)</button>
@@ -782,12 +782,18 @@ const Orc = {
     this.marcarSujo(); this.render();
     App.toast(n ? `Valores/hora e custos da matriz atualizados em ${n} linha(s) — guarda para os manter.` : 'Nenhuma linha tem consultor, perfil ou ação para atualizar.');
   },
-  async mudarEstado(para) {
+  async mudarEstado(para, interno) {
     const o = this.atual, E = OrcLogica;
     const outroValidado = this.d.resumos.some(x => x.proposta_id === o.proposta_id && x.estado === 'validado' && x.id !== o.id);
     if (!E.podeTransitar(o.estado, para, { souAdmin: Crm.souAdmin(), outroValidado })) { App.toast(outroValidado && para === 'validado' ? 'Esta proposta já tem outro orçamento validado.' : 'Mudança de estado não permitida.'); return; }
     if (para === 'enviado' || para === 'validado') {
       if (E.editavel(o)) { const v = E.verificar(o); if (v.erros.length) { App.toast(v.erros[0]); return; } }
+    }
+    // Enviar não é um campo à parte: a ação da oportunidade põe o orçamento, a proposta e a etapa como enviados (com os pré-requisitos).
+    if (para === 'enviado' && o.estado === 'rascunho' && !interno) {
+      if (E.editavel(o) && !(await this.guardar(true))) return;
+      const prop = Crm.idx.proposta.get(o.proposta_id);
+      if (prop) { Crm.abrirMarcarEnviada(prop.oportunidade_id); return; }
     }
     if (para === 'validado' && !confirm(`Validar este orçamento como o adjudicado (${E.euro(E.calcOrcamento(o).total)})? Só um orçamento por proposta pode ser validado${this.ehCandidatura() ? '.' : '; passa a ser a base da faturação.'}`)) return;
     if (para === 'rejeitado' && !confirm('Marcar este orçamento como rejeitado?')) return;
@@ -1034,13 +1040,19 @@ const Orc = {
     if (r.sharepoint && r.sharepoint.estado === 'ok') ok(`Ficheiros copiados para o SharePoint (${(r.sharepoint.copiados || []).join(', ')}).`);
     else if (r.sharepoint && r.sharepoint.estado === 'erro') aviso(`Não consegui copiar para o SharePoint: ${r.sharepoint.erro} O email foi enviado; podes colar o link da pasta no campo "Documento" da proposta.`);
     try {
-      if (o.estado === 'rascunho') await this.mudarEstado('enviado');
+      if (o.estado === 'rascunho') await this.mudarEstado('enviado', true);
       const p = Crm.idx.proposta.get(o.proposta_id);
       const validade = DateUtil.toISO(DateUtil.addDays(DateUtil.parseISO(c.dataHoje), o.validade_dias));
       const nova = await Crm.gravar('propostas', Object.assign({}, p, { estado: p.estado === 'aceite' ? p.estado : 'enviada', data_envio: c.dataHoje, data_validade: validade, caminho_documento: url || p.caminho_documento }));
       this.proposta = nova;
       const contacto = Crm.d.contactos.find(x => x.conta_id === c.op.conta_id && x.email === c.para[0]);
       await Crm.gravar('interacoes', { id: null, conta_id: c.op.conta_id, contacto_id: contacto ? contacto.id : null, oportunidade_id: c.op.id, tipo: 'email', data: c.dataHoje, resumo: OrcEnvio.resumoInteracao({ referencia: c.referencia, versao: o.versao, totalTexto: E.euro(c.total), para: c.para, anexos: c.anexos, pastaUrl: url }), criado_por: Crm.meuRecursoId() });
+      // A oportunidade passa a «Proposta enviada» (a função da base também confirma o orçamento e a proposta como enviados).
+      try {
+        const r2 = await supabaseClient.rpc('crm_marcar_proposta_enviada', { p_oportunidade: c.op.id, p_data: c.dataHoje });
+        if (r2.error) throw r2.error;
+        await Crm.carregar(true);
+      } catch (e2) { aviso(`A oportunidade não passou a «Proposta enviada»: ${Crm.msgErro(e2)}`); }
       Crm.renderAtual();
       ok('Orçamento marcado como enviado, proposta com a data de envio e interação registada na conta.');
     } catch (err) { aviso(`O email foi enviado, mas não consegui registar tudo no CRM: ${this.msgErro(err)}`); }

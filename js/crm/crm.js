@@ -41,7 +41,7 @@ const Crm = {
   },
   ORIGENS: ['Cliente existente', 'Recomendação', 'Evento / feira', 'Prospeção ativa', 'Candidatura / aviso', 'Parceiro', 'Outro'],
   TIPOS_INTERACAO: { chamada: 'Chamada', reuniao: 'Reunião', email: 'Email', visita: 'Visita', outro: 'Outro' },
-  ESTADOS_PROPOSTA: { rascunho: 'Rascunho', enviada: 'Enviada', aceite: 'Aceite', rejeitada: 'Rejeitada', expirada: 'Expirada' },
+  ESTADOS_PROPOSTA: { rascunho: 'Rascunho', enviada: 'Enviada', aceite: 'Aceite', rejeitada: 'Rejeitada', expirada: 'Expirada', anulada: 'Anulada' },
   ESTADOS_CONTA: { prospeto: 'Prospeto', ativo: 'Ativo', inativo: 'Inativo' },
   PAPEIS_DECISAO: { '': '—', decisor: 'Decisor', influenciador: 'Influenciador', tecnico: 'Técnico' },
 
@@ -198,6 +198,7 @@ const Crm = {
   msgErro(err) {
     const msg = String((err && err.message) || err || '');
     const cod = err && err.code;
+    if (/crm_marcar_proposta_enviada/.test(msg) && /Could not find|does not exist|schema cache/i.test(msg)) return 'Falta correr supabase/crm/crm_proposta_enviada.sql no Supabase (ação «Marcar proposta como enviada»).';
     if (/ganho_(prova|excecao|por|em)/.test(msg)) return 'Falta correr supabase/crm/crm_ganho_comprovativo.sql no Supabase (comprovativo do ganho).';
     if (cod === '42P01' || /does not exist|Could not find the table|schema cache/i.test(msg)) return 'O módulo CRM ainda não está instalado na base de dados (falta correr supabase/crm_fase1.sql no Supabase).';
     if (cod === '23503') return 'Não é possível: existem registos associados (ex.: oportunidades). Remove-os ou desativa em vez de apagar.';
@@ -900,12 +901,65 @@ const Crm = {
     if (etapa.tipo_id !== op.tipo_id) { App.toast('Esta etapa pertence a outro tipo de oportunidade.'); return; }
     if (etapa.categoria === 'perdida') { this.abrirModalPerda(op, etapa); return; }
     if (etapa.categoria === 'ganha') { this.abrirModalGanha(op, etapa); return; }
+    // «Proposta enviada» (e mais além) só se alcança com a ação e os seus pré-requisitos; recuar de lá anula o que foi enviado.
+    const efeito = CrmLogica.efeitoMudancaEtapa(this.d.etapas, this.idx.etapa.get(op.etapa_id), etapa);
+    if (efeito === 'enviar') { this.abrirMarcarEnviada(op.id); return; }
+    if (efeito === 'anular' && !this.confirmarRecuo(op, etapa)) { this.renderAtual(); return; }
     // Reabrir uma ganha é livre, mas fica registado (quem e quando) e o comprovativo tem de voltar a juntar-se se ganhar outra vez.
     if (CrmLogica.categoriaDe(op, this.idx.etapa) === 'ganha' && !confirm('Reabrir esta oportunidade que estava ganha? Fica registado quem a reabriu e, se voltar a ganhar, o comprovativo tem de ser indicado de novo.')) { this.renderAtual(); return; }
     try {
       await this.gravar('oportunidades', Object.assign({}, op, { etapa_id: etapaId, data_fecho: null, motivo_perda_id: null, motivo_perda_notas: '' }));
+      if (efeito === 'anular') await this.carregar(true);   // a base anulou a proposta e o orçamento enviados: relê-os
       this.renderAtual();
     } catch (err) { this.avisoErro(err); this.renderAtual(); }
+  },
+  // Recuar de «Proposta enviada» anula o que já foi enviado (quem o faz é a base de dados): avisa antes, se houver algo enviado.
+  confirmarRecuo(op, destino) {
+    const props = this.d.propostas.filter(p => p.oportunidade_id === op.id && p.estado === 'enviada');
+    const orcs = typeof Orc === 'undefined' || !Orc.d.resumos ? [] : Orc.d.resumos.filter(o => o.estado === 'enviado' && this.d.propostas.some(p => p.id === o.proposta_id && p.oportunidade_id === op.id && p.estado !== 'aceite'));
+    if (!props.length && !orcs.length) return true;
+    const que = [props.length ? `${props.length} proposta(s)` : '', orcs.length ? `${orcs.length} orçamento(s)` : ''].filter(Boolean).join(' e ');
+    return confirm(`Voltar a "${destino.nome}" anula o que já foi enviado: ${que}.\n\nFicam no histórico como Anulados (nada se apaga). Para voltar a «Proposta enviada» é preciso reativá-los (voltam a rascunho) ou criar novos, e usar a ação «Marcar proposta como enviada».\n\nContinuar?`);
+  },
+  // A única forma de passar a «Proposta enviada»: o orçamento fica Enviado, a proposta fica Enviada e a oportunidade muda de etapa,
+  // tudo ou nada (função crm_marcar_proposta_enviada, supabase/crm/crm_proposta_enviada.sql). Mostra o que falta, se faltar.
+  abrirMarcarEnviada(opId) {
+    const op = this.idx.op.get(opId);
+    if (!op) return;
+    if (!this.podeEditar()) { App.toast('Tens o CRM em "Só ver": não podes alterar.'); return; }
+    const marco = CrmLogica.etapaEnviada(this.d.etapas, op.tipo_id);
+    if (!marco) { App.toast('Este tipo de oportunidade não tem uma etapa de proposta enviada.'); return; }
+    const pre = CrmLogica.prerequisitosEnvio(this.d.propostas, typeof Orc === 'undefined' ? [] : (Orc.d.resumos || []), op.id);
+    const nome = this.nomeProposta(op.id), p = pre.proposta, o = pre.orcamento;
+    const item = (ok, texto) => `<li style="list-style:none;margin:3px 0;color:var(${ok ? '--verde' : '--vermelho'});">${Icones.svg(ok ? 'check' : 'alert-triangle', 14)} ${escapeHtml(texto)}</li>`;
+    const jaEnviada = !!p && p.estado !== 'rascunho';
+    const dias = (o && Number(o.validade_dias)) || 30;
+    this.abrir(`Marcar ${nome} como enviada — ${op.titulo}`, `
+      <p class="hint" style="margin:0 0 8px;">Faz três coisas de uma vez: o orçamento fica <b>Enviado</b>, a ${nome} fica <b>Enviada</b> e a oportunidade passa para «${escapeHtml(marco.nome)}». Se alguma falhar, nenhuma muda.</p>
+      <ul style="margin:0 0 10px;padding:0;">
+        ${item(!!p, p ? `${nome[0].toUpperCase() + nome.slice(1)} ${p.referencia_giaf || 'v' + p.versao} (${this.ESTADOS_PROPOSTA[p.estado] || p.estado})` : `Sem ${nome} ativa`)}
+        ${p ? item(!!o, o ? `Orçamento v${o.versao} (${OrcLogica.ESTADOS[o.estado]}) — ${this.euro(Number(o.total) || 0)}` : 'Sem orçamento ativo') : ''}
+        ${pre.erros.map(e => item(false, e)).join('')}
+      </ul>
+      ${pre.ok ? `<label>Data de envio <input type="date" id="crmEnvData" value="${escapeAttr(jaEnviada && p.data_envio ? p.data_envio : this.hoje())}"${jaEnviada && p.data_envio ? ' disabled' : ''}></label>
+        <p class="hint" style="margin:4px 0 0;">${jaEnviada ? 'A data de envio e a validade já estão registadas.' : `A validade fica ${dias} dias depois do envio (a do orçamento), se estiver em branco.`}</p>` : ''}
+      <span id="crmEnvMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
+      <button class="btn btn-primary" id="crmEnvOk" style="margin-top:10px;"${pre.ok ? '' : ' disabled'}>Marcar como enviada</button>`, false, null, true);
+    const m = this.corpo(), b = m.querySelector('#crmEnvOk');
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const dEl = m.querySelector('#crmEnvData');
+        TempoReal.inicioEscrita('crm');
+        let r;
+        try { r = await supabaseClient.rpc('crm_marcar_proposta_enviada', { p_oportunidade: op.id, p_data: dEl && dEl.value ? dEl.value : null }); }
+        finally { TempoReal.fimEscrita('crm'); }
+        if (r.error) throw r.error;
+        await this.carregar(true);
+        this.fecharOuVoltar(); this.renderAtual();
+        App.toast(`${nome[0].toUpperCase() + nome.slice(1)} e orçamento marcados como enviados; a oportunidade passou a «${marco.nome}».`);
+      } catch (err) { b.disabled = false; m.querySelector('#crmEnvMsg').textContent = this.msgErro(err); }
+    });
   },
   abrirModalPerda(op, etapa) {
     const motivos = CrmLogica.motivosDoTipo(this.d.motivos, op.tipo_id);
@@ -1661,6 +1715,13 @@ const Crm = {
       etapaGravar = op ? this.idx.etapa.get(op.etapa_id) : CrmLogica.etapasDoTipo(this.d.etapas, tipoId).find(e => e.categoria === 'aberta');
       if (!etapaGravar) { msg.textContent = 'Cria a oportunidade numa etapa em curso e passa-a a Ganha depois.'; return; }
     }
+    // «Proposta enviada» (e mais além) só se alcança com a ação «Marcar proposta como enviada»: grava-se o resto com a etapa que tinha e a janela da ação abre a seguir.
+    const marcoEnv = CrmLogica.etapaEnviada(this.d.etapas, tipoId);
+    if (!op && marcoEnv && etapa.categoria === 'aberta' && etapa.ordem >= marcoEnv.ordem) { msg.textContent = `Cria a oportunidade numa etapa anterior; passa a «${marcoEnv.nome}» depois, com a ação «Marcar proposta como enviada».`; return; }
+    const efeitoEtapa = op ? CrmLogica.efeitoMudancaEtapa(this.d.etapas, this.idx.etapa.get(op.etapa_id), etapa) : null;
+    const vaiEnviar = efeitoEtapa === 'enviar';
+    if (vaiEnviar) etapaGravar = this.idx.etapa.get(op.etapa_id);
+    if (efeitoEtapa === 'anular' && !this.confirmarRecuo(op, etapa)) return;
     if (eraGanha && etapa.categoria !== 'ganha' && !confirm('Reabrir esta oportunidade que estava ganha? Fica registado quem a reabriu e, se voltar a ganhar, o comprovativo tem de ser indicado de novo.')) return;
     const motivoId = m.querySelector('#opMotivo').value || null;
     let refTexto = m.querySelector('#opRefGiaf').value.trim();
@@ -1715,6 +1776,7 @@ const Crm = {
     const enviados = new Map(campos());
     try {
       const gravada = await this.gravar('oportunidades', novo);
+      if (efeitoEtapa === 'anular') await this.carregar(true);   // a base anulou a proposta e o orçamento enviados: relê-os
       if (cat.servicoIds && CrmCatalogos.ativo()) await CrmCatalogos.gravarServicos(gravada.id, cat.servicoIds);
       if (cat.linhas && CrmCatalogos.estimativaAtiva()) await CrmCatalogos.gravarEstimativa(gravada.id, cat.linhas);
       if (!op) await this.gravarContactoInicial(gravada, m, proximo, proximoData);
@@ -1735,6 +1797,7 @@ const Crm = {
         this.abrirOportunidade(gravada.id); App.toast('Oportunidade registada.');
       }
       if (vaiGanhar) setTimeout(() => this.moverEtapa(gravada.id, etapaId), 0);   // pede o comprovativo do ganho
+      if (vaiEnviar) setTimeout(() => this.abrirMarcarEnviada(gravada.id), 0);   // pede os pré-requisitos do envio
     } catch (err) { this.avisoErro(err); }
   },
   // Oportunidade nova: a interação do primeiro contacto e o follow-up do próximo passo. Se algo falhar, avisa sem desfazer a oportunidade.
@@ -1820,7 +1883,7 @@ const Crm = {
       </div>
       <div class="row-2">
         <label>Horas estimadas <input type="number" data-f="horas_estimadas" min="0" step="0.5" value="${p.horas_estimadas == null ? '' : p.horas_estimadas}" placeholder="opcional"></label>
-        <label>Estado <select data-f="estado">${Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => `<option value="${k}"${p.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label><span class="rotulo-campo">Estado <span class="nota">(Enviada: com a ação «Marcar ${this.nomeProposta(p.oportunidade_id)} como enviada»)</span></span> <select data-f="estado">${Object.entries(this.ESTADOS_PROPOSTA).filter(([k]) => k === p.estado || !['enviada', 'anulada'].includes(k)).map(([k, v]) => `<option value="${k}"${p.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <div class="row-2">
         <label>Data de envio <input type="date" data-f="data_envio" value="${escapeAttr(p.data_envio || '')}"></label>
@@ -2023,13 +2086,23 @@ const Crm = {
       </div>
       ${lista.length ? this.htmlTabelaPropostas(lista, true) : this.vazioHtml('Nenhuma proposta com estes filtros.')}`;
   },
+  // O botão da ação «Marcar proposta como enviada»: aparece enquanto a oportunidade ainda não chegou a «Proposta enviada» (ou chegou sem
+  // a proposta e o orçamento enviados, caso antigo a regularizar).
+  htmlBotaoMarcarEnviada(opId) {
+    const op = this.idx.op.get(opId), etapa = op && this.idx.etapa.get(op.etapa_id), marco = op && CrmLogica.etapaEnviada(this.d.etapas, op.tipo_id);
+    if (!op || !etapa || !marco || etapa.categoria !== 'aberta' || !this.podeEditar()) return '';
+    const emOrdem = this.d.propostas.some(p => p.oportunidade_id === op.id && ['enviada', 'aceite'].includes(p.estado)) && typeof Orc !== 'undefined' && (Orc.d.resumos || []).some(o => ['enviado', 'validado'].includes(o.estado) && this.d.propostas.some(p => p.id === o.proposta_id && p.oportunidade_id === op.id && ['enviada', 'aceite'].includes(p.estado)));
+    if (etapa.ordem >= marco.ordem && emOrdem) return '';
+    const nome = this.nomeProposta(opId);
+    return ` <button type="button" class="btn btn-sm btn-primary" data-sec-acao="marcar-enviada" title="Põe o orçamento e a ${nome} como enviados e a oportunidade em «${escapeAttr(marco.nome)}», tudo de uma vez">Marcar ${nome} como enviada</button>`;
+  },
   // Secção "Propostas" dentro da ficha da oportunidade.
   secPropostas(raiz, opId) {
     this.atualizarPlanoNaFicha(opId);
     const lista = this.d.propostas.filter(p => p.oportunidade_id === opId).sort((a, b) => b.versao - a.versao);
     const nome = this.nomeProposta(opId), Nome = nome === 'candidatura' ? 'Candidatura' : 'Proposta';
     raiz.innerHTML = `${this.htmlTabelaPropostas(lista, false) || this.vazioHtml(`Ainda sem ${nome}s.`)}
-      <button type="button" class="btn btn-sm" data-sec-acao="nova-proposta">+ ${Nome}</button><div class="crm-inline"></div>`;
+      <button type="button" class="btn btn-sm" data-sec-acao="nova-proposta">+ ${Nome}</button>${this.htmlBotaoMarcarEnviada(opId)}<div class="crm-inline"></div>`;
     const slot = raiz.querySelector('.crm-inline');
     const abrirInline = p => {
       slot.innerHTML = `<div class="crm-inline-form">${this.htmlFormProposta(p, true)}${this.botoesForm(!!p.id)}<h4 class="crm-h">Orçamentos</h4><div class="crm-inline-orc">${p.id ? '' : `<p class="hint">Guarda a ${nome} para poderes criar orçamentos.</p>`}</div></div>`;
@@ -2038,6 +2111,7 @@ const Crm = {
     };
     this.ligarAcoes(raiz, {
       'nova-proposta': () => abrirInline(this.novaProposta(opId)),
+      'marcar-enviada': () => this.abrirMarcarEnviada(opId),
       'editar-proposta': b => abrirInline(this.idx.proposta.get(b.dataset.id))
     });
     if (this.corpo().querySelector('#opTopo')) this.renderTopoOp(opId);   // o número da aba e os avisos acompanham as propostas

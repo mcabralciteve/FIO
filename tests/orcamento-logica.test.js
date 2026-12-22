@@ -96,6 +96,8 @@ test('estados: só um validado por proposta; validado só o Admin anula; só o r
   assert.equal(O.podeTransitar('validado', 'enviado', { souAdmin: false }), false);
   assert.ok(O.podeTransitar('validado', 'enviado', { souAdmin: true }));
   assert.equal(O.podeTransitar('rejeitado', 'validado'), false);
+  // anulado (o recuo da oportunidade): só se reativa, voltando a rascunho
+  assert.ok(O.podeTransitar('anulado', 'rascunho')); assert.equal(O.podeTransitar('anulado', 'enviado'), false); assert.equal(O.podeTransitar('anulado', 'validado'), false);
   assert.ok(O.editavel({ estado: 'rascunho' })); assert.equal(O.editavel({ estado: 'enviado' }), false);
 });
 

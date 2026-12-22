@@ -421,3 +421,69 @@ test('iniciais: primeira letra do primeiro e do último nome', () => {
   assert.equal(C.iniciais(''), '?');
   assert.equal(C.iniciais(null), '?');
 });
+
+// ---------- «Proposta enviada» como ação com pré-requisitos ----------
+const etSv = [
+  { id: 's0', tipo_id: 'S', nome: 'Lead', categoria: 'aberta', ordem: 0, marco: null },
+  { id: 's1', tipo_id: 'S', nome: 'Qualificada', categoria: 'aberta', ordem: 1, marco: null },
+  { id: 's2', tipo_id: 'S', nome: 'Proposta enviada (renomeada)', categoria: 'aberta', ordem: 2, marco: 'proposta_enviada' },
+  { id: 's3', tipo_id: 'S', nome: 'Negociação', categoria: 'aberta', ordem: 3, marco: null },
+  { id: 's4', tipo_id: 'S', nome: 'Ganha', categoria: 'ganha', ordem: 4, marco: null },
+  { id: 's5', tipo_id: 'S', nome: 'Perdida', categoria: 'perdida', ordem: 5, marco: null },
+  { id: 'i0', tipo_id: 'I', nome: 'Ideia', categoria: 'aberta', ordem: 0, marco: null },
+  { id: 'i1', tipo_id: 'I', nome: 'Candidatura submetida', categoria: 'aberta', ordem: 1, marco: null }
+];
+const et = id => etSv.find(e => e.id === id);
+
+test('a etapa «Proposta enviada» é a marcada na base, mesmo renomeada; sem marca num tipo, não há', () => {
+  assert.equal(C.etapaEnviada(etSv, 'S').id, 's2');
+  assert.equal(C.etapaEnviada(etSv, 'I'), null);
+});
+test('sem a coluna marco (SQL por correr), serve a etapa em curso chamada «Proposta enviada»', () => {
+  const antigas = [{ id: 'a', tipo_id: 'S', nome: 'Qualificada', categoria: 'aberta', ordem: 1 }, { id: 'b', tipo_id: 'S', nome: 'Proposta enviada', categoria: 'aberta', ordem: 2 }];
+  assert.equal(C.etapaEnviada(antigas, 'S').id, 'b');
+  assert.equal(C.etapaEnviada([{ id: 'c', tipo_id: 'S', nome: 'Proposta enviada', categoria: 'ganha', ordem: 2 }], 'S'), null);
+});
+test('efeito de mudar de etapa: entrar na zona «enviada» pede a ação, recuar anula, o resto é livre', () => {
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s1'), et('s2')), 'enviar');
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s0'), et('s3')), 'enviar');          // saltar para Negociação também exige o envio
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s2'), et('s1')), 'anular');
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s3'), et('s0')), 'anular');
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s2'), et('s3')), null);             // avançar dentro da zona
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s3'), et('s2')), null);
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s0'), et('s1')), null);             // antes da zona
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s1'), et('s4')), null);             // ganha/perdida têm as suas regras
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s3'), et('s5')), null);
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s4'), et('s1')), null);             // reabrir uma ganha não anula nada
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('i0'), et('i1')), null);             // tipo sem etapa marcada
+  assert.equal(C.efeitoMudancaEtapa(etSv, et('s1'), et('i1')), null);             // etapas de tipos diferentes
+});
+test('pré-requisitos do envio: proposta ativa com orçamento ativo e preço', () => {
+  const props = [
+    { id: 'p1', oportunidade_id: 'o1', versao: 1, estado: 'anulada' },
+    { id: 'p2', oportunidade_id: 'o1', versao: 2, estado: 'rascunho' },
+    { id: 'px', oportunidade_id: 'o2', versao: 1, estado: 'rascunho' }
+  ];
+  const orcs = [
+    { id: 'a', proposta_id: 'p1', versao: 1, estado: 'anulado', total: 900 },
+    { id: 'b', proposta_id: 'p2', versao: 1, estado: 'rejeitado', total: 700 },
+    { id: 'c', proposta_id: 'p2', versao: 2, estado: 'rascunho', total: 1200 }
+  ];
+  const r = C.prerequisitosEnvio(props, orcs, 'o1');
+  assert.equal(r.ok, true); assert.equal(r.proposta.id, 'p2'); assert.equal(r.orcamento.id, 'c');
+  // sem orçamento ativo (só anulado/rejeitado): não passa
+  assert.equal(C.prerequisitosEnvio(props, orcs.filter(x => x.id !== 'c'), 'o1').ok, false);
+  // sem proposta ativa
+  assert.equal(C.prerequisitosEnvio(props.filter(p => p.id !== 'p2'), orcs, 'o1').erros.length, 1);
+  assert.equal(C.prerequisitosEnvio(props, orcs, 'o2').erros.length, 1);   // proposta sem orçamento
+  assert.equal(C.prerequisitosEnvio([], [], 'o9').ok, false);
+  // preço 0 não passa
+  assert.equal(C.prerequisitosEnvio(props, orcs.map(x => x.id === 'c' ? Object.assign({}, x, { total: 0 }) : x), 'o1').ok, false);
+  // o validado tem prioridade sobre a versão mais alta
+  const v = C.prerequisitosEnvio([{ id: 'p', oportunidade_id: 'o3', versao: 1, estado: 'enviada' }], [{ id: 'x1', proposta_id: 'p', versao: 1, estado: 'validado', total: 10 }, { id: 'x2', proposta_id: 'p', versao: 2, estado: 'rascunho', total: 20 }], 'o3');
+  assert.equal(v.orcamento.id, 'x1');
+});
+test('uma proposta anulada deixa de estar em vigor', () => {
+  assert.equal(C.propostaVigente([{ id: 'a', oportunidade_id: 'o', versao: 2, estado: 'anulada' }, { id: 'b', oportunidade_id: 'o', versao: 1, estado: 'rascunho' }], 'o').id, 'b');
+  assert.equal(C.propostaVigente([{ id: 'a', oportunidade_id: 'o', versao: 1, estado: 'anulada' }], 'o'), null);
+});
