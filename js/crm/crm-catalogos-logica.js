@@ -55,6 +55,13 @@ const CrmCatalogosLogica = {
     return this.departamentoDaOp({ equipa_id: equipaId }, equipas);
   },
 
+  // Ao mudar de departamento, a Área (opcional) só se mantém se pertencer ao novo; sem departamento, mantém-se.
+  areaAposMudarDepartamento(equipas, equipaId, departamentoId) {
+    if (!equipaId || !departamentoId) return equipaId || '';
+    const e = (equipas || []).find(x => x.id === equipaId);
+    return e && e.departamentoId === departamentoId ? equipaId : '';
+  },
+
   // Ao mudar de departamento, o serviço só se mantém se pertencer ao novo.
   servicoAposMudarDepartamento(servicos, servicoId, departamentoId) {
     const s = (servicos || []).find(x => x.id === servicoId);

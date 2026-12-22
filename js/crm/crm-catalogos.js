@@ -41,11 +41,14 @@ const CrmCatalogos = {
     if (!this.ativo()) return '';
     const nova = !o.id, obrig = nova ? '<span class="obrig">*</span> ' : '';
     const dep = this.L.departamentoDaOp(o, App.state.equipas);
-    return `<div class="row-3" id="opCatalogos">
+    // Ordem de preenchimento: Departamento, depois a Área (opcional, só as desse departamento) e só depois os Serviços.
+    return `<div id="opCatalogos"><div class="row-2">
         <label><span class="rotulo-campo">${obrig}Departamento</span><select id="opDepartamento">${Crm.opcoes(this.departamentos(), dep, d => d.nome, 'Seleciona…')}</select></label>
+        <label${Crm.temPrevisao === false ? ' hidden' : ''}><span class="rotulo-campo">Área responsável <span class="nota">(opcional)</span></span><select id="opEquipaPrev"${Crm.temPrevisao === false ? ' disabled' : ''}><option value="">Sem área</option>${this.L.areasDoDepartamento(App.state.equipas, dep, o.equipa_id).map(e => `<option value="${escapeAttr(e.id)}"${e.id === o.equipa_id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></label>
+      </div><div class="row-2">
         <div class="crm-servicos-campo"><span class="rotulo-campo">${obrig}Serviços <span class="nota">(podes escolher vários)</span></span><div id="opServicos" class="crm-servicos-lista"></div></div>
         <label><span class="rotulo-campo">${obrig}Mercado</span><select id="opMercado">${Crm.opcoes(this.L.mercadosEscolhiveis(Crm.d.mercados, o.mercado_id), o.mercado_id, m => m.nome + (m.ativo === false ? ' (inativo)' : ''), 'Seleciona…')}</select></label>
-      </div>`;
+      </div></div>`;
   },
   // Serviço depende do departamento; a Área responsável (equipa) também se restringe ao departamento escolhido.
   ligarCampos(m, o) {
@@ -68,17 +71,18 @@ const CrmCatalogos = {
         if (herdado) selMerc.value = herdado;
       });
     }
-    const preencherAreas = () => {
+    // limpar: ao mudar de departamento, a área que não pertence ao novo sai (a Área é opcional).
+    const preencherAreas = (limpar) => {
       const selArea = m.querySelector('#opEquipaPrev');
       if (!selArea) return;
-      const atual = selArea.value;
+      const atual = limpar ? this.L.areaAposMudarDepartamento(App.state.equipas, selArea.value, selDep.value) : selArea.value;
       const areas = this.L.areasDoDepartamento(App.state.equipas, selDep.value, atual);
-      selArea.innerHTML = '<option value="">Por atribuir</option>' + areas.map(e => `<option value="${escapeAttr(e.id)}"${e.id === atual ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('');
+      selArea.innerHTML = '<option value="">Sem área</option>' + areas.map(e => `<option value="${escapeAttr(e.id)}"${e.id === atual ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('');
     };
     preencherServicos(o.id ? this.servicosDaOp(o) : []);
     selDep.addEventListener('change', () => {
       preencherServicos(marcados().filter(id => this.L.servicoAposMudarDepartamento(Crm.d.servicos, id, selDep.value)));
-      preencherAreas();
+      preencherAreas(true);
     });
     preencherAreas();
     // Escolher a Área sem departamento escolhido preenche o departamento da área (e, com ele, a lista de serviços).
@@ -103,7 +107,9 @@ const CrmCatalogos = {
     const c = { departamentoId: dep, servicoIds, mercadoId: m.querySelector('#opMercado').value };
     const erro = this.L.validar(c, Crm.d.servicos, Crm.d.mercados, ehNova);
     if (erro) return { erro };
-    return { campos: { departamento_id: c.departamentoId || null, servico_id: null, mercado_id: c.mercadoId || null }, servicoIds };
+    const campos = { departamento_id: c.departamentoId || null, servico_id: null, mercado_id: c.mercadoId || null };
+    if (selArea && !selArea.disabled) campos.equipa_id = selArea.value || null;   // a Área é opcional
+    return { campos, servicoIds };
   },
 
   // ============================ Editor das listas (Administrador) ============================

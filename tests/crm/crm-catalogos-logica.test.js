@@ -119,3 +119,11 @@ test('ao escolher a Área sem departamento, o departamento passa a ser o da áre
   assert.equal(C.departamentoAoEscolherArea('', 'a3', equipas), '');
   assert.equal(C.departamentoAoEscolherArea('', '', equipas), '');
 });
+
+test('mudar de departamento: a Área (opcional) só se mantém se pertencer ao novo', () => {
+  assert.equal(C.areaAposMudarDepartamento(equipas, 'e1', 'dtd'), 'e1');
+  assert.equal(C.areaAposMudarDepartamento(equipas, 'e1', 'aca'), '');
+  assert.equal(C.areaAposMudarDepartamento(equipas, 'e1', ''), 'e1');
+  assert.equal(C.areaAposMudarDepartamento(equipas, '', 'dtd'), '');
+  assert.equal(C.areaAposMudarDepartamento(equipas, 'nao-existe', 'dtd'), '');
+});

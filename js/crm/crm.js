@@ -1247,7 +1247,7 @@ const Crm = {
         <label>Duração (meses) <input type="number" id="opDuracaoPrev" min="1" max="120" step="1" value="${o.duracao_meses || ''}" placeholder="por defeito: ${def.duracao}"></label>
       </div>
       <p class="hint" id="opDefeitoPrev" style="margin:0 0 6px;">Em branco, o trabalho começa ${def.apos} mês(es) depois da data prevista de fecho e dura ${def.duracao} meses.</p>
-      <label>Área responsável <select id="opEquipaPrev"><option value="">Por atribuir</option>${equipas.map(e => `<option value="${escapeAttr(e.id)}"${o.equipa_id === e.id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></label>
+      ${CrmCatalogos.ativo() ? '' : `<label>Área responsável <select id="opEquipaPrev"><option value="">Por atribuir</option>${equipas.map(e => `<option value="${escapeAttr(e.id)}"${o.equipa_id === e.id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></label>`}
       <div data-plano-op="${escapeAttr(o.id || '')}" style="margin-top:6px;">${this.planoFicaNaOp(o) ? '' : `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(o))}</p>`}</div>`;
   },
   // Só se edita o plano na oportunidade se já lá houver um guardado e ainda não houver proposta onde o pôr.
@@ -1523,8 +1523,8 @@ const Crm = {
         <label>Responsável Comercial <select id="opResp">${this.optResponsaveis(o.responsavel_id, 'Sem responsável')}</select></label>
       </div>
       <div class="row-2">
-        <label>Origem <input type="text" id="opOrigem" list="opOrigens" value="${escapeAttr(o.origem || '')}" placeholder="Como surgiu?">
-          <datalist id="opOrigens">${this.ORIGENS.map(x => `<option value="${escapeAttr(x)}">`).join('')}</datalist></label>
+        <label>Origem <select id="opOrigem"><option value="">Sem origem</option>${this.ORIGENS.concat(o.origem && !this.ORIGENS.includes(o.origem) ? [o.origem] : []).map(x => `<option value="${escapeAttr(x)}"${x === o.origem ? ' selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select>
+        </label>
         <label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO()))}" placeholder="Ex.: 2026/829" autocomplete="off"
           title="O ano vem preenchido (podes alterá-lo); escreve o número que vem do GIAF. As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>
       </div>
@@ -1686,7 +1686,7 @@ const Crm = {
       const ini = m.querySelector('#opInicioPrev').value, dur = m.querySelector('#opDuracaoPrev').value;
       novo.inicio_previsto = ini ? ini + '-01' : null;
       novo.duracao_meses = dur ? Math.max(1, Math.min(120, Math.round(Number(dur)))) : null;
-      novo.equipa_id = m.querySelector('#opEquipaPrev').value || null;
+      if (m.querySelector('#opEquipaPrev')) novo.equipa_id = m.querySelector('#opEquipaPrev').value || null;
       if (m._planoOp) {
         planoNovo = this.planoDoEditor(m._planoOp);
         const erro = this.erroDoPlano(planoNovo);
