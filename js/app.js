@@ -2732,12 +2732,6 @@ const App = {
     const cargoSoTexto = comCargos && r.papel && !cargoAtualId ? r.papel : '';
     const opcoesDepartamentos = '<option value="">Escolhe o departamento</option>' + [...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(d => `<option value="${escapeAttr(d.id)}">${escapeHtml(d.nome)}</option>`).join('') + (this.state.equipas.some(eq => !eq.departamentoId) ? '<option value="__sem">Sem departamento</option>' : '');
     // Nível no CRM (só o Administrador o muda). Quem é diretor ou líder tem sempre acesso: escolhe-se só entre ver e editar.
-    const crmVia = existente ? PessoasLogica.acessoCrm(r, this.state) : null;
-    const crmEditavel = !!existente && this.souAdmin() && crmVia !== 'admin';
-    const crmNivel = (existente && PessoasLogica.nivelCrm(r, this.state)) || 'nao';
-    const semSqlCrm = typeof Sync !== 'undefined' && Sync.temCrmAcesso === false;
-    const opcoesCrm = (crmVia === 'cargo' ? [] : [['nao', 'Sem acesso']]).concat([['ver', 'Só ver — consulta, não altera'], ['editar', 'Editar']])
-      .map(([v, t]) => `<option value="${v}"${v === crmNivel ? ' selected' : ''}>${t}</option>`).join('');
     const html = `
       <label><span class="rotulo-campo"><span class="obrig">*</span> Nome</span>
         <input type="text" id="pessoaNome" value="${escapeAttr(r.nome)}" autocomplete="off" spellcheck="false">
@@ -2767,11 +2761,7 @@ const App = {
         <input type="checkbox" id="pessoaPiloto" ${r.pilotoLembretes ? 'checked' : ''}>
         <span>Recebe os lembretes automáticos por email <span class="hint">(enquanto o Modo piloto estiver ligado em Configurações → Horas → Lembretes por email)</span></span>
       </label>
-      ${crmVia === 'admin' ? '<p class="hint" style="margin:0;">' + Icones.svg('check', 14) + ' Comercial (CRM): como Administrador, vê e edita.</p>' : ''}
-      ${crmEditavel ? `<label><span class="rotulo-campo">Comercial (CRM) <span class="nota">${semSqlCrm ? '— corre primeiro supabase/crm/crm_acesso_pessoas.sql no Supabase' : (crmVia === 'cargo' ? '— tem acesso pelo cargo' : '— só quem edita pode ser responsável por oportunidades, contas e tarefas')}</span></span>
-        <select id="pessoaCrm"${semSqlCrm ? ' disabled' : ''}>${opcoesCrm}</select>
-      </label>` : ''}
-      ${novo ? '<p class="hint" style="margin:0;">O acesso ao CRM e à plataforma definem-se depois de a pessoa existir (o acesso à plataforma, só quando criar conta).</p>' : ''}
+      <p class="hint" style="margin:0;">${novo ? 'Os acessos por módulo (Comercial/CRM, Horas, Equipa…) definem-se depois de a pessoa existir, ' : 'Os acessos por módulo (Comercial/CRM, Horas, Equipa…) definem-se '}em Configurações → Pessoas → Acessos por módulo.</p>
       <div class="barra-guardar">
         <span id="pessoaMsg" class="hint barra-msg"></span>
         <button class="btn btn-primary" id="btnPessoaGuardar" data-guardar>${novo ? 'Criar pessoa' : 'Guardar'}</button>
@@ -2871,13 +2861,6 @@ const App = {
           try { await Sync.atualizarUtilizador(perfil.id, { papel: selAcesso.value }); perfil.papel = selAcesso.value; }
           catch (err) { erros.push('acesso: ' + err.message); }
         }
-      }
-      const selCrm = q('#pessoaCrm');
-      if (selCrm && !selCrm.disabled && selCrm.value !== crmNivel) {
-        // Pelo cargo o acesso já existe: não se mexe na marca de acesso atribuído, só no "Só ver".
-        const acesso = crmVia === 'cargo' ? !!r.crmAcesso : selCrm.value !== 'nao', soVer = selCrm.value === 'ver';
-        try { await Sync.definirAcessoCrm(r.id, acesso, soVer); r.crmAcesso = acesso; r.crmSoVer = soVer; }
-        catch (err) { erros.push('CRM: ' + err.message); }
       }
       this.fecharModal();
       this.renderTudo();
