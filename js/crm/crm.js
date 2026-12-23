@@ -129,10 +129,25 @@ const Crm = {
       proposta: L.indexarPorId(this.d.propostas)
     };
   },
+  // ---------- Quem altera cada oportunidade: o responsável comercial, um superior dele ou o administrador (crm_dono_oportunidade.sql) ----------
+  ctxDono() {
+    return { podeEditar: this.podeEditar(), admin: this.souAdmin(), meuId: this.meuRecursoId(), recursos: App.state.recursos, equipas: App.state.equipas, departamentos: App.state.departamentos || [], agora: Date.now() };
+  },
+  podeAlterarOp(op) { return !op || CrmLogica.podeAlterarOp(op, this.ctxDono()); },
+  textoSoDono(op) {
+    const nomes = CrmLogica.quemPodeAlterar(op, this.ctxDono());
+    return `Só de leitura: esta oportunidade só a alteram ${nomes.length ? nomes.join(', ') : 'quem a criou'} ou o administrador.`;
+  },
+  // Antes de gravar ou apagar uma oportunidade ou uma proposta que já existe (uma oportunidade nova não tem dono a respeitar).
+  exigirDono(chave, obj) {
+    const op = chave === 'oportunidades' ? this.idx.op.get(obj.id) : chave === 'propostas' ? this.idx.op.get(obj.oportunidade_id) : null;
+    if (op && !this.podeAlterarOp(op)) throw new Error(this.textoSoDono(op));
+  },
   async gravar(chave, obj) {
     this.exigirEdicao();
     const linha = Object.assign({}, obj);
     if (!linha.id) linha.id = crypto.randomUUID();
+    this.exigirDono(chave, linha);
     if (this.COM_ATUALIZADO_EM.includes(chave)) linha.atualizado_em = new Date().toISOString();
     TempoReal.inicioEscrita('crm');
     let data, error;
@@ -160,6 +175,7 @@ const Crm = {
   },
   async apagar(chave, id) {
     this.exigirEdicao();
+    if (chave === 'oportunidades' || chave === 'propostas') this.exigirDono(chave, this.d[chave].find(x => x.id === id) || { id });
     TempoReal.inicioEscrita('crm');
     let error;
     try { ({ error } = await supabaseClient.from(this.TABELAS[chave]).delete().eq('id', id)); }
@@ -679,7 +695,7 @@ const Crm = {
     const atrasada = op.data_prevista_fecho && op.data_prevista_fecho < hoje;
     const dica = [op.titulo, conta && conta.nome, this.euro(op.valor_estimado) + (etapa ? ' · ' + etapa.nome : ''),
       this._primeiroNome(op.responsavel_id), op.data_prevista_fecho ? 'Fecho previsto: ' + this.data(op.data_prevista_fecho) : 'Sem data de fecho'].filter(Boolean).join('\n');
-    return `<div class="crm-cal-op${atrasada ? ' atrasada' : ''}" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}" title="${escapeAttr(dica)}">
+    return `<div class="crm-cal-op${atrasada ? ' atrasada' : ''}" draggable="${this.podeAlterarOp(op)}" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}" title="${escapeAttr(dica)}">
       <b>${escapeHtml(op.titulo)}</b><span>${escapeHtml(conta ? conta.nome : (op.conta_id ? '—' : 'Sem cliente'))} · ${this.euro(op.valor_estimado)}</span></div>`;
   },
   htmlCalendario() {
@@ -714,6 +730,7 @@ const Crm = {
     const op = this.idx.op.get(opId);
     if (!op || op.data_prevista_fecho === dia) return;
     if (!this.podeEditar()) { App.toast('Tens o CRM em "Só ver": não podes alterar.'); this.renderAtual(); return; }
+    if (!this.podeAlterarOp(op)) { App.toast(this.textoSoDono(op)); this.renderAtual(); return; }
     if (CrmLogica.categoriaDe(op, this.idx.etapa) !== 'aberta') { App.toast('Só se muda a data prevista de fecho de oportunidades em curso.'); return; }
     try {
       await this.gravar('oportunidades', Object.assign({}, op, { data_prevista_fecho: dia }));
@@ -781,7 +798,7 @@ const Crm = {
       const dica = p ? `Proposta v${p.versao || 1} · ${this.ESTADOS_PROPOSTA[p.estado] || p.estado || ''}` : 'Referência GIAF da oportunidade';
       return `<span class="crm-badge" title="${escapeAttr(dica)}">${p ? '' : 'Ref.'} ${escapeHtml(ref || 'sem ref.')}</span>`;
     }).join('');
-    return `<div class="crm-card" draggable="true" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">
+    return `<div class="crm-card" draggable="${this.podeAlterarOp(op)}" data-op-id="${escapeAttr(op.id)}" data-crm-acao="abrir-op" data-id="${escapeAttr(op.id)}">
       <div class="crm-card-titulo">${escapeHtml(op.titulo)}${this.avisoProvaGanho(op)}</div>
       <div class="crm-card-conta">${op.conta_id ? escapeHtml(conta ? conta.nome : '—') : '<i>Sem cliente</i>'}</div>
       <div class="crm-card-linha crm-card-valor"><b>${this.euro(op.valor_estimado)}</b>${refs ? `<span class="crm-card-props">${refs}</span>` : ''}</div>
@@ -849,7 +866,7 @@ const Crm = {
         <td><select data-op-ed="equipa_id" data-id="${id}" style="min-width:110px;">${optArea(op.equipa_id)}</select></td>` : ''}
         <td><select data-op-ed="responsavel_id" data-id="${id}" style="min-width:140px;">${optResp(op.responsavel_id)}</select></td>
         <td><button type="button" class="btn btn-sm" data-crm-acao="abrir-op" data-id="${id}" title="Abrir a ficha completa (${this.ehCandidatura(op) ? 'candidatura, interações, follow-ups' : 'propostas, interações, follow-ups, plano de faturação'})">Abrir</button></td></tr>`;
-    }).join('');
+    }).map((linha, i) => this.podeAlterarOp(ops[i]) ? linha : linha.replace(/ data-op-ed=/g, ' disabled data-op-ed=')).join('');
     let thTitulo = this.th('ops', 'titulo', 'Título');
     thTitulo = /class="ord-/.test(thTitulo) ? thTitulo.replace('class="', 'class="crm-col-fixa ') : thTitulo.replace('<th ', '<th class="crm-col-fixa" ');
     return `<div class="table-scroll crm-lista-ed"><table class="tabela-crud crm-tabela-ed"><thead><tr>
@@ -898,6 +915,7 @@ const Crm = {
     const op = this.idx.op.get(opId), etapa = this.idx.etapa.get(etapaId);
     if (!op || !etapa || op.etapa_id === etapaId) return;
     if (!this.podeEditar()) { App.toast('Tens o CRM em "Só ver": não podes alterar.'); this.renderAtual(); return; }
+    if (!this.podeAlterarOp(op)) { App.toast(this.textoSoDono(op)); this.renderAtual(); return; }
     if (etapa.tipo_id !== op.tipo_id) { App.toast('Esta etapa pertence a outro tipo de oportunidade.'); return; }
     if (etapa.categoria === 'perdida') { this.abrirModalPerda(op, etapa); return; }
     if (etapa.categoria === 'ganha') { this.abrirModalGanha(op, etapa); return; }
@@ -1774,14 +1792,17 @@ const Crm = {
     // Para não se perder o que se escreva enquanto a gravação vai a caminho (a ficha volta a ser desenhada a seguir).
     const campos = () => Array.from(m.querySelectorAll('input[id^="op"],textarea[id^="op"],select[id^="op"]')).map(c => [c.id, c.value]);
     const enviados = new Map(campos());
+    // Quem passa a oportunidade a outra pessoa e deixa de a poder alterar grava primeiro o resto; o responsável muda no fim.
+    const passaNoFim = !!op && novo.responsavel_id !== op.responsavel_id && !this.podeAlterarOp(novo);
     try {
-      const gravada = await this.gravar('oportunidades', novo);
+      let gravada = await this.gravar('oportunidades', passaNoFim ? Object.assign({}, novo, { responsavel_id: op.responsavel_id }) : novo);
       if (efeitoEtapa === 'anular') await this.carregar(true);   // a base anulou a proposta e o orçamento enviados: relê-os
       if (cat.servicoIds && CrmCatalogos.ativo()) await CrmCatalogos.gravarServicos(gravada.id, cat.servicoIds);
       if (cat.linhas && CrmCatalogos.estimativaAtiva()) await CrmCatalogos.gravarEstimativa(gravada.id, cat.linhas);
       if (!op) await this.gravarContactoInicial(gravada, m, proximo, proximoData);
       if (planoNovo && JSON.stringify(planoNovo) !== planoInicial) await this.gravarPlanoFaturas(gravada, planoNovo);
       const acertadas = await this.acertarReferenciasPropostas(gravada);
+      if (passaNoFim) gravada = await this.gravar('oportunidades', Object.assign({}, this.idx.op.get(gravada.id), { responsavel_id: novo.responsavel_id }));
       this.renderAtual();
       if (op) {
         const entretanto = campos().filter(([id, valor]) => enviados.has(id) && enviados.get(id) !== valor);
@@ -1810,7 +1831,7 @@ const Crm = {
   },
   // Grava nas propostas de uma oportunidade a referência que dela decorre (ver CrmLogica.referenciasAAcertar). Devolve quantas mudaram.
   async acertarReferenciasPropostas(op) {
-    if (this.ehCandidatura(op)) return 0;   // a referência da candidatura é do sistema
+    if (this.ehCandidatura(op) || !this.podeAlterarOp(op)) return 0;   // a da candidatura é do sistema; e só quem altera a oportunidade
     const acertos = CrmLogica.referenciasAAcertar(this.d.propostas, op.id, op.referencia_giaf);
     for (const a of acertos) await this.gravar('propostas', Object.assign({}, a.proposta, { referencia_giaf: a.para }));
     return acertos.length;
@@ -1908,6 +1929,14 @@ const Crm = {
   async sincronizarValorProposta(propostaId) {
     const p = this.idx.proposta.get(propostaId);
     if (!p || !this.podeEditar()) return;
+    if (!this.podeAlterarOp(this.idx.op.get(p.oportunidade_id))) {   // líder de uma área que só gravou o orçamento: a base acerta os valores
+      try {
+        const r = await supabaseClient.rpc('crm_acertar_valores', { p_proposta: p.id });
+        if (r.error) throw r.error;
+        await this.carregar(true); this.renderAtual();
+      } catch (err) { console.error(err); }
+      return;
+    }
     const v = this.valorProposta(p);
     try {
       if (Number(p.valor) !== v) await this.gravar('propostas', Object.assign({}, p, { valor: v }));
@@ -1936,7 +1965,7 @@ const Crm = {
   async reconciliarValoresOrcamento() {
     if (!this.podeEditar()) return;
     try {
-      const ids = this.d.oportunidades.filter(o => { const v = this.valorPorOrcamento(o); return v !== null && Number(o.valor_estimado) !== v; }).map(o => o.id);
+      const ids = this.d.oportunidades.filter(o => this.podeAlterarOp(o)).filter(o => { const v = this.valorPorOrcamento(o); return v !== null && Number(o.valor_estimado) !== v; }).map(o => o.id);
       for (const id of ids) await this.sincronizarValorOportunidade(id);
       if (ids.length && this.renderAtual) this.renderAtual();
     } catch (err) { console.error(err); }
@@ -1945,7 +1974,7 @@ const Crm = {
   async sincronizarValorOportunidade(opId) {
     const op = this.idx.op.get(opId);
     const v = this.valorPorOrcamento(op);
-    if (v === null || Number(op.valor_estimado) === v) return;
+    if (v === null || Number(op.valor_estimado) === v || !this.podeAlterarOp(op)) return;
     await this.gravar('oportunidades', Object.assign({}, op, { valor_estimado: v }));
   },
   // Referência GIAF da oportunidade (a sua, ou a do projeto ligado).
@@ -2026,11 +2055,13 @@ const Crm = {
     if (id && !p) return;
     if (!id && !this.d.oportunidades.length) { App.toast('Cria primeiro uma oportunidade.'); return; }
     const cand = this.nomeProposta(p.oportunidade_id) === 'candidatura', Nome = cand ? 'Candidatura' : 'Proposta';
-    this.abrir(id ? Nome : (cand ? 'Nova candidatura' : 'Nova proposta'), this.htmlFormProposta(p, !!opId) + this.botoesForm(!!id) + (id ? '<h4 class="crm-h">Orçamentos</h4><div id="propOrc"></div>' : ''), false,
+    this.abrir(id ? Nome : (cand ? 'Nova candidatura' : 'Nova proposta'), '<div id="propJanela">' + this.htmlFormProposta(p, !!opId) + this.botoesForm(!!id) + (id ? '<h4 class="crm-h">Orçamentos</h4><div id="propOrc"></div>' : '') + '</div>', false,
       id ? { chave: 'prop:' + id, rotulo: `${Nome} ${p.referencia_giaf || 'v' + p.versao}`, reabrir: () => this.abrirProposta(id) } : null);
     App.els.modal.classList.add('modal-proposta'); // a proposta tem campos largos (oportunidade, valor, plano de faturação): janela mais larga que um formulário normal
     this.ligarFormProposta(this.corpo(), p, () => this.fecharOuVoltar());
     if (id && typeof Orc !== 'undefined') Orc.secOrcamentos(this.corpo().querySelector('#propOrc'), p);
+    const opDaProp = this.idx.op.get(p.oportunidade_id);
+    if (id && opDaProp && !this.podeAlterarOp(opDaProp)) CrmSoVer.trancar([this.corpo().querySelector('#propJanela')], this.textoSoDono(opDaProp));
   },
   htmlTabelaPropostas(lista, comOp) {
     if (!lista.length) return '';
@@ -2090,7 +2121,7 @@ const Crm = {
   // a proposta e o orçamento enviados, caso antigo a regularizar).
   htmlBotaoMarcarEnviada(opId) {
     const op = this.idx.op.get(opId), etapa = op && this.idx.etapa.get(op.etapa_id), marco = op && CrmLogica.etapaEnviada(this.d.etapas, op.tipo_id);
-    if (!op || !etapa || !marco || etapa.categoria !== 'aberta' || !this.podeEditar()) return '';
+    if (!op || !etapa || !marco || etapa.categoria !== 'aberta' || !this.podeEditar() || !this.podeAlterarOp(op)) return '';
     const emOrdem = this.d.propostas.some(p => p.oportunidade_id === op.id && ['enviada', 'aceite'].includes(p.estado)) && typeof Orc !== 'undefined' && (Orc.d.resumos || []).some(o => ['enviado', 'validado'].includes(o.estado) && this.d.propostas.some(p => p.id === o.proposta_id && p.oportunidade_id === op.id && ['enviada', 'aceite'].includes(p.estado)));
     if (etapa.ordem >= marco.ordem && emOrdem) return '';
     const nome = this.nomeProposta(opId);
@@ -2455,6 +2486,8 @@ const Crm = {
     this.secPropostas(raiz.querySelector('#opSecProp'), opId);
     this.secAtividade(raiz.querySelector('#opSecAtiv'), { opId });
     this.renderTopoOp(opId);
+    // Quem não é o responsável, um superior dele nem o administrador vê tudo mas não altera (interações e follow-ups ficam abertos).
+    if (!this.podeAlterarOp(op)) CrmSoVer.trancar([this.corpo().querySelector('[data-aba-painel="resumo"]'), raiz.querySelector('[data-aba-painel="propostas"]'), raiz.querySelector('[data-aba-painel="projeto"]')], this.textoSoDono(op));
   },
 
   // ---------- Aba Atividade: interações, reuniões e follow-ups numa lista só ----------
@@ -3366,7 +3399,7 @@ const Crm = {
     if (!this.podeEditar()) return;
     const hoje = this.hoje(), meu = this.meuRecursoId();
     const est = { resp: inicial && inicial.resp === 'meus' ? 'meus' : 'todos', janela: '0', novas: {}, aGravar: false };
-    const lista = () => CrmLogica.aFechar(this.d.oportunidades, this.idx.etapa, hoje, Number(est.janela), est.resp === 'meus' ? meu : null);
+    const lista = () => CrmLogica.aFechar(this.d.oportunidades, this.idx.etapa, hoje, Number(est.janela), est.resp === 'meus' ? meu : null).filter(o => this.podeAlterarOp(o));
     const pendentes = () => Object.keys(est.novas).filter(id => est.novas[id]);
     App.abrirModal('Rever datas de fecho', '<div id="crmRevFechos"></div>', { largo: true, alteracoes: () => pendentes().length > 0 });
     const raiz = document.getElementById('crmRevFechos');
@@ -3806,6 +3839,8 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
         contas: D.contas, oportunidades: D.oportunidades, tipos: D.tipos, etapas: D.etapas,
         recursos: App.state.recursos, projetos: Object.values(App.state.projetos), tarefas: D.tarefas
       }, { formatoData: formato, criarContas: opts.criarContas, criarFollowups: opts.criarFollowups, atualizarExistentes: opts.atualizarExistentes, mapaTipos, mapaEtapas, motivoPadrao });
+      const alheias = r.atualizar.filter(u => !this.podeAlterarOp(u.op));
+      r.atualizar = r.atualizar.filter(u => this.podeAlterarOp(u.op));
       const nomeEtapa = id => (this.idx.etapa.get(id) || {}).nome || '—';
       // Texto legível de uma alteração ("valor: 8 100 € → 12 600 €").
       const nomeResp = id => id ? this.recursoNome(id) : '—';
@@ -3827,6 +3862,7 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
             <td>${u.mudancas.map(m => escapeHtml(textoMudanca(m))).join('<br>')}${u.reabre ? '<br><b style="color:var(--vermelho)">' + Icones.svg('alert-triangle', 14) + ' reabre uma oportunidade já fechada</b>' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
         ${this.htmlProblemas('Sem conta correspondente', r.semConta, d => `Linha ${d.linha}: ${d.titulo} (conta "${d.conta}" não existe)`)}
         ${this.htmlProblemas('Duplicadas', r.duplicadas, d => `Linha ${d.linha}: ${d.titulo}`)}
+        ${this.htmlProblemas('Não vão ser atualizadas (não és o responsável comercial nem um superior dele)', alheias, d => `Linha ${d.linha}: ${d.titulo}`)}
         ${this.htmlProblemas('Avisos', r.avisos, d => `Linha ${d.linha}: ${d.motivo}`)}
         ${this.htmlProblemas('Inválidas', r.invalidas, d => `Linha ${d.linha}: ${d.motivo}`)}
         <div class="crm-acoes-form"><button class="btn btn-primary" id="impConfirmar"${r.novas.length || r.atualizar.length || r.followupsExistentes.length ? '' : ' disabled'}>Importar ${r.novas.length} novas${r.atualizar.length ? ` e atualizar ${r.atualizar.length}` : ''}</button></div>`;

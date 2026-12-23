@@ -45,6 +45,36 @@ const CrmSoVer = {
       raiz.prepend(p);
     }
   },
+  // ---------- Só de leitura numa oportunidade de que não se é responsável (ver Crm.podeAlterarOp) ----------
+  // Ao contrário do "Só ver", isto aplica-se só às partes da janela da oportunidade (interações e follow-ups ficam abertos).
+  DONO_ESCONDER: [
+    ...['nova-proposta', 'criar-orc', 'criar-orc-academia', 'novo', 'novo-academia', 'usar-orc', 'desligar', 'ligar', 'prova', 'marcar-enviada'].map(a => `[data-sec-acao="${a}"]`),
+    '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta', '#opNovoContacto', '#opEstAdd',
+    '[data-est="del"]', '[data-pf-add]', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj'
+  ].join(','),
+  DONO_PARADOS: ['[data-f]', '[data-pf]', 'input', 'select', 'textarea'].join(','),
+  aplicarDono(el, texto) {
+    el.querySelectorAll(this.DONO_ESCONDER).forEach(x => { x.style.display = 'none'; });
+    el.querySelectorAll(this.DONO_PARADOS).forEach(x => { x.disabled = true; x.classList.add('crm-parado'); });
+    el.querySelectorAll('[data-sec-acao="editar-proposta"]').forEach(x => { if (x.textContent !== 'Ver') x.textContent = 'Ver'; });
+    el.querySelectorAll('.crm-acoes-form').forEach(barra => {
+      if (![...barra.querySelectorAll('button')].some(b => b.style.display !== 'none')) barra.style.display = 'none';
+    });
+    if (!el.querySelector(':scope > .crm-aviso-so-ver')) {
+      const p = document.createElement('p');
+      p.className = 'crm-aviso-so-ver';
+      p.textContent = texto;
+      el.prepend(p);
+    }
+  },
+  trancar(elementos, texto) {
+    (elementos || []).filter(Boolean).forEach(el => {
+      this.aplicarDono(el, texto);
+      if (el._crmDono) return;
+      el._crmDono = new MutationObserver(() => this.aplicarDono(el, texto));
+      el._crmDono.observe(el, { childList: true, subtree: true });
+    });
+  },
   // Aplica já e sempre que o conteúdo for redesenhado. Liga-se uma vez por contentor; a editores não faz nada.
   observar(raiz, comAviso) {
     if (!raiz) return;

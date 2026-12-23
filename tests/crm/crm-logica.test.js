@@ -487,3 +487,44 @@ test('uma proposta anulada deixa de estar em vigor', () => {
   assert.equal(C.propostaVigente([{ id: 'a', oportunidade_id: 'o', versao: 2, estado: 'anulada' }, { id: 'b', oportunidade_id: 'o', versao: 1, estado: 'rascunho' }], 'o').id, 'b');
   assert.equal(C.propostaVigente([{ id: 'a', oportunidade_id: 'o', versao: 1, estado: 'anulada' }], 'o'), null);
 });
+
+// ---------- Quem altera uma oportunidade ----------
+const pessoas = {
+  recursos: [
+    { id: 'cons', nome: 'Consultor', equipaId: 'eqA' }, { id: 'lider', nome: 'Líder A', equipaId: 'eqA' }, { id: 'dir', nome: 'Diretor', departamentoId: 'dep1' },
+    { id: 'outro', nome: 'Líder B', equipaId: 'eqB' }, { id: 'dir2', nome: 'Diretor 2', departamentoId: 'dep2' }, { id: 'zé', nome: 'Zé', equipaId: 'eqA' }
+  ],
+  equipas: [{ id: 'eqA', liderId: 'lider', departamentoId: 'dep1' }, { id: 'eqB', liderId: 'outro', departamentoId: 'dep2' }],
+  departamentos: [{ id: 'dep1', diretorId: 'dir' }, { id: 'dep2', diretorId: 'dir2' }]
+};
+const agora = Date.parse('2026-12-23T12:00:00Z');
+const ctxDe = (meuId, extra) => Object.assign({ podeEditar: true, admin: false, meuId, agora }, pessoas, extra || {});
+const opDe = (resp, extra) => Object.assign({ responsavel_id: resp, criado_por_id: resp, criado_em: '2026-12-01T10:00:00Z' }, extra || {});
+
+test('altera a oportunidade: responsável, team leader, diretor ou administrador; os outros não', () => {
+  const op = opDe('cons');
+  for (const quem of ['cons', 'lider', 'dir']) assert.equal(C.podeAlterarOp(op, ctxDe(quem)), true, quem);
+  for (const quem of ['zé', 'outro', 'dir2']) assert.equal(C.podeAlterarOp(op, ctxDe(quem)), false, quem);
+  assert.equal(C.podeAlterarOp(op, ctxDe('outro', { admin: true })), true);
+  assert.equal(C.podeAlterarOp(op, ctxDe('cons', { podeEditar: false })), false);   // «Só ver» nunca altera
+  assert.equal(C.podeAlterarOp(op, ctxDe(null)), false);
+});
+test('a oportunidade do team leader: o superior dele é o diretor, não os colegas da equipa', () => {
+  assert.equal(C.podeAlterarOp(opDe('lider'), ctxDe('cons')), false);
+  assert.equal(C.podeAlterarOp(opDe('lider'), ctxDe('dir')), true);
+});
+test('sem responsável altera quem a criou; criada há pouco para outra pessoa, o criador ainda completa', () => {
+  assert.equal(C.podeAlterarOp(opDe(null, { criado_por_id: 'zé' }), ctxDe('zé')), true);
+  assert.equal(C.podeAlterarOp(opDe(null, { criado_por_id: 'zé' }), ctxDe('outro')), false);
+  const nova = opDe('cons', { criado_por_id: 'outro', criado_em: '2026-12-23T11:55:00Z' });
+  assert.equal(C.podeAlterarOp(nova, ctxDe('outro')), true);
+  assert.equal(C.podeAlterarOp(Object.assign({}, nova, { criado_em: '2026-12-23T11:00:00Z' }), ctxDe('outro')), false);
+});
+test('líderes das áreas de um orçamento e nomes de quem pode alterar', () => {
+  assert.equal(C.lideraAlgumaArea(['eqB'], ctxDe('outro')), true);
+  assert.equal(C.lideraAlgumaArea(['eqB'], ctxDe('dir2')), true);
+  assert.equal(C.lideraAlgumaArea(['eqB'], ctxDe('lider')), false);
+  assert.equal(C.lideraAlgumaArea([null], ctxDe('outro')), false);
+  assert.deepEqual(C.quemPodeAlterar(opDe('cons'), ctxDe('zé')), ['Consultor', 'Líder A', 'Diretor']);
+  assert.deepEqual(C.quemPodeAlterar(opDe(null), ctxDe('zé')), []);
+});

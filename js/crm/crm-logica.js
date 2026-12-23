@@ -192,6 +192,43 @@ const CrmLogica = {
     return doOp.find(p => p.estado === 'aceite') || doOp.slice().sort((a, b) => (b.versao || 0) - (a.versao || 0))[0] || null;
   },
 
+  // ---------- Quem altera uma oportunidade (supabase/crm/crm_dono_oportunidade.sql; quem impede a sério é a base) ----------
+  // O responsável comercial, um superior dele (team leader da equipa ou diretor do departamento) ou o administrador.
+  // ctx = { podeEditar, admin, meuId, recursos, equipas, departamentos, agora (ms) }.
+  MINUTOS_DE_CRIACAO: 10,   // quem acabou de criar uma oportunidade para outra pessoa ainda completa a gravação
+  eSuperiorDe(recursoId, ctx) {
+    const alvo = (ctx.recursos || []).find(r => r.id === recursoId);
+    if (!alvo || !ctx.meuId || ctx.meuId === recursoId) return false;
+    const eq = (ctx.equipas || []).find(e => e.id === alvo.equipaId);
+    if (eq && eq.liderId === ctx.meuId) return true;
+    return (ctx.departamentos || []).some(d => d.diretorId === ctx.meuId && (d.id === alvo.departamentoId || (!!eq && d.id === eq.departamentoId)));
+  },
+  podeAlterarOp(op, ctx) {
+    if (!op || !ctx || !ctx.podeEditar) return false;
+    if (ctx.admin) return true;
+    if (!ctx.meuId) return false;
+    if (op.responsavel_id === ctx.meuId) return true;
+    if (op.responsavel_id && this.eSuperiorDe(op.responsavel_id, ctx)) return true;
+    if (op.criado_por_id !== ctx.meuId) return false;
+    return !op.responsavel_id || (ctx.agora - Date.parse(op.criado_em)) < this.MINUTOS_DE_CRIACAO * 60000;
+  },
+  // Líder (team leader da equipa ou diretor do departamento dela) de alguma das áreas de um orçamento: pode gravar o conteúdo dele.
+  lideraAlgumaArea(equipaIds, ctx) {
+    if (!ctx || !ctx.podeEditar || !ctx.meuId) return false;
+    return (equipaIds || []).some(id => {
+      const eq = (ctx.equipas || []).find(e => e.id === id);
+      return !!eq && (eq.liderId === ctx.meuId || (ctx.departamentos || []).some(d => d.id === eq.departamentoId && d.diretorId === ctx.meuId));
+    });
+  },
+  // Os nomes de quem pode alterar (além do administrador), para o aviso: responsável, team leader e diretor dele.
+  quemPodeAlterar(op, ctx) {
+    const alvo = op && (ctx.recursos || []).find(r => r.id === op.responsavel_id);
+    if (!alvo) return [];
+    const eq = (ctx.equipas || []).find(e => e.id === alvo.equipaId);
+    const ids = [alvo.id, eq && eq.liderId, ...(ctx.departamentos || []).filter(d => d.id === alvo.departamentoId || (!!eq && d.id === eq.departamentoId)).map(d => d.diretorId)];
+    return [...new Set(ids.filter(Boolean))].map(id => ((ctx.recursos || []).find(r => r.id === id) || {}).nome).filter(Boolean);
+  },
+
   // ---------- «Proposta enviada» é uma ação com pré-requisitos (supabase/crm/crm_proposta_enviada.sql) ----------
   // A etapa «Proposta enviada» de um tipo: a que a base marca (crm_etapas.marco = 'proposta_enviada'), porque o Administrador pode
   // renomear etapas. Enquanto a coluna não existir (nenhuma etapa a traz), serve a etapa em curso com esse nome. null = o tipo não tem.

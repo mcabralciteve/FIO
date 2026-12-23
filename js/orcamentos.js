@@ -173,8 +173,8 @@ const Orc = {
         <span class="hint">${OrcLogica.euro(o.total)}</span><button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
       : Crm.vazioHtml(`Ainda não há orçamentos nesta ${Crm.nomeProposta(proposta.oportunidade_id)}.`)}
       ${validado ? `<p class="hint">${Icones.svg('check', 14)} O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado${cand ? '' : ' — serve de base à faturação'}.</p>` : ''}
-      <button type="button" class="btn btn-sm" data-sec-acao="novo" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">+ Orçamento de serviços</button>
-      ${cand ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="novo-academia" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">+ Orçamento da Academia</button>'}`;
+      ${!Crm.podeAlterarOp(Crm.idx.op.get(proposta.oportunidade_id)) ? '' : `<button type="button" class="btn btn-sm" data-sec-acao="novo" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">+ Orçamento de serviços</button>
+      ${cand ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="novo-academia" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">+ Orçamento da Academia</button>'}`}`;
     Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), novo: () => this.novo(proposta), 'novo-academia': () => this.novo(proposta, 'academia') });
   },
 
@@ -556,30 +556,34 @@ const Orc = {
     const o = this.atual, el = document.getElementById('orcEditor');
     if (!o || !el) return;
     const soLeitura = OrcLogica.soLeituraPorCusto(o);     // candidatura de I&D com custos que esta pessoa não vê
-    const editavel = OrcLogica.editavel(o) && Crm.podeEditar() && !soLeitura, E = OrcLogica;
     const { op, conta } = this.contexto();
+    // Quem pode alterar a oportunidade faz tudo; o líder de uma das áreas só preenche o orçamento (sem estado, envio nem eliminar).
+    const dono = !!this.proposta._pendente || !op.id || Crm.podeAlterarOp(op);
+    const lider = !dono && !o._novo && CrmLogica.lideraAlgumaArea(o.areas.map(a => a.equipa_id), Crm.ctxDono());
+    const editavel = OrcLogica.editavel(o) && Crm.podeEditar() && !soLeitura && (dono || lider), E = OrcLogica;
     const area = o.areas.find(a => a.id === this.areaAtiva) || o.areas[0];
     if (area) this.areaAtiva = area.id;
     const usadas = new Set(o.areas.map(a => a.equipa_id));
     const livres = App.state.equipas.filter(e => !usadas.has(e.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const outroValidado = this.d.resumos.some(x => x.proposta_id === o.proposta_id && x.estado === 'validado' && x.id !== o.id);
     const ctx = { souAdmin: Crm.souAdmin(), outroValidado };
-    const btnEstado = (para, rotulo, cls) => E.podeTransitar(o.estado, para, ctx) ? `<button type="button" class="btn ${cls || ''}" data-orc-acao="estado|${para}">${rotulo}</button>` : '';
+    const btnEstado = (para, rotulo, cls) => dono && E.podeTransitar(o.estado, para, ctx) ? `<button type="button" class="btn ${cls || ''}" data-orc-acao="estado|${para}">${rotulo}</button>` : '';
     this._modoFinanciado = E.porFinanciamento(o);
     const academia = E.ehAcademia(o);
     el.innerHTML = `
-      ${this.proposta._pendente || !op.conta_id ? this.htmlCabOp(op, editavel) : `<p class="hint" style="margin:0 0 6px;">${escapeHtml(conta.nome || '—')} · ${escapeHtml(op.titulo || '—')} · ${Crm.nomeProposta(this.proposta.oportunidade_id)} ${escapeHtml(this.proposta.referencia_giaf || 'v' + this.proposta.versao)}</p>`}
+      ${this.proposta._pendente || (!op.conta_id && dono) ? this.htmlCabOp(op, editavel) : `<p class="hint" style="margin:0 0 6px;">${escapeHtml(conta.nome || '—')} · ${escapeHtml(op.titulo || '—')} · ${Crm.nomeProposta(this.proposta.oportunidade_id)} ${escapeHtml(this.proposta.referencia_giaf || 'v' + this.proposta.versao)}</p>`}
       <div class="row-2">
         <label>Título / descrição da versão <input type="text" data-orc="cab|titulo" value="${escapeAttr(o.titulo || '')}" placeholder="Ex.: Opção A — 3 sessões"${editavel ? '' : ' disabled'}></label>
         <label>Validade da proposta (dias) <input type="number" min="1" data-orc="cab|validade_dias" value="${escapeAttr(o.validade_dias)}"${editavel ? '' : ' disabled'}></label>
       </div>
       ${!academia && (this.ehCandidatura() || E.porFinanciamento(o)) ? `<div class="row-2">
-        <label>Taxa de financiamento (%) <input type="number" min="1" max="200" step="any" data-orc="cab|taxa_financiamento" value="${escapeAttr(o.taxa_financiamento || '')}" placeholder="Ex.: 85"${editavel ? '' : ' disabled'}></label>
-        <label>Taxa de ocupação prevista (%) <input type="number" min="1" max="100" step="any" data-orc="cab|taxa_alocacao" value="${escapeAttr(o.taxa_alocacao || '')}" placeholder="100"${editavel || this.podeMudarOcupacao(o) ? '' : ' disabled'}></label>
+        <label>Taxa de financiamento (%) <input type="number" min="1" max="200" step="any" data-orc="cab|taxa_financiamento" value="${escapeAttr(o.taxa_financiamento || '')}" placeholder="Ex.: 85"${editavel && dono ? '' : ' disabled'}></label>
+        <label>Taxa de ocupação prevista (%) <input type="number" min="1" max="100" step="any" data-orc="cab|taxa_alocacao" value="${escapeAttr(o.taxa_alocacao || '')}" placeholder="100"${(editavel && dono) || this.podeMudarOcupacao(o) ? '' : ' disabled'}></label>
       </div>
       ${this.podeMudarOcupacao(o) ? '<p class="hint" style="margin:0 0 4px;">Orçamento adjudicado: a taxa de ocupação prevista ainda se pode mudar (não altera o preço) e passa para o projeto.</p>' : ''}` : ''}
       <p style="margin:6px 0;"><span class="crm-estado orc-estado-${o.estado}">${E.ESTADOS[o.estado]}</span>
-        ${editavel || !Crm.podeEditar() ? '' : (soLeitura ? '<span class="hint">Só de leitura: o preço de uma candidatura de I&amp;D parte do custo das pessoas, e não tens acesso ao custo de todas as que estão neste orçamento.</span>' : '<span class="hint">Registo fechado — para alterar, cria uma nova versão.</span>')}</p>
+        ${dono ? '' : `<span class="hint">${escapeHtml(lider ? 'Lideras uma das áreas: podes preencher este orçamento; o estado e o envio são do responsável comercial ou de um superior dele.' : Crm.textoSoDono(Crm.idx.op.get(op.id) || op))}</span>`}
+        ${editavel || !Crm.podeEditar() || !dono ? '' : (soLeitura ? '<span class="hint">Só de leitura: o preço de uma candidatura de I&amp;D parte do custo das pessoas, e não tens acesso ao custo de todas as que estão neste orçamento.</span>' : '<span class="hint">Registo fechado — para alterar, cria uma nova versão.</span>')}</p>
       ${E.temCustoOculto(o) && !soLeitura ? '<p class="hint" style="margin:0 0 6px;">O custo de algumas pessoas está reservado: nessas linhas o custo e a margem aparecem como «—». O preço calcula-se na mesma.</p>' : ''}
       ${academia ? '' : `<div class="orc-abas">${o.areas.map(a => `<button type="button" class="chip-projeto${a.id === this.areaAtiva ? ' ativo' : ''}" data-orc-acao="aba|${a.id}">${escapeHtml(a.nome || 'Área')}</button>`).join('')}
         ${editavel ? `<select data-orc="nova-area"><option value="">+ Acrescentar área…</option>${livres.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.nome)}</option>`).join('')}</select>` : ''}</div>`}
@@ -599,18 +603,18 @@ const Orc = {
       </div>
       <div class="crm-acoes-form orc-botoes barra-guardar${this.sujo ? ' form-alterado' : ''}">
         ${editavel ? '<button type="button" class="btn btn-primary" data-orc-acao="guardar" data-guardar>Guardar</button>' : ''}
-        ${o.estado === 'rascunho' ? '<button type="button" class="btn btn-primary" data-orc-acao="enviar" title="Envia a proposta por email ao contacto da oportunidade e copia os ficheiros para a pasta da proposta no SharePoint">' + Icones.svg('mail', 14) + ' Enviar ao cliente</button>' : ''}
-        ${o.estado === 'enviado' ? '<button type="button" class="btn" data-orc-acao="enviar" title="Volta a enviar o email com a proposta">' + Icones.svg('mail', 14) + ' Reenviar ao cliente</button>' : ''}
+        ${dono && o.estado === 'rascunho' ? '<button type="button" class="btn btn-primary" data-orc-acao="enviar" title="Envia a proposta por email ao contacto da oportunidade e copia os ficheiros para a pasta da proposta no SharePoint">' + Icones.svg('mail', 14) + ' Enviar ao cliente</button>' : ''}
+        ${dono && o.estado === 'enviado' ? '<button type="button" class="btn" data-orc-acao="enviar" title="Volta a enviar o email com a proposta">' + Icones.svg('mail', 14) + ' Reenviar ao cliente</button>' : ''}
         ${btnEstado('enviado', o.estado === 'rascunho' ? 'Marcar como enviado (sem email)' : 'Reabrir como enviado')}
         ${btnEstado('validado', 'Validar (adjudicado)', 'btn-primary')}${btnEstado('rejeitado', 'Rejeitar')}${btnEstado('rascunho', 'Reativar (volta a rascunho)')}
-        ${!editavel ? '<button type="button" class="btn" data-orc-acao="nova-versao">Nova versão a partir deste</button>' : ''}
+        ${dono && !editavel ? '<button type="button" class="btn" data-orc-acao="nova-versao">Nova versão a partir deste</button>' : ''}
         ${editavel ? '<button type="button" class="btn" data-orc-acao="atualizar-tarifas" title="Volta a copiar o valor/hora de cada consultor, ou perfil médio, das Pessoas">Atualizar valores/hora</button>' : ''}
         <button type="button" class="btn" data-orc-acao="excel" title="Só a parte para o cliente: sem margem, custos específicos nem valores/hora. Fica na pasta da proposta (se a pasta CLIENTES estiver ligada neste computador); senão, nas Transferências.">${Icones.svg('download', 14)} Proposta cliente (Excel)</button>
         <button type="button" class="btn" data-orc-acao="excel-interno" title="Orçamento completo para uso interno: custos, valores/hora, margens por linha e por área. Nunca o envies ao cliente.">${Icones.svg('download', 14)} Orçamento interno (Excel)</button>
         ${PastaLocal.suportado() ? '<button type="button" class="btn" data-orc-acao="pasta-clientes" title="Escolhe, uma vez neste computador, a pasta CLIENTES sincronizada do SharePoint/OneDrive, para o Excel ser guardado na pasta de cada proposta">' + Icones.svg('folder', 14) + ' Pasta CLIENTES…</button>' : ''}
         <button type="button" class="btn" data-orc-acao="word" title="Preenche a capa e os honorários do modelo de proposta DG015 (Word)">${Icones.svg('file-text', 14)} Proposta Word (DG015)</button>
         <button type="button" class="btn" data-orc-acao="voltar">${this.proposta._pendente ? 'Fechar' : Icones.svg('arrow-back-up', 14) + ' Voltar à ' + Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
-        ${editavel && !o._novo ? '<button type="button" class="btn btn-danger" data-orc-acao="eliminar">Eliminar</button>' : ''}
+        ${dono && editavel && !o._novo ? '<button type="button" class="btn btn-danger" data-orc-acao="eliminar">Eliminar</button>' : ''}
       </div>`;
   },
   // Atualiza só os números calculados (sem refazer a tabela: não se perde o foco a escrever).
@@ -812,7 +816,7 @@ const Orc = {
     } catch (err) { App.toast(this.msgErro(err)); }
   },
   // Num orçamento adjudicado só a taxa de ocupação prevista se muda: é um pressuposto da previsão, não altera o preço.
-  podeMudarOcupacao(o) { return o.estado === 'validado' && (OrcLogica.porFinanciamento(o) || this.ehCandidatura()) && Crm.podeEditar(); },
+  podeMudarOcupacao(o) { return o.estado === 'validado' && (OrcLogica.porFinanciamento(o) || this.ehCandidatura()) && Crm.podeEditar() && Crm.podeAlterarOp(Crm.idx.op.get(this.proposta.oportunidade_id)); },
   async mudarOcupacaoAdjudicada(campo) {
     const o = this.atual, antes = o.taxa_alocacao, era = OrcLogica.taxaAlocacao(o), v = campo.value === '' ? 100 : Number(campo.value);
     const repor = () => { campo.value = antes || ''; };
