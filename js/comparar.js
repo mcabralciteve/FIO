@@ -5,6 +5,34 @@ const Comparar = {
   metrica: 'rec',        // métrica do ranking
   fechados: new Set(),   // departamentos recolhidos
   ligado: false,
+  selecao: null,         // Set de ids de áreas escolhidas (vazio = tudo); lembrada neste browser
+  CHAVE: 'fio.comparar.selecao',
+
+  lerSelecao() {
+    if (!this.selecao) {
+      try { this.selecao = new Set(JSON.parse(localStorage.getItem(this.CHAVE) || '[]')); }
+      catch (e) { this.selecao = new Set(); }
+    }
+    return this.selecao;
+  },
+  guardarSelecao(nova) {
+    this.selecao = nova;
+    try { localStorage.setItem(this.CHAVE, JSON.stringify([...nova])); } catch (e) { /* sem armazenamento: vale só nesta sessão */ }
+  },
+
+  // Áreas que a pessoa pode ver e, dessas, as escolhidas (null = sem escolha: conta tudo).
+  visiveis() { const a = Previsao.ambito(); return App.state.equipas.filter(e => Previsao.noAmbito(e.id, a)); },
+  escolhidas() {
+    const sel = this.lerSelecao(), ids = this.visiveis().map(e => e.id).filter(id => sel.has(id));
+    return ids.length ? new Set(ids) : null;
+  },
+  // Corre fn com o âmbito da Previsão reduzido às áreas escolhidas, para os totais serem só delas.
+  soEscolhidas(escolha, fn) {
+    if (!escolha) return fn();
+    const tinha = Object.prototype.hasOwnProperty.call(Previsao, 'ambito'), antes = Previsao.ambito;
+    Previsao.ambito = () => escolha;
+    try { return fn(); } finally { if (tinha) Previsao.ambito = antes; else delete Previsao.ambito; }
+  },
 
   // Mesmo acesso e âmbito da Previsão: quem vê uma vê a outra.
   podeVer() { return Previsao.podeVer(); },
@@ -53,6 +81,11 @@ const Comparar = {
 
   // Linhas do quadro: cada departamento visível, as suas áreas, o total, e os nomes dos departamentos sem dados.
   quadro(hoje) {
+    const escolha = this.escolhidas();
+    return this.soEscolhidas(escolha, () => this.montar(hoje, escolha));
+  },
+
+  montar(hoje, escolha) {
     const S = App.state, meses = PrevisaoLogica.mesesDoAno(this.filtros.ano || Number(hoje.slice(0, 4)));
     Previsao.mesHoje = hoje.slice(0, 7);
     const dados = this.comFiltros(this.filtros, () => ({ hoje, meses, calc: Previsao.calcular(hoje, meses), ops: Previsao.oportunidades(hoje, meses) }));
@@ -67,11 +100,12 @@ const Comparar = {
       const areas = equipas.map(e => ({ id: e.id, nome: e.nome, t: this.totais(dados, { equipa: e.id }) }))
         .filter(a => a.t.pessoas || !CompararLogica.semDados(a.t))
         .map(a => ({ id: a.id, nome: a.nome, ativa: !CompararLogica.semDados(a.t), mensal: a.t.mensal, i: CompararLogica.indicadores(a.t) }));
-      departamentos.push({ id: d.id, nome: d.nome, i: CompararLogica.indicadores(t), areas });
+      const nTodas = S.equipas.filter(e => e.departamentoId === d.id).length;
+      departamentos.push({ id: d.id, nome: d.nome, parte: escolha && equipas.length < nTodas ? `${equipas.length} de ${nTodas} áreas` : '', i: CompararLogica.indicadores(t), areas });
     });
     const tudo = this.totais(dados, {});
-    const resto = ambito === null ? CompararLogica.resto(tudo, partes) : null;
-    return { departamentos, vazios, resto: resto && CompararLogica.indicadores(resto), total: CompararLogica.indicadores(tudo), estadoCrm: dados.ops.estado, tipos: dados.calc.linhas.concat(dados.ops.linhas).map(l => l.tipo) };
+    const resto = !escolha && ambito === null ? CompararLogica.resto(tudo, partes) : null;
+    return { escolha: !!escolha, departamentos, vazios, resto: resto && CompararLogica.indicadores(resto), total: CompararLogica.indicadores(tudo), estadoCrm: dados.ops.estado, tipos: dados.calc.linhas.concat(dados.ops.linhas).map(l => l.tipo) };
   },
 
   celulas(i) {
@@ -95,12 +129,26 @@ const Comparar = {
     ];
     const corpo = q.departamentos.map(d => {
       const aberto = !this.fechados.has(d.id);
-      return `<tr class="total"><td><button type="button" class="comp-dep" data-comp-dep="${escapeAttr(d.id)}" aria-expanded="${aberto}">${aberto ? '▾' : '▸'} ${escapeHtml(d.nome)}</button></td>${this.celulas(d.i)}</tr>` +
+      return `<tr class="total"><td><button type="button" class="comp-dep" data-comp-dep="${escapeAttr(d.id)}" aria-expanded="${aberto}">${aberto ? '▾' : '▸'} ${escapeHtml(d.nome)}</button>${d.parte ? ` <span class="comp-parte">${d.parte}</span>` : ''}</td>${this.celulas(d.i)}</tr>` +
         (aberto ? d.areas.map(a => `<tr><td class="comp-area">${escapeHtml(a.nome)}</td>${this.celulas(a.i)}</tr>`).join('') : '');
     }).join('') + (q.resto ? `<tr class="total"><td title="Pessoas e projetos sem área ou numa área sem departamento">Sem departamento</td>${this.celulas(q.resto)}</tr>` : '');
-    const total = q.departamentos.length > 1 || Previsao.ambito() === null ? `<tr class="total"><td>Total</td>${this.celulas(q.total)}</tr>` : '';
+    const total = q.departamentos.length > 1 || q.escolha || Previsao.ambito() === null ? `<tr class="total"><td>${q.escolha ? 'Total da seleção' : 'Total'}</td>${this.celulas(q.total)}</tr>` : '';
     return `<thead><tr>${cab.map(([t, dica]) => `<th title="${escapeAttr(dica)}">${t}</th>`).join('')}</tr></thead>
       <tbody>${corpo || `<tr><td colspan="${cab.length}">Sem departamentos com dados neste filtro.</td></tr>`}${corpo ? total : ''}</tbody>`;
+  },
+
+  // Zona "O que comparar": um botão por departamento e por área.
+  htmlSelecao() {
+    const S = App.state, sel = this.escolhidas() || new Set(), porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt');
+    const minhas = this.visiveis();
+    const botao = (ids, nome, classe, ligado) => `<button type="button" class="comp-chip${classe}" data-comp-sel="${escapeAttr(ids.join(','))}" aria-pressed="${ligado}">${escapeHtml(nome)}</button>`;
+    const grupos = S.departamentos.slice().sort(porNome).map(d => {
+      const eq = minhas.filter(e => e.departamentoId === d.id).sort(porNome);
+      if (!eq.length) return '';
+      return `<div class="comp-grupo">${botao(eq.map(e => e.id), d.nome, ' dep', eq.every(e => sel.has(e.id)))}${eq.map(e => botao([e.id], e.nome, '', sel.has(e.id))).join('')}</div>`;
+    }).join('');
+    return `<div class="comp-selecao-topo"><h3>O que comparar</h3><button type="button" class="comp-chip" data-comp-sel="" aria-pressed="${!sel.size}">Tudo</button>
+      <span class="prev-sub">Escolhe departamentos ou áreas soltas; o quadro e os gráficos mostram só esses.</span></div><div class="comp-grupos">${grupos}</div>`;
   },
 
   // ---------- gráficos (só as áreas com valores ou horas) ----------
@@ -177,6 +225,7 @@ const Comparar = {
     const el = document.getElementById('compTabela');
     if (!el || !this.podeVer()) return;
     const hoje = DateUtil.todayISO(), ano = this.filtros.ano || Number(hoje.slice(0, 4)), f = this.filtros;
+    document.getElementById('compSelecao').innerHTML = this.htmlSelecao();
     const q = this.quadro(hoje);
     el.innerHTML = this.tabela(q, ano);
     document.getElementById('compGraficos').innerHTML = this.htmlGraficos(q, ano);
@@ -202,9 +251,10 @@ const Comparar = {
       this.render();
     });
     raiz.addEventListener('click', ev => {
-      const ano = ev.target.closest('[data-comp-ano]'), cen = ev.target.closest('[data-comp-cenario]'), dep = ev.target.closest('[data-comp-dep]'), met = ev.target.closest('[data-comp-metrica]');
+      const ano = ev.target.closest('[data-comp-ano]'), cen = ev.target.closest('[data-comp-cenario]'), dep = ev.target.closest('[data-comp-dep]'), met = ev.target.closest('[data-comp-metrica]'), sel = ev.target.closest('[data-comp-sel]');
       if (ano) this.filtros.ano = Number(ano.dataset.compAno);
       else if (cen) this.filtros.cenario = cen.dataset.compCenario;
+      else if (sel) this.guardarSelecao(sel.dataset.compSel ? CompararLogica.alternar(this.escolhidas() || [], sel.dataset.compSel.split(',')) : new Set());
       else if (met) this.metrica = met.dataset.compMetrica;
       else if (dep) { const id = dep.dataset.compDep; if (this.fechados.has(id)) this.fechados.delete(id); else this.fechados.add(id); }
       else return;

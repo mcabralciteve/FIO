@@ -40,6 +40,13 @@ const CompararLogica = {
     return sobra ? t : null;
   },
 
+  // Seleção do que comparar (ids de áreas; vazia = tudo). Carregar num grupo já todo escolhido tira-o; senão junta-o.
+  alternar(selecao, ids) {
+    const nova = new Set(selecao), todos = ids.length > 0 && ids.every(id => nova.has(id));
+    ids.forEach(id => { if (todos) nova.delete(id); else nova.add(id); });
+    return nova;
+  },
+
   // ---------- gráficos ----------
   PISO_MARGEM: -100,        // margens % abaixo disto desenham-se no limite (senão esmagam as outras)
   METRICAS: [

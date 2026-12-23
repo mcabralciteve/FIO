@@ -65,3 +65,9 @@ test('dispersão: limites dos eixos e áreas sem margem', () => {
   assert.equal(d.yMax, 20);
   assert.equal(d.pontos[0].y, -100);
 });
+
+test('seleção: junta um grupo incompleto e tira um grupo já todo escolhido', () => {
+  assert.deepEqual([...L.alternar(new Set(['a']), ['a', 'b'])], ['a', 'b']);
+  assert.deepEqual([...L.alternar(new Set(['a', 'b', 'c']), ['a', 'b'])], ['c']);
+  assert.deepEqual([...L.alternar([], ['a'])], ['a']);
+});

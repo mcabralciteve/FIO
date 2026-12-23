@@ -2479,3 +2479,12 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 .comp-mini-titulo span{color:var(--cinza-500);}
 .comp-legenda{margin-left:12px;white-space:nowrap;}
 .comp-legenda i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;}
+
+.comp-selecao-topo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}
+.comp-selecao-topo h3{margin:0;}
+.comp-grupos{display:flex;flex-wrap:wrap;gap:10px;}
+.comp-grupo{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid var(--cinza-200);border-radius:10px;padding:4px 6px;}
+.comp-chip{border:1px solid var(--cinza-300);background:none;color:inherit;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer;}
+.comp-chip.dep{font-weight:700;}
+.comp-chip[aria-pressed="true"]{background:#2a6ea6;border-color:#2a6ea6;color:#fff;}
+.comp-parte{font-size:11px;font-weight:400;color:var(--cinza-500);}
