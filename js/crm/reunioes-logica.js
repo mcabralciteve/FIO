@@ -97,21 +97,68 @@ const ReunioesLogica = {
     return [...m].map(([id, titulo]) => ({ id, titulo })).sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
   },
 
+  // ---------- As minhas ----------
+  // eu: { recursoId, nome }. Participei = estou na lista de participantes e não fui marcado como ausente.
+  // Quem foi escrito à mão (sem id) é reconhecido pelo nome.
+  participei(r, eu) {
+    if (!eu) return false;
+    const nome = this.norm(eu.nome);
+    return (r.participantes || []).some(p => p.presente !== false && (p.ref_id
+      ? p.tipo === 'recurso' && !!eu.recursoId && p.ref_id === eu.recursoId
+      : !!nome && this.norm(p.nome) === nome));
+  },
+  // Separa em "as minhas" e "as outras" sem mexer na ordem que a lista já traz.
+  separarMinhas(lista, eu) {
+    const minhas = [], outras = [];
+    (lista || []).forEach(r => (this.participei(r, eu) ? minhas : outras).push(r));
+    return { minhas, outras };
+  },
+
   // ---------- Lista: filtros e ordem ----------
-  // f: { texto, estado ('' = todos), projeto (id ou ''), oportunidade (id ou ''), periodo ('' | 'proximas' | 'passadas') }
-  filtrar(lista, f, agoraMs) {
+  filtrosVazios() { return { texto: '', participante: '', cliente: '', departamento: '', area: '', periodo: '', de: '', ate: '', estado: '', projeto: '', oportunidade: '', porFechar: '' }; },
+  // Quem esteve: os participantes que não foram marcados como ausentes.
+  presentes(r) { return (r.participantes || []).filter(p => p.presente !== false); },
+  // Texto simples das notas (com formatação ou antigas), só para procurar.
+  textoSimples(t) {
+    const s = String(t == null ? '' : t);
+    if (!this.ehHtml(s)) return s;
+    return s.replace(/<\/?(?:p|div|br|ul|ol|li|h3)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&amp;/gi, '&');
+  },
+  // Nomes sem repetições (sem ligar a maiúsculas/acentos), por ordem: [{ id, nome }] — o id é o nome normalizado.
+  nomesUnicos(nomes) {
+    const m = new Map();
+    nomes.forEach(n => { const nome = String(n || '').trim(), id = this.norm(nome); if (id && !m.has(id)) m.set(id, nome); });
+    return [...m].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  },
+  participantesDasReunioes(lista) { return this.nomesUnicos((lista || []).flatMap(r => this.presentes(r).map(p => p.nome))); },
+  clientesDasReunioes(lista) { return this.nomesUnicos((lista || []).map(r => r.cliente)); },
+  // f: ver filtrosVazios(); participante e cliente levam o nome normalizado. org (para departamento e área, que a reunião não
+  // tem: valem os colegas que estiveram): { areaDe(recursoId), departamentosDe(recursoId) → [ids] }.
+  filtrar(lista, f, agoraMs, org) {
     const agora = agoraMs == null ? Date.now() : agoraMs;
     const q = this.norm(f && f.texto);
+    const o = org || { areaDe: () => null, departamentosDe: () => [] };
     const sai = (lista || []).filter(r => {
       if (f && f.estado && r.estado !== f.estado) return false;
       // opsDoProjeto (opcional): oportunidades que deram origem ao projeto filtrado — as suas reuniões também contam
       if (f && f.projeto && r.projeto_id !== f.projeto && !(r.oportunidade_id && (f.opsDoProjeto || []).includes(r.oportunidade_id))) return false;
       if (f && f.oportunidade && r.oportunidade_id !== f.oportunidade) return false;
+      if (f && f.participante && !this.presentes(r).some(p => this.norm(p.nome) === f.participante)) return false;
+      if (f && f.cliente && this.norm(r.cliente) !== f.cliente) return false;
+      if (f && (f.area || f.departamento) && !this.presentes(r).some(p => p.tipo === 'recurso' && p.ref_id &&
+        (f.area ? o.areaDe(p.ref_id) === f.area : o.departamentosDe(p.ref_id).includes(f.departamento)))) return false;
+      if (f && f.porFechar && !this.resumoPontos(r).acoesPorFechar) return false;
       const t = new Date(r.data_hora).getTime();
       if (f && f.periodo === 'proximas' && !(t >= agora)) return false;
       if (f && f.periodo === 'passadas' && !(t < agora)) return false;
+      if (f && f.periodo === 'intervalo') {
+        const dia = this.paraInputLocal(r.data_hora).slice(0, 10);
+        if ((f.de && dia < f.de) || (f.ate && dia > f.ate)) return false;
+      }
       if (q) {
-        const palheiro = this.norm([r.titulo, r.cliente, r.projeto_nome, r.oportunidade_titulo, r.local, ...(r.participantes || []).map(p => p.nome)].join(' '));
+        const palheiro = this.norm([r.titulo, r.cliente, r.projeto_nome, r.oportunidade_titulo, r.local, ...(r.participantes || []).map(p => p.nome),
+          r.ordem_trabalhos, this.textoSimples(r.notas), ...(r.pontos || []).flatMap(p => [p.texto, p.responsavel])].join(' '));
         if (!palheiro.includes(q)) return false;
       }
       return true;

@@ -10,7 +10,8 @@ const Reunioes = {
   carregado: false,
   semTabela: false,
   erro: null,
-  filtros: { texto: '', estado: '', projeto: '', oportunidade: '', periodo: '' },
+  filtros: ReunioesLogica.filtrosVazios(),
+  maisFiltros: false,   // a segunda linha de filtros está aberta
   atual: null,     // reunião em edição (null = a mostrar a lista)
   original: '',     // JSON da reunião como foi aberta/gravada, para saber se há alterações por guardar
   _aGuardar: false,
@@ -38,7 +39,7 @@ const Reunioes = {
   limpar() {
     this.lista = []; this.carregado = false; this.semTabela = false; this.erro = null;
     this.atual = null; this.original = ''; this._aCarregar = null;
-    this.filtros = { texto: '', estado: '', projeto: '', oportunidade: '', periodo: '' };
+    this.filtros = ReunioesLogica.filtrosVazios(); this.maisFiltros = false;
     const c = this.corpo(); if (c) c.innerHTML = '';
   },
   async carregar(forcar) {
@@ -80,14 +81,60 @@ const Reunioes = {
   },
 
   // ============================ Lista ============================
+  // Quem é de que área/departamento (para os filtros).
+  org() {
+    const porId = new Map(App.state.recursos.map(r => [r.id, r]));
+    return { areaDe: id => (porId.get(id) || {}).equipaId || null, departamentosDe: id => PessoasLogica.departamentosDaPessoa(porId.get(id), App.state) };
+  },
+  // A barra de filtros; os resultados desenham-se à parte, para se poder escrever sem perder o cursor.
   renderLista() {
     const f = this.filtros;
     const todas = this.visiveis();
-    const lista = this.L.filtrar(todas, f);
+    const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt');
     const projetos = App.projetosQuePossoVer().slice().sort((a, b) => App.rotuloProjetoCompleto(a).localeCompare(App.rotuloProjetoCompleto(b), 'pt'));
     const opt = (v, t, sel) => `<option value="${escapeAttr(v)}"${sel === v ? ' selected' : ''}>${escapeHtml(t)}</option>`;
+    const sel = (chave, rotulo, todos, opcoes) => `<label class="zoom-label">${rotulo} <select data-reu-filtro="${chave}">${opt('', todos, f[chave])}${opcoes.map(([v, t]) => opt(v, t, f[chave])).join('')}</select></label>`;
     const oportunidades = this.L.oportunidadesDasReunioes(todas);
-    const linhas = lista.map(r => {
+    const pessoas = this.L.participantesDasReunioes(todas), clientes = this.L.clientesDasReunioes(todas);
+    const departamentos = [...App.state.departamentos].sort(porNome);
+    const areas = App.state.equipas.filter(e => !f.departamento || e.departamentoId === f.departamento).sort(porNome);
+    // Um valor que já não está na lista não pode ficar a filtrar às escondidas.
+    if (f.participante && !pessoas.some(p => p.id === f.participante)) f.participante = '';
+    if (f.cliente && !clientes.some(c => c.id === f.cliente)) f.cliente = '';
+    if (f.area && !areas.some(e => e.id === f.area)) f.area = '';
+    const emUso = !!(f.estado || f.projeto || f.oportunidade || f.porFechar);   // um filtro ligado não se esconde
+    const mais = this.maisFiltros || emUso;
+    const data = (chave, rotulo) => `<label class="zoom-label">${rotulo} <input type="date" data-reu-filtro="${chave}" value="${escapeAttr(f[chave])}"></label>`;
+    this.corpo().innerHTML = `<div class="filters crm-barra">
+        <label class="zoom-label">Pesquisar <input type="text" data-reu-filtro="texto" value="${escapeAttr(f.texto)}" placeholder="Título, cliente, notas, ações…"></label>
+        ${sel('participante', 'Participante', 'Todos', pessoas.map(p => [p.id, p.nome]))}
+        ${sel('cliente', 'Cliente', 'Todos', clientes.map(c => [c.id, c.nome]))}
+        ${sel('departamento', 'Departamento', 'Todos', departamentos.map(d => [d.id, d.nome]))}
+        ${sel('area', 'Área', 'Todas', areas.map(e => [e.id, e.nome]))}
+        ${sel('periodo', 'Quando', 'Todas', [['proximas', 'Próximas'], ['passadas', 'Já realizadas / passadas'], ['intervalo', 'Entre datas…']])}
+        ${f.periodo === 'intervalo' ? data('de', 'De') + data('ate', 'Até') : ''}
+        <button type="button" class="btn btn-sm" data-reu-acao="mais" aria-expanded="${mais}"${emUso ? " disabled" : ""}>${mais ? 'Menos filtros' : 'Mais filtros'}</button>
+        <button type="button" class="btn btn-sm" data-reu-acao="limpar">Limpar filtros</button>
+        <span class="crm-barra-fim"><span class="hint" id="reuContagem"></span>
+          <button type="button" class="ib ib-pri" data-reu-acao="nova" data-tip="Registar uma reunião" aria-label="Nova reunião">${Icones.svg('plus')}<span>Nova reunião</span></button></span>
+        ${mais ? `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex-basis:100%">
+          ${sel('estado', 'Estado', 'Todos', Object.entries(this.L.ESTADOS))}
+          ${sel('projeto', 'Projeto', 'Todos', projetos.map(p => [p.id, App.rotuloProjetoCompleto(p)]))}
+          ${oportunidades.length || f.oportunidade ? sel('oportunidade', 'Oportunidade', 'Todas', oportunidades.map(o => [o.id, o.titulo])) : ''}
+          <label class="zoom-label"><input type="checkbox" data-reu-filtro="porFechar"${f.porFechar ? ' checked' : ''}> Com ações por fechar</label>
+        </div>` : ''}
+      </div>
+      <div id="reuResultados"></div>`;
+    this.renderResultados();
+    this.ligar(this.corpo());
+  },
+  renderResultados() {
+    const f = this.filtros;
+    const todas = this.visiveis();
+    const lista = this.L.filtrar(todas, f, null, this.org());
+    this.corpo().querySelector('#reuContagem').textContent = `${lista.length} de ${todas.length} reuniões`;
+    this.corpo().querySelector('[data-reu-acao="limpar"]').disabled = !Object.keys(this.L.filtrosVazios()).some(k => f[k]);
+    const linha = r => {
       const res = this.L.resumoPontos(r);
       const ligacao = [r.projeto_nome, r.oportunidade_titulo].filter(Boolean);
       return `<tr class="crm-linha" data-reu-acao="abrir" data-id="${escapeAttr(r.id)}">
@@ -99,19 +146,14 @@ const Reunioes = {
         <td>${res.acoes ? `${res.acoesPorFechar} por fechar` : '—'}</td>
         <td>${r.ata_versao ? `v${r.ata_versao}` : '—'}</td>
         <td><span class="reu-estado reu-estado-${escapeAttr(r.estado)}">${escapeHtml(this.L.ESTADOS[r.estado] || r.estado)}</span></td></tr>`;
-    }).join('');
-    this.corpo().innerHTML = `<div class="filters crm-barra">
-        <label class="zoom-label">Pesquisar <input type="text" data-reu-filtro="texto" value="${escapeAttr(f.texto)}" placeholder="Título, cliente, projeto, pessoa…"></label>
-        <label class="zoom-label">Quando <select data-reu-filtro="periodo">${opt('', 'Todas', f.periodo)}${opt('proximas', 'Próximas', f.periodo)}${opt('passadas', 'Já realizadas / passadas', f.periodo)}</select></label>
-        <label class="zoom-label">Estado <select data-reu-filtro="estado">${opt('', 'Todos', f.estado)}${Object.entries(this.L.ESTADOS).map(([k, v]) => opt(k, v, f.estado)).join('')}</select></label>
-        <label class="zoom-label">Projeto <select data-reu-filtro="projeto">${opt('', 'Todos', f.projeto)}${projetos.map(p => opt(p.id, App.rotuloProjetoCompleto(p), f.projeto)).join('')}</select></label>
-        ${oportunidades.length || f.oportunidade ? `<label class="zoom-label">Oportunidade <select data-reu-filtro="oportunidade">${opt('', 'Todas', f.oportunidade)}${oportunidades.map(o => opt(o.id, o.titulo, f.oportunidade)).join('')}</select></label>` : ''}
-        <span class="crm-barra-fim"><span class="hint">${lista.length} de ${todas.length} reuniões</span>
-          <button type="button" class="ib ib-pri" data-reu-acao="nova" data-tip="Registar uma reunião" aria-label="Nova reunião">${Icones.svg('plus')}<span>Nova reunião</span></button></span>
-      </div>
+    };
+    // As reuniões em que participei vêm primeiro, num bloco próprio; sem nenhuma, é uma lista simples.
+    const { minhas, outras } = this.L.separarMinhas(lista, { recursoId: this.meuRecursoId(), nome: this.meuNome() });
+    const bloco = (titulo, rs) => rs.length ? `<tr><td colspan="8" style="font-weight:600;background:var(--surface-2)">${titulo} (${rs.length})</td></tr>${rs.map(linha).join('')}` : '';
+    const linhas = minhas.length ? bloco('As minhas reuniões', minhas) + bloco('Outras reuniões', outras) : outras.map(linha).join('');
+    this.corpo().querySelector('#reuResultados').innerHTML = `
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr><th>Data e hora</th><th>Reunião</th><th>Cliente</th><th>Projeto / Oportunidade</th><th>Pessoas</th><th>Ações</th><th>Ata</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table></div>`
         : `<p class="hint" style="margin-top:14px">${todas.length ? 'Nenhuma reunião com estes filtros.' : 'Ainda não há reuniões. Regista a primeira em "+ Nova reunião".'}</p>`}`;
-    this.ligar(this.corpo());
   },
 
   // inicial (opcional): { projetoId, contaId, oportunidadeId } — para começar já ligada (a partir da ficha do cliente/oportunidade).
@@ -170,7 +212,7 @@ const Reunioes = {
         else if (acao === 'todas') {
           if (!this._sairDoEditor()) return;
           // opsDoProjeto: o filtro de projeto inclui também as reuniões das oportunidades que lhe deram origem (como no cartão).
-          this.filtros = { texto: '', estado: '', projeto: proj.id, oportunidade: '', periodo: '', opsDoProjeto: this.oportunidadesDoProjeto(proj.id).map(o => o.id) };
+          this.filtros = Object.assign(this.L.filtrosVazios(), { projeto: proj.id, opsDoProjeto: this.oportunidadesDoProjeto(proj.id).map(o => o.id) });
           App.irParaAba('reunioes');
         }
       });
@@ -563,12 +605,14 @@ const Reunioes = {
     const t = ev.target;
     if (t.dataset.reuFiltro !== undefined) {
       if (t.tagName === 'INPUT' && ev.type === 'change') return; // o texto filtra a escrever
-      this.filtros[t.dataset.reuFiltro] = t.value;
+      this.filtros[t.dataset.reuFiltro] = t.type === 'checkbox' ? (t.checked ? '1' : '') : t.value;
+      if (['estado', 'projeto', 'oportunidade', 'porFechar'].includes(t.dataset.reuFiltro)) this.maisFiltros = true;   // não fechar a linha ao voltar a "Todos"
       if (t.dataset.reuFiltro === 'projeto') this.filtros.opsDoProjeto = null; // escolher outro projeto à mão: volta a valer só o projeto
-      const pos = t.selectionStart;
+      // Escrever (ou escolher datas) só refaz os resultados; escolher numa lista refaz a barra (ex.: as áreas do departamento).
+      if (t.tagName === 'INPUT') { this.renderResultados(); return; }
       this.renderLista();
       const novo = this.corpo().querySelector(`[data-reu-filtro="${t.dataset.reuFiltro}"]`);
-      if (novo && t.tagName === 'INPUT') { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch (e) { /* tipo sem seleção */ } }
+      if (novo) novo.focus();
       return;
     }
     // Quem só lê a reunião mas é o responsável da ação pode marcá-la como feita (grava só essa ação).
@@ -695,6 +739,8 @@ const Reunioes = {
         return this.nova(Object.keys(ini).length ? ini : undefined);
       }
       case 'abrir': return this.abrir(el.dataset.id);
+      case 'mais': this.maisFiltros = !this.maisFiltros; return this.renderLista();
+      case 'limpar': this.filtros = this.L.filtrosVazios(); return this.renderLista();
       case 'recarregar': return this.carregar(true).then(() => this.renderTudo());
       case 'voltar': return this.voltar();
       case 'guardar': return this.guardarComAviso();

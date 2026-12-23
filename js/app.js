@@ -12680,6 +12680,8 @@ const App = {
     if (painel === 'cfgEquipa' && sub === 'alocacoes') this.montarAlocacoesSemHoras(document.getElementById('asPagina'));
   },
   irParaGrupo(grupo) {
+    // "Comercial" abre sempre pelo Dashboard, mesmo que já se esteja noutro ecrã da área.
+    if (grupo === 'comercial') { if (this.abaAtiva !== 'crmDashboard') this.irParaAba('crmDashboard'); return; }
     if (this.grupoDaAba(this.abaAtiva) === grupo) return;
     // O primeiro separador por omissão de "Equipa" (Alocações) só é para quem gere algo: aos outros abre o primeiro visível.
     if (grupo === 'equipa' || grupo === 'configuracoes') {   // o primeiro separador por omissão pode não ser para esta pessoa: abre o primeiro visível

@@ -112,3 +112,62 @@ test('nome do ficheiro da ata: sem acentos nem espaços, com data e versão', ()
   assert.equal(R.nomeFicheiroAta(r, 2), 'Ata_20261105_reuniao_de_arranque_textil_ave_v2.docx');
   assert.equal(R.nomeFicheiroAta(reuniao({ titulo: '???', data_hora: 'x' }), 1), 'Ata_reuniao_v1.docx');
 });
+
+test('as minhas: reconhece quem participou pelo id ou, se escrito à mão, pelo nome; ausente não conta', () => {
+  const eu = { recursoId: 'eu', nome: 'Milton Cabral' };
+  const com = participantes => reuniao({ participantes });
+  assert.equal(R.participei(com([{ tipo: 'recurso', ref_id: 'eu', nome: 'Milton Cabral' }]), eu), true);
+  assert.equal(R.participei(com([{ tipo: 'externo', ref_id: null, nome: 'milton cabral' }]), eu), true);
+  assert.equal(R.participei(com([{ tipo: 'recurso', ref_id: 'eu', nome: 'Milton Cabral', presente: false }]), eu), false);
+  assert.equal(R.participei(com([{ tipo: 'contacto', ref_id: 'x', nome: 'Milton Cabral' }]), eu), false);
+  assert.equal(R.participei(com([]), eu), false);
+});
+
+test('separarMinhas: parte a lista em duas sem mudar a ordem', () => {
+  const meu = [{ tipo: 'recurso', ref_id: 'eu', nome: 'Eu' }];
+  const lista = [reuniao({ id: 'a' }), reuniao({ id: 'b', participantes: meu }), reuniao({ id: 'c' }), reuniao({ id: 'd', participantes: meu })];
+  const { minhas, outras } = R.separarMinhas(lista, { recursoId: 'eu', nome: 'Eu' });
+  assert.deepEqual(minhas.map(r => r.id), ['b', 'd']);
+  assert.deepEqual(outras.map(r => r.id), ['a', 'c']);
+});
+
+test('filtrar por participante e cliente: ignora acentos e quem foi marcado como ausente', () => {
+  const lista = [
+    reuniao({ id: 'a', cliente: 'Têxtil Ave', participantes: [{ tipo: 'recurso', ref_id: 'r1', nome: 'João Sá' }] }),
+    reuniao({ id: 'b', cliente: 'Outra', participantes: [{ tipo: 'recurso', ref_id: 'r1', nome: 'João Sá', presente: false }] })
+  ];
+  const ids = f => R.filtrar(lista, Object.assign(R.filtrosVazios(), f)).map(r => r.id);
+  assert.deepEqual(ids({ participante: 'joao sa' }), ['a']);
+  assert.deepEqual(ids({ cliente: 'textil ave' }), ['a']);
+  assert.deepEqual(R.participantesDasReunioes(lista), [{ id: 'joao sa', nome: 'João Sá' }]);
+  assert.deepEqual(R.clientesDasReunioes(lista).map(c => c.nome), ['Outra', 'Têxtil Ave']);
+});
+
+test('filtrar por departamento e área: contam os colegas que estiveram', () => {
+  const com = (id, ref_id, extra) => reuniao({ id, participantes: [Object.assign({ tipo: 'recurso', ref_id, nome: ref_id }, extra)] });
+  const lista = [com('a', 'r1'), com('b', 'r2'), com('c', 'r1', { presente: false }), com('d', 'r1', { tipo: 'contacto' })];
+  const org = { areaDe: id => ({ r1: 'e1', r2: 'e2' })[id], departamentosDe: id => ({ r1: ['d1'], r2: ['d1', 'd2'] })[id] || [] };
+  const ids = f => R.filtrar(lista, Object.assign(R.filtrosVazios(), f), null, org).map(r => r.id).sort();
+  assert.deepEqual(ids({ departamento: 'd1' }), ['a', 'b']);
+  assert.deepEqual(ids({ departamento: 'd2' }), ['b']);
+  assert.deepEqual(ids({ departamento: 'd1', area: 'e1' }), ['a']);
+});
+
+test('pesquisa livre chega às notas, à ordem de trabalhos, às decisões e às ações', () => {
+  const lista = [reuniao({ notas: '<div>Falar da <b>certi</b>ficação&nbsp;ISO</div><div>depois</div>', ordem_trabalhos: 'Orçamento anual',
+    pontos: [{ tipo: 'acao', texto: 'Enviar amostras', responsavel: 'Rita' }] })];
+  const acha = texto => R.filtrar(lista, Object.assign(R.filtrosVazios(), { texto })).length === 1;
+  ['certificacao iso', 'orçamento anual', 'amostras', 'rita'].forEach(t => assert.equal(acha(t), true, t));
+  assert.equal(acha('div'), false);
+  assert.equal(acha('isodepois'), false);
+});
+
+test('filtrar por intervalo de datas (dia local, extremos incluídos) e por ações por fechar', () => {
+  const em = (id, dia, pontos) => reuniao({ id, data_hora: new Date(2026, 11, dia, 23, 30).toISOString(), pontos: pontos || [] });
+  const lista = [em('a', 1), em('b', 10, [{ tipo: 'acao', texto: 'x', concluida: false }]), em('c', 20, [{ tipo: 'acao', texto: 'y', concluida: true }])];
+  const ids = f => R.filtrar(lista, Object.assign(R.filtrosVazios(), f)).map(r => r.id).sort();
+  assert.deepEqual(ids({ periodo: 'intervalo', de: '2026-12-01', ate: '2026-12-10' }), ['a', 'b']);
+  assert.deepEqual(ids({ periodo: 'intervalo', de: '2026-12-11' }), ['c']);
+  assert.deepEqual(ids({ de: '2026-12-11' }), ['a', 'b', 'c']);
+  assert.deepEqual(ids({ porFechar: '1' }), ['b']);
+});
