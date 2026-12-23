@@ -2350,6 +2350,7 @@ label.pers-item:hover{background:var(--surface-2);}
   select:not([multiple]):not([size]):open::picker-icon{rotate:180deg;}
   /* O texto escolhido, se for mais comprido do que a caixa, fica cortado dentro dela (antes saía por cima do campo ao lado, com a seta). */
   select:not([multiple]):not([size]){overflow:hidden;min-width:0;}
+  select:not([multiple]):not([size])::picker-icon{position:sticky;right:0;}
   .crm-barra select::picker-icon,.pagina .filters select::picker-icon{display:none;}
   /* A lista */
   select:not([multiple]):not([size])::picker(select){

@@ -79,6 +79,8 @@ const AcessosLogica = {
         return res('nao', '');
       }
       case 'ativos': return diretor ? res('editar', 'diretor') : res('nao', '');
+      // Observatório I&D: ninguém o tem por cargo — só o Administrador e quem o recebe (exceção guardada acima). Ver / Editar / Gerir.
+      case 'observatorio': return res('nao', '');
       case 'configuracoes': return res('nao', '');
       default: return res('nao', '');
     }
