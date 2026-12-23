@@ -35,3 +35,13 @@ test('linha sem valores conta como sem dados, mesmo com custo de pessoas', () =>
   assert.equal(L.semDados({ rec: 0, fat: 0, backlog: 0, pipeline: 0, custo: 30000, custoHoras: 0 }), true);
   assert.equal(L.semDados(base), false);
 });
+
+test('resto: o que está no total e em nenhum departamento', () => {
+  const t = (pessoas, rec, custo) => ({ pessoas, rec, fat: 0, backlog: 0, pipeline: 0, custo, custoHoras: 0 });
+  const r = L.resto(t(30, 1000, 900000), [t(2, 400, 100000), t(22, 600, 500000)]);
+  assert.equal(r.pessoas, 6);
+  assert.equal(r.custo, 300000);
+  assert.equal(r.rec, 0);
+  assert.equal(L.resto(t(2, 400, 100000), [t(2, 400, 100000)]), null);
+  assert.equal(L.resto(t(3, 0, null), [t(2, 0, null)]).custo, null);
+});

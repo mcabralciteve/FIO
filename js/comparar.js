@@ -55,18 +55,21 @@ const Comparar = {
     Previsao.mesHoje = hoje.slice(0, 7);
     const dados = this.comFiltros(this.filtros, () => ({ hoje, meses, calc: Previsao.calcular(hoje, meses), ops: Previsao.oportunidades(hoje, meses) }));
     const ambito = Previsao.ambito(), porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt');
-    const departamentos = [], vazios = [];
+    const departamentos = [], vazios = [], partes = [];
     S.departamentos.slice().sort(porNome).forEach(d => {
       const equipas = S.equipas.filter(e => e.departamentoId === d.id && Previsao.noAmbito(e.id, ambito)).sort(porNome);
       if (!equipas.length) return;
       const t = this.totais(dados, { dept: d.id });
-      if (CompararLogica.semDados(t)) { vazios.push(d.nome); return; }
+      if (!t.pessoas && CompararLogica.semDados(t)) { vazios.push(d.nome); return; }   // com gente tem custo: aparece
+      partes.push(t);
       const areas = equipas.map(e => ({ id: e.id, nome: e.nome, t: this.totais(dados, { equipa: e.id }) }))
         .filter(a => a.t.pessoas || !CompararLogica.semDados(a.t))
         .map(a => ({ id: a.id, nome: a.nome, i: CompararLogica.indicadores(a.t) }));
       departamentos.push({ id: d.id, nome: d.nome, i: CompararLogica.indicadores(t), areas });
     });
-    return { departamentos, vazios, total: CompararLogica.indicadores(this.totais(dados, {})), estadoCrm: dados.ops.estado, tipos: dados.calc.linhas.concat(dados.ops.linhas).map(l => l.tipo) };
+    const tudo = this.totais(dados, {});
+    const resto = ambito === null ? CompararLogica.resto(tudo, partes) : null;
+    return { departamentos, vazios, resto: resto && CompararLogica.indicadores(resto), total: CompararLogica.indicadores(tudo), estadoCrm: dados.ops.estado, tipos: dados.calc.linhas.concat(dados.ops.linhas).map(l => l.tipo) };
   },
 
   celulas(i) {
@@ -92,7 +95,7 @@ const Comparar = {
       const aberto = !this.fechados.has(d.id);
       return `<tr class="total"><td><button type="button" class="comp-dep" data-comp-dep="${escapeAttr(d.id)}" aria-expanded="${aberto}">${aberto ? '▾' : '▸'} ${escapeHtml(d.nome)}</button></td>${this.celulas(d.i)}</tr>` +
         (aberto ? d.areas.map(a => `<tr><td class="comp-area">${escapeHtml(a.nome)}</td>${this.celulas(a.i)}</tr>`).join('') : '');
-    }).join('');
+    }).join('') + (q.resto ? `<tr class="total"><td title="Pessoas e projetos sem área ou numa área sem departamento">Sem departamento</td>${this.celulas(q.resto)}</tr>` : '');
     const total = q.departamentos.length > 1 || Previsao.ambito() === null ? `<tr class="total"><td>Total</td>${this.celulas(q.total)}</tr>` : '';
     return `<thead><tr>${cab.map(([t, dica]) => `<th title="${escapeAttr(dica)}">${t}</th>`).join('')}</tr></thead>
       <tbody>${corpo || `<tr><td colspan="${cab.length}">Sem departamentos com dados neste filtro.</td></tr>`}${corpo ? total : ''}</tbody>`;

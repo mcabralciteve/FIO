@@ -29,6 +29,17 @@ const CompararLogica = {
     return total > 49 ? v.slice(0, n).reduce((s, x) => s + x, 0) / total * 100 : null;
   },
 
+  // O que está no total e em nenhuma das partes (pessoas e projetos sem departamento). null quando não sobra nada.
+  // Os 3 maiores projetos não se obtêm por diferença: ficam vazios.
+  resto(total, partes) {
+    const menos = c => total[c] - partes.reduce((s, p) => s + (p[c] || 0), 0);
+    const t = { recProjetos: [], custo: null };
+    ['pessoas', 'rec', 'fat', 'backlog', 'pipeline', 'custoHoras'].forEach(c => { t[c] = menos(c); });
+    if (total.custo !== null && total.custo !== undefined) t.custo = menos('custo');
+    const sobra = t.pessoas > 0 || [t.rec, t.fat, t.backlog, t.pipeline, t.custo || 0, t.custoHoras].some(v => Math.abs(v) > 49);
+    return sobra ? t : null;
+  },
+
   // Uma linha sem gente nem valores não entra no quadro (vai para a nota "sem dados").
   semDados(t) {
     return !t.custoHoras && [t.rec, t.fat, t.backlog, t.pipeline].every(v => !(Math.abs(v) > 49));
