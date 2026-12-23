@@ -5122,6 +5122,18 @@ const App = {
   WIDGETS_RESPONSAVEL: ['saidasPorResolver'],
   WIDGETS_GESTOR_ADMIN: ['faturacaoAVencer', 'ausenciasEquipa', 'consultoresRisco'],
   WIDGETS_LIDER_ADMIN: ['ausenciasParaAprovar', 'equipaDiasIncompletos', 'crmComercial'],
+  // Módulo de onde vem cada cartão (e para onde ele leva ao clicar). Quem está «Sem acesso» a esse módulo (Configurações → Pessoas →
+  // Acessos por módulo) não vê o cartão, nem o aviso no sino, senão entrava por aí no que o menu lhe esconde. As ausências vivem em Horas.
+  WIDGETS_MODULO: {
+    agendaHoje: 'planeamento', proximos7dias: 'planeamento', meusPassos: 'planeamento', meusProjetos: 'planeamento',
+    faturacaoAVencer: 'planeamento', saidasPorResolver: 'planeamento',
+    registoRapido: 'horas', meusDiasIncompletos: 'horas', minhasAusencias: 'horas', ausenciasParaAprovar: 'horas', equipaDiasIncompletos: 'horas',
+    ausenciasEquipa: 'equipa', consultoresRisco: 'equipa'
+  },
+  moduloDoCartaoPermitido(key) {
+    const modulo = this.WIDGETS_MODULO[key];
+    return !modulo || this.meuNivelModulo(modulo) !== 'nao';
+  },
   // Preferência só do lado do cliente (localStorage, tal como colunasEscondidasProjetosSet) — cada
   // browser/pessoa escolhe os seus, sem precisar de nenhuma tabela nova.
   dashboardWidgetsOcultosSet() {
@@ -5139,6 +5151,7 @@ const App = {
     const gestorOuAdmin = this.souAdmin() || this.souGestorDeAlgumProjeto();
     const liderOuAdmin = this.souAdmin() || this.souLiderDeAlgumaEquipa();
     const widgets = this.DASHBOARD_WIDGETS.filter(w =>
+      this.moduloDoCartaoPermitido(w.key) &&
       (gestorOuAdmin || !this.WIDGETS_GESTOR_ADMIN.includes(w.key)) &&
       (liderOuAdmin || !this.WIDGETS_LIDER_ADMIN.includes(w.key)) &&
       (gestorOuAdmin || liderOuAdmin || !this.WIDGETS_RESPONSAVEL.includes(w.key)) &&
@@ -5299,21 +5312,21 @@ const App = {
     const perfil = this.perfilAtual();
     const meuRecurso = perfil ? this.state.recursos.find(r => r.id === perfil.recursoId) : null;
     let n = 0;
-    if (meuRecurso) n += this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
-    n += this.meusPassosAtrasadosCount();
+    if (meuRecurso && this.moduloDoCartaoPermitido('meusDiasIncompletos')) n += this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
+    if (this.moduloDoCartaoPermitido('meusPassos')) n += this.meusPassosAtrasadosCount();
     n += Reunioes.acoesAtrasadas();
     if (Crm.podeVer()) n += Crm.followupsAtrasados;
     if (Licencas.podeVer()) n += Licencas.contarParaAprovar(); // licenças por aprovar pelo Diretor
     n += this.interessesARever();
     if (this.souAdmin() || this.souGestorDeAlgumProjeto()) {
-      n += this.faturasAVencerCount();
-      n += this.consultoresRiscoCount();
+      if (this.moduloDoCartaoPermitido('faturacaoAVencer')) n += this.faturasAVencerCount();
+      if (this.moduloDoCartaoPermitido('consultoresRisco')) n += this.consultoresRiscoCount();
     }
     if (this.souAdmin() || this.souLiderDeAlgumaEquipa()) {
-      n += this.ausenciasParaAprovarCount();
-      n += this.equipaDiasIncompletosCount();
+      if (this.moduloDoCartaoPermitido('ausenciasParaAprovar')) n += this.ausenciasParaAprovarCount();
+      if (this.moduloDoCartaoPermitido('equipaDiasIncompletos')) n += this.equipaDiasIncompletosCount();
     }
-    if (this.souAdmin() || this.souGestorDeAlgumProjeto() || this.souLiderDeAlgumaEquipa()) n += this.saidasPorResolverLista().length;
+    if ((this.souAdmin() || this.souGestorDeAlgumProjeto() || this.souLiderDeAlgumaEquipa()) && this.moduloDoCartaoPermitido('saidasPorResolver')) n += this.saidasPorResolverLista().length;
     if (this.avisoBackup()) n += 1;
     if (this.souAdmin() && this.projetosComCodigoComProblema()) n += 1;
     return n;
@@ -5346,11 +5359,11 @@ const App = {
       const cod = this.projetosComCodigoComProblema();
       if (cod) itens.push({ key: 'codigosProjeto', texto: `${cod} projeto(s) com a referência em falta, repetida ou fora do formato`, sub: 'Abrir a lista para corrigir' });
     }
-    if (meuRecurso) {
+    if (meuRecurso && this.moduloDoCartaoPermitido('meusDiasIncompletos')) {
       const n = this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
       if (n) itens.push({ key: 'meusDiasIncompletos', n: n, texto: `${n} dia(s) por preencher`, sub: 'Os meus dias por preencher' });
     }
-    const passosAtrasados = this.meusPassosAtrasadosCount();
+    const passosAtrasados = this.moduloDoCartaoPermitido('meusPassos') ? this.meusPassosAtrasadosCount() : 0;
     if (passosAtrasados) itens.push({ key: 'meusPassos', n: passosAtrasados, texto: `${passosAtrasados} next step(s) atrasado(s)`, sub: 'Os meus Next Steps' });
     const acoesAtrasadas = Reunioes.acoesAtrasadas();
     if (acoesAtrasadas) itens.push({ key: 'minhasAcoes', n: acoesAtrasadas, texto: `${acoesAtrasadas} ação(ões) de reuniões em atraso`, sub: 'As minhas ações de reuniões' });
@@ -5362,18 +5375,18 @@ const App = {
       if (lic) itens.push({ key: 'licencasAprovar', n: lic, texto: `${lic} licença(s) para aprovar`, sub: 'Ativos → Licenças: por aprovar' });
     }
     if (this.souAdmin() || this.souGestorDeAlgumProjeto()) {
-      const faturas = this.faturasAVencerCount();
+      const faturas = this.moduloDoCartaoPermitido('faturacaoAVencer') ? this.faturasAVencerCount() : 0;
       if (faturas) itens.push({ key: 'faturacaoAVencer', n: faturas, texto: `${faturas} fatura(s) a vencer`, sub: 'Faturação a vencer (próx. 30 dias)' });
-      const risco = this.consultoresRiscoCount();
+      const risco = this.moduloDoCartaoPermitido('consultoresRisco') ? this.consultoresRiscoCount() : 0;
       if (risco) itens.push({ key: 'consultoresRisco', n: risco, texto: `${risco} consultor(es) em risco`, sub: 'Sobre-alocação detetada' });
     }
     if (this.souAdmin() || this.souLiderDeAlgumaEquipa()) {
-      const aus = this.ausenciasParaAprovarCount();
+      const aus = this.moduloDoCartaoPermitido('ausenciasParaAprovar') ? this.ausenciasParaAprovarCount() : 0;
       if (aus) itens.push({ key: 'ausenciasParaAprovar', n: aus, texto: `${aus} pedido(s) de ausência`, sub: 'Para aprovar' });
-      const eq = this.equipaDiasIncompletosCount();
+      const eq = this.moduloDoCartaoPermitido('equipaDiasIncompletos') ? this.equipaDiasIncompletosCount() : 0;
       if (eq) itens.push({ key: 'equipaDiasIncompletos', n: eq, texto: `${eq} pessoa(s) da equipa`, sub: 'Com registos incompletos' });
     }
-    if (this.souAdmin() || this.souGestorDeAlgumProjeto() || this.souLiderDeAlgumaEquipa()) {
+    if ((this.souAdmin() || this.souGestorDeAlgumProjeto() || this.souLiderDeAlgumaEquipa()) && this.moduloDoCartaoPermitido('saidasPorResolver')) {
       const sai = this.saidasPorResolverLista().length;
       if (sai) itens.push({ key: 'saidasPorResolver', n: sai, texto: `${sai} saída(s) por resolver`, sub: 'Pessoas que saem: trabalho, projetos e liderança' });
     }
@@ -5425,6 +5438,8 @@ const App = {
     const gestorOuAdmin = admin || this.souGestorDeAlgumProjeto();
     const liderOuAdmin = admin || this.souLiderDeAlgumaEquipa();
     const ocultos = this.dashboardWidgetsOcultosSet();
+    // Cartões de módulos a que não tenho acesso ficam sempre de fora (é um Set novo, não altera a preferência guardada).
+    this.DASHBOARD_WIDGETS.forEach(w => { if (!this.moduloDoCartaoPermitido(w.key)) ocultos.add(w.key); });
     const hojeISO = DateUtil.todayISO();
     const hojeObj = DateUtil.parseISO(hojeISO);
     const daqui7ISO = DateUtil.toISO(DateUtil.addDays(hojeObj, 7));
