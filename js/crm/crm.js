@@ -1314,11 +1314,8 @@ const Crm = {
     const p = o && o.id && o.projeto_id ? App.state.projetos[o.projeto_id] : null;
     return p && CrmLogica.categoriaDe(o, this.idx.etapa) === 'ganha' ? p : null;
   },
-  // No lugar do editor de início/duração/área/plano: de onde vem a previsão de uma oportunidade ganha com projeto — o plano de faturação
-  // é o do PROJETO (é lá que se edita), por isso mostra-se aqui o resumo desse plano em vez de "sem plano".
-  htmlPrevisaoDoProjeto(p, o) {
-    if (p.tipoProjeto === 'id' || this.ehCandidatura(o)) return `<h4 class="crm-h">Previsão de execução <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
-      <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) é a do projeto — não se preenche aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>`;
+  // Oportunidade ganha com projeto: o plano de faturação é o do PROJETO (é lá que se edita), por isso a aba mostra o resumo desse plano.
+  htmlPlanoDoProjeto(p) {
     const faturas = (p.faturas || []).slice().sort((a, b) => String(a.dataPrevista || '9999').localeCompare(String(b.dataPrevista || '9999')));
     const veValores = App.estouEnvolvidoEm(p.id);   // os valores do projeto só para quem já os vê na app
     let bloco;
@@ -1332,16 +1329,16 @@ const Crm = {
         <table class="crm-plano"><thead><tr><th>Data prevista</th><th>Valor</th><th>Estado</th></tr></thead><tbody>${faturas.map(f =>
           `<tr><td>${f.dataPrevista ? this.data(f.dataPrevista) : 'sem data'}</td><td>${f.tipo === 'percentagem' ? Math.round(parseFloat(f.percentagem) || 0) + '% · ' : ''}${this.euro(valor(f))}</td><td>${f.emitida ? 'emitida' + (f.dataEmissao ? ' em ' + this.data(f.dataEmissao) : '') : 'prevista'}</td></tr>`).join('')}</tbody></table>`;
     }
-    return `<h4 class="crm-h">Previsão de execução e faturação <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
-      <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) e o plano de faturação são os do projeto — não se preenchem aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>
+    return `<h4 class="crm-h crm-h-topo">Plano de faturação <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
       ${bloco}
       ${App.possoEditarProjetoBase(p.id) ? '<button type="button" class="btn btn-sm" id="opVerFaturacao">Ver o plano de faturação do projeto</button>' : ''}`;
   },
   htmlPrevisaoOp(o) {
-    const cand = this.ehCandidatura(o), titulo = cand ? 'Previsão de execução' : 'Previsão de execução e faturação';
+    // Numa oportunidade já registada o plano de faturação tem aba própria; aqui fica só a execução.
+    const cand = this.ehCandidatura(o), titulo = cand || o.id ? 'Previsão de execução' : 'Previsão de execução e faturação';
     if (this.temPrevisao === false) return `<p class="hint" style="margin:8px 0;">${titulo}: corre primeiro <b>supabase/previsao_oportunidades.sql</b> no Supabase para ativar.</p>`;
-    const projeto = this.projetoDaOpGanha(o);
-    if (projeto) return this.htmlPrevisaoDoProjeto(projeto, o);
+    if (this.projetoDaOpGanha(o)) return `<h4 class="crm-h">Previsão de execução <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
+      <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) é a do projeto — não se preenche aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>`;
     const equipas = App.state.equipas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const def = this.defeitosDoTipo(o.tipo_id);
     return `<h4 class="crm-h"><span id="opPrevTit">${titulo}</span> <span class="hint" style="font-weight:400;">(alimenta Financeiro → Previsão)</span></h4>
@@ -1351,7 +1348,31 @@ const Crm = {
       </div>
       <p class="hint" id="opDefeitoPrev" style="margin:0 0 6px;">Em branco, o trabalho começa ${def.apos} mês(es) depois da data prevista de fecho e dura ${def.duracao} meses.</p>
       ${CrmCatalogos.ativo() ? '' : `<label>Área responsável <select id="opEquipaPrev"><option value="">Por atribuir</option>${equipas.map(e => `<option value="${escapeAttr(e.id)}"${o.equipa_id === e.id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></label>`}
-      <div data-plano-op="${escapeAttr(o.id || '')}" style="margin-top:6px;">${this.planoFicaNaOp(o) ? '' : `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(o))}</p>`}</div>`;
+      ${o.id ? '' : `<div data-plano-op="" style="margin-top:6px;"><p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(o))}</p></div>`}`;
+  },
+  // ---------- Aba "Faturação" da ficha ----------
+  // O plano do projeto (ganha com projeto) ou o da proposta vigente. Nos I&D não há faturação, por isso não há aba.
+  temAbaFaturacao(o) {
+    return !!o.id && !this.ehCandidatura(o) && (this.projetoDaOpGanha(o) || {}).tipoProjeto !== 'id';
+  },
+  htmlAbaFaturacao(o) {
+    if (this.temPrevisao === false) return '<p class="hint">Plano de faturação: corre primeiro <b>supabase/previsao_oportunidades.sql</b> no Supabase para ativar.</p>';
+    const projeto = this.projetoDaOpGanha(o);
+    if (projeto) return this.htmlPlanoDoProjeto(projeto);
+    if (!this.planoFicaNaOp(o)) return `<div data-plano-op="${escapeAttr(o.id)}">${this.htmlPlanoDaOp(o)}</div>`;
+    // Planos antigos, guardados na própria oportunidade: editam-se aqui e gravam-se com o resto da ficha.
+    return `<div data-crm-campos><div data-plano-op="${escapeAttr(o.id)}"></div>
+      <div class="crm-acoes-form barra-guardar"><button type="button" class="btn btn-primary" id="opGuardarPlano" data-guardar>Guardar</button></div></div>`;
+  },
+  // O plano da proposta vigente, só para consultar: altera-se na proposta.
+  htmlPlanoDaOp(o) {
+    if (this.ehCandidatura(o)) return '';
+    const v = CrmLogica.propostaVigente(this.d.propostas, o.id), linhas = v ? this.planoFaturasDaOp(o.id) : [];
+    const valor = v ? this.valorProposta(v) : 0;
+    const tabela = linhas.length ? `<table class="crm-plano"><thead><tr><th>Marco</th><th>Data prevista</th><th>% do valor</th><th>Valor</th></tr></thead><tbody>${linhas.map(f =>
+      `<tr><td>${escapeHtml(PrevisaoLogica.rotuloMarco(f))}</td><td>${this.data(f.data)}</td><td>${f.pct}%</td><td>${this.euro(valor * f.pct / 100)}</td></tr>`).join('')}</tbody></table>` : '';
+    return `${tabela}<p class="hint" style="margin:6px 0;">${escapeHtml(this.textoPlanoDaOp(o))}</p>
+      <button type="button" class="btn btn-sm" data-plano-ir="${escapeAttr(v ? v.id : '')}">${v ? 'Abrir proposta' : 'Ir para Propostas'}</button>`;
   },
   // Só se edita o plano na oportunidade se já lá houver um guardado e ainda não houver proposta onde o pôr.
   planoFicaNaOp(o) {
@@ -1371,16 +1392,28 @@ const Crm = {
     if (!alvo || !op || alvo.dataset.planoOp !== opId || this.planoFicaNaOp(op)) return;
     if (m._planoOp && JSON.stringify(this.planoDoEditor(m._planoOp)) !== JSON.stringify(m._planoOp.inicial)) return;
     m._planoOp = null;
-    alvo.innerHTML = `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(op))}</p>`;
+    alvo.innerHTML = this.htmlPlanoDaOp(op);
   },
   ligarPrevisaoOp(m, o, op) {
     m._planoOp = null;   // o corpo da janela é sempre o mesmo: não pode sobrar o plano de outra ficha
     const ver = m.querySelector('#opVerFaturacao');
     if (ver) ver.addEventListener('click', () => { App.fecharModal(); App.irParaFaturacaoDoProjeto(o.projeto_id); });
     const alvo = m.querySelector('[data-plano-op]');
-    if (!alvo || this.temPrevisao === false) return;
+    const aba = m.querySelector('[data-aba-painel="faturacao"]');
+    if (aba) {
+      aba.addEventListener('click', ev => {
+        if (ev.target.closest('#opGuardarPlano')) { m.querySelector('#opGuardar').click(); return; }
+        const ir = ev.target.closest('[data-plano-ir]');
+        if (!ir) return;
+        this.mostrarAbaOp('propostas');
+        const b = ir.dataset.planoIr && m.querySelector(`[data-sec-acao="editar-proposta"][data-id="${ir.dataset.planoIr}"]`);
+        if (b) b.click();
+      });
+      ['input', 'change'].forEach(t => aba.addEventListener(t, ev => { if (ev.isTrusted) { const b = m.querySelector('[data-aba-btn="faturacao"]'); if (b) { b.classList.add('tem-alt'); b.title = 'Há alterações por guardar'; } } }));
+    }
+    if (this.temPrevisao === false) return;
     const valorForm = id => { const el = m.querySelector(id); return el ? el.value : ''; };
-    if (this.planoFicaNaOp(o)) {
+    if (alvo && this.planoFicaNaOp(o)) {
       m._planoOp = this.montarEditorPlano(alvo, {
         inicial: this.planoFaturasDaOp(o.id), cand: this.ehCandidatura(o), atraso: this.defeitosDoTipo(o.tipo_id).atrasoFat,
         ctx: () => this.contextoPlano(op || {}, { tipoId: valorForm('#opTipo') || (op && op.tipo_id), fecho: valorForm('#opFecho'), inicio: valorForm('#opInicioPrev'), duracao: valorForm('#opDuracaoPrev') })
@@ -1394,8 +1427,8 @@ const Crm = {
       atualizarDatas();
       // Mudar o tipo para I&D (ou de volta) tira/repõe o que fala de faturação.
       const tit = m.querySelector('#opPrevTit'), comTipo = Object.assign({}, o, { tipo_id: selTipo.value });
-      if (tit) tit.textContent = this.ehCandidatura(comTipo) ? 'Previsão de execução' : 'Previsão de execução e faturação';
-      if (!m._planoOp) alvo.innerHTML = `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(comTipo))}</p>`;
+      if (tit) tit.textContent = this.ehCandidatura(comTipo) || o.id ? 'Previsão de execução' : 'Previsão de execução e faturação';
+      if (alvo && !m._planoOp) alvo.innerHTML = o.id ? this.htmlPlanoDaOp(comTipo) : `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(comTipo))}</p>`;
       if (dica) { const d = this.defeitosDoTipo(selTipo.value); dica.textContent = `Em branco, o trabalho começa ${d.apos} mês(es) depois da data prevista de fecho e dura ${d.duracao} meses.`; }
     });
   },
@@ -1647,7 +1680,8 @@ const Crm = {
     // Já criada: cabeçalho fixo + abas (o formulário é a aba Resumo). Nova: só o formulário.
     if (op && !(this._abaOp && this._abaOp.id === op.id)) this._abaOp = { id: op.id, aba: (this._voltando && this._abasPorOp.get(op.id)) || 'resumo' };
     const html = op ? `<div class="crm-fichaop" id="opFicha"><div class="crm-ficha-topo" id="opTopo"></div>
-        <div class="crm-aba-painel" data-aba-painel="resumo">${formHtml}</div><div id="opSecoes"></div></div>`
+        <div class="crm-aba-painel" data-aba-painel="resumo">${formHtml}</div>
+        ${this.temAbaFaturacao(o) ? `<div class="crm-aba-painel" data-aba-painel="faturacao" hidden>${this.htmlAbaFaturacao(o)}</div>` : ''}<div id="opSecoes"></div></div>`
       : `${formHtml}<p class="hint">Depois de registada, podes juntar propostas (candidaturas, nos projetos de I&D), interações e follow-ups.</p>`;
     this.abrir(op ? `Oportunidade — ${o.titulo}` : 'Registo de oportunidade', html, true, op ? { chave: 'op:' + id, rotulo: `Oportunidade — ${o.titulo}`, reabrir: () => this.abrirOportunidade(id) } : null);
     const m = this.corpo();
@@ -2422,7 +2456,7 @@ const Crm = {
   _abaOp: null,                    // { id, aba } da ficha aberta agora — oportunidade ou conta (apaga-se ao fechar a janela)
   _abasPorOp: new Map(),           // última aba de cada oportunidade/conta — só para regressos ("← Voltar", depois do Gantt)
   _filtroAtiv: 'tudo',
-  ABAS_OP: { resumo: 'Resumo', propostas: 'Propostas', atividade: 'Atividade', projeto: 'Projeto' },
+  ABAS_OP: { resumo: 'Resumo', propostas: 'Propostas', faturacao: 'Faturação', atividade: 'Atividade', projeto: 'Projeto' },
   ABAS_CONTACTO: { resumo: 'Resumo', oportunidades: 'Oportunidades', atividade: 'Atividade' },
   ABAS_CONTA: { resumo: 'Resumo', contactos: 'Contactos', oportunidades: 'Oportunidades', atividade: 'Atividade' },
 
@@ -2479,6 +2513,7 @@ const Crm = {
       nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, semModuloProjetos: !this.veProjetos(), ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
     const ganha = cat === 'ganha';
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'propostas', r: cand ? 'Candidaturas' : 'Propostas', n: nProp }, { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
+    if (this.temAbaFaturacao(op)) abas.splice(2, 0, { k: 'faturacao', r: 'Faturação' });
     const vp = this.veProjetos();
     if (ganha || (op.projeto_id && vp)) abas.push({ k: 'projeto', r: !vp ? 'Ganho' : ganha ? 'Ganho e projeto' : 'Projeto' });
     const sujo = !!this.corpo().querySelector('#opFicha [data-crm-campos] > .barra-guardar.form-alterado');
@@ -2522,7 +2557,7 @@ const Crm = {
     this.secAtividade(raiz.querySelector('#opSecAtiv'), { opId });
     this.renderTopoOp(opId);
     // Quem não é o responsável, um superior dele nem o administrador vê tudo mas não altera (interações e follow-ups ficam abertos).
-    if (!this.podeAlterarOp(op)) CrmSoVer.trancar([this.corpo().querySelector('[data-aba-painel="resumo"]'), raiz.querySelector('[data-aba-painel="propostas"]'), raiz.querySelector('[data-aba-painel="projeto"]')], this.textoSoDono(op));
+    if (!this.podeAlterarOp(op)) CrmSoVer.trancar([this.corpo().querySelector('[data-aba-painel="resumo"]'), raiz.querySelector('[data-aba-painel="propostas"]'), this.corpo().querySelector('[data-aba-painel="faturacao"]'), raiz.querySelector('[data-aba-painel="projeto"]')], this.textoSoDono(op));
   },
 
   // ---------- Aba Atividade: interações, reuniões e follow-ups numa lista só ----------

@@ -9,7 +9,7 @@ const CrmSoVer = {
     // secções dentro das fichas
     ...['nova', 'novo', 'novo-academia', 'nova-proposta', 'criar-orc', 'criar-orc-academia', 'rascunho', 'usar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),
     // formulários
-    '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#ldGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta',
+    '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opGuardarPlano', '#ldGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta',
     '#opNovoContacto', '#opEstAdd', '[data-est="del"]', '[data-pf-add]', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj', '#ctGuardar', '#ctEliminar', '[data-ficha="editar"]',
     // orçamentos
     '[data-orc-acao="enviar"]', '[data-orc-acao^="estado|"]', '[data-orc-acao="nova-versao"]', '[data-orc-acao="pasta-clientes"]'
@@ -49,7 +49,7 @@ const CrmSoVer = {
   // Ao contrário do "Só ver", isto aplica-se só às partes da janela da oportunidade (interações e follow-ups ficam abertos).
   DONO_ESCONDER: [
     ...['nova-proposta', 'criar-orc', 'criar-orc-academia', 'novo', 'novo-academia', 'usar-orc', 'desligar', 'ligar', 'prova', 'marcar-enviada'].map(a => `[data-sec-acao="${a}"]`),
-    '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta', '#opNovoContacto', '#opEstAdd',
+    '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opGuardarPlano', '#opEliminar', '#opCriarProjeto', '#opNovaConta', '#opNovoContacto', '#opEstAdd',
     '[data-est="del"]', '[data-pf-add]', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj'
   ].join(','),
   DONO_PARADOS: ['[data-f]', '[data-pf]', 'input', 'select', 'textarea'].join(','),
