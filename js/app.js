@@ -393,6 +393,7 @@ const App = {
       reservaTipoAssociacao: document.getElementById('reservaTipoAssociacao'),
       reservaProjetoWrap: document.getElementById('reservaProjetoWrap'),
       reservaProjeto: document.getElementById('reservaProjeto'),
+      reservaProjetoOutro: document.getElementById('reservaProjetoOutro'),
       reservaRequisitanteInfo: document.getElementById('reservaRequisitanteInfo'),
       reservaGestor: document.getElementById('reservaGestor'),
       reservaEmpresa: document.getElementById('reservaEmpresa'),
@@ -10111,6 +10112,16 @@ const App = {
   // no Mapa de Despesas é, na prática, o Departamento da equipa (não o nome da equipa/área em si —
   // são níveis diferentes); "Chefia" é sempre o Diretor dessa equipa.
   RESERVA_TIPOS_ATIVIDADE: { comercial: 'Atividade Comercial', interna: 'Atividade Interna', outra: 'Outra' },
+  // Valor da opção "Outro projeto (não listado)" no seletor de projetos: o nome escreve-se à mão e o pedido fica sem projetoId (só com o nome).
+  RESERVA_PROJETO_OUTRO: '__outro__',
+  // Mostra (e torna obrigatório) o campo do nome só quando se escolheu "Outro projeto".
+  mostrarProjetoOutroReserva() {
+    const e = this.els;
+    if (!e.reservaProjetoOutro) return;
+    const outro = (!e.reservaTipoAssociacao || e.reservaTipoAssociacao.value === 'projeto') && e.reservaProjeto.value === this.RESERVA_PROJETO_OUTRO;
+    e.reservaProjetoOutro.style.display = outro ? '' : 'none';
+    e.reservaProjetoOutro.required = outro;
+  },
   novaReservaViaturaObj(dados) {
     return {
       id: crypto.randomUUID(),
@@ -10151,9 +10162,11 @@ const App = {
     e.reservaChefia.value = (original && original.chefia) || (diretor ? diretor.nome : '');
     this.mostrarModoReserva(original);
     const valorAtual = e.reservaProjeto.value;
+    // Último item: um projeto que não está na lista (ou em que a pessoa não consta como envolvida) — escreve-se o nome.
     e.reservaProjeto.innerHTML = '<option value="">Seleciona…</option>' +
-      projetos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
-    e.reservaProjeto.value = projetos.some(p => p.id === valorAtual) ? valorAtual : '';
+      projetos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('') +
+      `<option value="${this.RESERVA_PROJETO_OUTRO}">Outro projeto (não listado)…</option>`;
+    e.reservaProjeto.value = (valorAtual === this.RESERVA_PROJETO_OUTRO || projetos.some(p => p.id === valorAtual)) ? valorAtual : '';
     // Gestor e Empresa/Evento NÃO se repreenchem aqui (isto corre a cada render e apagava o que a
     // pessoa editou) — só ao mudar o tipo ou o projeto (ver preencherAutomaticosReserva).
 
@@ -10164,6 +10177,7 @@ const App = {
     const ehProjeto = tipo === 'projeto';
     if (e.reservaProjetoWrap) e.reservaProjetoWrap.style.display = ehProjeto ? '' : 'none';
     e.reservaProjeto.required = ehProjeto;
+    this.mostrarProjetoOutroReserva();
     if (e.reservaJustificacaoHint) {
       e.reservaJustificacaoHint.textContent = (ehProjeto || !tipo) ? '' :
         `— descreve aqui do que se trata esta ${this.RESERVA_TIPOS_ATIVIDADE[tipo].toLowerCase()}`;
@@ -10178,7 +10192,7 @@ const App = {
       else if (!e.reservaChefia.value) { e.reservaMsg.style.color = 'var(--vermelho)'; e.reservaMsg.textContent = 'O teu departamento não tem Diretor definido — contacta o administrador.'; }
       // Não bloqueia (a pessoa pode sempre optar por uma atividade sem projeto) — só avisa enquanto
       // "Projeto" continuar por escolher ou selecionado sem ela ter nenhum projeto disponível.
-      else if (!projetos.length && (ehProjeto || !tipo)) { e.reservaMsg.style.color = 'var(--vermelho)'; e.reservaMsg.textContent = 'Não estás associado a nenhum projeto — escolhe "Atividade Comercial/Interna/Outra" em "Associar a", ou contacta o administrador se devias ter um projeto.'; }
+      else if (!projetos.length && (ehProjeto || !tipo)) { e.reservaMsg.style.color = 'var(--vermelho)'; e.reservaMsg.textContent = 'Não estás associado a nenhum projeto — escolhe "Outro projeto (não listado)" e escreve o nome, ou "Atividade Comercial/Interna/Outra" em "Associar a"; contacta o administrador se devias ter um projeto.'; }
       else { e.reservaMsg.textContent = ''; }
     }
     e.formReservaViatura.querySelectorAll('input,select,textarea,button').forEach(c => { c.disabled = semAcesso; });
@@ -10203,6 +10217,7 @@ const App = {
       e.reservaEmpresa.value = '';
     }
     ReservaClientes.doProjeto(p ? p.contaId : null);
+    this.mostrarProjetoOutroReserva();
   },
   // ---------- Alterar um pedido já enviado ----------
   reservaEmAlteracaoId: null,
@@ -10243,9 +10258,14 @@ const App = {
     e.reservaMsg.textContent = '';
     const tipoSemProjeto = Object.keys(this.RESERVA_TIPOS_ATIVIDADE).find(k => this.RESERVA_TIPOS_ATIVIDADE[k] === r.projetoNome) || '';
     // Um projeto entretanto eliminado deixa o "Associar a" por escolher.
-    e.reservaTipoAssociacao.value = r.projetoId && this.state.projetos[r.projetoId] ? 'projeto' : tipoSemProjeto;
+    // Um nome que não é de nenhuma atividade (nem de um projeto que ainda exista) é um projeto escrito à mão ("Outro projeto").
+    const projetoListado = !!(r.projetoId && this.state.projetos[r.projetoId]);
+    const projetoEscrito = !projetoListado && !tipoSemProjeto && !!r.projetoNome;
+    e.reservaTipoAssociacao.value = projetoListado || projetoEscrito ? 'projeto' : tipoSemProjeto;
     this.renderFormReservaViatura();   // cria a lista de projetos já com o do pedido
-    e.reservaProjeto.value = r.projetoId || '';
+    e.reservaProjeto.value = projetoEscrito ? this.RESERVA_PROJETO_OUTRO : (r.projetoId || '');
+    if (e.reservaProjetoOutro) e.reservaProjetoOutro.value = projetoEscrito ? r.projetoNome : '';
+    this.mostrarProjetoOutroReserva();
     const j = ReservaViatura.decomporJustificacao(r.justificacao);
     e.reservaGestor.value = r.gestor || '';
     e.reservaEmpresa.value = j.empresa;
@@ -10282,7 +10302,9 @@ const App = {
       : (recurso ? { id: recurso.id, nome: recurso.nome } : null);
     const tipo = e.reservaTipoAssociacao ? e.reservaTipoAssociacao.value : 'projeto';
     const ehProjeto = tipo === 'projeto';
-    const projeto = ehProjeto ? this.state.projetos[e.reservaProjeto.value] : null;
+    const projetoOutro = ehProjeto && e.reservaProjeto.value === this.RESERVA_PROJETO_OUTRO;
+    const nomeProjetoOutro = projetoOutro && e.reservaProjetoOutro ? e.reservaProjetoOutro.value.trim() : '';
+    const projeto = ehProjeto && !projetoOutro ? this.state.projetos[e.reservaProjeto.value] : null;
     const textoJustificacao = e.reservaJustificacao.value.trim();
     const distanciaKm = e.reservaDistanciaKm.value.trim();
     const empresa = e.reservaEmpresa.value.trim();
@@ -10293,7 +10315,7 @@ const App = {
     // lugar onde normalmente iria o nome do projeto (célula F15 do Mapa de Despesas); a Justificação,
     // escrita pela pessoa, é que explica do que se trata em concreto (ver reservaJustificacaoHint).
     const rotuloAssociacao = ehProjeto
-      ? (projeto ? `${projeto.idInterno ? projeto.idInterno + ' - ' : ''}${projeto.nome}` : '')
+      ? (projetoOutro ? nomeProjetoOutro : projeto ? `${projeto.idInterno ? projeto.idInterno + ' - ' : ''}${projeto.nome}` : '')
       : (this.RESERVA_TIPOS_ATIVIDADE[tipo] || '');
     // A empresa/evento, a localidade e a distância (ida e volta) não são campos próprios no Mapa de
     // Despesas oficial — juntam-se à Justificação, com hífenes, porque é essa a única célula de
@@ -10319,7 +10341,8 @@ const App = {
     const participantes = ReservaPessoas.escolhidas.filter(p => p.id !== requisitante.id).map(p => ({ id: p.id, nome: p.nome }));
     if (!Number.isFinite(numPessoas) || numPessoas < 1) { this.toast('Indica quantas pessoas vão na viatura (mínimo 1).'); return; }
     if (!tipo) { this.toast('Escolhe a que associar este pedido, em "Associar a".'); return; }
-    if (ehProjeto && !projeto) { this.toast('Escolhe o projeto.'); return; }
+    if (ehProjeto && !projeto && !projetoOutro) { this.toast('Escolhe o projeto.'); return; }
+    if (projetoOutro && !nomeProjetoOutro) { this.toast('Escreve o nome do projeto.'); if (e.reservaProjetoOutro) e.reservaProjetoOutro.focus(); return; }
     if (!dados.area || !dados.chefia || !textoJustificacao || !empresa || !localidade || !distanciaKm || !dados.data_pedido || !dados.data_inicio || !dados.hora_inicio || !dados.data_fim || !dados.hora_fim) {
       this.toast('Preenche todos os campos obrigatórios (*).'); return;
     }
@@ -14056,7 +14079,10 @@ const App = {
     Interesses.ligar();
     Calls.ligar();
     this.ligarHistoricoReservas();
-    if (e.reservaProjeto) e.reservaProjeto.addEventListener('change', () => this.preencherAutomaticosReserva());
+    if (e.reservaProjeto) e.reservaProjeto.addEventListener('change', () => {
+      this.preencherAutomaticosReserva();
+      if (e.reservaProjeto.value === this.RESERVA_PROJETO_OUTRO && e.reservaProjetoOutro) e.reservaProjetoOutro.focus();
+    });
     if (e.reservaTipoAssociacao) e.reservaTipoAssociacao.addEventListener('change', () => { this.renderFormReservaViatura(); this.preencherAutomaticosReserva(); });
     if (e.btnGuardarDefinicoes) e.btnGuardarDefinicoes.addEventListener('click', () => this.guardarDefinicoes('horas'));
     if (e.btnGuardarDefEquipa) e.btnGuardarDefEquipa.addEventListener('click', () => this.guardarDefinicoes('equipa'));

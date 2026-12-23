@@ -1611,7 +1611,7 @@
 <section class="tab-panel" id="tab-viaturas">
   <div class="pagina">
     <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Pedido de Reserva de Viatura</h2><p class="pagina-sub">Associado a um projeto em que estejas envolvido, ou a uma atividade comercial/interna/outra — ao submeter, o Mapa de Despesas (DFRH-008/12) é gerado automaticamente e é aberto o teu cliente de email com os destinatários e o assunto já preenchidos.</p></div>
+      <div class="pagina-titulo"><h2>Pedido de Reserva de Viatura</h2><p class="pagina-sub">Associado a um projeto (da lista, ou outro cujo nome escreves), ou a uma atividade comercial/interna/outra — ao submeter, o Mapa de Despesas (DFRH-008/12) é gerado automaticamente e é aberto o teu cliente de email com os destinatários e o assunto já preenchidos.</p></div>
     </div>
 
     <form id="formReservaViatura" class="form-secoes">
@@ -1634,6 +1634,7 @@
         <div class="row-2">
           <label id="reservaProjetoWrap"><span class="rotulo-campo"><span class="obrig">*</span> Projeto</span>
             <select id="reservaProjeto"><option value="">Seleciona…</option></select>
+            <input type="text" id="reservaProjetoOutro" maxlength="150" autocomplete="off" placeholder="Escreve o nome do projeto" style="display:none;margin-top:6px;">
           </label>
           <label><span class="rotulo-campo">Gestor de Projeto <span class="nota" id="reservaGestorHint">(sugerido; podes editar)</span></span>
             <input type="text" id="reservaGestor" autocomplete="off">
@@ -1840,6 +1841,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261223a"></script>
+<script src="js/app.js?v=20261223vz"></script>
 </body>
 </html>
