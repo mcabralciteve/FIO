@@ -106,6 +106,7 @@ const Reunioes = {
     const mais = this.maisFiltros || emUso;
     const data = (chave, rotulo) => `<label class="zoom-label">${rotulo} <input type="date" data-reu-filtro="${chave}" value="${escapeAttr(f[chave])}"></label>`;
     this.corpo().innerHTML = `<div class="filters crm-barra">
+        ${sel('mostrar', 'Mostrar', 'As minhas', [['todas', 'Todas']])}
         <label class="zoom-label">Pesquisar <input type="text" data-reu-filtro="texto" value="${escapeAttr(f.texto)}" placeholder="Título, cliente, notas, ações…"></label>
         ${sel('participante', 'Participante', 'Todos', pessoas.map(p => [p.id, p.nome]))}
         ${sel('cliente', 'Cliente', 'Todos', clientes.map(c => [c.id, c.nome]))}
@@ -128,10 +129,20 @@ const Reunioes = {
     this.renderResultados();
     this.ligar(this.corpo());
   },
+  textoSemResultados(todas, base, eu) {
+    if (!todas.length) return 'Ainda não há reuniões. Regista a primeira em "+ Nova reunião".';
+    if (this.filtros.mostrar === 'todas') return 'Nenhuma reunião com estes filtros.';
+    const porque = base.length ? 'Nenhuma das tuas reuniões com estes filtros.' : `Não estás como participante em nenhuma reunião (a app procura por <b>${escapeHtml(eu.nome)}</b>).`;
+    return `${porque} <button type="button" class="btn btn-sm" data-reu-acao="mostrarTodas">Ver todas</button>`;
+  },
+  // Quem sou, para saber quais são as minhas reuniões.
+  eu() { return { recursoId: this.meuRecursoId(), nome: this.meuNome(), userId: App.usuarioAtualId }; },
   renderResultados() {
     const f = this.filtros;
     const todas = this.visiveis();
-    const lista = this.L.filtrar(todas, f, null, this.org());
+    const eu = this.eu();
+    const base = f.mostrar === 'todas' ? todas : this.L.separarMinhas(todas, eu).minhas;
+    const lista = this.L.filtrar(base, f, null, this.org());
     this.corpo().querySelector('#reuContagem').textContent = `${lista.length} de ${todas.length} reuniões`;
     this.corpo().querySelector('[data-reu-acao="limpar"]').disabled = !Object.keys(this.L.filtrosVazios()).some(k => f[k]);
     const linha = r => {
@@ -148,12 +159,12 @@ const Reunioes = {
         <td><span class="reu-estado reu-estado-${escapeAttr(r.estado)}">${escapeHtml(this.L.ESTADOS[r.estado] || r.estado)}</span></td></tr>`;
     };
     // As reuniões em que participei vêm primeiro, num bloco próprio; sem nenhuma, é uma lista simples.
-    const { minhas, outras } = this.L.separarMinhas(lista, { recursoId: this.meuRecursoId(), nome: this.meuNome() });
+    const { minhas, outras } = this.L.separarMinhas(lista, eu);
     const bloco = (titulo, rs) => rs.length ? `<tr><td colspan="8" style="font-weight:600;background:var(--surface-2)">${titulo} (${rs.length})</td></tr>${rs.map(linha).join('')}` : '';
     const linhas = minhas.length ? bloco('As minhas reuniões', minhas) + bloco('Outras reuniões', outras) : outras.map(linha).join('');
     this.corpo().querySelector('#reuResultados').innerHTML = `
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr><th>Data e hora</th><th>Reunião</th><th>Cliente</th><th>Projeto / Oportunidade</th><th>Pessoas</th><th>Ações</th><th>Ata</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table></div>`
-        : `<p class="hint" style="margin-top:14px">${todas.length ? 'Nenhuma reunião com estes filtros.' : 'Ainda não há reuniões. Regista a primeira em "+ Nova reunião".'}</p>`}`;
+        : `<p class="hint" style="margin-top:14px">${this.textoSemResultados(todas, base, eu)}</p>`}`;
   },
 
   // inicial (opcional): { projetoId, contaId, oportunidadeId } — para começar já ligada (a partir da ficha do cliente/oportunidade).
@@ -212,7 +223,7 @@ const Reunioes = {
         else if (acao === 'todas') {
           if (!this._sairDoEditor()) return;
           // opsDoProjeto: o filtro de projeto inclui também as reuniões das oportunidades que lhe deram origem (como no cartão).
-          this.filtros = Object.assign(this.L.filtrosVazios(), { projeto: proj.id, opsDoProjeto: this.oportunidadesDoProjeto(proj.id).map(o => o.id) });
+          this.filtros = Object.assign(this.L.filtrosVazios(), { mostrar: 'todas', projeto: proj.id, opsDoProjeto: this.oportunidadesDoProjeto(proj.id).map(o => o.id) });
           App.irParaAba('reunioes');
         }
       });
@@ -739,6 +750,7 @@ const Reunioes = {
         return this.nova(Object.keys(ini).length ? ini : undefined);
       }
       case 'abrir': return this.abrir(el.dataset.id);
+      case 'mostrarTodas': this.filtros.mostrar = 'todas'; return this.renderLista();
       case 'mais': this.maisFiltros = !this.maisFiltros; return this.renderLista();
       case 'limpar': this.filtros = this.L.filtrosVazios(); return this.renderLista();
       case 'recarregar': return this.carregar(true).then(() => this.renderTudo());

@@ -107,15 +107,18 @@ const ReunioesLogica = {
       ? p.tipo === 'recurso' && !!eu.recursoId && p.ref_id === eu.recursoId
       : !!nome && this.norm(p.nome) === nome));
   },
-  // Separa em "as minhas" e "as outras" sem mexer na ordem que a lista já traz.
+  minhaPorPreencher(r, eu) { return !!(eu && eu.userId && r.criado_por_user === eu.userId && !(r.participantes || []).length); },
+  // Separa em "as minhas" e "as outras" sem mexer na ordem que a lista já traz. É minha a reunião em que participei e a que
+  // criei e ainda não tem participantes (senão desaparecia-me da vista logo depois de a gravar).
   separarMinhas(lista, eu) {
     const minhas = [], outras = [];
-    (lista || []).forEach(r => (this.participei(r, eu) ? minhas : outras).push(r));
+    (lista || []).forEach(r => (this.participei(r, eu) || this.minhaPorPreencher(r, eu) ? minhas : outras).push(r));
     return { minhas, outras };
   },
 
   // ---------- Lista: filtros e ordem ----------
-  filtrosVazios() { return { texto: '', participante: '', cliente: '', departamento: '', area: '', periodo: '', de: '', ate: '', estado: '', projeto: '', oportunidade: '', porFechar: '' }; },
+  // mostrar: '' = só as minhas (o que se vê ao abrir) | 'todas'.
+  filtrosVazios() { return { mostrar: '', texto: '', participante: '', cliente: '', departamento: '', area: '', periodo: '', de: '', ate: '', estado: '', projeto: '', oportunidade: '', porFechar: '' }; },
   // Quem esteve: os participantes que não foram marcados como ausentes.
   presentes(r) { return (r.participantes || []).filter(p => p.presente !== false); },
   // Texto simples das notas (com formatação ou antigas), só para procurar.

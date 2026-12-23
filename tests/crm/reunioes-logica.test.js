@@ -171,3 +171,10 @@ test('filtrar por intervalo de datas (dia local, extremos incluídos) e por aç�
   assert.deepEqual(ids({ de: '2026-12-11' }), ['a', 'b', 'c']);
   assert.deepEqual(ids({ porFechar: '1' }), ['b']);
 });
+
+test('separarMinhas: a que criei e ainda não tem participantes também é minha', () => {
+  const eu = { recursoId: 'eu', nome: 'Eu', userId: 'u1' };
+  const lista = [reuniao({ id: 'vazia', criado_por_user: 'u1' }), reuniao({ id: 'alheia', criado_por_user: 'u2' }),
+    reuniao({ id: 'sem-mim', criado_por_user: 'u1', participantes: [{ tipo: 'recurso', ref_id: 'x', nome: 'Outro' }] })];
+  assert.deepEqual(R.separarMinhas(lista, eu).minhas.map(r => r.id), ['vazia']);
+});
