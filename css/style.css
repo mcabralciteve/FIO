@@ -2373,6 +2373,15 @@ label.pers-item:hover{background:var(--surface-2);}
   select:not([multiple]):not([size]) optgroup option:checked{font-weight:600;}
 }
 @media (prefers-reduced-motion:reduce){select::picker-icon{transition:none;}}
+/* Bloco de trabalho (Registo do Dia): janela larga e texto completo nas listas — um nome comprido passa para a linha de baixo em vez de ficar cortado. */
+.modal.modal-bloco{width:min(760px,94vw);max-width:94vw;min-width:0;}
+.modal-bloco #blocoComercialWrap .row-2{grid-template-columns:minmax(0,1fr);}  /* cliente e oportunidade também numa linha inteira cada */
+@supports (appearance:base-select){
+  .modal-bloco select:not([multiple]):not([size]),
+  .modal-bloco select:not([multiple]):not([size]) option{white-space:normal;overflow-wrap:anywhere;}
+  .modal-bloco select:not([multiple]):not([size]){height:auto;}
+  .modal-bloco select:not([multiple]):not([size])::picker(select){width:anchor-size(width);max-width:94vw;box-sizing:border-box;}
+}
 
 /* ---------- CRM, Painel: caixas que se escondem (Personalizar) e se arrastam (pega) ---------- */
 .crm-barra .crm-dash-pers{margin-left:auto;}

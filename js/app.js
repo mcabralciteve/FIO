@@ -9533,7 +9533,7 @@ const App = {
       ${!registoExistente ? `<label id="blocoRepeteWrap" style="flex-direction:row;align-items:center;gap:8px;">
         <input type="checkbox" id="blocoRepete"> <span>Repetir em vários dias — as mesmas horas em cada dia útil, até à data fim. Vês e ajustas cada dia antes de gravar.</span>
       </label>` : ''}
-      <div id="blocoProjetoWrap" class="row-2">
+      <div id="blocoProjetoWrap">
         <label>Projeto <select id="blocoProjeto"><option value="">Seleciona…</option></select></label>
         <label>Tarefa <select id="blocoTarefa"><option value="">Seleciona…</option></select></label>
       </div>
@@ -9554,6 +9554,7 @@ const App = {
         <button type="button" class="btn btn-primary" id="blocoGuardar" data-guardar>Guardar</button>
       </div>`;
     this.abrirModal(mudarPessoa ? 'Editar registo de horas' : registoExistente ? 'Editar bloco de trabalho' : 'Novo bloco de trabalho', html);
+    this.els.modal.classList.add('modal-bloco'); // janela mais larga: nomes compridos de projetos e tarefas têm de caber
 
     const m = this.els.modalCorpo;
     const inpData = m.querySelector('#blocoData');
@@ -12690,7 +12691,7 @@ const App = {
     if (bVoltar) bVoltar.style.display = 'none'; // só as janelas do CRM o mostram (Crm.abrir), quando há para onde voltar
     this.els.modal.classList.toggle('modal-largo', !!(opts && opts.largo));
     this.els.modalBackdrop.classList.toggle('como-painel', !!(opts && opts.painel)); // janelas do CRM: caixa ao centro de tamanho fixo (ver CSS "Janelas do CRM")
-    this.els.modal.classList.remove('modal-orc', 'modal-proposta');
+    this.els.modal.classList.remove('modal-orc', 'modal-proposta', 'modal-bloco');
     this.els.modal.style.transform = ''; // recomeça centrado, mesmo que o anterior tenha sido arrastado
     this.els.modalBackdrop.classList.add('aberto');
   },
