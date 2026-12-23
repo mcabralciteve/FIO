@@ -100,6 +100,7 @@ const Crm = {
         this.d.oportunidadeFaturas = await this._lerTudo(this.TABELA_FATURAS_OP);
         this.temMarcos = this.d.oportunidadeFaturas.length === 0 || 'marco' in this.d.oportunidadeFaturas[0];   // plano_faturacao_marcos.sql
         this.temDataFatura = this.d.oportunidadeFaturas.length === 0 || 'data_faturacao' in this.d.oportunidadeFaturas[0];   // plano_faturacao_data.sql
+        this.temDescricaoFatura = this.d.oportunidadeFaturas.length === 0 || 'descricao' in this.d.oportunidadeFaturas[0];   // faturas_descricao.sql
         this.temPrevisao = this.d.oportunidades.length === 0 || 'inicio_previsto' in this.d.oportunidades[0];
         this.temNumeroGiaf = this.d.contas.length === 0 || 'numero_giaf' in this.d.contas[0];   // conta_numero_giaf.sql
       } catch (e) { this.d.oportunidadeFaturas = []; this.temPrevisao = false; }
@@ -1287,7 +1288,7 @@ const Crm = {
   // proposta_id (planos de antes) valem enquanto a vigente não tiver plano próprio. Cada fatura vem já com a data — a escrita à
   // mão ou a calculada pelo marco (ver PrevisaoLogica.dataDoMarco): [{ marco, execPct, pct, dataFixa, data, mes }].
   resolverLinhasPlano(linhas, op) {
-    return PrevisaoLogica.resolverPlano(linhas.map(f => ({ marco: f.marco || null, execPct: f.execucao_pct === null || f.execucao_pct === undefined ? null : Number(f.execucao_pct), mes: String(f.mes).slice(0, 7), pct: Number(f.percentagem) || 0, dataFixa: f.data_faturacao ? String(f.data_faturacao).slice(0, 10) : null })), this.contextoPlano(op));
+    return PrevisaoLogica.resolverPlano(linhas.map(f => ({ marco: f.marco || null, execPct: f.execucao_pct === null || f.execucao_pct === undefined ? null : Number(f.execucao_pct), mes: String(f.mes).slice(0, 7), pct: Number(f.percentagem) || 0, dataFixa: f.data_faturacao ? String(f.data_faturacao).slice(0, 10) : null, descricao: f.descricao || '' })), this.contextoPlano(op));
   },
   planoFaturasDaOp(opId) {
     const v = CrmLogica.propostaVigente(this.d.propostas, opId);
@@ -1326,8 +1327,8 @@ const Crm = {
       const emitidas = faturas.filter(f => f.emitida), porEmitir = faturas.filter(f => !f.emitida);
       const soma = l => l.reduce((t, f) => t + valor(f), 0);
       bloco = `<p style="margin:0 0 6px;"><b>${faturas.length} fatura${faturas.length === 1 ? '' : 's'}</b> no plano do projeto: <b>${emitidas.length}</b> emitida${emitidas.length === 1 ? '' : 's'} (${this.euro(soma(emitidas))}) e <b>${porEmitir.length}</b> por emitir (${this.euro(soma(porEmitir))}).</p>
-        <table class="crm-plano"><thead><tr><th>Data prevista</th><th>Valor</th><th>Estado</th></tr></thead><tbody>${faturas.map(f =>
-          `<tr><td>${f.dataPrevista ? this.data(f.dataPrevista) : 'sem data'}</td><td>${f.tipo === 'percentagem' ? Math.round(parseFloat(f.percentagem) || 0) + '% · ' : ''}${this.euro(valor(f))}</td><td>${f.emitida ? 'emitida' + (f.dataEmissao ? ' em ' + this.data(f.dataEmissao) : '') : 'prevista'}</td></tr>`).join('')}</tbody></table>`;
+        <table class="crm-plano"><thead><tr><th>Descrição</th><th>Data prevista</th><th>Valor</th><th>Estado</th></tr></thead><tbody>${faturas.map(f =>
+          `<tr><td>${escapeHtml(f.descricao || '—')}</td><td>${f.dataPrevista ? this.data(f.dataPrevista) : 'sem data'}</td><td>${f.tipo === 'percentagem' ? Math.round(parseFloat(f.percentagem) || 0) + '% · ' : ''}${this.euro(valor(f))}</td><td>${f.emitida ? 'emitida' + (f.dataEmissao ? ' em ' + this.data(f.dataEmissao) : '') : 'prevista'}</td></tr>`).join('')}</tbody></table>`;
     }
     return `<h4 class="crm-h crm-h-topo">Plano de faturação <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
       ${bloco}
@@ -1369,8 +1370,8 @@ const Crm = {
     if (this.ehCandidatura(o)) return '';
     const v = CrmLogica.propostaVigente(this.d.propostas, o.id), linhas = v ? this.planoFaturasDaOp(o.id) : [];
     const valor = v ? this.valorProposta(v) : 0;
-    const tabela = linhas.length ? `<table class="crm-plano"><thead><tr><th>Marco</th><th>Data prevista</th><th>% do valor</th><th>Valor</th></tr></thead><tbody>${linhas.map(f =>
-      `<tr><td>${escapeHtml(PrevisaoLogica.rotuloMarco(f))}</td><td>${this.data(f.data)}</td><td>${f.pct}%</td><td>${this.euro(valor * f.pct / 100)}</td></tr>`).join('')}</tbody></table>` : '';
+    const tabela = linhas.length ? `<table class="crm-plano"><thead><tr><th>Descrição</th><th>Marco</th><th>Data prevista</th><th>% do valor</th><th>Valor</th></tr></thead><tbody>${linhas.map(f =>
+      `<tr><td>${escapeHtml(f.descricao || '—')}</td><td>${escapeHtml(PrevisaoLogica.rotuloMarco(f))}</td><td>${this.data(f.data)}</td><td>${f.pct}%</td><td>${this.euro(valor * f.pct / 100)}</td></tr>`).join('')}</tbody></table>` : '';
     return `${tabela}<p class="hint" style="margin:6px 0;">${escapeHtml(this.textoPlanoDaOp(o))}</p>
       <button type="button" class="btn btn-sm" data-plano-ir="${escapeAttr(v ? v.id : '')}">${v ? 'Abrir proposta' : 'Ir para Propostas'}</button>`;
   },
@@ -1479,8 +1480,9 @@ const Crm = {
       : 'Adjudicação: na data prevista de fecho · X% de execução: início + X% da duração (50% de um projeto de 60 dias = dia 30) · Final: último dia do trabalho.';
     const desenhar = () => {
       raiz.innerHTML = `<div style="font-weight:600;margin-bottom:4px;">Plano de faturação <span class="hint" style="font-weight:400;">(opcional — cada fatura fica ligada a um marco do projeto)</span></div>
-        ${plano.length ? `<table class="crm-plano"><thead><tr><th>Marco</th><th>Data de faturação</th><th>% do valor</th><th></th></tr></thead><tbody>${plano.map((p, i) =>
-          `<tr><td><select data-pf="marco" data-i="${i}">${opcoesMarco(p)}</select>
+        ${plano.length ? `<table class="crm-plano"><thead><tr><th>Descrição</th><th>Marco</th><th>Data de faturação</th><th>% do valor</th><th></th></tr></thead><tbody>${plano.map((p, i) =>
+          `<tr><td><input type="text" data-pf="descricao" data-i="${i}" value="${escapeAttr(p.descricao || '')}" placeholder="O que se fatura" style="width:200px"></td>
+          <td><select data-pf="marco" data-i="${i}">${opcoesMarco(p)}</select>
             ${p.marco === 'execucao' ? ` <input type="number" data-pf="execPct" data-i="${i}" min="0" max="100" step="1" value="${Number(p.execPct) || 0}" style="width:64px" title="Percentagem de execução do projeto em que se fatura"> %` : ''}</td>
           <td class="crm-plano-data">${celulaData(p, i)}</td>
           <td><input type="number" data-pf="pct" data-i="${i}" min="0" max="100" step="1" value="${p.pct}" style="width:80px"></td>
@@ -1502,6 +1504,7 @@ const Crm = {
           }
           desenhar(); return;
         }
+        if (campo === 'descricao') { p.descricao = el.value; return; }
         if (campo === 'data') {
           // Sem redesenhar: quem escreve a data não perde o cursor.
           p.dataFixa = el.value || null;
@@ -1561,7 +1564,7 @@ const Crm = {
   },
   // Forma estável das linhas do plano (para o editor e para saber se mudou): só o que é gravado.
   normalizarPlano(linhas) {
-    return linhas.map(p => ({ marco: p.marco || null, execPct: p.marco === 'execucao' ? (Number(p.execPct) || 0) : null, pct: Number(p.pct) || 0, mes: p.marco ? '' : String(p.mes || '').slice(0, 7), dataFixa: p.dataFixa || null }));
+    return linhas.map(p => ({ marco: p.marco || null, execPct: p.marco === 'execucao' ? (Number(p.execPct) || 0) : null, pct: Number(p.pct) || 0, mes: p.marco ? '' : String(p.mes || '').slice(0, 7), dataFixa: p.dataFixa || null, descricao: String(p.descricao || '').trim() }));
   },
   // Substitui um plano de faturação: o de uma proposta (propostaId) ou o guardado na oportunidade (sem proposta). Insere primeiro
   // e só depois tira as linhas antigas, para uma falha a meio não deixar tudo sem plano. "mes" guarda o mês da fatura na altura
@@ -1575,6 +1578,7 @@ const Crm = {
       if (propostaId) l.proposta_id = propostaId;
       if (this.temMarcos !== false) { l.marco = p.marco || null; l.execucao_pct = p.marco === 'execucao' ? (Number(p.execPct) || 0) : null; }
       if (this.temDataFatura !== false) l.data_faturacao = p.dataFixa || null;
+      if (this.temDescricaoFatura !== false) l.descricao = p.descricao || '';
       return l;
     });
     let novas = [];

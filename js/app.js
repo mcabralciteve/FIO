@@ -1531,6 +1531,7 @@ const App = {
   novaFaturaObj() {
     return {
       id: crypto.randomUUID(),
+      descricao: '',
       dataPrevista: DateUtil.todayISO(),
       tipo: 'percentagem',
       percentagem: 0,
@@ -1645,6 +1646,7 @@ const App = {
         opts.previsao.plano.forEach(f => {
           const fatura = this.novaFaturaObj();
           fatura.tipo = 'percentagem'; fatura.percentagem = f.pct; fatura.dataPrevista = f.data || PrevisaoLogica.ultimoDiaDoMes(f.mes);   // a data do marco (adjudicação, X% de execução, final)
+          fatura.descricao = f.descricao || '';
           p.faturas.push(fatura);
         });
       }
@@ -9888,6 +9890,7 @@ const App = {
     const p = l.projeto, f = l.fatura;
     switch (campo) {
       case 'projeto': return (p.idInterno || p.nome).toLowerCase();
+      case 'descricao': return (f.descricao || '').toLowerCase();
       case 'tipo': return f.tipo;
       case 'percentagem': return f.tipo === 'percentagem' ? (parseFloat(f.percentagem) || 0) : -1;
       case 'valor': return this.valorFatura(f, p);
@@ -9944,7 +9947,7 @@ const App = {
 
     e.corpoTabelaFaturas.innerHTML = '';
     if (!filtradas.length) {
-      e.corpoTabelaFaturas.innerHTML = '<tr class="empty-row"><td colspan="10" style="text-align:center;color:var(--cinza-500);padding:20px">Sem faturas para os filtros selecionados.</td></tr>';
+      e.corpoTabelaFaturas.innerHTML = '<tr class="empty-row"><td colspan="11" style="text-align:center;color:var(--cinza-500);padding:20px">Sem faturas para os filtros selecionados.</td></tr>';
       return;
     }
     // Projetos para onde se pode mover uma fatura: os que esta pessoa pode editar (os mesmos de que vê as faturas).
@@ -9957,6 +9960,7 @@ const App = {
       tr.dataset.faturaId = fat.id;
       tr.innerHTML = `
         <td><select data-mover-projeto class="sel-projeto-fatura" title="Projeto a que esta fatura pertence — escolhe outro para a mover">${destinosProjeto.map(d => `<option value="${escapeAttr(d.id)}"${d.id === p.id ? ' selected' : ''}>${escapeHtml(this.rotuloProjetoCompleto(d))}</option>`).join('')}</select></td>
+        <td><input type="text" value="${escapeAttr(fat.descricao || '')}" data-campo="descricao" placeholder="O que se fatura" title="${escapeAttr(fat.descricao || '')}" style="width:220px"></td>
         <td><input type="date" value="${fat.dataPrevista}" data-campo="dataPrevista"></td>
         <td>
           <select data-campo="tipo">
@@ -10047,9 +10051,9 @@ const App = {
   exportarFaturasCsv() {
     const filtradas = this.faturasFiltradasOrdenadas(this.linhasFaturas());
     if (!filtradas.length) { this.toast('Sem faturas para exportar — revê os filtros.'); return; }
-    const linhas = [['Projeto', 'Cliente', 'Data Prevista', 'Tipo', '%', 'Valor (€)', 'Emitida', 'Data Emissão', 'Emitido Por', 'Nº Fatura (GIAF)']];
+    const linhas = [['Projeto', 'Cliente', 'Descrição', 'Data Prevista', 'Tipo', '%', 'Valor (€)', 'Emitida', 'Data Emissão', 'Emitido Por', 'Nº Fatura (GIAF)']];
     filtradas.forEach(({ projeto: p, fatura: fat }) => linhas.push([
-      p.idInterno || p.nome, p.cliente || '', fat.dataPrevista, fat.tipo === 'percentagem' ? '%' : (fat.tipo === 'rubricas' ? 'Rubricas' : 'Valor'),
+      p.idInterno || p.nome, p.cliente || '', fat.descricao || '', fat.dataPrevista, fat.tipo === 'percentagem' ? '%' : (fat.tipo === 'rubricas' ? 'Rubricas' : 'Valor'),
       fat.tipo === 'percentagem' ? fat.percentagem : '', this.valorFatura(fat, p).toFixed(2),
       fat.emitida ? 'Sim' : 'Não', fat.dataEmissao || '', fat.emitidoPor || '', fat.numeroRegisto || ''
     ]));

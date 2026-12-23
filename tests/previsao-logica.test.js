@@ -367,3 +367,10 @@ test('I&D: no realizado, o peso reparte o valor pelas equipas sem mudar quanto s
   assert.equal(r.recPorEquipa.rpa['2027-01'], 150);
   assert.equal(r.recPorEquipa.dsa['2027-01'], 50);
 });
+
+test('resolverPlano mantém a descrição de cada fatura', () => {
+  const ctx = { fechoISO: '2027-02-01', inicioMes: '2027-03', duracao: 2 };
+  const r = require('../js/previsao-logica.js').resolverPlano([{ marco: 'adjudicacao', pct: 40, descricao: 'Arranque' }, { marco: 'final', pct: 60 }], ctx);
+  assert.equal(r[0].descricao, 'Arranque');
+  assert.equal('descricao' in r[1], false);
+});

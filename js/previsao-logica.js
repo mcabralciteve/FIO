@@ -380,7 +380,8 @@ const PrevisaoLogica = {
   resolverPlano(linhas, ctx) {
     return (linhas || []).map(f => {
       const data = this.dataDoMarco(f, ctx);
-      return { marco: f.marco || null, execPct: f.marco === 'execucao' ? (Number(f.execPct) || 0) : null, pct: Number(f.pct) || 0, dataFixa: f.dataFixa || null, data, mes: data.slice(0, 7) };
+      return Object.assign({ marco: f.marco || null, execPct: f.marco === 'execucao' ? (Number(f.execPct) || 0) : null, pct: Number(f.pct) || 0, dataFixa: f.dataFixa || null, data, mes: data.slice(0, 7) },
+        f.descricao ? { descricao: f.descricao } : {});
     }).sort((a, b) => a.data.localeCompare(b.data));
   },
   // Texto curto de um marco ("Adjudicação", "50% de execução", "Final do projeto"; sem marco: "Outra data" ou "Mês fixo").

@@ -279,6 +279,7 @@ const Sync = {
       id: f.id, data_prevista: f.dataPrevista || null, tipo: f.tipo,
       percentagem: f.percentagem, valor: f.valor, emitida: !!f.emitida,
       data_emissao: f.dataEmissao || null, emitido_por: f.emitidoPor, numero_registo: f.numeroRegisto,
+      descricao: f.descricao || '',
       rubricas: f.tipo === 'rubricas' ? (f.rubricas || []) : null
     }));
     const linhasPontosSituacao = (projeto.pontosSituacao || []).map(ps => ({
@@ -547,7 +548,7 @@ const Sync = {
       projetos[f.projeto_id].faturas.push({
         id: f.id, dataPrevista: f.data_prevista, tipo: f.tipo, percentagem: Number(f.percentagem) || 0,
         valor: Number(f.valor) || 0, emitida: !!f.emitida, dataEmissao: f.data_emissao || '',
-        emitidoPor: f.emitido_por, numeroRegisto: f.numero_registo, rubricas: Array.isArray(f.rubricas) ? f.rubricas : null
+        emitidoPor: f.emitido_por, numeroRegisto: f.numero_registo, descricao: f.descricao || '', rubricas: Array.isArray(f.rubricas) ? f.rubricas : null
       });
     });
     ps.data.forEach(p => {
