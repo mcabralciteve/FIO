@@ -1219,6 +1219,23 @@ const App = {
     else if (nova.equipa !== anterior.equipa) nova.pessoa = '';
     return nova;
   },
+  // Liga, uma vez, o registo da preferência "as minhas / todas" aos filtros de pessoa e de equipa (js/vista-preferida.js).
+  lembrarVistasAoMudar() {
+    const e = this.els;
+    const eu = () => this.perfilAtual()?.recursoId;
+    const ouvir = (el, fn) => { if (el) el.addEventListener('change', () => fn(el.value)); };
+    const pessoa = (vista, quem) => valor => VistaPreferida.escolhaDoSeletor(this.usuarioAtualId, vista, valor, quem());
+    ouvir(e.fProjGestor, pessoa('projetos', eu));
+    ouvir(e.selGestorFiltroGantt, pessoa('gantt', eu));
+    ouvir(e.fAlocPessoa, pessoa('alocacoes', eu));
+    ouvir(e.fRegPessoa, pessoa('registos', () => (this.state.recursos.find(r => r.id === eu()) || {}).nome));
+    const equipa = vista => valor => VistaPreferida.guardar(this.usuarioAtualId, vista, !!valor);
+    ouvir(e.fAlocEquipa, valor => equipa('alocacoes.equipa')(valor || e.fAlocDept.value));   // «Todas» num departamento continua a ser a minha vista
+    ouvir(e.fAlocDept, equipa('alocacoes.equipa'));
+    ouvir(e.fCalEquipa, equipa('calendario'));
+    ouvir(e.fDiaEquipa, equipa('registoDia'));
+    if (e.painelEquipasCap) e.painelEquipasCap.addEventListener('change', () => setTimeout(() => VistaPreferida.guardar(this.usuarioAtualId, 'capacidade', this.filtroEquipasCap.size > 0)));
+  },
   // Filtros por omissão de várias vistas (Gantt, Alocações, Registo de Horas, Calendário de
   // Registos, Capacidade) em função de quem está autenticado — mesmo o Administrador deve ver
   // primeiro o que lhe diz respeito (o seu próprio registo/equipa/projetos), não tudo misturado
@@ -1233,17 +1250,19 @@ const App = {
     // "Todas" e fica a equipa. O Registo do Dia (Individual e de equipa) abre na equipa da pessoa
     // (não tem nível de departamento, ver filtrosCalendarioRegisto/filtroEquipaDia).
     const org = this.orgDoRecurso(meuRecurso);
-    this.filtrosAlocacoes.dept = org.deptId;
-    this.filtrosAlocacoes.equipa = org.equipaId;
-    this.filtrosAlocacoes.pessoa = meuRecurso.id;
-    this.filtrosCalendarioRegisto.equipa = org.equipaId;
-    this.filtroEquipaDia = org.equipaId;
-    this.filtrosRegisto.pessoa = meuRecurso.nome;
+    // Quem escolheu ver tudo numa vista continua a ver tudo (js/vista-preferida.js).
+    const so = vista => VistaPreferida.soMinhas(this.usuarioAtualId, vista);
+    this.filtrosAlocacoes.dept = so('alocacoes.equipa') ? org.deptId : '';
+    this.filtrosAlocacoes.equipa = so('alocacoes.equipa') ? org.equipaId : '';
+    this.filtrosAlocacoes.pessoa = so('alocacoes') ? meuRecurso.id : '';
+    this.filtrosCalendarioRegisto.equipa = so('calendario') ? org.equipaId : '';
+    this.filtroEquipaDia = so('registoDia') ? org.equipaId : '';
+    this.filtrosRegisto.pessoa = so('registos') ? meuRecurso.nome : '';
     this.diaRegistoPessoa = meuRecurso.nome;
-    if (meuRecurso.equipaId) this.filtroEquipasCap = new Set([String(meuRecurso.equipaId)]);
+    if (meuRecurso.equipaId && so('capacidade')) this.filtroEquipasCap = new Set([String(meuRecurso.equipaId)]);
     // Só faz sentido para o Administrador (é o único que vê este filtro — ver renderProjetoSelect)
     // e só se ele próprio gerir algum projeto; senão fica "Todos os gestores", como já era.
-    if (this.souAdmin() && Object.values(this.state.projetos).some(p => this.ehGestorDoProjeto(p, meuRecurso.id))) {
+    if (this.souAdmin() && so('gantt') && Object.values(this.state.projetos).some(p => this.ehGestorDoProjeto(p, meuRecurso.id))) {
       this.filtroGestorGantt = meuRecurso.id;
     }
   },
@@ -6217,6 +6236,13 @@ const App = {
     const valorFiltroGestor = e.fProjGestor.value;
     e.fProjGestor.innerHTML = this.opcoesFiltroGestor('Todos', this.meusProjetosEnvolvidos());
     e.fProjGestor.value = valorFiltroGestor;
+    if (this._vistaProjetosDe !== this.usuarioAtualId && this.meusProjetosEnvolvidos().length) {   // só na primeira vez
+      this._vistaProjetosDe = this.usuarioAtualId;
+      const eu = this.perfilAtual()?.recursoId;
+      const giro = !!eu && this.meusProjetosEnvolvidos().some(p => this.ehGestorDoProjeto(p, eu));
+      e.fProjGestor.value = giro && VistaPreferida.soMinhas(this.usuarioAtualId, 'projetos') ? eu : '';
+      this.filtrosProjetos.gestorId = e.fProjGestor.value;   // é por aqui que a tabela filtra
+    }
     const valorFiltroCliente = e.fProjCliente.value;
     const clientesDistintos = [...new Set(Object.values(this.state.projetos).map(p => p.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     e.fProjCliente.innerHTML = '<option value="">Todos</option>' + clientesDistintos.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
@@ -14138,6 +14164,7 @@ const App = {
     if (e.btnAlocMesAnt) e.btnAlocMesAnt.addEventListener('click', () => this.navegarMesAlocacoes(-1));
     if (e.btnAlocMesSeg) e.btnAlocMesSeg.addEventListener('click', () => this.navegarMesAlocacoes(1));
     if (e.btnAlocHoje) e.btnAlocHoje.addEventListener('click', () => this.irParaHojeAlocacoes());
+    this.lembrarVistasAoMudar();
     [e.fProjGestor, e.fProjCliente, e.fProjEstado, e.fProjEstadoOrc, e.fProjTipoRef].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosProjetos()));
     document.getElementById('btnLimparFiltrosProjetos').addEventListener('click', () => {
       e.fProjGestor.value = ''; e.fProjCliente.value = ''; e.fProjEstado.value = ''; e.fProjEstadoOrc.value = '';

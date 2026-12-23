@@ -30,8 +30,8 @@ const Crm = {
   filtros: {
     op: { tipoId: null, vista: 'quadro', resp: 'todos', estado: 'abertas', texto: '', depts: [], areas: [] },   // tipoId null = ainda o por defeito; '' = Todos (lista)
     contas: { texto: '', estado: '', resp: '' },
-    contactos: { texto: '' },
-    propostas: { texto: '', estado: '', tipoId: '', contaId: '', depts: [], areas: [] },
+    contactos: { texto: '', resp: 'todos' },
+    propostas: { texto: '', estado: '', tipoId: '', contaId: '', depts: [], areas: [], resp: 'todos' },
     tarefas: { quem: 'minhas', estado: 'pendentes', ordem: 'prazo', dir: 'asc' },
     dash: { tipoId: '', periodo: 'ano', resp: 'todos' }
   },
@@ -366,9 +366,33 @@ const Crm = {
     }
     this.render(aba);
   },
+  // ---------- "A minha visão" (js/vista-preferida.js): os filtros de «quem» abrem no que é meu ou no que escolhi da última vez ----------
+  aplicarVistas() {
+    const conta = App.usuarioAtualId;
+    if (!conta || this._vistasDe === conta) return;
+    this._vistasDe = conta;
+    const eu = this.meuRecursoId(), f = this.filtros;
+    const tenhoOps = this.d.oportunidades.some(o => o.responsavel_id === eu), tenhoContas = this.d.contas.some(c => c.responsavel_id === eu);
+    const so = (vista, tenho) => !!eu && VistaPreferida.soMinhas(conta, vista, tenho);
+    f.op.resp = so('oportunidades', tenhoOps) ? 'meus' : 'todos';
+    f.dash.resp = so('painel', tenhoOps) ? 'meus' : 'todos';
+    f.propostas.resp = so('propostas', tenhoOps) ? 'meus' : 'todos';
+    f.contas.resp = so('contas', tenhoContas) ? eu : '';
+    f.contactos.resp = so('contactos', tenhoContas) ? 'meus' : 'todos';
+    f.tarefas.quem = so('followups', true) ? 'minhas' : 'todas';
+  },
+  lembrarVista(grupo, chave, valor) {
+    const conta = App.usuarioAtualId;
+    if (grupo === 'contas' && chave === 'resp') { VistaPreferida.escolhaDoSeletor(conta, 'contas', valor, this.meuRecursoId()); return; }
+    const vista = { 'op.resp': 'oportunidades', 'dash.resp': 'painel', 'propostas.resp': 'propostas', 'contactos.resp': 'contactos', 'tarefas.quem': 'followups' }[`${grupo}.${chave}`];
+    if (vista) VistaPreferida.guardar(conta, vista, valor === 'meus' || valor === 'minhas');
+  },
+  // Numa lista só com o que é meu, diz quantos ficam de fora: quem pesquisa não conclui que não existe (e cria outra vez).
+  notaDeFora(n) { return n > 0 ? `<p class="hint" style="margin:6px 0;">Há mais ${n} de outros responsáveis. Escolhe «Todos» no filtro para ver.</p>` : ''; },
   render(aba) {
     const el = document.getElementById(this.ABAS[aba]);
     if (!el || !this.carregado) return;
+    this.aplicarVistas();
     ({
       crmDashboard: () => this.renderDashboard(el),
       crmOportunidades: () => this.renderOportunidades(el),
@@ -409,6 +433,7 @@ const Crm = {
       if (!c) return;
       const [grupo, chave] = c.dataset.crmFiltro.split('.');
       this.filtros[grupo][chave] = c.value;
+      this.lembrarVista(grupo, chave, c.value);
       // Escrever no campo de texto re-desenha a lista, mas sem perder o foco/cursor.
       const posicao = c.selectionStart;
       this.render(aba);
@@ -532,12 +557,12 @@ const Crm = {
   },
 
   // ============================ Oportunidades ============================
-  opsFiltradas(ignorarEstado) {
+  opsFiltradas(ignorarEstado, deTodos) {
     const f = this.filtros.op;
     const meu = this.meuRecursoId();
     return this.d.oportunidades.filter(op => {
       if (f.tipoId && op.tipo_id !== f.tipoId) return false;
-      if (f.resp === 'meus' && op.responsavel_id !== meu) return false;
+      if (!deTodos && f.resp === 'meus' && op.responsavel_id !== meu) return false;
       if (!CrmLogica.passaFiltroArea(op, f.depts, f.areas, App.state.equipas)) return false;
       if (!ignorarEstado && f.vista === 'lista' && f.estado !== 'todas') {
         const cat = CrmLogica.resultadoDe(op, this.idx.etapa);
@@ -602,7 +627,8 @@ const Crm = {
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Registo de oportunidade: conta, contacto, necessidade, serviços e mercado. Fica na primeira etapa do funil (Lead)" aria-label="Registo de oportunidade">${Icones.svg('plus')}<span>Registo de oportunidade</span></button>
       </span>
     </div>`;
-    el.innerHTML = kpis + barra + (f.vista === 'quadro' ? this.htmlQuadro() : f.vista === 'calendario' ? this.htmlCalendario() : this.htmlListaOps());
+    const deFora = f.resp === 'meus' && String(f.texto || '').trim() ? this.opsFiltradas(false, true).length - this.opsFiltradas().length : 0;
+    el.innerHTML = kpis + barra + this.notaDeFora(deFora) + (f.vista === 'quadro' ? this.htmlQuadro() : f.vista === 'calendario' ? this.htmlCalendario() : this.htmlListaOps());
   },
   // ---------- Exportar para Excel ----------
   // Exporta o que está a ser mostrado (tipo, responsável, departamento/área, estado na lista e pesquisa). O ponderado é
@@ -2085,8 +2111,10 @@ const Crm = {
     return this.d.contas.filter(c => ids.has(c.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
   renderPropostas(el) {
-    const f = this.filtros.propostas;
-    let lista = this.d.propostas.filter(p => {
+    const f = this.filtros.propostas, eu = this.meuRecursoId();
+    const minha = p => (this.idx.op.get(p.oportunidade_id) || {}).responsavel_id === eu;
+    const base = f.resp === 'meus' ? this.d.propostas.filter(minha) : this.d.propostas;   // indicadores e separadores contam o mesmo que a lista
+    let lista = base.filter(p => {
       if (f.estado && p.estado !== f.estado) return false;
       const op = this.idx.op.get(p.oportunidade_id), c = op && this.idx.conta.get(op.conta_id);
       if (f.tipoId && !(op && op.tipo_id === f.tipoId)) return false;
@@ -2101,20 +2129,24 @@ const Crm = {
       estado: p => this.ESTADOS_PROPOSTA[p.estado] || p.estado, envio: p => p.data_envio || p.criado_em || '', validade: p => p.data_validade || '',
       documento: p => p.caminho_documento || ''
     });
-    const soma = est => this.d.propostas.filter(p => p.estado === est).reduce((s, p) => s + this.valorProposta(p), 0);
+    const passaPesquisa = p => { const op = this.idx.op.get(p.oportunidade_id), c = op && this.idx.conta.get(op.conta_id); return this.contem(f.texto, p.referencia_giaf, op && op.titulo, c && c.nome); };
+    const deFora = f.resp === 'meus' && (String(f.texto || '').trim() || !lista.length) ? this.d.propostas.filter(p => !minha(p) && passaPesquisa(p)).length : 0;
+    const soma = est => base.filter(p => p.estado === est).reduce((s, p) => s + this.valorProposta(p), 0);
     el.innerHTML = `<div class="crm-kpis">
-        <div class="crm-kpi"><b>${this.d.propostas.length}</b><span>propostas</span></div>
+        <div class="crm-kpi"><b>${base.length}</b><span>propostas</span></div>
         <div class="crm-kpi"><b>${this.euro(soma('enviada'))}</b><span>enviadas (a aguardar)</span></div>
         <div class="crm-kpi"><b>${this.euro(soma('aceite'))}</b><span>aceites</span></div>
       </div>
-      <div class="crm-chips" role="tablist" aria-label="Estado das propostas">${[['', 'Todas', this.d.propostas.length]].concat(Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => [k, v, this.d.propostas.filter(p => p.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="propostas.estado" data-valor="${k}">${escapeHtml(v)} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>
+      <div class="crm-chips" role="tablist" aria-label="Estado das propostas">${[['', 'Todas', base.length]].concat(Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => [k, v, base.filter(p => p.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="propostas.estado" data-valor="${k}">${escapeHtml(v)} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>
       <div class="filters crm-barra">
+        <label class="zoom-label">Responsável Comercial <select data-crm-filtro="propostas.resp"><option value="meus"${f.resp === 'meus' ? ' selected' : ''}>As minhas</option><option value="todos"${f.resp === 'todos' ? ' selected' : ''}>Todos</option></select></label>
         <label class="zoom-label">Tipo <select data-crm-filtro="propostas.tipoId">${this.opcoes(this.tiposAtivos(), f.tipoId, t => t.nome, 'Todos')}</select></label>
         <label class="zoom-label">Cliente <select data-crm-filtro="propostas.contaId" style="max-width:220px;">${this.opcoes(this.contasComPropostas(), f.contaId, c => c.nome, 'Todos')}</select></label>
         ${this.htmlFiltrosArea('propostas')}
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="propostas.texto" value="${escapeAttr(f.texto)}" placeholder="Referência, oportunidade ou conta…"></label>
         <span class="crm-barra-fim"><button type="button" class="ib ib-pri" data-crm-acao="nova-proposta" data-tip="Criar uma proposta" aria-label="Nova proposta">${Icones.svg('plus')}<span>Nova proposta</span></button></span>
       </div>
+      ${this.notaDeFora(deFora)}
       ${lista.length ? this.htmlTabelaPropostas(lista, true) : this.vazioHtml('Nenhuma proposta com estes filtros.')}`;
   },
   // O botão da ação «Marcar proposta como enviada»: aparece enquanto a oportunidade ainda não chegou a «Proposta enviada» (ou chegou sem
@@ -2592,8 +2624,9 @@ const Crm = {
   renderContas(el) {
     const f = this.filtros.contas;
     const nDup = CrmLogica.gruposDuplicados(this.d.contas).length;
-    let lista = this.d.contas.filter(c => (!f.estado || c.estado === f.estado) && (!f.resp || c.responsavel_id === f.resp) &&
-      this.contem(f.texto, c.nome, c.numero_giaf, c.nif, this.mercadoDaConta(c)));
+    const deTodos = this.d.contas.filter(c => (!f.estado || c.estado === f.estado) && this.contem(f.texto, c.nome, c.numero_giaf, c.nif, this.mercadoDaConta(c)));
+    let lista = deTodos.filter(c => !f.resp || c.responsavel_id === f.resp);
+    const deFora = String(f.texto || '').trim() || !lista.length ? deTodos.length - lista.length : 0;
     // Contagens por conta (uma passagem), para as colunas e para ordenar por elas.
     const nContactos = new Map(), emCurso = new Map();
     this.d.contactos.forEach(x => nContactos.set(x.conta_id, (nContactos.get(x.conta_id) || 0) + 1));
@@ -2613,6 +2646,7 @@ const Crm = {
           ${this.souAdmin() ? `<button type="button" class="ib" data-crm-acao="importar-contas" data-tip="Importar contas de um ficheiro" aria-label="Importar contas">${Icones.svg('download')}</button>` : ''}
           <button type="button" class="ib ib-pri" data-crm-acao="nova-conta" data-tip="Criar uma conta" aria-label="Nova conta">${Icones.svg('plus')}<span>Nova conta</span></button></span>
       </div>
+      ${this.notaDeFora(deFora)}
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contas', 'nome', 'Conta')}${this.th('contas', 'giaf', 'Nº GIAF')}${this.th('contas', 'nif', 'NIF')}${this.th('contas', 'estado', 'Estado')}${this.th('contas', 'setor', 'Mercado')}${this.th('contas', 'resp', 'Responsável')}${this.th('contas', 'contactos', 'Contactos')}${this.th('contas', 'opn', 'Oport. em curso')}${this.th('contas', 'valor', 'Valor em curso')}</tr></thead><tbody>
         ${lista.map(c => {
           const ops = this.d.oportunidades.filter(o => o.conta_id === c.id && CrmLogica.categoriaDe(o, this.idx.etapa) === 'aberta');
@@ -3040,16 +3074,22 @@ const Crm = {
   },
   renderContactos(el) {
     const f = this.filtros.contactos;
-    const lista = this.ordenar('contactos', this.d.contactos.filter(c => { const conta = this.idx.conta.get(c.conta_id); return this.contem(f.texto, c.nome, c.email, c.cargo, c.telefone, conta && conta.nome); }), {
+    const eu = this.meuRecursoId();
+    const deTodos = this.d.contactos.filter(c => { const conta = this.idx.conta.get(c.conta_id); return this.contem(f.texto, c.nome, c.email, c.cargo, c.telefone, conta && conta.nome); });
+    const meus = f.resp === 'meus' ? deTodos.filter(c => (this.idx.conta.get(c.conta_id) || {}).responsavel_id === eu) : deTodos;
+    const deFora = String(f.texto || '').trim() || !meus.length ? deTodos.length - meus.length : 0;
+    const lista = this.ordenar('contactos', meus, {
       nome: c => c.nome, conta: c => (this.idx.conta.get(c.conta_id) || {}).nome || '', cargo: c => c.cargo || '', papel: c => this.PAPEIS_DECISAO[c.papel_decisao] || '',
       email: c => c.email || '', telefone: c => c.telefone || '', rgpd: c => c.consentimento_rgpd ? 1 : 0
     });
     el.innerHTML = `<div class="filters crm-barra">
+        <label class="zoom-label">Contas <select data-crm-filtro="contactos.resp"><option value="meus"${f.resp === 'meus' ? ' selected' : ''}>As minhas</option><option value="todos"${f.resp === 'todos' ? ' selected' : ''}>Todas</option></select></label>
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="contactos.texto" value="${escapeAttr(f.texto)}" placeholder="Nome, conta, email, cargo…"></label>
         <span class="crm-barra-fim"><span class="hint">${lista.length} de ${this.d.contactos.length} contactos</span>
           ${this.souAdmin() ? `<button type="button" class="ib" data-crm-acao="importar-contactos" data-tip="Importar contactos de um ficheiro" aria-label="Importar contactos">${Icones.svg('download')}</button>` : ''}
           <button type="button" class="ib ib-pri" data-crm-acao="novo-contacto" data-tip="Criar um contacto" aria-label="Novo contacto">${Icones.svg('plus')}<span>Novo contacto</span></button></span>
       </div>
+      ${this.notaDeFora(deFora)}
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contactos', 'nome', 'Nome')}${this.th('contactos', 'conta', 'Conta')}${this.th('contactos', 'cargo', 'Cargo')}${this.th('contactos', 'papel', 'Papel')}${this.th('contactos', 'email', 'Email')}${this.th('contactos', 'telefone', 'Telefone')}${this.th('contactos', 'rgpd', 'RGPD')}</tr></thead><tbody>
         ${lista.map(c => { const conta = this.idx.conta.get(c.conta_id); return `<tr class="crm-linha" data-crm-acao="abrir-contacto" data-id="${escapeAttr(c.id)}">
           <td>${this.celulaNome(c.nome, c.email || '')}</td><td>${escapeHtml(conta ? conta.nome : '—')}</td><td>${escapeHtml(c.cargo || '—')}</td>

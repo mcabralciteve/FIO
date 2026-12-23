@@ -299,6 +299,7 @@ const Interesses = {
     this.desenharAba(el);
   },
   desenharAba(el) {
+    this.aplicarVista();
     const L = this.L(), f = this.filtros, hoje = this.hoje();
     const todos = this.d.interesses;
     let lista = L.filtrar(todos, f, { hoje, nomeEmpresa: i => this.nomeEmpresa(i), nomesTemas: i => this.nomesTemas(i) });
@@ -363,6 +364,7 @@ const Interesses = {
       if (!c) return;
       const k = c.dataset.intFiltro;
       this.filtros[k] = c.type === 'checkbox' ? c.checked : c.value;
+      if (k === 'resp') VistaPreferida.escolhaDoSeletor(App.usuarioAtualId, 'interesses', c.value, this.eu());
       const pos = c.selectionStart;
       this.desenharAba(el);
       if (c.tagName === 'INPUT' && c.type === 'text') {
@@ -388,7 +390,16 @@ const Interesses = {
     });
   },
   // O sino: abre o separador só com os meus por rever.
+  // "A minha visão" (js/vista-preferida.js): abre nos meus, ou no que escolhi da última vez.
+  aplicarVista() {
+    const conta = App.usuarioAtualId;
+    if (!conta || this._vistaDe === conta || !this.d.interesses.length) return;
+    this._vistaDe = conta;
+    const eu = this.eu();
+    this.filtros.resp = eu && VistaPreferida.soMinhas(conta, 'interesses', this.d.interesses.some(i => i.responsavel_id === eu)) ? eu : '';
+  },
   verARever() {
+    this.aplicarVista();
     this.filtros = Object.assign({}, this.filtros, { estado: 'abertos', aRever: true, resp: this.eu() || '', texto: '' });
     App.irParaAba('obsInteresses');
   },

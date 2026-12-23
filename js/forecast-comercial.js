@@ -168,6 +168,12 @@ const ForecastComercial = {
     const corpo = document.getElementById('forecastCorpo');
     if (!corpo || !this.podeVer()) return;
     const msg = t => { document.getElementById('fcConteudo').innerHTML = `<p class="prev-sub">${t}</p>`; };
+    // "A minha visão" (js/vista-preferida.js): na primeira vez abre nas minhas, ou no que escolhi da última vez.
+    if (Crm.carregado && this._vistaDe !== App.usuarioAtualId) {
+      this._vistaDe = App.usuarioAtualId;
+      const eu = Crm.meuRecursoId();
+      this.filtros.soMinhas = !!eu && VistaPreferida.soMinhas(App.usuarioAtualId, 'forecast', Crm.d.oportunidades.some(o => o.responsavel_id === eu));
+    }
     this.desenharFiltros();
     if (!Crm.carregado) { msg(Crm.erroCarga ? 'Não consegui carregar o CRM. Volta a abrir este separador daqui a pouco.' : 'A carregar as oportunidades…'); return; }
     const hojeISO = DateUtil.todayISO(), ambito = this.ambito();
@@ -224,7 +230,7 @@ const ForecastComercial = {
       if (id === 'fcTipo') f.tipoId = ev.target.value;
       else if (id === 'fcDept') { f.deptId = ev.target.value; f.equipaId = ''; }
       else if (id === 'fcEquipa') f.equipaId = ev.target.value;
-      else if (id === 'fcMinhas') f.soMinhas = ev.target.checked;
+      else if (id === 'fcMinhas') { f.soMinhas = ev.target.checked; VistaPreferida.guardar(App.usuarioAtualId, 'forecast', f.soMinhas); }
       else if (id === 'fcFunilTipo') f.funilTipoId = ev.target.value;
       else return;
       this.render();

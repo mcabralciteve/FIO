@@ -87,7 +87,15 @@ const Reunioes = {
     return { areaDe: id => (porId.get(id) || {}).equipaId || null, departamentosDe: id => PessoasLogica.departamentosDaPessoa(porId.get(id), App.state) };
   },
   // A barra de filtros; os resultados desenham-se à parte, para se poder escrever sem perder o cursor.
+  // "A minha visão" (js/vista-preferida.js): abre nas minhas, ou em «Todas» se foi o que escolhi da última vez.
+  aplicarVista() {
+    const conta = App.usuarioAtualId;
+    if (!conta || this._vistaDe === conta) return;
+    this._vistaDe = conta;
+    this.filtros.mostrar = VistaPreferida.soMinhas(conta, 'reunioes') ? '' : 'todas';
+  },
   renderLista() {
+    this.aplicarVista();
     const f = this.filtros;
     const todas = this.visiveis();
     const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt');
@@ -223,6 +231,7 @@ const Reunioes = {
         }
         else if (acao === 'todas') {
           if (!this._sairDoEditor()) return;
+          this.aplicarVista();   // antes de filtrar pelo projeto, para a preferência não repor «As minhas» por cima
           // opsDoProjeto: o filtro de projeto inclui também as reuniões das oportunidades que lhe deram origem (como no cartão).
           this.filtros = Object.assign(this.L.filtrosVazios(), { mostrar: 'todas', projeto: proj.id, opsDoProjeto: this.oportunidadesDoProjeto(proj.id).map(o => o.id) });
           App.irParaAba('reunioes');
@@ -618,6 +627,7 @@ const Reunioes = {
     if (t.dataset.reuFiltro !== undefined) {
       if (t.tagName === 'INPUT' && ev.type === 'change') return; // o texto filtra a escrever
       this.filtros[t.dataset.reuFiltro] = t.type === 'checkbox' ? (t.checked ? '1' : '') : t.value;
+      if (t.dataset.reuFiltro === 'mostrar') VistaPreferida.guardar(App.usuarioAtualId, 'reunioes', !t.value);
       if (['estado', 'projeto', 'oportunidade', 'porFechar'].includes(t.dataset.reuFiltro)) this.maisFiltros = true;   // não fechar a linha ao voltar a "Todos"
       if (t.dataset.reuFiltro === 'projeto') this.filtros.opsDoProjeto = null; // escolher outro projeto à mão: volta a valer só o projeto
       // Escrever (ou escolher datas) só refaz os resultados; escolher numa lista refaz a barra (ex.: as áreas do departamento).
@@ -753,7 +763,7 @@ const Reunioes = {
       case 'abrir': return this.abrir(el.dataset.id);
       case 'mostrarTodas': this.filtros.mostrar = 'todas'; return this.renderLista();
       case 'mais': this.maisFiltros = !this.maisFiltros; return this.renderLista();
-      case 'limpar': this.filtros = this.L.filtrosVazios(); return this.renderLista();
+      case 'limpar': this.filtros = this.L.filtrosVazios(); this._vistaDe = null; return this.renderLista();
       case 'recarregar': return this.carregar(true).then(() => this.renderTudo());
       case 'voltar': return this.voltar();
       case 'guardar': return this.guardarComAviso();
