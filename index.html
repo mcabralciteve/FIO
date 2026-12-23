@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261223b">
+<link rel="stylesheet" href="css/style.css?v=20261223c">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -161,6 +161,7 @@
   <div class="tabs-grupo" data-grupo="faturacao">
     <button class="tab-btn" data-tab="financeiro" id="tabBtnFinanceiro">Acompanhamento</button>
     <button class="tab-btn" data-tab="previsao" id="tabBtnPrevisao">Previsão</button>
+    <button class="tab-btn" data-tab="comparar" id="tabBtnComparar" title="Os números da Previsão lado a lado, por departamento e área">Comparar</button>
   </div>
   <div class="tabs-grupo" data-grupo="viaturas">
     <button class="tab-btn" data-tab="viaturas">Pedido</button>
@@ -1541,6 +1542,29 @@
     </div>
   </div>
 </section>
+<section class="tab-panel" id="tab-comparar">
+  <div class="pagina">
+    <div class="pagina-head">
+      <div class="pagina-titulo"><h2>Comparar: departamentos e áreas</h2><p class="pagina-sub">Os mesmos números da Previsão, lado a lado. Cada área recebe o reconhecimento segundo as horas dos seus consultores. Só leitura, com o mesmo acesso da Previsão.</p></div>
+    </div>
+    <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
+      <label class="zoom-label">Ano <span class="prev-seg" id="compAno"></span></label>
+      <label class="zoom-label">Cenário
+        <span class="prev-seg" id="compCenario">
+          <button type="button" data-comp-cenario="contratado" aria-pressed="false">Só contratado</button>
+          <button type="button" data-comp-cenario="pond" aria-pressed="true">Contratado + ponderado</button>
+          <button type="button" data-comp-cenario="total" aria-pressed="false">Contratado + pipeline a 100%</button>
+        </span></label>
+      <label class="zoom-label">Tipo <select id="compTipo"><option value="">Todos</option></select></label>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Quadro comparativo (k€)</h3>
+      <div class="table-scroll"><table class="prev-mapa comp-quadro" id="compTabela"></table></div>
+      <p class="prev-sub" style="margin:8px 0 0;"><span class="comp-sobrecarga">acima de 100%</span> horas em projetos acima da capacidade · <span class="comp-folga">abaixo de 60%</span> folga · passa o rato no título de cada coluna para ver a conta.</p>
+      <div id="compNotas"></div>
+    </div>
+  </div>
+</section>
 <section class="tab-panel" id="tab-previsao">
   <div class="pagina">
     <div class="pagina-head">
@@ -1823,6 +1847,8 @@
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261216j"></script>
 <script src="js/previsao.js?v=20261222g"></script>
+<script src="js/comparar-logica.js?v=20261223a"></script>
+<script src="js/comparar.js?v=20261223a"></script>
 <script src="js/forecast-comercial-logica.js?v=20261222d"></script>
 <script src="js/forecast-comercial.js?v=20261223vv"></script>
 <script src="js/registo-comercial.js?v=20261204a"></script>
@@ -1842,6 +1868,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261223vv"></script>
+<script src="js/app.js?v=20261223vw"></script>
 </body>
 </html>

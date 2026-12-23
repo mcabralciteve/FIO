@@ -336,6 +336,7 @@ const App = {
       btnAnaliseExportar: document.getElementById('btnAnaliseExportar'), btnAnaliseLimpar: document.getElementById('btnAnaliseLimpar'),
       tabBtnFinanceiro: document.getElementById('tabBtnFinanceiro'),
       tabBtnPrevisao: document.getElementById('tabBtnPrevisao'),
+      tabBtnComparar: document.getElementById('tabBtnComparar'),
       tabBtnForecast: document.getElementById('tabBtnForecast'),
       finKpis: document.getElementById('finKpis'), finPeriodo: document.getElementById('finPeriodo'), finDe: document.getElementById('finDe'), finAte: document.getElementById('finAte'),
       finAgrupar: document.getElementById('finAgrupar'), finDept: document.getElementById('finDept'), finEquipa: document.getElementById('finEquipa'), finProjeto: document.getElementById('finProjeto'),
@@ -4974,6 +4975,7 @@ const App = {
     if (this.abaAtiva === 'financeiro') this.renderFinanceiro();
     if (this.abaAtiva === 'recursosPortefolio') RecursosPortefolio.render();
     if (this.abaAtiva === 'previsao') Previsao.render();
+    if (this.abaAtiva === 'comparar') Comparar.render();
     if (this.abaAtiva === 'forecast') ForecastComercial.render();
   },
 
@@ -5038,6 +5040,8 @@ const App = {
     // Previsão: Administrador, diretores (o seu departamento) e team leaders (as suas áreas) — ver Previsao.ambito.
     if (e.tabBtnPrevisao) e.tabBtnPrevisao.style.display = Previsao.podeVer() ? '' : 'none';
     if (!Previsao.podeVer() && this.abaAtiva === 'previsao') this.irParaAba('dashboard');
+    if (e.tabBtnComparar) e.tabBtnComparar.style.display = Comparar.podeVer() ? '' : 'none';
+    if (!Comparar.podeVer() && this.abaAtiva === 'comparar') this.irParaAba('dashboard');
     // Forecast comercial: separador do Comercial — quem tem acesso ao Comercial (a base de dados já só deixa ler o CRM a essas pessoas).
     if (e.tabBtnForecast) e.tabBtnForecast.style.display = ForecastComercial.podeVer() ? '' : 'none';
     if (!ForecastComercial.podeVer() && this.abaAtiva === 'forecast') this.irParaAba('dashboard');
@@ -12640,7 +12644,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12674,6 +12678,7 @@ const App = {
     if (nome === 'financeiro') this.renderFinanceiro();
     if (nome === 'recursosPortefolio') RecursosPortefolio.render();
     if (nome === 'previsao') Previsao.aoAbrir();
+    if (nome === 'comparar') Comparar.aoAbrir();
     if (nome === 'forecast') ForecastComercial.aoAbrir();
     if (nome === 'reunioes') Reunioes.aoAbrir();
     if (nome === 'licencas') Licencas.aoAbrir();
