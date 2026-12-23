@@ -598,7 +598,7 @@ const Crm = {
         <button type="button" class="ib" data-crm-acao="novo-orcamento" data-tip="Começar por um orçamento: cria a oportunidade e a proposta sozinho; o cliente e o nome associam-se depois" aria-label="Novo orçamento">${Icones.svg('calculator')}</button>
         <button type="button" class="ib" data-crm-acao="novo-orcamento-academia" data-tip="Orçamento da Academia (ações de formação): cria a oportunidade e a proposta sozinho" aria-label="Novo orçamento da Academia">${Icones.svg('graduation-cap')}</button>
         <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
-        <button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>
+        ${this.souAdmin() ? `<button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>` : ''}
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Registo de oportunidade: conta, contacto, necessidade, serviços e mercado. Fica na primeira etapa do funil (Lead)" aria-label="Registo de oportunidade">${Icones.svg('plus')}<span>Registo de oportunidade</span></button>
       </span>
     </div>`;
@@ -2610,7 +2610,7 @@ const Crm = {
         <span class="crm-barra-fim"><span class="hint">${lista.length} de ${this.d.contas.length} contas</span>
           ${nDup ? `<button type="button" class="ib ib-txt" data-crm-acao="duplicados" data-tip="Contas com o mesmo NIF ou nome" aria-label="Duplicados: ${nDup}">${Icones.svg('alert-triangle')}<span>${nDup}</span></button>` : ''}
           <button type="button" class="ib ib-txt" data-crm-acao="contas-projetos" data-tip="Cria contas para os clientes que já aparecem nos projetos" aria-label="Criar contas a partir dos projetos">${Icones.svg('download')}<span>Dos projetos</span></button>
-          <button type="button" class="ib" data-crm-acao="importar-contas" data-tip="Importar contas de um ficheiro" aria-label="Importar contas">${Icones.svg('download')}</button>
+          ${this.souAdmin() ? `<button type="button" class="ib" data-crm-acao="importar-contas" data-tip="Importar contas de um ficheiro" aria-label="Importar contas">${Icones.svg('download')}</button>` : ''}
           <button type="button" class="ib ib-pri" data-crm-acao="nova-conta" data-tip="Criar uma conta" aria-label="Nova conta">${Icones.svg('plus')}<span>Nova conta</span></button></span>
       </div>
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contas', 'nome', 'Conta')}${this.th('contas', 'giaf', 'Nº GIAF')}${this.th('contas', 'nif', 'NIF')}${this.th('contas', 'estado', 'Estado')}${this.th('contas', 'setor', 'Mercado')}${this.th('contas', 'resp', 'Responsável')}${this.th('contas', 'contactos', 'Contactos')}${this.th('contas', 'opn', 'Oport. em curso')}${this.th('contas', 'valor', 'Valor em curso')}</tr></thead><tbody>
@@ -3047,7 +3047,7 @@ const Crm = {
     el.innerHTML = `<div class="filters crm-barra">
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="contactos.texto" value="${escapeAttr(f.texto)}" placeholder="Nome, conta, email, cargo…"></label>
         <span class="crm-barra-fim"><span class="hint">${lista.length} de ${this.d.contactos.length} contactos</span>
-          <button type="button" class="ib" data-crm-acao="importar-contactos" data-tip="Importar contactos de um ficheiro" aria-label="Importar contactos">${Icones.svg('download')}</button>
+          ${this.souAdmin() ? `<button type="button" class="ib" data-crm-acao="importar-contactos" data-tip="Importar contactos de um ficheiro" aria-label="Importar contactos">${Icones.svg('download')}</button>` : ''}
           <button type="button" class="ib ib-pri" data-crm-acao="novo-contacto" data-tip="Criar um contacto" aria-label="Novo contacto">${Icones.svg('plus')}<span>Novo contacto</span></button></span>
       </div>
       ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr>${this.th('contactos', 'nome', 'Nome')}${this.th('contactos', 'conta', 'Conta')}${this.th('contactos', 'cargo', 'Cargo')}${this.th('contactos', 'papel', 'Papel')}${this.th('contactos', 'email', 'Email')}${this.th('contactos', 'telefone', 'Telefone')}${this.th('contactos', 'rgpd', 'RGPD')}</tr></thead><tbody>
@@ -3736,6 +3736,7 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
     return { folhas: wb.SheetNames.map(n => ({ nome: n, matriz: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).filter(l => l.some(c => String(c).trim() !== '')) })) };
   },
   abrirImportacao(tipo) {
+    if (!this.souAdmin()) { App.toast('Só o administrador da plataforma pode importar ficheiros.'); return; }
     const nomes = { contas: ['Importar contas', 'conta'], contactos: ['Importar contactos', 'contacto'], oportunidades: ['Importar oportunidades', 'oportunidade'] }[tipo];
     this.abrir(nomes[0], `
       <p class="hint" style="margin:0 0 8px;">Escolhe um ficheiro Excel (.xlsx/.xls) ou CSV com <b>uma linha de cabeçalho</b> e uma linha por ${nomes[1]}. Podes exportar do teu CRM atual (ex.: SuiteCRM). A seguir associas as colunas aos campos e vês uma pré-visualização — <b>nada é gravado até confirmares</b>.</p>
