@@ -45,3 +45,23 @@ test('resto: o que está no total e em nenhum departamento', () => {
   assert.equal(L.resto(t(2, 400, 100000), [t(2, 400, 100000)]), null);
   assert.equal(L.resto(t(3, 0, null), [t(2, 0, null)]).custo, null);
 });
+
+const area = (nome, extra) => ({ nome, i: Object.assign({ pessoas: 2, rec: 100000, margemPct: 20, horasPct: 80, backlog: 0 }, extra) });
+
+test('ranking: ordena, deixa de fora sem valor e limita a margem muito negativa', () => {
+  const r = L.ranking([area('A', { margemPct: -2000 }), area('B', { margemPct: 50 }), area('C', { margemPct: null })], 'margemPct');
+  assert.deepEqual(r.map(l => l.nome), ['B', 'A']);
+  assert.equal(r[0].peso, 0.5);
+  assert.equal(r[1].peso, 1);
+  assert.equal(r[1].v, -2000);
+  assert.equal(L.ranking([area('A')], 'porPessoa')[0].v, 50000);
+});
+
+test('dispersão: limites dos eixos e áreas sem margem', () => {
+  const d = L.dispersao([area('A', { horasPct: 128, margemPct: -2000 }), area('B'), area('C', { margemPct: null })]);
+  assert.deepEqual(d.fora, ['C']);
+  assert.equal(d.xMax, 140);
+  assert.equal(d.yMin, -100);
+  assert.equal(d.yMax, 20);
+  assert.equal(d.pontos[0].y, -100);
+});

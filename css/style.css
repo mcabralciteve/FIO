@@ -2458,7 +2458,24 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 
 /* Financeiro → Comparar */
 .comp-quadro .comp-area{padding-left:22px;}
-.comp-dep{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--primaria);cursor:pointer;}
+.comp-dep{border:0;background:none;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;}
 .comp-sobrecarga,.comp-folga{display:inline-block;padding:1px 7px;border-radius:6px;}
 .comp-sobrecarga{background:rgba(214,69,69,.2);font-weight:700;}
 .comp-folga{background:rgba(224,170,40,.25);}
+
+.comp-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:16px;margin-top:16px;align-items:start;}
+.comp-duas>.card{margin:0;min-width:0;}
+.comp-duas + .comp-cartao{margin-top:16px;}
+.comp-rank{display:grid;grid-template-columns:52px minmax(0,1fr) 84px;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;}
+.comp-rank b{text-align:right;font-variant-numeric:tabular-nums;}
+.comp-pista{height:16px;}
+.comp-barra{height:16px;background:#2a6ea6;border-radius:0 4px 4px 0;}
+.comp-barra.negativa{background:#d64545;}
+.comp-ponto{fill:#2a6ea6;fill-opacity:.55;stroke:#2a6ea6;stroke-width:1.5;}
+.comp-zero{stroke:var(--cinza-500);stroke-width:1;}
+.comp-limite{stroke:var(--cinza-500);stroke-width:1;stroke-dasharray:4 4;}
+.comp-minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px;}
+.comp-mini-titulo{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:4px;}
+.comp-mini-titulo span{color:var(--cinza-500);}
+.comp-legenda{margin-left:12px;white-space:nowrap;}
+.comp-legenda i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;}
