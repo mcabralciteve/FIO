@@ -107,7 +107,7 @@ const Reunioes = {
     const data = (chave, rotulo) => `<label class="zoom-label">${rotulo} <input type="date" data-reu-filtro="${chave}" value="${escapeAttr(f[chave])}"></label>`;
     this.corpo().innerHTML = `<div class="filters crm-barra">
         ${sel('mostrar', 'Mostrar', 'As minhas', [['todas', 'Todas']])}
-        <label class="zoom-label">Pesquisar <input type="text" data-reu-filtro="texto" value="${escapeAttr(f.texto)}" placeholder="Título, cliente, notas, ações…"></label>
+        <label class="zoom-label">Pesquisar <input type="text" data-reu-filtro="texto" value="${escapeAttr(f.texto)}" placeholder="Título, cliente, criador, notas, ações…"></label>
         ${sel('participante', 'Participante', 'Todos', pessoas.map(p => [p.id, p.nome]))}
         ${sel('cliente', 'Cliente', 'Todos', clientes.map(c => [c.id, c.nome]))}
         ${sel('departamento', 'Departamento', 'Todos', departamentos.map(d => [d.id, d.nome]))}
@@ -151,6 +151,7 @@ const Reunioes = {
       return `<tr class="crm-linha" data-reu-acao="abrir" data-id="${escapeAttr(r.id)}">
         <td style="white-space:nowrap">${escapeHtml(this.L.formatarDataHora(r.data_hora))}</td>
         <td><b>${escapeHtml(r.titulo)}</b></td>
+        <td>${escapeHtml(r.criado_por_nome || '—')}</td>
         <td>${escapeHtml(r.cliente || '—')}</td>
         <td>${ligacao.length ? ligacao.map(escapeHtml).join('<br>') : '—'}</td>
         <td>${r.participantes.length}</td>
@@ -160,10 +161,10 @@ const Reunioes = {
     };
     // As reuniões em que participei vêm primeiro, num bloco próprio; sem nenhuma, é uma lista simples.
     const { minhas, outras } = this.L.separarMinhas(lista, eu);
-    const bloco = (titulo, rs) => rs.length ? `<tr><td colspan="8" style="font-weight:600;background:var(--surface-2)">${titulo} (${rs.length})</td></tr>${rs.map(linha).join('')}` : '';
+    const bloco = (titulo, rs) => rs.length ? `<tr><td colspan="9" style="font-weight:600;background:var(--surface-2)">${titulo} (${rs.length})</td></tr>${rs.map(linha).join('')}` : '';
     const linhas = minhas.length ? bloco('As minhas reuniões', minhas) + bloco('Outras reuniões', outras) : outras.map(linha).join('');
     this.corpo().querySelector('#reuResultados').innerHTML = `
-      ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr><th>Data e hora</th><th>Reunião</th><th>Cliente</th><th>Projeto / Oportunidade</th><th>Pessoas</th><th>Ações</th><th>Ata</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+      ${lista.length ? `<div class="table-scroll"><table class="tabela-crud"><thead><tr><th>Data e hora</th><th>Reunião</th><th>Criada por</th><th>Cliente</th><th>Projeto / Oportunidade</th><th>Pessoas</th><th>Ações</th><th>Ata</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table></div>`
         : `<p class="hint" style="margin-top:14px">${this.textoSemResultados(todas, base, eu)}</p>`}`;
   },
 

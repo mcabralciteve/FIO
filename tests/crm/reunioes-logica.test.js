@@ -162,6 +162,13 @@ test('pesquisa livre chega às notas, à ordem de trabalhos, às decisões e às
   assert.equal(acha('isodepois'), false);
 });
 
+test('a pesquisa livre também encontra pelo nome de quem criou a reunião', () => {
+  const lista = [reuniao({ criado_por_nome: 'Ana Promotora' }), reuniao({ id: 'outra', criado_por_nome: 'Rui Outro' })];
+  const nomes = texto => R.filtrar(lista, Object.assign(R.filtrosVazios(), { texto })).map(r => r.criado_por_nome);
+  assert.deepEqual(nomes('promotora'), ['Ana Promotora']);
+  assert.deepEqual(nomes('rui'), ['Rui Outro']);
+});
+
 test('filtrar por intervalo de datas (dia local, extremos incluídos) e por ações por fechar', () => {
   const em = (id, dia, pontos) => reuniao({ id, data_hora: new Date(2026, 11, dia, 23, 30).toISOString(), pontos: pontos || [] });
   const lista = [em('a', 1), em('b', 10, [{ tipo: 'acao', texto: 'x', concluida: false }]), em('c', 20, [{ tipo: 'acao', texto: 'y', concluida: true }])];

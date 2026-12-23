@@ -160,7 +160,7 @@ const ReunioesLogica = {
         if ((f.de && dia < f.de) || (f.ate && dia > f.ate)) return false;
       }
       if (q) {
-        const palheiro = this.norm([r.titulo, r.cliente, r.projeto_nome, r.oportunidade_titulo, r.local, ...(r.participantes || []).map(p => p.nome),
+        const palheiro = this.norm([r.titulo, r.criado_por_nome, r.cliente, r.projeto_nome, r.oportunidade_titulo, r.local, ...(r.participantes || []).map(p => p.nome),
           r.ordem_trabalhos, this.textoSimples(r.notas), ...(r.pontos || []).flatMap(p => [p.texto, p.responsavel])].join(' '));
         if (!palheiro.includes(q)) return false;
       }
