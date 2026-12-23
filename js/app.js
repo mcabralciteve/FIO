@@ -103,7 +103,7 @@ const App = {
   calEquipaAusenciasMes: null,
   alocMesAtual: null,
   CORES_CALENDARIO: ['#2a6a9a', '#1f8a5b', '#c8951f', '#6b4fa0', '#3e8fc0', '#b0562f', '#4a8f7a', '#8a4f7a'],
-  filtrosFaturacao: { projeto: '', de: '', ate: '', numRegisto: '' },
+  filtrosFaturacao: { dept: '', area: '', cliente: '', gestor: '', projeto: '', estado: '', de: '', ate: '', numRegisto: '' },
   // Filtros da lista global de Next Steps dentro de Acompanhamento (ver renderNextStepsGlobal) —
   // "gestores"/"projetos"/"estados" são arrays de ids marcados via checkbox (vazio = sem restrição,
   // mostra tudo a que o utilizador tem acesso); os restantes são um valor único, como nos outros
@@ -490,6 +490,11 @@ const App = {
       diaGrelha: document.getElementById('diaGrelha'),
       corpoTabelaTiposTrabalho: document.getElementById('corpoTabelaTiposTrabalho'),
       statsFaturacao: document.getElementById('statsFaturacao'),
+      fFatDept: document.getElementById('fFatDept'),
+      fFatArea: document.getElementById('fFatArea'),
+      fFatCliente: document.getElementById('fFatCliente'),
+      fFatGestor: document.getElementById('fFatGestor'),
+      fFatEstado: document.getElementById('fFatEstado'),
       fFatProjeto: document.getElementById('fFatProjeto'),
       fFatDe: document.getElementById('fFatDe'),
       fFatAte: document.getElementById('fFatAte'),
@@ -4118,12 +4123,8 @@ const App = {
     // a outras já existentes) — ver renderTabelaFaturas/faturasFiltradasOrdenadas, sort estável.
     p.faturas.unshift(nova);
     this.persist();
-    this.renderFaturacao();
-    // Garante que a fatura acabada de criar fica sempre visível de imediato — fixa o filtro de
-    // projeto neste e limpa filtros de data/nº de registo que a pudessem esconder.
-    this.els.fFatProjeto.value = p.id;
-    this.els.fFatDe.value = ''; this.els.fFatAte.value = ''; this.els.fFatNumRegisto.value = '';
-    this.aplicarFiltrosFaturacao();
+    // Garante que a fatura acabada de criar fica sempre visível de imediato.
+    this.mostrarFaturasDoProjeto(p.id);
     this.renderGanttAtual();
     // Mesmo que o utilizador tenha a tabela ordenada por outra coluna (onde "unshift" sozinho não
     // garante topo nenhum), a linha nova continua sempre fácil de encontrar: sobe até ela e pisca.
@@ -9842,22 +9843,45 @@ const App = {
   },
 
   // ---------- Tab: Faturação ----------
+  ctxFaturacao() { return { equipas: this.state.equipas, gestoresDe: p => this.gestoresDoProjeto(p) }; },
   renderFaturacao() {
     const e = this.els;
     if (!e.corpoTabelaFaturas) return;
-    const valorFiltro = e.fFatProjeto.value;
-    const todosProjetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjetoBase(p.id));
-    e.fFatProjeto.innerHTML = '<option value="">Todos</option>' + todosProjetos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
-    e.fFatProjeto.value = valorFiltro;
+    const L = FaturacaoLogica, ctx = this.ctxFaturacao();
+    const projetos = Object.values(this.state.projetos).filter(p => p.tipoProjeto !== 'id' && this.possoEditarProjetoBase(p.id));
+    const f = this.filtrosFaturacao = L.ajustar(projetos, this.filtrosFaturacao, ctx);
+    const opcoes = (select, todos, lista, valor) => {
+      select.innerHTML = `<option value="">${todos}</option>` + lista.map(o => `<option value="${escapeAttr(o.valor)}">${escapeHtml(o.nome)}</option>`).join('');
+      select.value = valor;
+    };
+    // Departamentos e áreas que têm projetos (com "Sem …" no fim, se houver algum por atribuir).
+    const doOrg = (nomes, ids, sem) => nomes.filter(x => ids.has(x.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+      .map(x => ({ valor: x.id, nome: x.nome })).concat(ids.has(L.SEM) ? [{ valor: L.SEM, nome: sem }] : []);
+    opcoes(e.fFatDept, 'Todos', doOrg(this.state.departamentos, new Set(projetos.map(p => L.departamentoDe(p, ctx))), 'Sem departamento'), f.dept);
+    opcoes(e.fFatArea, 'Todas', doOrg(this.state.equipas, new Set(L.projetos(projetos, f, ctx, 'area').map(p => L.areaDe(p, ctx))), 'Sem área'), f.area);
+    opcoes(e.fFatCliente, 'Todos', L.clientes(L.projetos(projetos, f, ctx, 'cliente')), f.cliente);
+    e.fFatGestor.innerHTML = this.opcoesFiltroGestor('Todos', L.projetos(projetos, f, ctx, 'gestor'));
+    e.fFatGestor.value = f.gestor;
+    opcoes(e.fFatProjeto, 'Todos', L.projetos(projetos, f, ctx, 'projeto').sort((a, b) => this.compararProjetos(a, b))
+      .map(p => ({ valor: p.id, nome: this.rotuloProjetoCompleto(p) })), f.projeto);
+    e.fFatEstado.value = f.estado;
     this.renderTabelaFaturas();
   },
   aplicarFiltrosFaturacao() {
     const e = this.els;
     this.filtrosFaturacao = {
-      projeto: e.fFatProjeto.value, de: e.fFatDe.value, ate: e.fFatAte.value,
+      dept: e.fFatDept.value, area: e.fFatArea.value, cliente: e.fFatCliente.value, gestor: e.fFatGestor.value,
+      projeto: e.fFatProjeto.value, estado: e.fFatEstado.value, de: e.fFatDe.value, ate: e.fFatAte.value,
       numRegisto: e.fFatNumRegisto.value.trim().toLowerCase()
     };
-    this.renderTabelaFaturas();
+    this.renderFaturacao();
+  },
+  // Limpa todos os filtros e, se vier um projeto, deixa só esse (sem projeto: mostra tudo).
+  mostrarFaturasDoProjeto(projetoId) {
+    const e = this.els;
+    this.filtrosFaturacao = Object.assign(FaturacaoLogica.filtrosVazios(), { projeto: projetoId || '' });
+    e.fFatDe.value = ''; e.fFatAte.value = ''; e.fFatNumRegisto.value = '';
+    this.renderFaturacao();
   },
   // Extrai de uma linha {projeto, fatura} o valor comparável para a coluna de ordenação atual.
   valorOrdenacaoFatura(l, campo) {
@@ -9875,9 +9899,7 @@ const App = {
     }
   },
   // Faturas (de projetos editáveis pelo utilizador) filtradas e ordenadas — partilhado entre a
-  // tabela e a exportação CSV, para nunca poderem divergir. "linhasTodas" (sem filtro) fica à
-  // parte porque renderTabelaFaturas também precisa dela para os totais/alerta de sobrefaturação
-  // (que são sobre TODAS as faturas visíveis, não só as que passam o filtro).
+  // tabela, os totais e a exportação CSV, para nunca poderem divergir.
   linhasFaturas() {
     const linhas = [];
     Object.values(this.state.projetos).filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
@@ -9889,13 +9911,8 @@ const App = {
     const f = this.filtrosFaturacao || {};
     const { campo, dir } = this.ordenacaoFaturas;
     const mult = dir === 'desc' ? -1 : 1;
-    return linhasTodas.filter(({ projeto: p, fatura: fat }) => {
-      if (f.projeto && p.id !== f.projeto) return false;
-      if (f.de && fat.dataPrevista < f.de) return false;
-      if (f.ate && fat.dataPrevista > f.ate) return false;
-      if (f.numRegisto && !(fat.numeroRegisto || '').toLowerCase().includes(f.numRegisto)) return false;
-      return true;
-    }).sort((a, b) => {
+    const ctx = this.ctxFaturacao(), hojeISO = DateUtil.todayISO();
+    return linhasTodas.filter(({ projeto: p, fatura: fat }) => FaturacaoLogica.passa(p, fat, f, ctx, hojeISO)).sort((a, b) => {
       const va = this.valorOrdenacaoFatura(a, campo), vb = this.valorOrdenacaoFatura(b, campo);
       if (va < vb) return -1 * mult;
       if (va > vb) return 1 * mult;
@@ -9915,11 +9932,12 @@ const App = {
       th.classList.toggle('ord-desc', ativo && dir === 'desc');
     });
 
-    const totalPrevisto = linhas.reduce((s, l) => s + this.valorFatura(l.fatura, l.projeto), 0);
-    const totalEmitido = linhas.filter(l => l.fatura.emitida).reduce((s, l) => s + this.valorFatura(l.fatura, l.projeto), 0);
-    const projetosSobreFaturados = new Set(linhas.filter(l => this.projetoSobreFaturado(l.projeto)).map(l => l.projeto.id)).size;
+    // Os totais acompanham os filtros (ex.: previsto e emitido de um departamento ou de um cliente).
+    const totalPrevisto = filtradas.reduce((s, l) => s + this.valorFatura(l.fatura, l.projeto), 0);
+    const totalEmitido = filtradas.filter(l => l.fatura.emitida).reduce((s, l) => s + this.valorFatura(l.fatura, l.projeto), 0);
+    const projetosSobreFaturados = new Set(filtradas.filter(l => this.projetoSobreFaturado(l.projeto)).map(l => l.projeto.id)).size;
     e.statsFaturacao.innerHTML = `
-      <span><b>${linhas.length}</b> fatura(s)</span>
+      <span><b>${filtradas.length}</b>${filtradas.length < linhas.length ? ` de ${linhas.length}` : ''} fatura(s)</span>
       <span><b>${totalPrevisto.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</b> previsto</span>
       <span><b>${totalEmitido.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</b> emitido</span>
       ${projetosSobreFaturados ? `<span style="color:#dc2626;"><b>${Icones.svg('alert-triangle', 14)} ${projetosSobreFaturados}</b> projeto(s) acima do valor vendido</span>` : ''}`;
@@ -12730,8 +12748,7 @@ const App = {
   // projeto ativo do Gantt) — usado pelo cartão "Faturação a vencer" do Dashboard.
   irParaFaturacaoDoProjeto(projetoId) {
     this.irParaAba('faturacao');
-    this.els.fFatProjeto.value = projetoId;
-    this.aplicarFiltrosFaturacao();
+    this.mostrarFaturasDoProjeto(projetoId);
   },
 
   // ---------- Modais ----------
@@ -14091,12 +14108,9 @@ const App = {
     });
 
     document.getElementById('btnAddFatura').addEventListener('click', () => this.adicionarFatura());
-    [e.fFatProjeto, e.fFatDe, e.fFatAte].forEach(el => el.addEventListener('change', () => this.aplicarFiltrosFaturacao()));
+    [e.fFatDept, e.fFatArea, e.fFatCliente, e.fFatGestor, e.fFatProjeto, e.fFatEstado, e.fFatDe, e.fFatAte].forEach(el => el.addEventListener('change', () => this.aplicarFiltrosFaturacao()));
     e.fFatNumRegisto.addEventListener('input', () => this.aplicarFiltrosFaturacao());
-    document.getElementById('btnLimparFiltrosFaturacao').addEventListener('click', () => {
-      e.fFatProjeto.value = ''; e.fFatDe.value = ''; e.fFatAte.value = ''; e.fFatNumRegisto.value = '';
-      this.aplicarFiltrosFaturacao();
-    });
+    document.getElementById('btnLimparFiltrosFaturacao').addEventListener('click', () => this.mostrarFaturasDoProjeto(''));
     document.getElementById('btnExportFaturasCsv').addEventListener('click', () => this.exportarFaturasCsv());
     document.getElementById('btnRelatorioHoras').addEventListener('click', () => this.abrirRelatorioHoras());
     document.getElementById('linkRelatorioHorasProjeto').addEventListener('click', (ev) => { ev.preventDefault(); this.abrirModalRelatorioHorasProjeto(); });

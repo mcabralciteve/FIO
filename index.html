@@ -1456,7 +1456,12 @@
     <div class="legend-row" id="statsFaturacao"></div>
 
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
-      <label class="zoom-label">Projeto <select id="fFatProjeto"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Departamento <select id="fFatDept" style="max-width:220px"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Área <select id="fFatArea" style="max-width:220px"><option value="">Todas</option></select></label>
+      <label class="zoom-label">Cliente <select id="fFatCliente" style="max-width:220px"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Gestor <select id="fFatGestor" style="max-width:220px"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Projeto <select id="fFatProjeto" style="max-width:320px"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Estado <select id="fFatEstado"><option value="">Todas</option><option value="porEmitir">Por emitir</option><option value="emAtraso">Em atraso</option><option value="emitidas">Emitidas</option></select></label>
       <label class="zoom-label">De <input type="date" id="fFatDe"></label>
       <label class="zoom-label">Até <input type="date" id="fFatAte"></label>
       <label class="zoom-label">Nº Fatura (GIAF) <input type="text" id="fFatNumRegisto" placeholder="ex.: FT 2026/123"></label>
@@ -1849,6 +1854,7 @@
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261216j"></script>
 <script src="js/previsao.js?v=20261222g"></script>
+<script src="js/faturacao-logica.js?v=20261223ft"></script>
 <script src="js/comparar-logica.js?v=20261223d"></script>
 <script src="js/comparar.js?v=20261223d"></script>
 <script src="js/forecast-comercial-logica.js?v=20261222d"></script>
@@ -1870,6 +1876,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261223vw"></script>
+<script src="js/app.js?v=20261223ft"></script>
 </body>
 </html>
