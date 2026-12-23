@@ -59,6 +59,8 @@ const Crm = {
   },
   exigirEdicao() { if (!this.podeEditar()) throw new Error('Tens o CRM em "Só ver": não podes alterar.'); },
   souAdmin() { return App.souAdmin(); },
+  // Quem não tem o módulo Projetos (Configurações → Pessoas) não vê, no CRM, nada que peça ou ofereça criar ou ligar um projeto.
+  veProjetos() { return App.meuNivelModulo('planeamento') !== 'nao'; },
   meuRecursoId() { return (App.perfilAtual() || {}).recursoId || null; },
 
   // ============================ Dados ============================
@@ -1036,7 +1038,7 @@ const Crm = {
       ${this.htmlProvaGanho(op, true)}
       ${podeProjeto
         ? `<label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;margin-top:8px;"><input type="checkbox" id="crmGanhaProjeto" checked> Criar já o projeto a partir desta oportunidade</label>`
-        : `<p class="hint">${op.projeto_id ? 'Esta oportunidade já tem um projeto associado.' : 'O projeto é criado pelo Administrador (botão "Criar projeto" na oportunidade).'}</p>`}
+        : !this.veProjetos() ? '' : `<p class="hint">${op.projeto_id ? 'Esta oportunidade já tem um projeto associado.' : 'O projeto é criado pelo Administrador (botão "Criar projeto" na oportunidade).'}</p>`}
       <span id="crmGanhaMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
       <button class="btn btn-primary" id="crmGanhaOk" style="margin-top:10px;">Marcar como ganha</button>`, true, null, true);
     const m = this.corpo();
@@ -2102,7 +2104,7 @@ const Crm = {
           <td>${escapeHtml(p.referencia_giaf || '—')}</td><td>${p.versao}</td><td>${this.origemValorProposta(p) === 'sem orçamento' ? '<span class="hint">sem orçamento</span>' : this.euro(this.valorProposta(p))}</td>
           <td><span class="crm-estado crm-estado-${p.estado}">${this.ESTADOS_PROPOSTA[p.estado] || p.estado}</span>${expirada ? ' <span class="crm-atrasada" title="Validade ultrapassada">' + Icones.svg('alert-triangle', 14) + ' validade</span>' : ''}</td>
           <td>${this.data(p.data_envio)}</td><td>${this.data(p.data_validade)}</td><td>${this.caminhoHtml(p.caminho_documento)}</td>
-          <td style="text-align:right;"><button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Editar</button></td></tr>`;
+          <td style="text-align:right;"><button type="button" class="btn btn-sm" ${comOp ? 'data-crm-acao' : 'data-sec-acao'}="${comOp ? 'abrir-proposta' : 'editar-proposta'}" data-id="${escapeAttr(p.id)}">Abrir</button></td></tr>`;
       }).join('')}</tbody></table></div>`;
   },
   // Clientes que têm pelo menos uma proposta (para o filtro "Cliente" da lista de propostas).
@@ -2474,10 +2476,11 @@ const Crm = {
     const dados = this._atividadeOp(op), cont = CrmLogica.contarAtividade(dados.atividade);
     const nProp = this.d.propostas.filter(p => p.oportunidade_id === op.id).length;
     const avisos = CrmLogica.avisosDaOp({ categoria: cat, fechoISO: op.data_prevista_fecho, tarefas: dados.tarefas, interacoes: dados.interacoes, reunioes: dados.reunioes,
-      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
+      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, semModuloProjetos: !this.veProjetos(), ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
     const ganha = cat === 'ganha';
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'propostas', r: cand ? 'Candidaturas' : 'Propostas', n: nProp }, { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
-    if (op.projeto_id || ganha) abas.push({ k: 'projeto', r: ganha ? 'Ganho e projeto' : 'Projeto' });
+    const vp = this.veProjetos();
+    if (ganha || (op.projeto_id && vp)) abas.push({ k: 'projeto', r: !vp ? 'Ganho' : ganha ? 'Ganho e projeto' : 'Projeto' });
     const sujo = !!this.corpo().querySelector('#opFicha [data-crm-campos] > .barra-guardar.form-alterado');
     const fechoPassou = cat === 'aberta' && op.data_prevista_fecho && op.data_prevista_fecho < this.hoje();
     this._pintarTopo(alvo, { sujo, avisos, abas, nomes: this.ABAS_OP, cab: `
@@ -2508,11 +2511,11 @@ const Crm = {
     const op = this.idx.op.get(opId);
     const raiz = this.corpo().querySelector('#opSecoes');
     if (!raiz || !op) return;
-    const mostraProjeto = op.projeto_id || CrmLogica.categoriaDe(op, this.idx.etapa) === 'ganha';
     const ganha = CrmLogica.categoriaDe(op, this.idx.etapa) === 'ganha';
+    const mostraProjeto = this.veProjetos() && (!!op.projeto_id || ganha);
     const painel = (k, corpo) => `<div class="crm-aba-painel" data-aba-painel="${k}" hidden>${corpo}</div>`;
     raiz.innerHTML = painel('propostas', '<div id="opSecProp"></div>') + painel('atividade', '<div id="opSecAtiv"></div>')
-      + (mostraProjeto ? painel('projeto', `${ganha ? '<h4 class="crm-h crm-h-topo">Comprovativo do ganho</h4><div id="opSecProva"></div>' : ''}<h4 class="crm-h${ganha ? '' : ' crm-h-topo'}">Projeto</h4><div id="opSecProj"></div>`) : '');
+      + (ganha || mostraProjeto ? painel('projeto', `${ganha ? '<h4 class="crm-h crm-h-topo">Comprovativo do ganho</h4><div id="opSecProva"></div>' : ''}${mostraProjeto ? `<h4 class="crm-h${ganha ? '' : ' crm-h-topo'}">Projeto</h4><div id="opSecProj"></div>` : ''}`) : '');
     if (ganha) this.secProvaGanho(raiz.querySelector('#opSecProva'), opId);
     if (mostraProjeto) this.secProjetoDaOp(raiz.querySelector('#opSecProj'), opId);
     this.secPropostas(raiz.querySelector('#opSecProp'), opId);
@@ -3343,6 +3346,8 @@ const Crm = {
       painel('entrega', 'Do ganho à entrega', `faturado vs vendido, ganhas ${rotuloPer}`, (() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()),
       painel('atencao', 'A precisar de atenção', '', botaoFechos + listaRisco, true)
     ];
+    // Quem não tem o módulo Projetos não vê o indicador nem o painel «Ganhas sem projeto» (nem na lista do "Personalizar").
+    if (!this.veProjetos()) [defsKpis, defsPaineis].forEach(defs => { const i = defs.findIndex(d => d.key === 'semProjeto'); if (i >= 0) defs.splice(i, 1); });
     const prefs = this.dashPrefs();
     const visiveis = (defs, pref, ordem) => { const por = new Map(defs.filter(d => !prefs.ocultos.includes(pref + ':' + d.key)).map(d => [d.key, d]));
       return DashboardOrdem.ordenar([...por.keys()], ordem).map(k => por.get(k)); };

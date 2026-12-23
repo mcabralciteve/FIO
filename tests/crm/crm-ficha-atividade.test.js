@@ -67,6 +67,8 @@ test('avisos: ganha — comprovativo e projeto; as perdidas não têm avisos', (
   const g = L.avisosDaOp(Object.assign(base(), { categoria: 'ganha', estadoProva: 'excecao', temProjeto: false }));
   assert.deepEqual(g.map(a => a.texto), ['Ganha por exceção, sem comprovativo', 'Ganha e ainda sem projeto']);
   assert.deepEqual(L.avisosDaOp(Object.assign(base(), { categoria: 'ganha', estadoProva: 'ok', temProjeto: true, tarefas: [] })), []);
+  // Quem não tem o módulo Projetos não é avisado de que falta o projeto.
+  assert.deepEqual(L.avisosDaOp(Object.assign(base(), { categoria: 'ganha', estadoProva: 'ok', temProjeto: false, semModuloProjetos: true, tarefas: [] })), []);
   assert.deepEqual(L.avisosDaOp(Object.assign(base(), { categoria: 'perdida', tarefas: [] })), []);
 });
 

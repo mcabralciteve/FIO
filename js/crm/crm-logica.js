@@ -1230,7 +1230,7 @@ const CrmLogica = {
   },
   // O que precisa de atenção numa oportunidade, como avisos { nivel: 'alerta' | 'aviso' | 'info', texto, aba } (os mais graves primeiro).
   // dados: { categoria ('aberta'|'ganha'|'perdida'), fechoISO, tarefas, interacoes, reunioes (null = por carregar), nPropostas,
-  //          estadoProva (ver estadoProvaGanho), temProjeto, ehCandidatura, hojeISO }
+  //          estadoProva (ver estadoProvaGanho), temProjeto, semModuloProjetos (quem vê não tem Projetos), ehCandidatura, hojeISO }
   avisosDaOp(d) {
     const av = [], hoje = d.hojeISO, pendentes = (d.tarefas || []).filter(t => !t.concluida);
     const atrasadas = pendentes.filter(t => t.data_limite && t.data_limite < hoje).length;
@@ -1248,7 +1248,7 @@ const CrmLogica = {
     } else if (d.categoria === 'ganha') {
       if (d.estadoProva === 'excecao') av.push({ nivel: 'alerta', aba: 'projeto', texto: 'Ganha por exceção, sem comprovativo' });
       else if (d.estadoProva === 'anterior') av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Sem comprovativo do ganho registado' });
-      if (!d.temProjeto) av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Ganha e ainda sem projeto' });
+      if (!d.temProjeto && !d.semModuloProjetos) av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Ganha e ainda sem projeto' });
     }
     const ordem = { alerta: 0, aviso: 1, info: 2 };
     return av.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
