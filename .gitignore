@@ -29,3 +29,6 @@ config.env
 # Atalho para as cópias do servidor (sem barra no fim: é um link, não uma pasta)
 /backups-servidor
 !config.env.exemplo
+
+# Segredo do cron (o repositório é público) — nunca vai para o git
+CRON_Secret.txt
