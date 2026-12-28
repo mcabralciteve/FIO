@@ -548,3 +548,10 @@ test('líderes das áreas de um orçamento e nomes de quem pode alterar', () => 
   assert.deepEqual(C.quemPodeAlterar(opDe('cons'), ctxDe('zé')), ['Consultor', 'Líder A', 'Diretor']);
   assert.deepEqual(C.quemPodeAlterar(opDe(null), ctxDe('zé')), []);
 });
+
+test('prerequisitosEnvio: sem validado, conta o orçamento Ativo antes da versão mais alta', () => {
+  const props = [{ id: 'p', oportunidade_id: 'o', versao: 1, estado: 'rascunho' }];
+  const orcs = [{ id: 'a', proposta_id: 'p', versao: 1, estado: 'rascunho', total: 10, ativo: true }, { id: 'b', proposta_id: 'p', versao: 2, estado: 'rascunho', total: 20 }];
+  assert.equal(C.prerequisitosEnvio(props, orcs, 'o').orcamento.id, 'a');
+  assert.equal(C.prerequisitosEnvio(props, orcs.concat({ id: 'v', proposta_id: 'p', versao: 1, estado: 'validado', total: 5 }), 'o').orcamento.id, 'v');
+});

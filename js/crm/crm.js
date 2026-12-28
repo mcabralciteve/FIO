@@ -27,18 +27,19 @@ const Crm = {
   carregado: false,
   followupsAtrasados: 0,
   // Ordenação das listas (clique no cabeçalho da coluna): { k: coluna, dir: 'asc'|'desc' } por lista.
-  ord: { ops: { k: 'fecho', dir: 'asc' }, contas: { k: 'nome', dir: 'asc' }, contactos: { k: 'nome', dir: 'asc' }, propostas: { k: 'envio', dir: 'desc' } },
+  ord: { ops: { k: 'fecho', dir: 'asc' }, contas: { k: 'nome', dir: 'asc' }, contactos: { k: 'nome', dir: 'asc' }, propostas: { k: 'envio', dir: 'desc' }, orcamentos: { k: 'criado', dir: 'desc' } },
   filtros: {
     op: { tipoId: null, vista: 'quadro', resp: 'todos', estado: 'abertas', texto: '', depts: [], areas: [] },   // tipoId null = ainda o por defeito; '' = Todos (lista)
     contas: { texto: '', estado: '', resp: '' },
     contactos: { texto: '', resp: 'todos' },
     propostas: { vista: 'quadro', texto: '', estado: '', tipoId: '', contaId: '', depts: [], areas: [], resp: 'todos' },
+    orcamentos: { vista: 'quadro', texto: '', estado: '', modelo: '', contaId: '', ativos: '', depts: [], areas: [], resp: 'todos' },
     tarefas: { quem: 'minhas', estado: 'pendentes', ordem: 'prazo', dir: 'asc' },
     dash: { tipoId: '', periodo: 'ano', resp: 'todos' }
   },
   ABAS: {
     crmDashboard: 'crmDashboardCorpo', crmOportunidades: 'crmOportunidadesCorpo', crmContas: 'crmContasCorpo', crmContactos: 'crmContactosCorpo',
-    crmPropostas: 'crmPropostasCorpo', crmFollowups: 'crmFollowupsCorpo', crmFunil: 'crmFunilCorpo'
+    crmPropostas: 'crmPropostasCorpo', crmOrcamentos: 'crmOrcamentosCorpo', crmFollowups: 'crmFollowupsCorpo', crmFunil: 'crmFunilCorpo'
   },
   ORIGENS: ['Cliente existente', 'Recomendação', 'Evento / feira', 'Prospeção ativa', 'Candidatura / aviso', 'Parceiro', 'Outro'],
   TIPOS_INTERACAO: { chamada: 'Chamada', reuniao: 'Reunião', email: 'Email', visita: 'Visita', outro: 'Outro' },
@@ -382,6 +383,7 @@ const Crm = {
     f.op.resp = so('oportunidades', tenhoOps) ? 'meus' : 'todos';
     f.dash.resp = so('painel', tenhoOps) ? 'meus' : 'todos';
     f.propostas.resp = so('propostas', tenhoOps) ? 'meus' : 'todos';
+    f.orcamentos.resp = so('orcamentos', tenhoOps) ? 'meus' : 'todos';
     f.contas.resp = so('contas', tenhoContas) ? eu : '';
     f.contactos.resp = so('contactos', tenhoContas) ? 'meus' : 'todos';
     f.tarefas.quem = so('followups', true) ? 'minhas' : 'todas';
@@ -389,7 +391,7 @@ const Crm = {
   lembrarVista(grupo, chave, valor) {
     const conta = App.usuarioAtualId;
     if (grupo === 'contas' && chave === 'resp') { VistaPreferida.escolhaDoSeletor(conta, 'contas', valor, this.meuRecursoId()); return; }
-    const vista = { 'op.resp': 'oportunidades', 'dash.resp': 'painel', 'propostas.resp': 'propostas', 'contactos.resp': 'contactos', 'tarefas.quem': 'followups' }[`${grupo}.${chave}`];
+    const vista = { 'op.resp': 'oportunidades', 'dash.resp': 'painel', 'propostas.resp': 'propostas', 'orcamentos.resp': 'orcamentos', 'contactos.resp': 'contactos', 'tarefas.quem': 'followups' }[`${grupo}.${chave}`];
     if (vista) VistaPreferida.guardar(conta, vista, valor === 'meus' || valor === 'minhas');
   },
   // Numa lista só com o que é meu, diz quantos ficam de fora: quem pesquisa não conclui que não existe (e cria outra vez).
@@ -404,6 +406,7 @@ const Crm = {
       crmContas: () => this.renderContas(el),
       crmContactos: () => this.renderContactos(el),
       crmPropostas: () => this.renderPropostas(el),
+      crmOrcamentos: () => this.renderOrcamentos(el),
       crmFollowups: () => this.renderFollowups(el),
       crmFunil: () => this.renderFunil(el)
     })[aba]();
@@ -420,6 +423,8 @@ const Crm = {
     if (el._crmLigado) return;
     el._crmLigado = true;
     el.addEventListener('click', ev => {
+      const filaOrc = ev.target.closest('tr[data-fila-orc]');
+      if (filaOrc && !ev.target.closest('a, button')) { this.acao('abrir-orcamento', { dataset: { id: filaOrc.dataset.filaOrc } }); return; }
       const fila = ev.target.closest('tr[data-fila-proposta]');
       if (fila && !ev.target.closest('a, button, input, select, summary, details')) { this.abrirProposta(fila.dataset.filaProposta); return; }
       const caixa = ev.target.closest('details.crm-multi > summary');
@@ -546,6 +551,8 @@ const Crm = {
       'rascunho-tarefa': () => this.abrirRascunho(id),
       'copiar': () => this.copiar(el.dataset.texto),
       'vista': () => { this.filtros.op.vista = el.dataset.valor; this.renderAtual(); },
+      'vista-orcamentos': () => { this.filtros.orcamentos.vista = el.dataset.valor; this.renderAtual(); },
+      'abrir-orcamento': () => { const o = Orc.d.resumos.find(x => x.id === id), p = o && this.idx.proposta.get(o.proposta_id); if (p) Orc.abrir(id, p, true); },
       'vista-propostas': () => { this.filtros.propostas.vista = el.dataset.valor; this.renderAtual(); },
       'cal-mes': () => this.calNavegar(el.dataset.n === undefined ? 0 : Number(el.dataset.n)),
       'limpar-multi': () => { const m = this._filtroMulti(el.dataset.chave); m.f[m.c] = []; this.renderAtual(); },
@@ -2504,6 +2511,73 @@ const Crm = {
       </div>
       ${this.notaDeFora(deFora)}
       ${!lista.length ? this.vazioHtml('Nenhuma proposta com estes filtros.') : quadro ? this.htmlQuadroPropostas(lista) : this.htmlTabelaPropostas(lista, true)}`;
+  },
+  // ============================ Orçamentos (menu) ============================
+  // Todos os orçamentos, em quadro (por estado) ou em lista. O estado muda-se dentro do orçamento, onde se verificam as regras.
+  renderOrcamentos(el) {
+    if (typeof Orc === 'undefined' || Orc.indisponivel) { el.innerHTML = this.vazioHtml((typeof Orc !== 'undefined' && Orc.indisponivel) || 'A Orçamentação não está disponível.'); return; }
+    const f = this.filtros.orcamentos, eu = this.meuRecursoId(), quadro = f.vista === 'quadro', E = OrcLogica;
+    const porProposta = new Map();
+    Orc.d.resumos.forEach(o => porProposta.set(o.proposta_id, (porProposta.get(o.proposta_id) || []).concat(o)));
+    const todos = Orc.d.resumos.map(o => {
+      const p = this.idx.proposta.get(o.proposta_id), op = p && this.idx.op.get(p.oportunidade_id);
+      return { id: o.id, o, p, op, conta: op && this.idx.conta.get(op.conta_id), ativo: E.ehAtivo(o, porProposta.get(o.proposta_id)), modelo: o.modelo === 'academia' ? 'academia' : this.ehCandidatura(op) ? 'id' : 'servicos' };
+    }).filter(x => x.op);
+    const meu = x => x.op.responsavel_id === eu, pesquisa = x => this.contem(f.texto, x.p.referencia_giaf, x.op.titulo, x.conta && x.conta.nome, x.o.titulo);
+    const base = f.resp === 'meus' ? todos.filter(meu) : todos;
+    let lista = base.filter(x => (quadro || !f.estado || x.o.estado === f.estado) && (!f.modelo || x.modelo === f.modelo) && (!f.contaId || x.op.conta_id === f.contaId) && (!f.ativos || x.ativo)
+      && (!(f.depts.length || f.areas.length) || CrmLogica.passaFiltroArea(x.op, f.depts, f.areas, App.state.equipas)) && pesquisa(x));
+    lista = this.ordenar('orcamentos', lista, {
+      oportunidade: x => x.op.titulo || '', conta: x => (x.conta && x.conta.nome) || '', ref: x => x.p.referencia_giaf || '', versao: x => Number(x.o.versao) || 0,
+      tipo: x => this.TIPOS_ORCAMENTO[x.modelo], valor: x => E.n(x.o.total), estado: x => E.ESTADOS[x.o.estado] || x.o.estado, criado: x => x.o.criado_em || ''
+    });
+    const deFora = f.resp === 'meus' && (String(f.texto || '').trim() || !lista.length) ? todos.filter(x => !meu(x) && pesquisa(x)).length : 0;
+    const contas = new Map(todos.filter(x => x.conta).map(x => [x.conta.id, x.conta])), soma = l => this.euro(l.reduce((s, x) => s + E.n(x.o.total), 0));
+    const ops = (pares, v) => pares.map(([k, r]) => `<option value="${k}"${v === k ? ' selected' : ''}>${r}</option>`).join('');
+    el.innerHTML = `<div class="crm-kpis">
+        <div class="crm-kpi"><b>${base.length}</b><span>orçamentos</span></div>
+        <div class="crm-kpi"><b>${soma(base.filter(x => x.ativo))}</b><span>ativos (${base.filter(x => x.ativo).length})</span></div>
+        <div class="crm-kpi"><b>${soma(base.filter(x => x.o.estado === 'validado'))}</b><span>validados</span></div>
+      </div>
+      ${quadro ? '' : `<div class="crm-chips" role="tablist" aria-label="Estado dos orçamentos">${[['', 'Todos', base.length]].concat(Object.entries(E.ESTADOS).map(([k, v]) => [k, v, base.filter(x => x.o.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="orcamentos.estado" data-valor="${k}">${v} <span>${n}</span></button>`).join('')}</div>`}
+      <div class="filters crm-barra">
+        <label class="zoom-label">Responsável Comercial <select data-crm-filtro="orcamentos.resp">${ops([['meus', 'Os meus'], ['todos', 'Todos']], f.resp)}</select></label>
+        <label class="zoom-label">Tipo <select data-crm-filtro="orcamentos.modelo">${ops([['', 'Todos']].concat(Object.entries(this.TIPOS_ORCAMENTO).map(([k, v]) => [k, escapeHtml(v)])), f.modelo)}</select></label>
+        <label class="zoom-label">Mostrar <select data-crm-filtro="orcamentos.ativos">${ops([['', 'Todos'], ['sim', 'Só os Ativos']], f.ativos)}</select></label>
+        <label class="zoom-label">Cliente <select data-crm-filtro="orcamentos.contaId" style="max-width:220px;">${this.opcoes([...contas.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), f.contaId, c => c.nome, 'Todos')}</select></label>
+        ${this.htmlFiltrosArea('orcamentos')}
+        <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="orcamentos.texto" value="${escapeAttr(f.texto)}" placeholder="Referência, oportunidade ou conta…"></label>
+        <span class="crm-barra-fim">
+          <button type="button" class="ib${quadro ? ' ativo' : ''}" data-crm-acao="vista-orcamentos" data-valor="quadro" data-tip="Quadro: colunas por estado" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
+          <button type="button" class="ib${quadro ? '' : ' ativo'}" data-crm-acao="vista-orcamentos" data-valor="lista" data-tip="Lista" aria-label="Vista em lista">${Icones.svg('list')}</button></span>
+      </div>
+      ${this.notaDeFora(deFora)}
+      ${!lista.length ? this.vazioHtml('Nenhum orçamento com estes filtros.') : quadro ? this.htmlQuadroOrcamentos(lista) : this.htmlTabelaOrcamentos(lista)}`;
+  },
+  TIPOS_ORCAMENTO: { servicos: 'Serviços', academia: 'Academia', id: 'I&D' },
+  htmlAtivo(x) { return x.ativo ? '<span class="crm-estado orc-ativo" title="É este que dá o valor à proposta">Ativo</span> ' : ''; },
+  htmlQuadroOrcamentos(lista) {
+    const por = new Map(lista.map(x => [x.id, x])), cat = { validado: 'ganha', rejeitado: 'perdida' };
+    return `<div class="crm-quadro">${OrcLogica.colunas(lista.map(x => x.o)).map(c => `<div class="crm-coluna crm-cat-${cat[c.estado] || 'aberta'}">
+        <div class="crm-coluna-head"><b>${OrcLogica.ESTADOS[c.estado]}</b><span>${c.orcamentos.length} · ${this.euro(c.total)}</span></div>
+        <div class="crm-coluna-corpo">${c.orcamentos.map(o => this.htmlCardOrcamento(por.get(o.id))).join('') || '<div class="crm-coluna-vazia">Nenhum</div>'}</div>
+      </div>`).join('')}</div>`;
+  },
+  htmlCardOrcamento(x) {
+    return `<div class="crm-card" style="cursor:pointer;" data-crm-acao="abrir-orcamento" data-id="${escapeAttr(x.id)}">
+      <div class="crm-card-titulo">${escapeHtml(x.op.titulo)}</div>
+      <div class="crm-card-conta">${x.conta ? escapeHtml(x.conta.nome) : '<i>Sem cliente</i>'}</div>
+      <div class="crm-card-linha crm-card-valor"><b>${this.euro(x.o.total)}</b><span>${this.htmlAtivo(x)}<span class="crm-badge" title="Versão do orçamento">v${x.o.versao}</span></span></div>
+      <div class="crm-card-linha crm-card-sub"><span>${escapeHtml(this.TIPOS_ORCAMENTO[x.modelo])} · ${escapeHtml(x.p.referencia_giaf || `sem ref. · v${x.p.versao || 1}`)}</span><span>${escapeHtml(this._primeiroNome(x.op.responsavel_id))}</span></div>
+    </div>`;
+  },
+  htmlTabelaOrcamentos(lista) {
+    const th = (k, r) => this.th('orcamentos', k, r);
+    return `<div class="table-scroll" style="max-height:none;"><table class="tabela-crud"><thead><tr>${th('oportunidade', 'Oportunidade')}${th('conta', 'Conta')}${th('ref', 'Proposta')}${th('versao', 'v')}${th('tipo', 'Tipo')}${th('valor', 'Valor')}${th('estado', 'Estado')}${th('criado', 'Criado')}<th></th></tr></thead><tbody>
+      ${lista.map(x => `<tr class="crm-fila-abrir" data-fila-orc="${escapeAttr(x.id)}" style="cursor:pointer;"><td>${escapeHtml(x.op.titulo)}${x.o.titulo ? `<br><span class="hint">${escapeHtml(x.o.titulo)}</span>` : ''}</td><td>${escapeHtml(x.conta ? x.conta.nome : '—')}</td>
+        <td>${escapeHtml(x.p.referencia_giaf || 'v' + x.p.versao)}</td><td>${x.o.versao}</td><td>${escapeHtml(this.TIPOS_ORCAMENTO[x.modelo])}</td><td>${this.euro(x.o.total)}</td>
+        <td>${this.htmlAtivo(x)}<span class="crm-estado orc-estado-${x.o.estado}">${OrcLogica.ESTADOS[x.o.estado] || x.o.estado}</span></td><td>${this.data(String(x.o.criado_em || '').slice(0, 10))}</td>
+        <td style="text-align:right;"><button type="button" class="btn btn-sm" data-crm-acao="abrir-orcamento" data-id="${escapeAttr(x.id)}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
   },
   // Quadro das propostas: uma coluna por estado (ver CrmPropostasLogica).
   htmlQuadroPropostas(lista) {

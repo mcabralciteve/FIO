@@ -38,3 +38,34 @@ test('um orçamento anulado não dá valor à proposta (só o histórico)', () =
   assert.equal(O.orcamentoDaProposta([o(1, 'enviado', 500), o(2, 'anulado', 900)]).versao, 1);
   assert.deepEqual(O.valorDaProposta([o(1, 'anulado', 900)]), { valor: 0, versao: null, estado: null });
 });
+
+const a = (id, versao, estado, ativo) => ({ id, versao, estado, total: versao * 100, ativo: !!ativo });
+test('Ativo: vale antes da versão mais recente, mas depois do validado; rejeitado ou anulado não conta', () => {
+  assert.equal(O.orcamentoDaProposta([a('x', 1, 'rascunho', true), a('y', 2, 'enviado')]).id, 'x');
+  assert.equal(O.orcamentoDaProposta([a('x', 1, 'rascunho', true), a('y', 2, 'validado')]).id, 'y');
+  assert.equal(O.orcamentoDaProposta([a('x', 1, 'anulado', true), a('y', 2, 'rascunho'), a('z', 3, 'rascunho')]).id, 'z');
+});
+
+test('Ativo: quando se mostra e quando se pode marcar', () => {
+  const x = a('x', 1, 'rascunho', true), y = a('y', 2, 'rascunho'), v = a('v', 3, 'validado'), r = a('r', 4, 'rejeitado');
+  assert.equal(O.ehAtivo(x, [x, y]), true);
+  assert.equal(O.ehAtivo(x, [x, y, v]), false);   // o validado manda
+  assert.equal(O.podeAtivar(y, [x, y]), true);
+  assert.equal(O.podeAtivar(x, [x, y]), false);   // já é
+  assert.equal(O.podeAtivar(y, [x, y, v]), false);
+  assert.equal(O.podeAtivar(v, [x, y, v]), true);
+  assert.equal(O.podeAtivar(r, [x, r]), false);
+});
+
+test('só se envia o orçamento que vale: diz qual está à frente', () => {
+  const x = a('x', 1, 'rascunho', true), y = a('y', 2, 'rascunho');
+  assert.equal(O.outroAFrente(y, [x, y]).id, 'x');
+  assert.equal(O.outroAFrente(x, [x, y]), null);
+  assert.equal(O.outroAFrente({ id: 'n', versao: 3, estado: 'rascunho' }, [y]), null);   // ainda por guardar, sem Ativo: é a versão mais alta
+  assert.equal(O.outroAFrente({ id: 'x', versao: 1, estado: 'rascunho' }, [x, y]), null); // o do editor não traz a marca: vem da lista
+});
+
+test('quadro dos orçamentos: uma coluna por estado, com o total', () => {
+  const c = O.colunas([a('x', 1, 'rascunho'), a('y', 2, 'rascunho'), a('v', 3, 'validado')]);
+  assert.deepEqual(c.map(k => [k.estado, k.orcamentos.length, k.total]), [['rascunho', 2, 300], ['enviado', 0, 0], ['validado', 1, 300], ['rejeitado', 0, 0], ['anulado', 0, 0]]);
+});

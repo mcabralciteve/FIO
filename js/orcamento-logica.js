@@ -290,13 +290,30 @@ const OrcLogica = {
     return (mapa[de] || []).includes(para);
   },
   // O valor de uma proposta é o reflexo dos seus orçamentos — sem orçamento, não tem valor. Conta o validado (adjudicado);
-  // enquanto nenhum for validado, o da versão mais recente que não esteja rejeitada. resumos: [{ versao, estado, total }].
-  // O orçamento que dá o valor da proposta: o validado; senão a versão mais recente que não esteja rejeitada (ou null).
+  // enquanto nenhum for validado, o Ativo; sem nenhum marcado, o da versão mais recente que não esteja rejeitada.
+  // É a mesma ordem das funções da base (supabase/crm/crm_orcamento_ativo.sql). resumos: [{ versao, estado, total, ativo }].
   orcamentoDaProposta(resumos) {
     const v = (resumos || []).find(o => o.estado === 'validado');
     if (v) return v;
-    const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado' && o.estado !== 'anulado').sort((a, b) => b.versao - a.versao);
+    const vivos = (resumos || []).filter(o => o.estado !== 'rejeitado' && o.estado !== 'anulado').sort((a, b) => (b.ativo ? 1 : 0) - (a.ativo ? 1 : 0) || b.versao - a.versao);
     return vivos.length ? vivos[0] : null;
+  },
+  // O Ativo é uma marca à parte do estado, no máximo um por proposta. Só conta enquanto vale: com outro já validado, manda esse.
+  ehAtivo(o, resumos) { const v = o && o.ativo ? this.orcamentoDaProposta(resumos) : null; return !!v && v.id === o.id; },
+  podeAtivar(o, resumos) {
+    return !!o && !this.ehAtivo(o, resumos) && !['rejeitado', 'anulado'].includes(o.estado) && !(resumos || []).some(x => x.estado === 'validado' && x.id !== o.id);
+  },
+  // Só se envia o orçamento que vale para a proposta (é esse que a base marca como enviado). Devolve o outro que está à frente, ou null.
+  outroAFrente(o, resumos) {
+    const v = this.orcamentoDaProposta((resumos || []).filter(x => x.id !== o.id).concat(Object.assign({}, o, { ativo: !!((resumos || []).find(x => x.id === o.id) || o).ativo })));
+    return v && v.id !== o.id ? v : null;
+  },
+  // Quadro dos orçamentos: uma coluna por estado, com o total e os mais recentes primeiro.
+  colunas(resumos) {
+    return Object.keys(this.ESTADOS).map(estado => {
+      const orcamentos = (resumos || []).filter(o => o.estado === estado).sort((a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
+      return { estado, orcamentos, total: orcamentos.reduce((s, o) => s + this.n(o.total), 0) };
+    });
   },
   valorDaProposta(resumos) {
     const o = this.orcamentoDaProposta(resumos);

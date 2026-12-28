@@ -256,7 +256,7 @@ const CrmLogica = {
     const props = (propostas || []).filter(p => p.oportunidade_id === oportunidadeId && ['rascunho', 'enviada', 'aceite'].includes(p.estado));
     const proposta = props.find(p => p.estado === 'aceite') || maisAlta(props);
     const orcs = proposta ? (orcamentos || []).filter(o => o.proposta_id === proposta.id && ['rascunho', 'enviado', 'validado'].includes(o.estado)) : [];
-    const orcamento = orcs.find(o => o.estado === 'validado') || maisAlta(orcs);
+    const orcamento = orcs.find(o => o.estado === 'validado') || orcs.find(o => o.ativo) || maisAlta(orcs);   // a mesma ordem da base
     const erros = [];
     if (!proposta) erros.push('Falta uma proposta: cria uma, ou reativa uma anulada.');
     else if (!orcamento) erros.push('A proposta não tem nenhum orçamento ativo: cria um, ou reativa um anulado.');

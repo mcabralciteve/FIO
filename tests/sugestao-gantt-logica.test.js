@@ -46,6 +46,7 @@ test('orçamento escolhido: validado, senão o da proposta em vigor, nunca um re
   assert.equal(S.escolherOrcamento(r, 'p2').id, 'c');
   assert.equal(S.escolherOrcamento(r, 'p1').id, 'a');
   assert.equal(S.escolherOrcamento(r.concat({ id: 'v', proposta_id: 'p1', versao: 1, estado: 'validado' }), 'p2').id, 'v');
+  assert.equal(S.escolherOrcamento([{ id: 'x', proposta_id: 'p1', versao: 1, estado: 'rascunho', ativo: true }, { id: 'y', proposta_id: 'p1', versao: 2, estado: 'rascunho' }], 'p1').id, 'x');
   assert.equal(S.escolherOrcamento([], 'p1'), null);
 });
 

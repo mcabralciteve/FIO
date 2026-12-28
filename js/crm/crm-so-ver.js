@@ -7,12 +7,12 @@ const CrmSoVer = {
     ...['nova-op', 'novo-orcamento', 'novo-orcamento-academia', 'nova-conta', 'novo-contacto', 'nova-proposta', 'criar-orcamento', 'criar-orcamento-academia', 'nova-tarefa', 'rascunho-tarefa', 'rever-fechos',
       'importar-contas', 'importar-contactos', 'importar-oportunidades', 'contas-projetos', 'duplicados'].map(a => `[data-crm-acao="${a}"]`),
     // secções dentro das fichas
-    ...['nova', 'novo', 'novo-academia', 'nova-proposta', 'criar-orc', 'criar-orc-academia', 'rascunho', 'usar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),
+    ...['nova', 'novo', 'novo-academia', 'nova-proposta', 'criar-orc', 'criar-orc-academia', 'rascunho', 'usar-orc', 'ativar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),
     // formulários
     '[data-acao-form="guardar"]', '[data-acao-form="eliminar"]', '#opGuardar', '#opGuardarPlano', '#ldGuardar', '#opEliminar', '#opCriarProjeto', '#opNovaConta', '#opRespAlterar',
     '#opNovoContacto', '#opEstAdd', '[data-est="del"]', '[data-pf-add]', '[data-pf-del]', '[data-pf-auto]', '#opLigarProj', '#ctGuardar', '#ctEliminar', '[data-ficha="editar"]',
     // orçamentos
-    '[data-orc-acao="enviar"]', '[data-orc-acao^="estado|"]', '[data-orc-acao="nova-versao"]', '[data-orc-acao="pasta-clientes"]'
+    '[data-orc-acao="enviar"]', '[data-orc-acao="ativar"]', '[data-orc-acao^="estado|"]', '[data-orc-acao="nova-versao"]', '[data-orc-acao="pasta-clientes"]'
   ].join(','),
   // Campos que ficam à vista, mas parados.
   PARADOS: ['[data-op-ed]', '[data-crm-acao="concluir-tarefa"]', '[data-sec-acao="concluir"]', '[data-f]', '[data-pf]',

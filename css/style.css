@@ -1527,6 +1527,7 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .orc-estado-validado{background:#dcfce7;color:#166534;}
 .orc-estado-rejeitado{background:#fee2e2;color:#991b1b;}
 .orc-estado-anulado{background:#e5e7eb;color:#4b5563;}
+.orc-ativo{background:var(--azul);color:#fff;}
 @media (max-width: 1000px){.orc-corpo{grid-template-columns:1fr;}.orc-lateral{position:static;}}
 
 /* Reuniões */
@@ -1779,8 +1780,8 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-f
 .pagina-head h2{font-size:24px;font-weight:600;letter-spacing:-.02em;}
 .pagina-sub{font-size:13px;margin:2px 0 20px;}
 #crmContasCorpo,#crmContactosCorpo{background:var(--branco);border:1px solid var(--cinza-200);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
-#crmContasCorpo>.hint,#crmContactosCorpo>.hint,#crmPropostasCorpo>.hint{padding:40px 24px !important;text-align:center;font-size:13px;color:var(--cinza-500);margin:0;}
-#crmContasCorpo>.crm-barra,#crmContactosCorpo>.crm-barra,#crmPropostasCorpo>.crm-barra{margin:0;padding:12px;border-bottom:1px solid var(--cinza-200);align-items:center;}
+#crmContasCorpo>.hint,#crmContactosCorpo>.hint,#crmPropostasCorpo>.hint,#crmOrcamentosCorpo>.hint{padding:40px 24px !important;text-align:center;font-size:13px;color:var(--cinza-500);margin:0;}
+#crmContasCorpo>.crm-barra,#crmContactosCorpo>.crm-barra,#crmPropostasCorpo>.crm-barra,#crmOrcamentosCorpo>.crm-barra{margin:0;padding:12px;border-bottom:1px solid var(--cinza-200);align-items:center;}
 .crm-barra + .table-scroll{border:0;border-radius:0;box-shadow:none;}
 .crm-barra + .table-scroll .tabela-crud thead th{
   background:var(--surface-2);color:var(--cinza-500);font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;
@@ -2041,11 +2042,11 @@ body.menu-recolhido .menu-resizer{display:none;}
 .modal-body{padding:16px 20px;}
 
 /* Propostas: KPIs e separadores ficam fora do cartão; o cartão é a barra de pesquisa + a tabela */
-#crmPropostasCorpo>.crm-barra{margin:0;padding:12px;background:var(--filtros);border:1px solid var(--cinza-200);border-bottom:0;border-radius:var(--radius) var(--radius) 0 0;align-items:center;}
-#crmPropostasCorpo>.crm-barra + .table-scroll{background:var(--branco);border:1px solid var(--cinza-200);border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow);overflow:auto;}
-#crmPropostasCorpo>.hint{padding:40px 24px !important;text-align:center;color:var(--cinza-500);margin:0;background:var(--branco);border:1px solid var(--cinza-200);border-radius:0 0 var(--radius) var(--radius);}
-#crmPropostasCorpo>.crm-barra + .hint{border-top:0;}
-#crmPropostasCorpo>.crm-barra:has(~ .crm-quadro){border-bottom:1px solid var(--cinza-200);border-radius:var(--radius);margin-bottom:16px;}
+#crmPropostasCorpo>.crm-barra,#crmOrcamentosCorpo>.crm-barra{margin:0;padding:12px;background:var(--filtros);border:1px solid var(--cinza-200);border-bottom:0;border-radius:var(--radius) var(--radius) 0 0;align-items:center;}
+#crmPropostasCorpo>.crm-barra + .table-scroll,#crmOrcamentosCorpo>.crm-barra + .table-scroll{background:var(--branco);border:1px solid var(--cinza-200);border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow);overflow:auto;}
+#crmPropostasCorpo>.hint,#crmOrcamentosCorpo>.hint{padding:40px 24px !important;text-align:center;color:var(--cinza-500);margin:0;background:var(--branco);border:1px solid var(--cinza-200);border-radius:0 0 var(--radius) var(--radius);}
+#crmPropostasCorpo>.crm-barra + .hint,#crmOrcamentosCorpo>.crm-barra + .hint{border-top:0;}
+#crmPropostasCorpo>.crm-barra:has(~ .crm-quadro),#crmOrcamentosCorpo>.crm-barra:has(~ .crm-quadro){border-bottom:1px solid var(--cinza-200);border-radius:var(--radius);margin-bottom:16px;}
 
 /* ---------- Fundamentos do design system (interface.md, passo 1) ----------
    Cartões com mais ar e título 14px/600, KPIs das análises no mesmo padrão dos do CRM, estados vazios

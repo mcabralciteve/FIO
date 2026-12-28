@@ -28,7 +28,9 @@ const Orc = {
     if (this.d.carregado && !forcar) return;
     try {
       const cols = 'id,proposta_id,versao,titulo,estado,total,margem,validade_dias,criado_em,validado_em';
-      let r = await supabaseClient.from('crm_orcamentos').select(cols + ',modelo').order('versao');
+      let r = await supabaseClient.from('crm_orcamentos').select(cols + ',modelo,ativo').order('versao');
+      this.temAtivo = !r.error;
+      if (r.error) r = await supabaseClient.from('crm_orcamentos').select(cols + ',modelo').order('versao');   // antes de supabase/crm/crm_orcamento_ativo.sql
       if (r.error) r = await supabaseClient.from('crm_orcamentos').select(cols).order('versao');   // antes de supabase/orcamentos_modelo.sql
       const { data, error } = r;
       if (error) throw error;
@@ -150,7 +152,7 @@ const Orc = {
     const c = OrcLogica.calcOrcamento(o);
     const r = { id: o.id, proposta_id: o.proposta_id, versao: o.versao, titulo: o.titulo, estado: o.estado, total: OrcLogica.arred(c.total), validade_dias: o.validade_dias, criado_em: o.criado_em };
     const i = this.d.resumos.findIndex(x => x.id === o.id);
-    if (i >= 0) this.d.resumos[i] = Object.assign({}, this.d.resumos[i], r); else this.d.resumos.push(r);
+    if (i >= 0) this.d.resumos[i] = Object.assign({}, this.d.resumos[i], r); else this.d.resumos.push(Object.assign({ modelo: o.modelo || 'servicos', ativo: false }, r));
   },
   resumosDaProposta(propostaId) { return this.d.resumos.filter(o => o.proposta_id === propostaId).sort((a, b) => a.versao - b.versao); },
 
@@ -169,13 +171,38 @@ const Orc = {
     const lista = this.resumosDaProposta(proposta.id);
     const validado = lista.find(o => o.estado === 'validado');
     raiz.innerHTML = `${lista.length ? `<div class="crm-lista">${lista.map(o => `<div class="crm-item crm-item-linha">
-        <span class="crm-item-texto"><b>v${o.versao}</b>${o.modelo === 'academia' ? ' <span class="crm-estado">Academia</span>' : ''}${o.titulo ? ' · ' + escapeHtml(o.titulo) : ''} <span class="crm-estado orc-estado-${o.estado}">${OrcLogica.ESTADOS[o.estado]}</span></span>
-        <span class="hint">${OrcLogica.euro(o.total)}</span><button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
+        <span class="crm-item-texto"><b>v${o.versao}</b>${o.modelo === 'academia' ? ' <span class="crm-estado">Academia</span>' : ''}${o.titulo ? ' · ' + escapeHtml(o.titulo) : ''} ${OrcLogica.ehAtivo(o, lista) ? '<span class="crm-estado orc-ativo" title="É este que dá o valor à proposta">Ativo</span> ' : ''}<span class="crm-estado orc-estado-${o.estado}">${OrcLogica.ESTADOS[o.estado]}</span></span>
+        <span class="hint">${OrcLogica.euro(o.total)}</span>${this.podeAtivar(o) ? `<button type="button" class="btn btn-sm" data-sec-acao="ativar-orc" data-id="${escapeAttr(o.id)}">Tornar Ativo</button>` : ''}<button type="button" class="btn btn-sm" data-sec-acao="abrir" data-id="${escapeAttr(o.id)}">Abrir</button></div>`).join('')}</div>`
       : Crm.vazioHtml(`Ainda não há orçamentos nesta ${Crm.nomeProposta(proposta.oportunidade_id)}.`)}
       ${validado ? `<p class="hint">${Icones.svg('check', 14)} O orçamento v${validado.versao} (${OrcLogica.euro(validado.total)}) é o adjudicado${cand ? '' : ' — serve de base à faturação'}.</p>` : ''}
       ${!Crm.podeAlterarOp(Crm.idx.op.get(proposta.oportunidade_id)) ? '' : `<button type="button" class="btn btn-sm" data-sec-acao="novo" title="Orçamento de serviços: horas de consultoria, formação, produtos e despesas">+ Orçamento de serviços</button>
       ${cand ? '' : '<button type="button" class="btn btn-sm" data-sec-acao="novo-academia" title="Orçamento da Academia: ações de formação, com o preço calculado a partir do custo">+ Orçamento da Academia</button>'}`}`;
-    Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), novo: () => this.novo(proposta), 'novo-academia': () => this.novo(proposta, 'academia') });
+    Crm.ligarAcoes(raiz, { abrir: b => this.abrir(b.dataset.id, proposta), 'ativar-orc': async b => { if (await this.ativar(b.dataset.id)) this.desenharOrcamentos(raiz, proposta); }, novo: () => this.novo(proposta), 'novo-academia': () => this.novo(proposta, 'academia') });
+  },
+
+  // ============================ Orçamento Ativo ============================
+  podeAtivar(o) {
+    const p = Crm.idx.proposta.get(o.proposta_id);
+    return this.temAtivo === true && !!p && Crm.podeEditar() && Crm.podeAlterarOp(Crm.idx.op.get(p.oportunidade_id)) && OrcLogica.podeAtivar(o, this.resumosDaProposta(o.proposta_id));
+  },
+  // A base troca a marca (o anterior deixa de ser o Ativo) e acerta o valor da proposta e da oportunidade em curso.
+  async ativar(id) {
+    const o = this.d.resumos.find(x => x.id === id);
+    if (!o || !this.podeAtivar(o)) return false;
+    try {
+      const { error } = await supabaseClient.rpc('crm_orcamento_ativar', { p_orcamento: id });
+      if (error) throw error;
+      this.d.resumos.forEach(x => { if (x.proposta_id === o.proposta_id) x.ativo = x.id === id; });
+      await Crm.sincronizarValorProposta(o.proposta_id);
+      App.toast(`O orçamento v${o.versao} é agora o Ativo da proposta.`);
+      return true;
+    } catch (err) { App.toast(this.msgErro(err)); return false; }
+  },
+  // Só se envia o que vale para a proposta: a base marca sempre esse como enviado. Devolve true se há outro à frente (e avisa).
+  outroAFrente(o) {
+    const v = OrcLogica.outroAFrente(o, this.resumosDaProposta(o.proposta_id));
+    if (v) App.toast(`O orçamento que vale para esta proposta é o v${v.versao}${v.estado === 'validado' ? ' (validado)' : v.ativo ? ' (Ativo)' : ''}. Para enviares este, torna-o primeiro o Ativo.`);
+    return !!v;
   },
 
   // ============================ Orçamento validado -> projeto (Fase 2) ============================
@@ -284,12 +311,13 @@ const Orc = {
     this.edOp = {};
     Crm.renderAtual();
   },
-  async abrir(id, proposta) {
+  // daLista: aberto do menu Orçamentos (ao sair, volta-se para lá e não para a proposta).
+  async abrir(id, proposta, daLista) {
     try {
       App.mostrarCarregamento('A abrir o orçamento…');
       await this.carregarAcademia();
       const o = await this.carregarCompleto(id);
-      this.mostrar(o, proposta, false);
+      this.mostrar(o, proposta, false, daLista);
     } catch (err) { App.toast(this.msgErro(err)); } finally { App.esconderCarregamento(); }
   },
   areaNova(equipa, ordem) {
@@ -307,8 +335,9 @@ const Orc = {
   },
 
   // ============================ Editor ============================
-  mostrar(o, proposta, novo) {
+  mostrar(o, proposta, novo, daLista) {
     if (!proposta._pendente) this._opPendente = null;
+    this.daLista = !!daLista;
     this.edOp = {};
     this.atual = o; this.proposta = proposta; this.sujo = !!novo; this.areaAtiva = (o.areas[0] || {}).id || null;
     Crm.abrir(`Orçamento${OrcLogica.ehAcademia(o) ? ' da Academia' : ''} v${o.versao}`, '<div id="orcEditor"></div>', true);
@@ -569,7 +598,7 @@ const Orc = {
     const ctx = { souAdmin: Crm.souAdmin(), outroValidado };
     const btnEstado = (para, rotulo, cls) => dono && E.podeTransitar(o.estado, para, ctx) ? `<button type="button" class="btn ${cls || ''}" data-orc-acao="estado|${para}">${rotulo}</button>` : '';
     this._modoFinanciado = E.porFinanciamento(o);
-    const academia = E.ehAcademia(o);
+    const academia = E.ehAcademia(o), resumo = this.d.resumos.find(x => x.id === o.id);
     el.innerHTML = `
       ${this.proposta._pendente || (!op.conta_id && dono) ? this.htmlCabOp(op, editavel) : `<p class="hint" style="margin:0 0 6px;">${escapeHtml(conta.nome || '—')} · ${escapeHtml(op.titulo || '—')} · ${Crm.nomeProposta(this.proposta.oportunidade_id)} ${escapeHtml(this.proposta.referencia_giaf || 'v' + this.proposta.versao)}</p>`}
       <div class="row-2">
@@ -581,7 +610,7 @@ const Orc = {
         <label>Taxa de ocupação prevista (%) <input type="number" min="1" max="100" step="any" data-orc="cab|taxa_alocacao" value="${escapeAttr(o.taxa_alocacao || '')}" placeholder="100"${(editavel && dono) || this.podeMudarOcupacao(o) ? '' : ' disabled'}></label>
       </div>
       ${this.podeMudarOcupacao(o) ? '<p class="hint" style="margin:0 0 4px;">Orçamento adjudicado: a taxa de ocupação prevista ainda se pode mudar (não altera o preço) e passa para o projeto.</p>' : ''}` : ''}
-      <p style="margin:6px 0;"><span class="crm-estado orc-estado-${o.estado}">${E.ESTADOS[o.estado]}</span>
+      <p style="margin:6px 0;">${resumo && E.ehAtivo(resumo, this.resumosDaProposta(o.proposta_id)) ? '<span class="crm-estado orc-ativo" title="É este que dá o valor à proposta">Ativo</span> ' : ''}<span class="crm-estado orc-estado-${o.estado}">${E.ESTADOS[o.estado]}</span>
         ${dono ? '' : `<span class="hint">${escapeHtml(lider ? 'Lideras uma das áreas: podes preencher este orçamento; o estado e o envio são do responsável comercial ou de um superior dele.' : Crm.textoSoDono(Crm.idx.op.get(op.id) || op))}</span>`}
         ${editavel || !Crm.podeEditar() || !dono ? '' : (soLeitura ? '<span class="hint">Só de leitura: o preço de uma candidatura de I&amp;D parte do custo das pessoas, e não tens acesso ao custo de todas as que estão neste orçamento.</span>' : '<span class="hint">Registo fechado — para alterar, cria uma nova versão.</span>')}</p>
       ${E.temCustoOculto(o) && !soLeitura ? '<p class="hint" style="margin:0 0 6px;">O custo de algumas pessoas está reservado: nessas linhas o custo e a margem aparecem como «—». O preço calcula-se na mesma.</p>' : ''}
@@ -603,6 +632,7 @@ const Orc = {
       </div>
       <div class="crm-acoes-form orc-botoes barra-guardar${this.sujo ? ' form-alterado' : ''}">
         ${editavel ? '<button type="button" class="btn btn-primary" data-orc-acao="guardar" data-guardar>Guardar</button>' : ''}
+        ${resumo && this.podeAtivar(resumo) ? '<button type="button" class="btn" data-orc-acao="ativar" title="Passa a ser este que dá o valor à proposta; o que era o Ativo deixa de o ser">Tornar Ativo</button>' : ''}
         ${dono && o.estado === 'rascunho' ? '<button type="button" class="btn btn-primary" data-orc-acao="enviar" title="Envia a proposta por email ao contacto da oportunidade e copia os ficheiros para a pasta da proposta no SharePoint">' + Icones.svg('mail', 14) + ' Enviar ao cliente</button>' : ''}
         ${dono && o.estado === 'enviado' ? '<button type="button" class="btn" data-orc-acao="enviar" title="Volta a enviar o email com a proposta">' + Icones.svg('mail', 14) + ' Reenviar ao cliente</button>' : ''}
         ${btnEstado('enviado', o.estado === 'rascunho' ? 'Marcar como enviado (sem email)' : 'Reabrir como enviado')}
@@ -613,7 +643,7 @@ const Orc = {
         <button type="button" class="btn" data-orc-acao="excel-interno" title="Orçamento completo para uso interno: custos, valores/hora, margens por linha e por área. Nunca o envies ao cliente.">${Icones.svg('download', 14)} Orçamento interno (Excel)</button>
         ${PastaLocal.suportado() ? '<button type="button" class="btn" data-orc-acao="pasta-clientes" title="Escolhe, uma vez neste computador, a pasta CLIENTES sincronizada do SharePoint/OneDrive, para o Excel ser guardado na pasta de cada proposta">' + Icones.svg('folder', 14) + ' Pasta CLIENTES…</button>' : ''}
         <button type="button" class="btn" data-orc-acao="word" title="Preenche a capa e os honorários do modelo de proposta DG015 (Word)">${Icones.svg('file-text', 14)} Proposta Word (DG015)</button>
-        <button type="button" class="btn" data-orc-acao="voltar">${this.proposta._pendente ? 'Fechar' : Icones.svg('arrow-back-up', 14) + ' Voltar à ' + Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
+        <button type="button" class="btn" data-orc-acao="voltar">${this.proposta._pendente || this.daLista ? 'Fechar' : Icones.svg('arrow-back-up', 14) + ' Voltar à ' + Crm.nomeProposta(this.proposta.oportunidade_id)}</button>
         ${dono && editavel && !o._novo ? '<button type="button" class="btn btn-danger" data-orc-acao="eliminar">Eliminar</button>' : ''}
       </div>`;
   },
@@ -714,6 +744,7 @@ const Orc = {
       else if (acao === 'rm-linha') { const ar = o.areas.find(z => z.id === x); ar.linhas = ar.linhas.filter(z => z.id !== y); this.marcarSujo(); this.render(); }
       else if (acao === 'rm-area') { if (confirm('Remover esta área e todas as suas linhas?')) { o.areas = o.areas.filter(z => z.id !== x); this.areaAtiva = (o.areas[0] || {}).id || null; this.marcarSujo(); this.render(); } }
       else if (acao === 'guardar') this.guardar();
+      else if (acao === 'ativar') this.ativarAtual();
       else if (acao === 'estado') this.mudarEstado(x);
       else if (acao === 'nova-versao') this.novaVersao();
       else if (acao === 'atualizar-tarifas') this.atualizarTarifas();
@@ -728,8 +759,21 @@ const Orc = {
   },
 
   // ============================ Ações ============================
+  async ativarAtual() {
+    const o = this.atual;
+    if (this.sujo && OrcLogica.editavel(o) && !(await this.guardar(true))) return;
+    if (!(await this.ativar(o.id)) || this.atual !== o) return;
+    const repor = App.guardarSitio(App.els.modalCorpo); this.render(); repor();
+  },
+  // Da primeira vez que um orçamento se guarda: fica o Ativo da proposta, ou só em rascunho?
+  async perguntarAtivo(o) {
+    const r = this.d.resumos.find(x => x.id === o.id);
+    if (!r || !this.podeAtivar(r)) return;
+    const anterior = this.resumosDaProposta(o.proposta_id).find(x => x.ativo);
+    if (confirm(`Orçamento v${o.versao} guardado. Queres que seja o Ativo da proposta?${anterior ? `\nO v${anterior.versao} deixa de o ser.` : ''}\n\nOK: passa a ser o Ativo.\nCancelar: fica guardado como rascunho.`)) await this.ativarAtual();
+  },
   async guardar(silencioso) {
-    const o = this.atual, antes = this._alteracoes;
+    const o = this.atual, antes = this._alteracoes, primeira = !!o._novo;
     try {
       await this.gravarOportunidadeDoEditor();
       await this.gravarConteudo(o);
@@ -740,6 +784,7 @@ const Orc = {
         const repor = App.guardarSitio(App.els.modalCorpo);
         this.render();
         repor();
+        if (primeira) await this.perguntarAtivo(o);
       }
       return true;
     } catch (err) { App.toast(this.msgErro(err)); return false; }
@@ -796,6 +841,7 @@ const Orc = {
     // Enviar não é um campo à parte: a ação da oportunidade põe o orçamento, a proposta e a etapa como enviados (com os pré-requisitos).
     if (para === 'enviado' && o.estado === 'rascunho' && !interno) {
       if (E.editavel(o) && !(await this.guardar(true))) return;
+      if (this.outroAFrente(o)) return;
       const prop = Crm.idx.proposta.get(o.proposta_id);
       if (prop) { Crm.abrirMarcarEnviada(prop.oportunidade_id); return; }
     }
@@ -882,7 +928,7 @@ const Orc = {
     const p = this.proposta;
     this.atual = null; this.sujo = false;
     // Sem fechar a janela primeiro: fechar esvazia a pilha de "Voltar" (conta → oportunidade → proposta…) do CRM.
-    if (p && !p._pendente) Crm.abrirProposta(p.id); else App.fecharModal();
+    if (p && !p._pendente && !this.daLista) Crm.abrirProposta(p.id); else App.fecharModal();
   },
   async exportarExcel() {
     const o = this.atual;
@@ -949,6 +995,7 @@ const Orc = {
     const o = this.atual;
     if (!o) return;
     if (this.bloqueadoPorCusto(o)) return;
+    if (this.outroAFrente(o)) return;
     const E = OrcLogica;
     // Nome/cliente por guardar: grava primeiro, para o email sair com a conta certa.
     if ((this.proposta._pendente || !this.contexto().op.conta_id) && this.sujo && E.editavel(o) && !(await this.guardar(true))) return;
