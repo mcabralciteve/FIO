@@ -3292,7 +3292,9 @@ const Crm = {
     const ops = this.d.oportunidades.filter(o => (!f.tipoId || o.tipo_id === f.tipoId) && (f.resp !== 'meus' || o.responsavel_id === meu));
     const abertas = L.resumoFunil(ops, this.idx.etapa).abertas;
     const fech = L.resumoFechadas(ops, this.idx.etapa, per.de, per.ate);
-    const risco = L.emRisco(ops, this.idx.etapa, this.d.tarefas, hoje);
+    // "A precisar de atenção" (indicador e painel) é sempre só do que é meu, mesmo com o filtro do responsável em "Todos".
+    const minhasOps = L.opsDoResponsavel(ops, meu);
+    const risco = L.emRisco(minhasOps, this.idx.etapa, this.d.tarefas, hoje);
     const rotuloPer = { ano: 'este ano', '12m': 'últimos 12 meses', trimestre: 'este trimestre', todo: 'desde sempre' }[f.periodo];
     // 10 indicadores, sempre os mesmos (grelha 5×2 de caixas iguais): rótulo em cima, número grande numa só linha e uma
     // linha de contexto por baixo (contagem, percentagem ou o que falta). "alerta" marca os que pedem ação quando > 0.
@@ -3309,7 +3311,7 @@ const Crm = {
       kpi('valorEmCurso', 'Valor em curso', this.euro(abertas.valor), nOps(abertas.n)),
       kpi('valorPonderado', 'Valor ponderado', this.euro(abertas.ponderado), abertas.valor ? Math.round(abertas.ponderado / abertas.valor * 100) + '% do valor em curso' : 'pela probabilidade da etapa'),
       kpi('conversao', 'Conversão, ' + rotuloPer, fech.conversao === null ? '—' : Math.round(fech.conversao * 100) + '%', nFechadas ? `${fech.ganhas.n} ganhas em ${nFechadas} fechadas` : 'ainda nenhuma fechada'),
-      kpi('atencao', 'A precisar de atenção', risco.length, risco.length ? 'fecho ultrapassado ou sem follow-up' : 'tudo em dia', risco.length > 0),
+      kpi('atencao', 'A precisar de atenção', risco.length, risco.length ? 'tuas: fecho ultrapassado ou sem follow-up' : 'tuas: tudo em dia', risco.length > 0),
       kpi('ganhas', 'Ganhas, ' + rotuloPer, this.euro(fech.ganhas.valor), nOps(fech.ganhas.n)),
       kpi('perdidas', 'Perdidas, ' + rotuloPer, this.euro(fech.perdidas.valor), nOps(fech.perdidas.n)),
       kpi('abandonadas', 'Abandonadas, ' + rotuloPer, this.euro(fech.abandonadas.valor), nOps(fech.abandonadas.n)),
@@ -3368,8 +3370,8 @@ const Crm = {
         <span class="crm-top-valor"><b>${this.euro(t.valor)}</b><span class="hint">pond. ${this.euro(t.ponderado)}</span></span></div>`).join('')}</div>` : this.vazioHtml('Sem clientes com oportunidades em curso.');
 
     // Atalho para pôr em dia, de uma vez, as datas de fecho que já passaram (ver abrirRevisaoFechos).
-    const nFechosAtrasados = L.aFechar(ops, this.idx.etapa, hoje, 0).length;
-    const botaoFechos = nFechosAtrasados ? `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-crm-acao="rever-fechos" data-resp="${f.resp === 'meus' ? 'meus' : 'todos'}" title="Abre uma janela com todas estas oportunidades para escolheres a nova data de fecho de cada uma">${Icones.svg('calendar-event', 14)} Rever as datas de fecho (${nFechosAtrasados} ultrapassada${nFechosAtrasados === 1 ? '' : 's'})</button></p>` : '';
+    const nFechosAtrasados = L.aFechar(minhasOps, this.idx.etapa, hoje, 0).length;
+    const botaoFechos = nFechosAtrasados ? `<p style="margin:0 0 8px;"><button type="button" class="btn btn-sm" data-crm-acao="rever-fechos" data-resp="meus" title="Abre uma janela com todas estas oportunidades para escolheres a nova data de fecho de cada uma">${Icones.svg('calendar-event', 14)} Rever as datas de fecho (${nFechosAtrasados} ultrapassada${nFechosAtrasados === 1 ? '' : 's'})</button></p>` : '';
 
     const painel = (key, titulo, nota, corpo, largo) => ({ key, nome: titulo,
       html: `<section class="crm-painel${largo ? ' crm-painel-largo' : ''}" data-cartao="${key}"><div class="crm-painel-cab"><h3>${titulo}${nota ? ` <span class="hint">(${nota})</span>` : ''}</h3>${pegaHtml(titulo)}</div>${corpo}</section>` });
@@ -3383,7 +3385,7 @@ const Crm = {
       painel('semProjeto', 'Ganhas sem projeto', 'falta passar à execução', this.htmlGanhasSemProjeto(ops)),
       painel('semComprovativo', 'Ganhas sem comprovativo', 'passadas por exceção: falta o documento', this.htmlGanhasSemComprovativo(ops)),
       painel('entrega', 'Do ganho à entrega', `faturado vs vendido, ganhas ${rotuloPer}`, (() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()),
-      painel('atencao', 'A precisar de atenção', '', botaoFechos + listaRisco, true)
+      painel('atencao', 'A precisar de atenção', 'só as tuas oportunidades', botaoFechos + listaRisco, true)
     ];
     // Quem não tem o módulo Projetos não vê o indicador nem o painel «Ganhas sem projeto» (nem na lista do "Personalizar").
     if (!this.veProjetos()) [defsKpis, defsPaineis].forEach(defs => { const i = defs.findIndex(d => d.key === 'semProjeto'); if (i >= 0) defs.splice(i, 1); });

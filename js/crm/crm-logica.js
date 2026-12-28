@@ -402,6 +402,8 @@ const CrmLogica = {
     });
     return [...g.values()].sort((a, b) => b.n - a.n || b.valor - a.valor);
   },
+  // Só as oportunidades de uma pessoa. Sem pessoa (conta sem recurso ligado) não há nenhuma: nunca devolve as de todos.
+  opsDoResponsavel(ops, responsavelId) { return responsavelId ? (ops || []).filter(o => o.responsavel_id === responsavelId) : []; },
   // Oportunidades em curso que pedem atenção: data de fecho ultrapassada, ou sem nenhum follow-up
   // pendente (ninguém tem nada marcado para as fazer avançar).
   emRisco(ops, etapaPorId, tarefas, hojeISO) {

@@ -236,6 +236,26 @@ test('oportunidades em risco: fecho ultrapassado e/ou sem follow-up pendente', (
   assert.deepEqual(r[0].motivos, ['fecho previsto ultrapassado', 'sem follow-up marcado']);
 });
 
+test('"A precisar de atenção" do Dashboard: só as oportunidades da própria pessoa, com o filtro em "Todos"', () => {
+  const HOJE = '2026-10-06';
+  const passada = { data_prevista_fecho: '2026-10-01' };
+  const todas = [
+    op('minha', 'e1', 100, { responsavel_id: 'r1', ...passada }),
+    op('deOutro', 'e1', 900, { responsavel_id: 'r2', ...passada }),
+    op('semResp', 'e1', 500, { responsavel_id: null, ...passada }),
+    op('minhaGanha', 'e3', 300, { responsavel_id: 'r1', ...passada })
+  ];
+  const atencao = quem => C.emRisco(C.opsDoResponsavel(todas, quem), porId, [], HOJE).map(x => x.op.id);
+  const fechos = quem => C.aFechar(C.opsDoResponsavel(todas, quem), porId, HOJE, 0).map(x => x.id);
+  assert.deepEqual(atencao('r1'), ['minha']);
+  assert.deepEqual(fechos('r1'), ['minha']);
+  assert.deepEqual(atencao('r2'), ['deOutro']);
+  assert.deepEqual(atencao('r3'), []);                                // administrador ou líder sem oportunidades suas
+  // Conta sem pessoa associada: vazio, nunca as de todos nem as que não têm responsável.
+  [null, undefined, ''].forEach(quem => { assert.deepEqual(atencao(quem), []); assert.deepEqual(fechos(quem), []); });
+  assert.deepEqual(C.opsDoResponsavel(null, 'r1'), []);
+});
+
 test('CSV: separador ; , tab, aspas, vírgulas dentro de aspas, BOM e linhas vazias', () => {
   assert.deepEqual(C.parseCsv('﻿nome;nif\r\nAna;123\r\n\r\n"Silva; Lda";456\r\n'), [['nome', 'nif'], ['Ana', '123'], ['Silva; Lda', '456']]);
   assert.deepEqual(C.parseCsv('a,b\n"x, y","diz ""olá"""\n'), [['a', 'b'], ['x, y', 'diz "olá"']]);
