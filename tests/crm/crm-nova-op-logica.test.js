@@ -9,7 +9,7 @@ const ETAPAS = [
   { id: 'e3', tipo_id: 't1', nome: 'Perdida', ordem: 2, categoria: 'perdida', marco: null }
 ];
 const CTX = { etapas: ETAPAS, hojeISO: '2026-12-28' };
-const OK = { titulo: 'Ensaio', contaId: 'c1', tipoId: 't1', etapaId: 'e1', refGiaf: '2026/', erroEstimativa: '' };
+const OK = { titulo: 'Ensaio', contaId: 'c1', tipoId: 't1', etapaId: 'e1', fecho: '2027-02-01', responsavelId: 'p1', refGiaf: '2026/', erroEstimativa: '' };
 const textos = d => L.faltas(Object.assign({}, OK, d), CTX).map(f => `${f.cartao}: ${f.texto}`);
 
 test('com o obrigatório preenchido não falta nada, mesmo sem abrir os cartões opcionais', () => {
@@ -18,6 +18,17 @@ test('com o obrigatório preenchido não falta nada, mesmo sem abrir os cartões
 test('diz o que falta e em que cartão, pela ordem dos cartões', () => {
   assert.deepEqual(textos({ titulo: '  ', contaId: '', erroEstimativa: 'Escolhe o mercado.' }),
     ['oportunidade: Título', 'oportunidade: Conta', 'estimativa: Escolhe o mercado']);
+});
+test('tipo, etapa, data prevista de fecho e responsável são obrigatórios', () => {
+  assert.deepEqual(textos({ tipoId: '', etapaId: '', fecho: '', responsavelId: '' }),
+    ['oportunidade: Tipo', 'oportunidade: Etapa', 'oportunidade: Data prevista de fecho', 'oportunidade: Responsável']);
+});
+test('numa oportunidade existente, o fecho e o responsável não se apagam; as antigas sem eles continuam a gravar-se', () => {
+  const cheia = { data_prevista_fecho: '2027-02-01', responsavel_id: 'p1' }, vazia = { data_prevista_fecho: null, responsavel_id: null };
+  assert.equal(L.erroAoLimpar(cheia, Object.assign({}, cheia, { data_prevista_fecho: null })), 'A data prevista de fecho é obrigatória.');
+  assert.equal(L.erroAoLimpar(cheia, Object.assign({}, cheia, { responsavel_id: null })), 'O responsável comercial é obrigatório.');
+  assert.equal(L.erroAoLimpar(cheia, Object.assign({}, cheia, { responsavel_id: 'p2' })), '');
+  assert.equal(L.erroAoLimpar(vazia, vazia), '');
 });
 test('etapa: tem de ser do tipo, anterior à proposta enviada, e a perda pede motivo', () => {
   assert.deepEqual(textos({ tipoId: 't2' }), ['oportunidade: Etapa']);

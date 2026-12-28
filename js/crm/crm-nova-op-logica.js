@@ -20,7 +20,7 @@ const CrmNovaOpLogica = (() => {
     },
 
     // O que falta (ou está mal) para se poder criar: [{ cartao, texto }], pela ordem dos cartões. Vazio = pode criar-se.
-    // d: { titulo, contaId, tipoId, etapaId, motivoId, refGiaf, dataContacto, erroEstimativa (ver CrmCatalogos.lerCampos), proximo, proximoData }
+    // d: { titulo, contaId, tipoId, etapaId, motivoId, fecho, responsavelId, refGiaf, dataContacto, erroEstimativa (ver CrmCatalogos.lerCampos), proximo, proximoData }
     // ctx: { etapas, hojeISO }
     faltas(d, ctx) {
       const f = [], junta = (cartao, texto) => f.push({ cartao, texto });
@@ -28,15 +28,26 @@ const CrmNovaOpLogica = (() => {
       if (!d.contaId) junta('oportunidade', 'Conta');
       const etapa = (ctx.etapas || []).find(e => e.id === d.etapaId && e.tipo_id === d.tipoId);
       const enviada = CL.etapaEnviada(ctx.etapas, d.tipoId);
+      if (!d.tipoId) junta('oportunidade', 'Tipo');
       if (!etapa) junta('oportunidade', 'Etapa');
       else if (etapa.categoria === 'perdida' && !d.motivoId) junta('oportunidade', 'Motivo da perda');
       else if (enviada && etapa.categoria === 'aberta' && etapa.ordem >= enviada.ordem) junta('oportunidade', `Etapa anterior a «${enviada.nome}»`);
+      if (!d.fecho) junta('oportunidade', 'Data prevista de fecho');
+      if (!d.responsavelId) junta('oportunidade', 'Responsável');
       const ref = String(d.refGiaf || '').trim();
       if (ref && !CL.refSoComAno(ref) && !CL.baseRefProposta(ref)) junta('oportunidade', 'Referência GIAF no formato AAAA/NNN');
       if (d.dataContacto && d.dataContacto > ctx.hojeISO) junta('origem', 'A data do contacto não pode ser no futuro');
       if (d.erroEstimativa) junta('estimativa', String(d.erroEstimativa).replace(/\.$/, ''));
       if (d.proximoData && !String(d.proximo || '').trim()) junta('proximo', 'Indica o próximo passo, ou limpa a data');
       return f;
+    },
+
+    // Numa oportunidade que já existe, a data prevista de fecho e o responsável não se podem apagar; as antigas que nunca os tiveram
+    // continuam a gravar-se sem eles. Devolve '' ou a mensagem de erro.
+    erroAoLimpar(antes, novo) {
+      if (antes && antes.data_prevista_fecho && !novo.data_prevista_fecho) return 'A data prevista de fecho é obrigatória.';
+      if (antes && antes.responsavel_id && !novo.responsavel_id) return 'O responsável comercial é obrigatório.';
+      return '';
     },
 
     // O primeiro contacto (uma interação), ou null se não se indicou a data. A base exige um tipo: sem se perguntar qual foi, fica «outro».

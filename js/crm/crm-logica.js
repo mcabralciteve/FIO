@@ -1306,7 +1306,7 @@ const CrmLogica = {
       fecho: op.data_prevista_fecho || '', dataFecho: op.data_fecho || '',
       inicio: op.inicio_previsto ? String(op.inicio_previsto).slice(0, 7) : '', duracao: op.duracao_meses ? Number(op.duracao_meses) : '',
       area: op.equipa_id ? c.nomeEquipa(op.equipa_id) : '', responsavel: op.responsavel_id ? c.nomeRecurso(op.responsavel_id) : '',
-      contacto: contacto.nome || '', origem: op.origem || '',
+      contacto: contacto.nome || '', origem: op.origem || '', origemNotas: op.origem_notas || '',
       propostas: (c.referenciasPropostas ? c.referenciasPropostas(op.id) : []).filter(Boolean).join(', '),
       projeto: projeto ? [projeto.idInterno, projeto.nome].filter(Boolean).join(' — ') : '',
       motivo: motivo.nome || '', notasPerda: op.motivo_perda_notas || '', descricao: op.descricao || ''

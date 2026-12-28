@@ -17,11 +17,12 @@ const ctx = () => ({
 
 test('linha de exportação: campos principais resolvidos e valores simples', () => {
   const op = { id: 'o1', titulo: 'Gestão IA', conta_id: 'c1', tipo_id: 't1', etapa_id: 'e2', valor_estimado: '12000', data_prevista_fecho: '2026-06-26', data_fecho: '2026-06-20',
-    inicio_previsto: '2026-07-01', duracao_meses: 6, equipa_id: 'q1', responsavel_id: 'r1', contacto_id: 'k1', origem: 'Feira', referencia_giaf: '2026/765', projeto_id: 'p1' };
+    inicio_previsto: '2026-07-01', duracao_meses: 6, equipa_id: 'q1', responsavel_id: 'r1', contacto_id: 'k1', origem: 'Feira', origem_notas: 'Indicada por um parceiro', referencia_giaf: '2026/765', projeto_id: 'p1' };
   const l = L.linhaExportOp(op, ctx());
   assert.equal(l.conta, 'Têxtil Ave'); assert.equal(l.nif, '500100200'); assert.equal(l.etapa, 'Ganha'); assert.equal(l.estado, 'Ganha');
   assert.equal(l.valor, 12000); assert.equal(l.prob, 1); assert.equal(l.inicio, '2026-07'); assert.equal(l.duracao, 6);
   assert.equal(l.area, 'DCS'); assert.equal(l.responsavel, 'Milton'); assert.equal(l.contacto, 'Ana Silva');
+  assert.equal(l.origemNotas, 'Indicada por um parceiro');
   assert.equal(l.propostas, '2026/765-01, 2026/765-02'); assert.equal(l.projeto, '2026/765 — IFIC');
 });
 
