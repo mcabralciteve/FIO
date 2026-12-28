@@ -4,7 +4,7 @@ const CrmSoVer = {
   // Controlos que gravam (ou enviam) alguma coisa: saem do ecrã.
   ESCONDER: [
     // barras dos separadores
-    ...['nova-op', 'novo-orcamento', 'novo-orcamento-academia', 'nova-conta', 'novo-contacto', 'nova-proposta', 'criar-orcamento', 'criar-orcamento-academia', 'nova-tarefa', 'rascunho-tarefa', 'rever-fechos',
+    ...['nova-op', 'novo-orcamento', 'nova-conta', 'novo-contacto', 'nova-proposta', 'criar-orcamento', 'criar-orcamento-academia', 'nova-tarefa', 'rascunho-tarefa', 'rever-fechos',
       'importar-contas', 'importar-contactos', 'importar-oportunidades', 'contas-projetos', 'duplicados'].map(a => `[data-crm-acao="${a}"]`),
     // secções dentro das fichas
     ...['nova', 'novo', 'novo-academia', 'nova-proposta', 'criar-orc', 'criar-orc-academia', 'rascunho', 'usar-orc', 'ativar-orc', 'desligar', 'ligar', 'prova'].map(a => `[data-sec-acao="${a}"]`),

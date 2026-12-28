@@ -1466,6 +1466,16 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .crm-cartoes-faltas{flex-basis:100%;order:-1;font-size:12px;color:var(--cinza-500);}
 .crm-cartoes-faltas:empty{display:none;}
 .crm-falta{font:inherit;border:0;background:none;padding:0 4px;color:var(--laranja);font-weight:600;text-decoration:underline;cursor:pointer;}
+/* Orçamento novo em cartões: os tipos lado a lado, e a barra de baixo sempre à vista. */
+.orc-cartoes .orc-corpo{min-height:340px;margin-bottom:12px;}
+.orc-tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.orc-tipo{display:flex;flex-direction:column;gap:6px;font:inherit;text-align:left;padding:16px;border:1px solid var(--cinza-200);border-radius:var(--radius);background:var(--branco);color:var(--cinza-900);cursor:pointer;}
+.orc-tipo b{font-size:15px;}
+.orc-tipo span{font-size:12px;color:var(--cinza-500);}
+.orc-tipo:hover:not(:disabled){border-color:var(--accent);}
+.orc-tipo.ativo{border-color:var(--accent);background:var(--accent-soft);}
+.orc-tipo:disabled{opacity:.5;cursor:default;}
+@media (max-width:760px){.orc-tipos{grid-template-columns:1fr;}}
 /* Janela de escolha do responsável comercial. */
 .crm-escolha-lista{max-height:46vh;overflow-y:auto;border:1px solid var(--cinza-200);border-radius:var(--radius);}
 .crm-escolha-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;font:inherit;font-size:13px;text-align:left;padding:7px 10px;border:0;border-bottom:1px solid var(--cinza-100);background:none;color:var(--cinza-900);cursor:pointer;}

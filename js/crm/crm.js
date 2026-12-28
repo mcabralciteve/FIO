@@ -561,8 +561,7 @@ const Crm = {
       'importar-contactos': () => this.abrirImportacao('contactos'),
       'importar-oportunidades': () => this.abrirImportacao('oportunidades'),
       'exportar-oportunidades': () => this.exportarOportunidades(),
-      'novo-orcamento': () => this.novoOrcamento(),
-      'novo-orcamento-academia': () => this.novoOrcamento('academia'),
+      'novo-orcamento': () => Orc.abrirCartoes(null, '', true),
       'contas-projetos': () => this.abrirContasDosProjetos(),
       'duplicados': () => this.abrirDuplicados()
     };
@@ -634,8 +633,6 @@ const Crm = {
         <button type="button" class="ib${f.vista === 'quadro' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="quadro" data-tip="Quadro: colunas por etapa, arrasta os cartões" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
         <button type="button" class="ib${f.vista === 'calendario' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="calendario" data-tip="Calendário: oportunidades pela data prevista de fecho, arrasta para mudar o dia" aria-label="Vista em calendário">${Icones.svg('calendar-event')}</button>
         <button type="button" class="ib${f.vista === 'lista' ? ' ativo' : ''}" data-crm-acao="vista" data-valor="lista" data-tip="Lista editável" aria-label="Vista em lista">${Icones.svg('list')}</button>
-        <button type="button" class="ib" data-crm-acao="novo-orcamento" data-tip="Começar por um orçamento: cria a oportunidade e a proposta sozinho; o cliente e o nome associam-se depois" aria-label="Novo orçamento">${Icones.svg('calculator')}</button>
-        <button type="button" class="ib" data-crm-acao="novo-orcamento-academia" data-tip="Orçamento da Academia (ações de formação): cria a oportunidade e a proposta sozinho" aria-label="Novo orçamento da Academia">${Icones.svg('graduation-cap')}</button>
         <button type="button" class="ib" data-crm-acao="exportar-oportunidades" data-tip="Exportar para Excel as oportunidades que estão a ser mostradas (respeita os filtros)" aria-label="Exportar oportunidades para Excel">${Icones.svg('file-spreadsheet')}</button>
         ${this.souAdmin() ? `<button type="button" class="ib" data-crm-acao="importar-oportunidades" data-tip="Importar oportunidades de um ficheiro" aria-label="Importar oportunidades">${Icones.svg('download')}</button>` : ''}
         <button type="button" class="ib ib-pri" data-crm-acao="nova-op" data-tip="Registo de oportunidade: conta, contacto, necessidade, serviços e mercado. Fica na primeira etapa do funil (Lead)" aria-label="Registo de oportunidade">${Icones.svg('plus')}<span>Registo de oportunidade</span></button>
@@ -706,17 +703,6 @@ const Crm = {
       console.error(err);
       App.toast('Erro ao gerar o Excel: ' + err.message);
     }
-  },
-  // ---------- Orçamento primeiro ----------
-  // "Novo orçamento": abre o editor já ligado a uma oportunidade e proposta que SÓ se criam ao guardar (se fechares sem guardar,
-  // não fica nada). A conta e o nome da oportunidade associam-se no próprio orçamento, agora ou mais tarde.
-  novoOrcamento(modelo) {
-    if (typeof Orc === 'undefined' || Orc.indisponivel) { App.toast(Orc && Orc.indisponivel ? Orc.indisponivel : 'A Orçamentação não está disponível.'); return; }
-    if (!this.podeEditar()) { App.toast('Só podes consultar o CRM.'); return; }
-    const tipos = this.tiposAtivos();
-    if (!tipos.length) { App.toast('Ainda não há tipos de oportunidade.'); return; }
-    const f = this.filtros.op, tipo = this.idx.tipo.get(f.tipoId) || CrmLogica.tipoPorDefeito(tipos);
-    Orc.novoSemOportunidade(tipo.id, modelo);
   },
   // ---------- Calendário de fechos previstos ----------
   MESES: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
@@ -2549,7 +2535,8 @@ const Crm = {
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="orcamentos.texto" value="${escapeAttr(f.texto)}" placeholder="Referência, oportunidade ou conta…"></label>
         <span class="crm-barra-fim">
           <button type="button" class="ib${quadro ? ' ativo' : ''}" data-crm-acao="vista-orcamentos" data-valor="quadro" data-tip="Quadro: colunas por estado" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
-          <button type="button" class="ib${quadro ? '' : ' ativo'}" data-crm-acao="vista-orcamentos" data-valor="lista" data-tip="Lista" aria-label="Vista em lista">${Icones.svg('list')}</button></span>
+          <button type="button" class="ib${quadro ? '' : ' ativo'}" data-crm-acao="vista-orcamentos" data-valor="lista" data-tip="Lista" aria-label="Vista em lista">${Icones.svg('list')}</button>
+          <button type="button" class="ib ib-pri" data-crm-acao="novo-orcamento" data-tip="Criar um orçamento para uma proposta" aria-label="Novo orçamento">${Icones.svg('plus')}<span>Novo orçamento</span></button></span>
       </div>
       ${this.notaDeFora(deFora)}
       ${!lista.length ? this.vazioHtml('Nenhum orçamento com estes filtros.') : quadro ? this.htmlQuadroOrcamentos(lista) : this.htmlTabelaOrcamentos(lista)}`;
