@@ -1448,8 +1448,30 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 /* Funil (parâmetros) */
 .crm-servicos-lista{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 8px;border:1px solid var(--cinza-200);border-radius:var(--radius);min-height:34px;align-items:center;background:var(--branco);}
 .crm-servicos-lista .crm-servico-opt{display:inline-flex;flex-direction:row;align-items:center;gap:5px;font-weight:normal;cursor:pointer;}
-.crm-primeiro-contacto{margin:10px 0;padding:8px 10px;border:1px dashed var(--cinza-200);border-radius:var(--radius);}
-.crm-primeiro-contacto summary{cursor:pointer;margin-bottom:6px;}
+/* Registo de oportunidade em cartões: os passos em cima, um cartão de cada vez e a barra com Anterior / Seguinte / Criar. */
+.modal-body:has(>.crm-cartoes){display:flex;flex-direction:column;}
+.crm-cartoes{display:flex;flex-direction:column;flex:1 0 auto;min-width:0;}
+#opValor[readonly],#opRespNome{background:var(--cinza-100);}
+.crm-cartoes>.crm-acoes-form.barra-guardar{margin-top:auto;}
+.crm-cartoes-passos{display:flex;gap:6px;overflow-x:auto;margin-bottom:16px;padding-bottom:2px;flex-shrink:0;}
+.crm-passo{flex:1 0 auto;display:flex;align-items:center;gap:8px;font:inherit;font-size:13px;font-weight:600;text-align:left;padding:8px 10px;border:1px solid var(--cinza-200);border-radius:var(--radius);background:var(--branco);color:var(--cinza-500);cursor:pointer;}
+.crm-passo small{display:block;font-weight:400;font-size:11px;}
+.crm-passo:hover{border-color:var(--cinza-300);}
+.crm-passo.ativo{border-color:var(--accent);color:var(--cinza-900);}
+.crm-passo-n{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--cinza-200);color:var(--cinza-700);font-size:12px;}
+.crm-passo.ativo .crm-passo-n{background:var(--accent);color:#fff;}
+.crm-passo.feito .crm-passo-n{background:var(--verde);color:#fff;}
+.crm-passo.falta .crm-passo-n{background:var(--laranja);color:#fff;}
+.crm-cartoes-faltas{flex-basis:100%;order:-1;font-size:12px;color:var(--cinza-500);}
+.crm-cartoes-faltas:empty{display:none;}
+.crm-falta{font:inherit;border:0;background:none;padding:0 4px;color:var(--laranja);font-weight:600;text-decoration:underline;cursor:pointer;}
+/* Janela de escolha do responsável comercial. */
+.crm-escolha-lista{max-height:46vh;overflow-y:auto;border:1px solid var(--cinza-200);border-radius:var(--radius);}
+.crm-escolha-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;font:inherit;font-size:13px;text-align:left;padding:7px 10px;border:0;border-bottom:1px solid var(--cinza-100);background:none;color:var(--cinza-900);cursor:pointer;}
+.crm-escolha-item:hover,.crm-escolha-item:focus-visible{background:var(--cinza-100);}
+.crm-escolha-item.ativo{background:var(--accent-soft);}
+.crm-escolha-item small{color:var(--cinza-500);}
+.crm-escolha-item .crm-escolha-aviso{color:var(--laranja);text-align:right;flex-shrink:0;}
 .crm-funil-tipo{border:1px solid var(--cinza-200);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;background:var(--branco);}
 .crm-funil-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
 .crm-funil-nome{font-size:15px;font-weight:700;font-family:var(--display);max-width:320px;}

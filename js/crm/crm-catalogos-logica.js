@@ -134,6 +134,11 @@ const CrmCatalogosLogica = {
   totalEstimativa(linhas) {
     return Math.round((linhas || []).reduce((s, l) => s + Math.round((Number(l.valor) || 0) * 100), 0)) / 100;
   },
+  // Valor escrito à mão na lista de oportunidades: as linhas da estimativa a gravar para a soma bater certo. Só há resposta com uma
+  // única linha (fica com o valor); com várias não se sabe como repartir (null: altera-se na ficha) e sem linhas não há nada a acertar.
+  linhasComValor(linhas, valor) {
+    return (linhas || []).length === 1 ? [Object.assign({}, linhas[0], { valor: Number(valor) || 0 })] : null;
+  },
   // Departamento e área «principais» (os gravados em crm_oportunidades.departamento_id / equipa_id): os da linha de maior valor
   // (a primeira, se empatam). Sem linhas: nada.
   principal(linhas) {

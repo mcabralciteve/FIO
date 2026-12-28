@@ -62,7 +62,7 @@ const CrmCatalogos = {
         <span class="rotulo-campo">${obrig}Estimativa <span class="nota">(áreas afetadas e o valor de cada parte, antes de haver proposta; podes pôr várias áreas do mesmo departamento)</span></span>
         <div class="hint" style="${grelha}margin-top:4px;"><span>Departamento</span><span>Área</span><span>Valor (€)</span><span></span></div>
         <div id="opEstLinhas"></div>
-        <button type="button" class="btn btn-sm" id="opEstAdd">+ Área</button>
+        <div style="${grelha}margin:4px 0;"><span><button type="button" class="btn btn-sm" id="opEstAdd">+ Área</button></span><label for="opValor" style="text-align:right;margin:0;font-weight:700;">${Crm.rotuloValorOp(o)}</label>${Crm.inputValorOp(o)}<span></span></div>
         <p class="hint" id="opEstNota" style="margin:4px 0 0;"></p>
       </div>
       <div class="row-2">
@@ -106,12 +106,14 @@ const CrmCatalogos = {
     const atualizar = (refazerServicos) => {
       const cheias = this.lerLinhas(m).filter(l => l.departamento_id);
       if (inpValor && !valorDoOrcamento) {
-        inpValor.readOnly = cheias.length > 0;
-        inpValor.title = cheias.length ? 'Soma dos valores das linhas da estimativa.' : '';
+        inpValor.readOnly = !o.id || cheias.length > 0;   // só uma oportunidade antiga, sem linhas, ainda se escreve à mão
+        inpValor.title = inpValor.readOnly ? 'Soma dos valores das linhas da estimativa.' : '';
         if (cheias.length) inpValor.value = this.L.totalEstimativa(cheias);
       }
       nota.textContent = valorDoOrcamento ? 'Já há orçamento: o valor da oportunidade é o do orçamento; estas linhas ficam como estimativa inicial.'
-        : (cheias.length ? 'O valor estimado da oportunidade é a soma dos valores das linhas. Quando houver proposta com orçamento, passa a valer o do orçamento.' : '');
+        : !cheias.length ? ''
+          : this.L.totalEstimativa(cheias) > 0 ? 'O valor estimado é a soma das linhas. Quando houver proposta com orçamento, passa a valer o do orçamento.'
+            : 'Com o valor a 0, a oportunidade ainda não conta na Previsão.';
       if (refazerServicos) preencherServicos(this.L.servicosAposMudarDepartamentos(Crm.d.servicos, marcados(), this.L.departamentosDe(cheias)));
     };
     const linhas = this.L.linhasDaOp(Crm.d.estimativa, o, App.state.equipas);
@@ -124,6 +126,9 @@ const CrmCatalogos = {
       if (campo === 'dep') {
         const selArea = linha.querySelector('[data-est="area"]'), dep = ev.target.value;
         selArea.innerHTML = opcoesArea(dep, ''); selArea.disabled = !dep;
+        // Uma oportunidade antiga sem linhas: o valor que já tinha passa para a primeira linha, em vez de ir a 0.
+        const inpLinha = linha.querySelector('[data-est="valor"]');
+        if (dep && inpValor && !inpValor.readOnly && !(Number(inpLinha.value) > 0)) inpLinha.value = Number(inpValor.value) || 0;
         atualizar(true);
       } else if (campo === 'area') atualizar(false);
     });
@@ -145,11 +150,12 @@ const CrmCatalogos = {
     const selMerc = m.querySelector('#opMercado'), selConta = m.querySelector('#opConta');
     if (selMerc && selConta) {
       selMerc.addEventListener('change', ev => { if (ev.isTrusted) selMerc.dataset.manual = '1'; });
-      selConta.addEventListener('change', () => {
+      m._herdarMercado = () => {   // também a chama quem cria a conta a meio do formulário (Crm.abrirOportunidade)
         if (selMerc.dataset.manual === '1' || o.id) return;
         const herdado = this.L.mercadoHerdado(Crm.idx.conta.get(selConta.value), Crm.d.mercados);
         if (herdado) selMerc.value = herdado;
-      });
+      };
+      selConta.addEventListener('change', m._herdarMercado);
     }
   },
   // Grava as linhas da estimativa: só o que mudou (apaga, atualiza e acrescenta).
@@ -190,11 +196,12 @@ const CrmCatalogos = {
     const selMerc = m.querySelector('#opMercado'), selConta = m.querySelector('#opConta');
     if (selMerc && selConta) {
       selMerc.addEventListener('change', ev => { if (ev.isTrusted) selMerc.dataset.manual = '1'; });
-      selConta.addEventListener('change', () => {
+      m._herdarMercado = () => {   // também a chama quem cria a conta a meio do formulário (Crm.abrirOportunidade)
         if (selMerc.dataset.manual === '1' || o.id) return;
         const herdado = this.L.mercadoHerdado(Crm.idx.conta.get(selConta.value), Crm.d.mercados);
         if (herdado) selMerc.value = herdado;
-      });
+      };
+      selConta.addEventListener('change', m._herdarMercado);
     }
     // limpar: ao mudar de departamento, a área que não pertence ao novo sai (a Área é opcional).
     const preencherAreas = (limpar) => {

@@ -876,6 +876,10 @@ const Crm = {
       return this.opcoes(atual && !lista.some(e => e.id === atual.id) ? lista.concat([atual]) : lista, op.etapa_id, e => e.nome);
     };
     const hoje = this.hoje();
+    // Com várias áreas na Estimativa, o valor é a soma delas e altera-se na ficha (com uma só, acompanha o que aqui se escreve).
+    const nAreas = new Map();
+    if (this.temEstimativa === true) this.d.estimativa.forEach(l => nAreas.set(l.oportunidade_id, (nAreas.get(l.oportunidade_id) || 0) + 1));
+    const valorTrancado = op => this.valorPorOrcamento(op) !== null ? 'Vem do orçamento da proposta — altera-se no orçamento.' : nAreas.get(op.id) > 1 ? 'Soma das áreas da estimativa — altera-se na ficha.' : '';
     const linhas = ops.map(op => {
       const conta = this.idx.conta.get(op.conta_id), tipo = this.idx.tipo.get(op.tipo_id), id = escapeAttr(op.id);
       const def = this.defeitosDoTipo(op.tipo_id);
@@ -886,7 +890,7 @@ const Crm = {
         <td><select data-op-ed="conta_id" data-id="${id}" data-lazy="contas" style="min-width:210px;"><option value="${escapeAttr(op.conta_id || '')}" selected>${escapeHtml(conta ? conta.nome : (op.conta_id ? '—' : '— Sem cliente —'))}</option></select></td>
         <td>${escapeHtml(tipo ? tipo.nome : '—')}</td>
         <td><select data-op-ed="etapa_id" data-id="${id}" style="min-width:170px;">${optEtapa(op)}</select>${this.avisoProvaGanho(op)}</td>
-        <td><input type="number" min="0" step="any" data-op-ed="valor_estimado" data-id="${id}" value="${Number(op.valor_estimado) || 0}" style="width:100px;text-align:right;"${this.valorPorOrcamento(op) !== null ? ' readonly title="Vem do orçamento da proposta — altera-se no orçamento."' : ''}></td>
+        <td><input type="number" min="0" step="any" data-op-ed="valor_estimado" data-id="${id}" value="${Number(op.valor_estimado) || 0}" style="width:100px;text-align:right;"${valorTrancado(op) ? ` readonly title="${escapeAttr(valorTrancado(op))}"` : ''}></td>
         <td data-op-calc="prob">${Math.round(CrmLogica.probabilidadeDe(op, this.idx.etapa))}%</td>
         <td data-op-calc="pond" style="white-space:nowrap;">${this.euro(CrmLogica.valorPonderado(op, this.idx.etapa))}</td>
         <td><input type="date" data-op-ed="data_prevista_fecho" data-id="${id}" value="${escapeAttr(op.data_prevista_fecho || '')}" style="width:140px;"></td>
@@ -926,6 +930,10 @@ const Crm = {
     c.disabled = true;
     try {
       const gravada = await this.gravar('oportunidades', Object.assign({}, op, patch));
+      if (campo === 'valor_estimado' && this.temEstimativa === true) {   // a linha da estimativa acompanha, para a soma bater certo
+        const linhas = CrmCatalogosLogica.linhasComValor(this.d.estimativa.filter(l => l.oportunidade_id === op.id), gravada.valor_estimado);
+        if (linhas) await CrmCatalogos.gravarEstimativa(op.id, linhas);
+      }
       c.disabled = false;
       if (campo === 'duracao_meses') c.value = gravada.duracao_meses || '';
       if (campo === 'valor_estimado') c.value = Number(gravada.valor_estimado) || 0;
@@ -1336,13 +1344,13 @@ const Crm = {
   },
   htmlPrevisaoOp(o) {
     // Numa oportunidade já registada o plano de faturação tem aba própria; aqui fica só a execução.
-    const cand = this.ehCandidatura(o), titulo = cand || o.id ? 'Previsão de execução' : 'Previsão de execução e faturação';
+    const titulo = 'Previsão de execução';
     if (this.temPrevisao === false) return `<p class="hint" style="margin:8px 0;">${titulo}: corre primeiro <b>supabase/previsao_oportunidades.sql</b> no Supabase para ativar.</p>`;
     if (this.projetoDaOpGanha(o)) return `<h4 class="crm-h">Previsão de execução <span class="hint" style="font-weight:400;">(vem do projeto)</span></h4>
       <p class="hint" style="margin:0 0 6px;">Esta oportunidade está ganha e já tem projeto, por isso a execução (Gantt) é a do projeto — não se preenche aqui, e a oportunidade deixa de contar à parte em Financeiro → Previsão.</p>`;
     const equipas = App.state.equipas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const def = this.defeitosDoTipo(o.tipo_id);
-    return `<h4 class="crm-h"><span id="opPrevTit">${titulo}</span> <span class="hint" style="font-weight:400;">(alimenta Financeiro → Previsão)</span></h4>
+    return `<h4 class="crm-h">${titulo} <span class="hint" style="font-weight:400;">(alimenta Financeiro → Previsão)</span></h4>
       <div class="row-2">
         <label>Início previsto do trabalho <input type="month" id="opInicioPrev" value="${escapeAttr(o.inicio_previsto ? String(o.inicio_previsto).slice(0, 7) : '')}"></label>
         <label>Duração (meses) <input type="number" id="opDuracaoPrev" min="1" max="120" step="1" value="${o.duracao_meses || ''}" placeholder="por defeito: ${def.duracao}"></label>
@@ -1427,8 +1435,7 @@ const Crm = {
     if (selTipo) selTipo.addEventListener('change', () => {
       atualizarDatas();
       // Mudar o tipo para I&D (ou de volta) tira/repõe o que fala de faturação.
-      const tit = m.querySelector('#opPrevTit'), comTipo = Object.assign({}, o, { tipo_id: selTipo.value });
-      if (tit) tit.textContent = this.ehCandidatura(comTipo) || o.id ? 'Previsão de execução' : 'Previsão de execução e faturação';
+      const comTipo = Object.assign({}, o, { tipo_id: selTipo.value });
       if (alvo && !m._planoOp) alvo.innerHTML = o.id ? this.htmlPlanoDaOp(comTipo) : `<p class="hint" style="margin:0;">${escapeHtml(this.textoPlanoDaOp(comTipo))}</p>`;
       if (dica) { const d = this.defeitosDoTipo(selTipo.value); dica.textContent = `Em branco, o trabalho começa ${d.apos} mês(es) depois da data prevista de fecho e dura ${d.duracao} meses.`; }
     });
@@ -1631,7 +1638,14 @@ const Crm = {
     if (!op && o.conta_id && !o.mercado_id) o.mercado_id = CrmCatalogosLogica.mercadoHerdado(this.idx.conta.get(o.conta_id), this.d.mercados) || null;
     const projNome = op ? this.nomeProjetoDaOp(op) : null;
     const catAtual = op ? CrmLogica.categoriaDe(op, this.idx.etapa) : 'aberta';
-    const formHtml = `<div data-crm-campos>
+    // Os mesmos campos servem o registo (repartidos por cartões) e a ficha (todos na aba Resumo).
+    const estimativa = CrmCatalogos.estimativaAtiva();   // com a Estimativa, o valor é o total das linhas e aparece por baixo delas
+    const campoValor = estimativa ? '' : `<label>${this.rotuloValorOp(o)} ${this.inputValorOp(o)}</label>`;
+    const campoOrigem = `<label>Origem <select id="opOrigem"><option value="">Sem origem</option>${this.ORIGENS.concat(o.origem && !this.ORIGENS.includes(o.origem) ? [o.origem] : []).map(x => `<option value="${escapeAttr(x)}"${x === o.origem ? ' selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select></label>`;
+    const campoGiaf = `<label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO()))}" placeholder="Ex.: 2026/829" autocomplete="off"
+          title="O ano vem preenchido (podes alterá-lo); escreve o número que vem do GIAF. As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>`;
+    const campoResp = this.htmlCampoResponsavel(o);
+    const camposBase = `
       <div class="row-2">
         <label><span class="rotulo-campo"><span class="obrig">*</span> Título</span><input type="text" id="opTitulo" value="${escapeAttr(o.titulo)}" placeholder="Ex.: Projeto de eficiência energética"></label>
         <div class="crm-campo-novo">
@@ -1650,7 +1664,7 @@ const Crm = {
       </div>
       <div class="row-2">
         <label>Etapa <select id="opEtapa"></select></label>
-        <label>Valor estimado (€)${op && this.valorPorOrcamento(op) !== null ? ' <span class="nota">(do orçamento)</span>' : ''} <input type="number" id="opValor" min="0" step="0.01" value="${Number(o.valor_estimado) || 0}"${op && this.valorPorOrcamento(op) !== null ? ' readonly title="Vem do orçamento da proposta — altera-se no orçamento."' : ''}></label>
+        <label>Data prevista de fecho <input type="date" id="opFecho" value="${escapeAttr(o.data_prevista_fecho || '')}"></label>
       </div>
       <div id="opPerdaWrap" style="display:none;">
         <div class="row-2">
@@ -1658,35 +1672,38 @@ const Crm = {
           <label>Notas da perda <input type="text" id="opMotivoNotas" value="${escapeAttr(o.motivo_perda_notas || '')}"></label>
         </div>
       </div>
-      <div class="row-2">
-        <label>Data prevista de fecho <input type="date" id="opFecho" value="${escapeAttr(o.data_prevista_fecho || '')}"></label>
-        <label>Responsável Comercial <select id="opResp">${this.optResponsaveis(o.responsavel_id, 'Sem responsável')}</select></label>
-      </div>
-      <div class="row-2">
-        <label>Origem <select id="opOrigem"><option value="">Sem origem</option>${this.ORIGENS.concat(o.origem && !this.ORIGENS.includes(o.origem) ? [o.origem] : []).map(x => `<option value="${escapeAttr(x)}"${x === o.origem ? ' selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select>
-        </label>
-        <label>Referência GIAF (Ano/Obra) <input type="text" id="opRefGiaf" value="${escapeAttr(o.referencia_giaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO()))}" placeholder="Ex.: 2026/829" autocomplete="off"
-          title="O ano vem preenchido (podes alterá-lo); escreve o número que vem do GIAF. As propostas desta oportunidade herdam esta referência e acrescentam um número sequencial (2026/829-01, 2026/829-02…)"></label>
-      </div>
+`;
+    const campoDescricao = `<label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>`;
+    const formHtml = op ? `<div data-crm-campos>${camposBase}
+      <div class="row-2">${campoResp}${campoOrigem}</div>
+      <div class="row-2">${campoGiaf}${campoValor}</div>
       ${CrmCatalogos.htmlCampos(o)}
-      <label>Descrição <textarea id="opDescricao" rows="3">${escapeHtml(o.descricao || '')}</textarea></label>
+      ${campoDescricao}
       ${this.htmlPrevisaoOp(o)}
-      ${op ? '' : this.htmlPrimeiroContacto()}
       ${projNome ? `<p class="hint" style="margin:6px 0;">${Icones.svg('link', 14)} Projeto associado: <b>${escapeHtml(projNome)}</b></p>` : ''}
       ${o.call_id && typeof Calls !== 'undefined' && Observatorio.podeVer() ? Calls.htmlLigacaoOp(o.call_id) : ''}
-      ${op ? this.htmlAutoriaOp(op) : ''}
+      ${this.htmlAutoriaOp(op)}
       <div class="crm-acoes-form barra-guardar">
         <span id="opMsg" class="calc-line barra-msg" style="color:var(--vermelho);"></span>
-        <button class="btn btn-primary" id="opGuardar" data-guardar>${op ? 'Guardar' : 'Registar oportunidade'}</button>
+        <button class="btn btn-primary" id="opGuardar" data-guardar>Guardar</button>
         ${op && catAtual === 'ganha' && !op.projeto_id && this.souAdmin() ? '<button class="btn" id="opCriarProjeto">Criar projeto</button>' : ''}
         ${op ? '<button class="btn btn-danger" id="opEliminar">Eliminar</button>' : ''}
-      </div></div>`;
-    // Já criada: cabeçalho fixo + abas (o formulário é a aba Resumo). Nova: só o formulário.
+      </div></div>` : this.htmlCartoesOp({
+      oportunidade: `${camposBase}<div class="row-2">${campoResp}${campoGiaf}</div>${campoDescricao}
+        ${o.call_id && typeof Calls !== 'undefined' && Observatorio.podeVer() ? Calls.htmlLigacaoOp(o.call_id) : ''}`,
+      origem: `<div class="row-2">${campoOrigem}
+          <label><span class="rotulo-campo">Data do primeiro contacto <span class="nota">(opcional)</span></span><input type="date" id="opCData" max="${escapeAttr(this.hoje())}"></label></div>
+        <p class="hint">Com a data preenchida, o primeiro contacto fica registado na Atividade da oportunidade.</p>`,
+      estimativa: `${campoValor}${CrmCatalogos.htmlCampos(o)}`,
+      previsao: this.htmlPrevisaoOp(o),
+      proximo: this.htmlProximoPasso()
+    });
+    // Já criada: cabeçalho fixo + abas (o formulário é a aba Resumo). Nova: os cartões do registo.
     if (op && !(this._abaOp && this._abaOp.id === op.id)) this._abaOp = { id: op.id, aba: (this._voltando && this._abasPorOp.get(op.id)) || 'resumo' };
     const html = op ? `<div class="crm-fichaop" id="opFicha"><div class="crm-ficha-topo" id="opTopo"></div>
         <div class="crm-aba-painel" data-aba-painel="resumo">${formHtml}</div>
         ${this.temAbaFaturacao(o) ? `<div class="crm-aba-painel" data-aba-painel="faturacao" hidden>${this.htmlAbaFaturacao(o)}</div>` : ''}<div id="opSecoes"></div></div>`
-      : `${formHtml}<p class="hint">Depois de registada, podes juntar propostas (candidaturas, nos projetos de I&D), interações e follow-ups.</p>`;
+      : formHtml;
     this.abrir(op ? `Oportunidade — ${o.titulo}` : 'Registo de oportunidade', html, true, op ? { chave: 'op:' + id, rotulo: `Oportunidade — ${o.titulo}`, reabrir: () => this.abrirOportunidade(id) } : null);
     const m = this.corpo();
     const selConta = m.querySelector('#opConta'), selContacto = m.querySelector('#opContacto');
@@ -1740,9 +1757,10 @@ const Crm = {
     // (O foco no campo depois de o mudar dá o valor novo a conhecer à guarda contra preenchimento automático.)
     m.querySelector('#opNovaConta').addEventListener('click', () => this.criarContaPorCima(conta => {
       selConta.innerHTML = this.opcoes(this.contasOrdenadas(), conta.id, c => c.nome, 'Seleciona…');
-      selConta.dispatchEvent(new Event('change'));   // o mercado da conta nova passa para a oportunidade
+      if (m._herdarMercado) m._herdarMercado();   // o mercado da conta nova passa para a oportunidade
       preencherContactos(null);
       App._modalSujo = true;
+      if (m._atualizarCartoes) m._atualizarCartoes();
       selConta.focus();
     }));
     bNovoContacto.addEventListener('click', () => this.criarContactoPorCima(selConta.value, contacto => {
@@ -1752,10 +1770,13 @@ const Crm = {
     }));
 
     this.ligarPrevisaoOp(m, o, op);
+    m._herdarMercado = null; m._atualizarCartoes = null;   // o corpo da janela é sempre o mesmo: nada de outra ficha
     CrmCatalogos.ligarCampos(m, o);
+    this.ligarCampoResponsavel(m, op);
     const inpRefGiaf = m.querySelector('#opRefGiaf');   // ao entrar com Tab o browser seleciona tudo; com só o ano posto, o cursor vai para o fim
     inpRefGiaf.addEventListener('focus', () => { if (CrmLogica.refSoComAno(inpRefGiaf.value)) setTimeout(() => { const n = inpRefGiaf.value.length; inpRefGiaf.setSelectionRange(n, n); }, 0); });
-    m.querySelector('#opGuardar').addEventListener('click', () => this.guardarOportunidadeDoForm(op, m, op ? null : pre));
+    if (op) m.querySelector('#opGuardar').addEventListener('click', () => this.guardarOportunidadeDoForm(op, m, null));
+    else this.ligarCartoesOp(m, pre);
     const bProj = m.querySelector('#opCriarProjeto');
     if (bProj) bProj.addEventListener('click', () => { App.fecharModal(); this.criarProjetoDaOportunidade(op.id); });
     // Alterações no formulário: a aba Resumo avisa (o cabeçalho com as abas fica sempre à vista).
@@ -1768,18 +1789,163 @@ const Crm = {
     });
     if (op) this.renderSecoesOp(op.id);
   },
-  // Só no registo de uma oportunidade nova: o primeiro contacto (cria uma interação) e o próximo passo (cria um follow-up).
-  htmlPrimeiroContacto() {
-    return `<details class="crm-primeiro-contacto" open><summary><b>Primeiro contacto e próximo passo</b> <span class="nota">(opcional)</span></summary>
-      <div class="row-3">
-        <label>Tipo de contacto <select id="opCTipo"><option value="">Sem contacto a registar</option>${Object.entries(this.TIPOS_INTERACAO).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join('')}</select></label>
-        <label>Data do contacto <input type="date" id="opCData" value="${escapeAttr(this.hoje())}"></label>
-        <span></span>
-      </div>
-      <div class="row-2">
+  // O valor estimado: vem do orçamento, da soma da Estimativa ou (sem uma nem outra) escreve-se.
+  rotuloValorOp(o) {
+    const doOrc = o.id && this.valorPorOrcamento(o) !== null;
+    return `Valor estimado (€)${doOrc ? ' <span class="nota">(do orçamento)</span>' : ''}`;
+  },
+  inputValorOp(o) {
+    const doOrc = o.id && this.valorPorOrcamento(o) !== null;
+    return `<input type="number" id="opValor" min="0" step="0.01" value="${Number(o.valor_estimado) || 0}" style="text-align:right;"${doOrc ? ' readonly title="Vem do orçamento da proposta — altera-se no orçamento."' : ''}>`;
+  },
+
+  // ---------- Registo de uma oportunidade nova, em cartões (regras em crm-nova-op-logica.js) ----------
+  // Percorrem-se por qualquer ordem e nada se grava até "Criar oportunidade", que fica ativo assim que o obrigatório está preenchido.
+  // conteudo: { id do cartão: html }.
+  htmlCartoesOp(conteudo) {
+    const C = CrmNovaOpLogica.CARTOES;
+    return `<div data-crm-campos class="crm-cartoes">
+      <div class="crm-cartoes-passos">${C.map((c, i) => `<button type="button" class="crm-passo" data-cartao-ir="${c.id}"><span class="crm-passo-n">${i + 1}</span><span>${escapeHtml(c.nome)}${c.obrigatorio ? '' : ' <small>opcional</small>'}</span></button>`).join('')}</div>
+      ${C.map(c => `<section data-cartao="${c.id}" aria-label="${escapeAttr(c.nome)}" hidden>${conteudo[c.id] || ''}</section>`).join('')}
+      <div class="crm-acoes-form barra-guardar">
+        <span id="opMsg" class="calc-line barra-msg" style="color:var(--vermelho);"></span>
+        <span id="opFaltas" class="crm-cartoes-faltas"></span>
+        <button type="button" class="btn" id="opAnterior">Anterior</button>
+        <button type="button" class="btn" id="opSeguinte">Seguinte</button>
+        <button type="button" class="btn btn-primary" id="opGuardar" data-guardar>Criar oportunidade</button>
+      </div></div>`;
+  },
+  htmlProximoPasso() {
+    return `<div class="row-2">
         <label>Próximo passo <input type="text" id="opProximo" placeholder="Ex.: Agendar reunião"></label>
         <label>Data sugerida <input type="date" id="opProximoData"></label>
-      </div></details>`;
+      </div>
+      <p class="hint">Fica como follow-up do responsável comercial. Sem próximo passo, a oportunidade aparece logo em «A precisar de atenção» no Dashboard dele.</p>`;
+  },
+  ligarCartoesOp(m, pre) {
+    const L = CrmNovaOpLogica, q = s => m.querySelector(s), bCriar = q('#opGuardar');
+    let atual = L.CARTOES[0].id;
+    const visitados = new Set(), valor = s => { const el = q(s); return el ? el.value : ''; };
+    const faltas = () => L.faltas({
+      titulo: valor('#opTitulo'), contaId: valor('#opConta'), tipoId: valor('#opTipo'), etapaId: valor('#opEtapa'), motivoId: valor('#opMotivo'), refGiaf: valor('#opRefGiaf'),
+      dataContacto: valor('#opCData'), erroEstimativa: CrmCatalogos.lerCampos(m, true).erro || '', proximo: valor('#opProximo'), proximoData: valor('#opProximoData')
+    }, { etapas: this.d.etapas, hojeISO: this.hoje() });
+    const atualizar = () => {
+      if (!bCriar.isConnected) return;   // a janela já mostra outra coisa
+      const f = faltas();
+      L.CARTOES.forEach(c => {
+        const b = q(`.crm-passo[data-cartao-ir="${c.id}"]`), falta = f.some(x => x.cartao === c.id);
+        b.classList.toggle('ativo', c.id === atual);
+        if (c.id === atual) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+        b.classList.toggle('feito', visitados.has(c.id) && c.id !== atual && !falta);
+        b.classList.toggle('falta', visitados.has(c.id) && c.id !== atual && falta);
+        q(`[data-cartao="${c.id}"]`).hidden = c.id !== atual;
+      });
+      q('#opAnterior').disabled = !L.vizinho(atual, -1);
+      q('#opSeguinte').disabled = !L.vizinho(atual, 1);
+      bCriar.disabled = f.length > 0 || bCriar.dataset.aGravar === '1';
+      q('#opFaltas').innerHTML = f.length ? 'Falta: ' + f.map(x => `<button type="button" class="crm-falta" data-cartao-ir="${x.cartao}">${escapeHtml(x.texto)}</button>`).join('') : '';
+    };
+    const ir = id => {
+      if (!id) return;
+      visitados.add(atual);
+      atual = id;
+      q('#opMsg').textContent = '';
+      atualizar();
+      m.scrollTop = 0;
+      const campo = q(`[data-cartao="${id}"]`).querySelector('input:not([type=hidden]):not([readonly]):not([disabled]),select:not([disabled]),textarea');
+      if (campo) campo.focus({ preventScroll: true });
+    };
+    const raiz = q('.crm-cartoes');
+    raiz.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-cartao-ir]');
+      if (b) { ir(b.dataset.cartaoIr); return; }
+      atualizar();   // retirar ou juntar linhas da estimativa também muda o que falta
+    });
+    ['input', 'change'].forEach(t => raiz.addEventListener(t, atualizar));
+    q('#opAnterior').addEventListener('click', () => ir(L.vizinho(atual, -1)));
+    q('#opSeguinte').addEventListener('click', () => ir(L.vizinho(atual, 1)));
+    bCriar.addEventListener('click', async () => {
+      if (bCriar.dataset.aGravar === '1') return;   // um segundo clique criava outra igual
+      bCriar.dataset.aGravar = '1'; bCriar.disabled = true;
+      try { await this.guardarOportunidadeDoForm(null, m, pre); }
+      finally { bCriar.dataset.aGravar = ''; atualizar(); }
+    });
+    m._atualizarCartoes = atualizar;
+    atualizar();
+    q('#opTitulo').focus({ preventScroll: true });
+  },
+
+  // ---------- Responsável comercial: o nome e um botão que abre a escolha, com pesquisa ----------
+  htmlCampoResponsavel(o) {
+    return `<div><div class="crm-campo-novo">
+        <label>Responsável Comercial <input type="text" id="opRespNome" value="${escapeAttr(o.responsavel_id ? this.recursoNome(o.responsavel_id) : 'Sem responsável')}" readonly tabindex="-1"></label>
+        <input type="hidden" id="opResp" value="${escapeAttr(o.responsavel_id || '')}">
+        <button type="button" class="btn" id="opRespAlterar">Alterar</button>
+      </div><p class="hint" id="opRespAviso" style="margin:0 0 6px;color:var(--laranja);" hidden></p></div>`;
+  },
+  // Põe no ecrã quem está escolhido (e o aviso, se quem grava deixar de poder alterar a oportunidade).
+  mostrarResponsavel(m, op) {
+    const id = m.querySelector('#opResp').value, aviso = m.querySelector('#opRespAviso');
+    m.querySelector('#opRespNome').value = id ? this.recursoNome(id) : 'Sem responsável';
+    aviso.hidden = !((!op || id !== (op.responsavel_id || '')) && CrmNovaOpLogica.perdeEdicao(op, id, this.ctxDono()));
+    aviso.textContent = op ? 'Depois de guardar, deixas de poder alterar esta oportunidade.' : `Depois de criar, só a podes alterar durante ${CrmLogica.MINUTOS_DE_CRIACAO} minutos.`;
+  },
+  ligarCampoResponsavel(m, op) {
+    const inp = m.querySelector('#opResp');
+    m.querySelector('#opRespAlterar').addEventListener('click', () => this.escolherResponsavelPorCima(op, inp.value, id => {
+      if (id === inp.value) return;
+      inp.value = id;
+      this.mostrarResponsavel(m, op);
+      App._modalSujo = true;
+      const barra = m.querySelector('[data-crm-campos] > .barra-guardar');
+      if (barra) barra.classList.add('form-alterado');
+      if (op) { const b = m.querySelector('[data-aba-btn="resumo"]'); if (b) { b.classList.add('tem-alt'); b.title = 'Há alterações por guardar'; } }
+    }));
+  },
+  escolherResponsavelPorCima(op, escolhido, aoEscolher) {
+    const S = App.state, recurso = new Map(S.recursos.map(r => [r.id, r])), ctx = this.ctxDono();
+    const pessoas = this.responsaveis(escolhido).map(p => { const r = recurso.get(p.id) || {}; return { id: p.id, nome: p.nome, equipaId: r.equipaId || '', deptIds: PessoasLogica.departamentosDaPessoa(r, S) }; });
+    // Nos filtros só entram departamentos e áreas com alguém para escolher.
+    const nome = (lista, id) => (lista.find(x => x.id === id) || {}).nome || '';
+    const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt'), deps = S.departamentos || [];
+    const depsCom = deps.filter(d => pessoas.some(p => p.deptIds.includes(d.id))).sort(porNome);
+    const areasDe = dep => S.equipas.filter(e => pessoas.some(p => p.equipaId === e.id) && (!dep || e.departamentoId === dep)).sort(porNome);
+    const raiz = this.abrirPorCima('Escolher o responsável comercial', `<div class="crm-escolha">
+        <label>Procurar <input type="search" id="respTexto" placeholder="Nome, área ou departamento" autocomplete="off"></label>
+        <div class="row-2">
+          <label>Departamento <select id="respDep">${this.opcoes(depsCom, '', d => d.nome, 'Todos')}</select></label>
+          <label>Área <select id="respArea">${this.opcoes(areasDe(''), '', e => e.nome, 'Todas')}</select></label>
+        </div>
+        <div id="respLista" class="crm-escolha-lista"></div>
+        <p class="hint">Só aparecem pessoas ativas que podem editar o Comercial.</p></div>`);
+    const q = s => raiz.querySelector(s);
+    // Procurar não é uma alteração por guardar: fechar a janela não pode perguntar por isso.
+    ['input', 'change'].forEach(t => q('.crm-escolha').addEventListener(t, ev => ev.stopPropagation()));
+    const linha = (id, titulo, sub) => `<button type="button" class="crm-escolha-item${id === escolhido ? ' ativo' : ''}" data-resp="${escapeAttr(id)}"${id === escolhido ? ' aria-current="true"' : ''}>
+        <span><b>${escapeHtml(titulo)}</b>${id && id === ctx.meuId ? ' <span class="nota">(eu)</span>' : ''}${sub ? `<br><small>${escapeHtml(sub)}</small>` : ''}</span>
+        ${id !== escolhido && CrmNovaOpLogica.perdeEdicao(op, id, ctx) ? `<small class="crm-escolha-aviso">${op ? 'deixas de poder alterar' : `só alteras durante ${CrmLogica.MINUTOS_DE_CRIACAO} min`}</small>` : ''}</button>`;
+    const desenhar = () => {
+      const lista = CrmNovaOpLogica.filtrarPessoas(pessoas, { texto: q('#respTexto').value, departamentoId: q('#respDep').value, equipaId: q('#respArea').value }, S.equipas, deps);
+      const semFiltro = !q('#respTexto').value.trim() && !q('#respDep').value && !q('#respArea').value;
+      q('#respLista').innerHTML = (lista.map(p => linha(p.id, p.nome, [nome(S.equipas, p.equipaId), p.deptIds.map(d => nome(deps, d)).filter(Boolean).join(', ')].filter(Boolean).join(' · '))).join('') || this.vazioHtml('Ninguém com esta pesquisa.'))
+        + (semFiltro ? linha('', 'Sem responsável', '') : '');
+    };
+    q('#respTexto').addEventListener('input', desenhar);
+    q('#respArea').addEventListener('change', desenhar);
+    q('#respDep').addEventListener('change', () => {
+      const area = q('#respArea').value, areas = areasDe(q('#respDep').value);
+      q('#respArea').innerHTML = this.opcoes(areas, areas.some(e => e.id === area) ? area : '', e => e.nome, 'Todas');
+      desenhar();
+    });
+    q('#respLista').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-resp]');
+      if (!b) return;
+      this.fecharPorCima();
+      aoEscolher(b.dataset.resp);
+    });
+    desenhar();
+    q('#respTexto').focus();
   },
   async guardarOportunidadeDoForm(op, m, pre) {
     const msg = m.querySelector('#opMsg');
@@ -1823,6 +1989,7 @@ const Crm = {
     });
     const proximo = op || !m.querySelector('#opProximo') ? '' : m.querySelector('#opProximo').value.trim();
     const proximoData = op || !m.querySelector('#opProximoData') ? '' : m.querySelector('#opProximoData').value;
+    const dataContacto = op || !m.querySelector('#opCData') ? '' : m.querySelector('#opCData').value;
     if (proximoData && !proximo) { msg.textContent = 'Indica o próximo passo, ou limpa a data sugerida.'; return; }
     // Departamento, serviço(s) e mercado — só se o SQL já foi corrido; obrigatórios nas oportunidades novas.
     const cat = CrmCatalogos.lerCampos(m, !op);
@@ -1865,7 +2032,7 @@ const Crm = {
       if (efeitoEtapa === 'anular') await this.carregar(true);   // a base anulou a proposta e o orçamento enviados: relê-os
       if (cat.servicoIds && CrmCatalogos.ativo()) await CrmCatalogos.gravarServicos(gravada.id, cat.servicoIds);
       if (cat.linhas && CrmCatalogos.estimativaAtiva()) await CrmCatalogos.gravarEstimativa(gravada.id, cat.linhas);
-      if (!op) await this.gravarContactoInicial(gravada, m, proximo, proximoData);
+      if (!op) await this.gravarContactoInicial(gravada, dataContacto, proximo, proximoData);
       if (planoNovo && JSON.stringify(planoNovo) !== planoInicial) await this.gravarPlanoFaturas(gravada, planoNovo);
       const acertadas = await this.acertarReferenciasPropostas(gravada);
       if (passaNoFim) gravada = await this.gravar('oportunidades', Object.assign({}, this.idx.op.get(gravada.id), { responsavel_id: novo.responsavel_id }));
@@ -1875,7 +2042,7 @@ const Crm = {
         const repor = App.guardarSitio(this.corpo());
         App.toast('Oportunidade guardada.' + (acertadas ? ` Referência atualizada em ${acertadas} proposta(s).` : ''));
         this.abrirOportunidade(gravada.id);
-        entretanto.forEach(([id, valor]) => { const c = this.corpo().querySelector('#' + id); if (c) { c.value = valor; App._modalSujo = true; this.corpo().querySelector('.barra-guardar').classList.add('form-alterado'); } });
+        entretanto.forEach(([id, valor]) => { const c = this.corpo().querySelector('#' + id); if (c) { c.value = valor; if (id === 'opResp') this.mostrarResponsavel(this.corpo(), this.idx.op.get(gravada.id)); App._modalSujo = true; this.corpo().querySelector('.barra-guardar').classList.add('form-alterado'); } });
         if (entretanto.length) this.renderTopoOp(gravada.id);
         repor();
       }
@@ -1888,10 +2055,10 @@ const Crm = {
     } catch (err) { this.avisoErro(err); }
   },
   // Oportunidade nova: a interação do primeiro contacto e o follow-up do próximo passo. Se algo falhar, avisa sem desfazer a oportunidade.
-  async gravarContactoInicial(gravada, m, proximo, proximoData) {
-    const tipo = m.querySelector('#opCTipo') ? m.querySelector('#opCTipo').value : '';
+  async gravarContactoInicial(gravada, dataContacto, proximo, proximoData) {
+    const contacto = CrmNovaOpLogica.primeiroContacto(gravada, dataContacto);
     try {
-      if (tipo) await this.gravar('interacoes', { id: crypto.randomUUID(), conta_id: gravada.conta_id, contacto_id: gravada.contacto_id || null, oportunidade_id: gravada.id, tipo, data: m.querySelector('#opCData').value || null, resumo: gravada.descricao || gravada.titulo, criado_por: this.meuRecursoId() });
+      if (contacto) await this.gravar('interacoes', Object.assign({ id: crypto.randomUUID(), criado_por: this.meuRecursoId() }, contacto));
       if (proximo) await this.gravar('tarefas', { id: crypto.randomUUID(), conta_id: gravada.conta_id, oportunidade_id: gravada.id, descricao: proximo, responsavel_id: gravada.responsavel_id, data_limite: proximoData || null, concluida: false, concluida_em: null });
     } catch (err) { App.toast('Oportunidade registada, mas o contacto ou o próximo passo não ficaram gravados: ' + this.msgErro(err)); }
   },
