@@ -2045,6 +2045,7 @@ body.menu-recolhido .menu-resizer{display:none;}
 #crmPropostasCorpo>.crm-barra + .table-scroll{background:var(--branco);border:1px solid var(--cinza-200);border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow);overflow:auto;}
 #crmPropostasCorpo>.hint{padding:40px 24px !important;text-align:center;color:var(--cinza-500);margin:0;background:var(--branco);border:1px solid var(--cinza-200);border-radius:0 0 var(--radius) var(--radius);}
 #crmPropostasCorpo>.crm-barra + .hint{border-top:0;}
+#crmPropostasCorpo>.crm-barra:has(~ .crm-quadro){border-bottom:1px solid var(--cinza-200);border-radius:var(--radius);margin-bottom:16px;}
 
 /* ---------- Fundamentos do design system (interface.md, passo 1) ----------
    Cartões com mais ar e título 14px/600, KPIs das análises no mesmo padrão dos do CRM, estados vazios

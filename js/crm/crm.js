@@ -32,7 +32,7 @@ const Crm = {
     op: { tipoId: null, vista: 'quadro', resp: 'todos', estado: 'abertas', texto: '', depts: [], areas: [] },   // tipoId null = ainda o por defeito; '' = Todos (lista)
     contas: { texto: '', estado: '', resp: '' },
     contactos: { texto: '', resp: 'todos' },
-    propostas: { texto: '', estado: '', tipoId: '', contaId: '', depts: [], areas: [], resp: 'todos' },
+    propostas: { vista: 'quadro', texto: '', estado: '', tipoId: '', contaId: '', depts: [], areas: [], resp: 'todos' },
     tarefas: { quem: 'minhas', estado: 'pendentes', ordem: 'prazo', dir: 'asc' },
     dash: { tipoId: '', periodo: 'ano', resp: 'todos' }
   },
@@ -464,16 +464,16 @@ const Crm = {
     el.addEventListener('mousedown', encherContas);
     el.addEventListener('focusin', encherContas);
     el.addEventListener('input', ev => { if (ev.target.tagName === 'INPUT' && ev.target.type === 'text' && !ev.target.dataset.opEd) filtro(ev); });
-    // Arrastar cartões do quadro de oportunidades entre etapas.
+    // Arrastar cartões do quadro de oportunidades entre etapas, ou do de propostas entre estados.
     el.addEventListener('dragstart', ev => {
-      const card = ev.target.closest('[data-op-id]');
+      const card = ev.target.closest('[data-op-id], [data-prop-id]');
       if (!card) return;
-      ev.dataTransfer.setData('text/plain', card.dataset.opId);
+      ev.dataTransfer.setData('text/plain', card.dataset.opId || card.dataset.propId);
       ev.dataTransfer.effectAllowed = 'move';
       card.classList.add('crm-card-a-arrastar');
     });
     el.addEventListener('dragend', ev => {
-      const card = ev.target.closest('[data-op-id]');
+      const card = ev.target.closest('[data-op-id], [data-prop-id]');
       if (card) card.classList.remove('crm-card-a-arrastar');
       el.querySelectorAll('.crm-coluna-alvo').forEach(c => c.classList.remove('crm-coluna-alvo'));
       this.calPararMudancaDeMes();
@@ -483,7 +483,7 @@ const Crm = {
       const nav = ev.target.closest('[data-cal-nav]');
       if (nav) { this.calAgendarMudancaDeMes(Number(nav.dataset.calNav)); return; }
       this.calPararMudancaDeMes();
-      const col = ev.target.closest('[data-etapa-id], [data-dia]');
+      const col = ev.target.closest('[data-etapa-id], [data-dia], [data-estado-prop]');
       if (!col) return;
       ev.preventDefault();
       el.querySelectorAll('.crm-coluna-alvo').forEach(c => { if (c !== col) c.classList.remove('crm-coluna-alvo'); });
@@ -491,13 +491,14 @@ const Crm = {
     });
     el.addEventListener('drop', ev => {
       this.calPararMudancaDeMes();
-      const col = ev.target.closest('[data-etapa-id], [data-dia]');
+      const col = ev.target.closest('[data-etapa-id], [data-dia], [data-estado-prop]');
       if (!col) return;
       ev.preventDefault();
       col.classList.remove('crm-coluna-alvo');
       const opId = ev.dataTransfer.getData('text/plain');
       if (!opId) return;
-      if (col.dataset.dia) this.moverFecho(opId, col.dataset.dia);
+      if (col.dataset.estadoProp) this.moverProposta(opId, col.dataset.estadoProp);
+      else if (col.dataset.dia) this.moverFecho(opId, col.dataset.dia);
       else this.moverEtapa(opId, col.dataset.etapaId);
     });
   },
@@ -545,6 +546,7 @@ const Crm = {
       'rascunho-tarefa': () => this.abrirRascunho(id),
       'copiar': () => this.copiar(el.dataset.texto),
       'vista': () => { this.filtros.op.vista = el.dataset.valor; this.renderAtual(); },
+      'vista-propostas': () => { this.filtros.propostas.vista = el.dataset.valor; this.renderAtual(); },
       'cal-mes': () => this.calNavegar(el.dataset.n === undefined ? 0 : Number(el.dataset.n)),
       'limpar-multi': () => { const m = this._filtroMulti(el.dataset.chave); m.f[m.c] = []; this.renderAtual(); },
       'ir-conta': () => this.abrirConta(id),
@@ -2335,11 +2337,11 @@ const Crm = {
     return this.d.contas.filter(c => ids.has(c.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   },
   renderPropostas(el) {
-    const f = this.filtros.propostas, eu = this.meuRecursoId();
+    const f = this.filtros.propostas, eu = this.meuRecursoId(), quadro = f.vista === 'quadro';
     const minha = p => (this.idx.op.get(p.oportunidade_id) || {}).responsavel_id === eu;
     const base = f.resp === 'meus' ? this.d.propostas.filter(minha) : this.d.propostas;   // indicadores e separadores contam o mesmo que a lista
     let lista = base.filter(p => {
-      if (f.estado && p.estado !== f.estado) return false;
+      if (!quadro && f.estado && p.estado !== f.estado) return false;   // no quadro as colunas já são os estados
       const op = this.idx.op.get(p.oportunidade_id), c = op && this.idx.conta.get(op.conta_id);
       if (f.tipoId && !(op && op.tipo_id === f.tipoId)) return false;
       if (f.contaId && !(op && op.conta_id === f.contaId)) return false;
@@ -2361,17 +2363,57 @@ const Crm = {
         <div class="crm-kpi"><b>${this.euro(soma('enviada'))}</b><span>enviadas (a aguardar)</span></div>
         <div class="crm-kpi"><b>${this.euro(soma('aceite'))}</b><span>aceites</span></div>
       </div>
-      <div class="crm-chips" role="tablist" aria-label="Estado das propostas">${[['', 'Todas', base.length]].concat(Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => [k, v, base.filter(p => p.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="propostas.estado" data-valor="${k}">${escapeHtml(v)} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>
+      ${quadro ? '' : `<div class="crm-chips" role="tablist" aria-label="Estado das propostas">${[['', 'Todas', base.length]].concat(Object.entries(this.ESTADOS_PROPOSTA).map(([k, v]) => [k, v, base.filter(p => p.estado === k).length])).map(([k, v, n]) => `<button type="button" role="tab" aria-selected="${f.estado === k}" class="crm-chip${f.estado === k ? ' ativo' : ''}" data-crm-acao="filtro-chip" data-filtro="propostas.estado" data-valor="${k}">${escapeHtml(v)} <span class="crm-chip-n">${n}</span></button>`).join('')}</div>`}
       <div class="filters crm-barra">
         <label class="zoom-label">Responsável Comercial <select data-crm-filtro="propostas.resp"><option value="meus"${f.resp === 'meus' ? ' selected' : ''}>As minhas</option><option value="todos"${f.resp === 'todos' ? ' selected' : ''}>Todos</option></select></label>
         <label class="zoom-label">Tipo <select data-crm-filtro="propostas.tipoId">${this.opcoes(this.tiposAtivos(), f.tipoId, t => t.nome, 'Todos')}</select></label>
         <label class="zoom-label">Cliente <select data-crm-filtro="propostas.contaId" style="max-width:220px;">${this.opcoes(this.contasComPropostas(), f.contaId, c => c.nome, 'Todos')}</select></label>
         ${this.htmlFiltrosArea('propostas')}
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="propostas.texto" value="${escapeAttr(f.texto)}" placeholder="Referência, oportunidade ou conta…"></label>
-        <span class="crm-barra-fim"><button type="button" class="ib ib-pri" data-crm-acao="nova-proposta" data-tip="Criar uma proposta" aria-label="Nova proposta">${Icones.svg('plus')}<span>Nova proposta</span></button></span>
+        <span class="crm-barra-fim">
+          <button type="button" class="ib${quadro ? ' ativo' : ''}" data-crm-acao="vista-propostas" data-valor="quadro" data-tip="Quadro: colunas por estado, arrasta os cartões" aria-label="Vista em quadro">${Icones.svg('layout-kanban')}</button>
+          <button type="button" class="ib${quadro ? '' : ' ativo'}" data-crm-acao="vista-propostas" data-valor="lista" data-tip="Lista" aria-label="Vista em lista">${Icones.svg('list')}</button>
+          <button type="button" class="ib ib-pri" data-crm-acao="nova-proposta" data-tip="Criar uma proposta" aria-label="Nova proposta">${Icones.svg('plus')}<span>Nova proposta</span></button></span>
       </div>
       ${this.notaDeFora(deFora)}
-      ${lista.length ? this.htmlTabelaPropostas(lista, true) : this.vazioHtml('Nenhuma proposta com estes filtros.')}`;
+      ${!lista.length ? this.vazioHtml('Nenhuma proposta com estes filtros.') : quadro ? this.htmlQuadroPropostas(lista) : this.htmlTabelaPropostas(lista, true)}`;
+  },
+  // Quadro das propostas: uma coluna por estado (ver CrmPropostasLogica).
+  htmlQuadroPropostas(lista) {
+    const cat = { aceite: 'ganha', rejeitada: 'perdida' };
+    return `<div class="crm-quadro">${CrmPropostasLogica.colunas(lista, p => this.valorProposta(p)).map(c => `<div class="crm-coluna crm-cat-${cat[c.estado] || 'aberta'}" data-estado-prop="${c.estado}">
+        <div class="crm-coluna-head"><b>${this.ESTADOS_PROPOSTA[c.estado]}</b><span>${c.propostas.length} · ${this.euro(c.total)}</span></div>
+        <div class="crm-coluna-corpo">${c.propostas.map(p => this.htmlCardProposta(p)).join('') || `<div class="crm-coluna-vazia">${c.estado === 'anulada' ? 'Nenhuma' : 'Largar aqui'}</div>`}</div>
+      </div>`).join('')}</div>`;
+  },
+  htmlCardProposta(p) {
+    const op = this.idx.op.get(p.oportunidade_id), conta = op && this.idx.conta.get(op.conta_id);
+    const expirada = p.estado === 'enviada' && p.data_validade && p.data_validade < this.hoje();
+    const data = p.estado === 'enviada' && p.data_validade ? `Válida até ${this.data(p.data_validade)}` : p.data_envio && p.estado !== 'rascunho' ? `Enviada ${this.data(p.data_envio)}` : 'por enviar';
+    return `<div class="crm-card" draggable="${!!op && this.podeAlterarOp(op)}" data-prop-id="${escapeAttr(p.id)}" data-crm-acao="abrir-proposta" data-id="${escapeAttr(p.id)}">
+      <div class="crm-card-titulo">${escapeHtml(op ? op.titulo : '—')}</div>
+      <div class="crm-card-conta">${conta ? escapeHtml(conta.nome) : '<i>Sem cliente</i>'}</div>
+      <div class="crm-card-linha crm-card-valor">${this.origemValorProposta(p) === 'sem orçamento' ? '<span class="hint">sem orçamento</span>' : `<b>${this.euro(this.valorProposta(p))}</b>`}<span class="crm-card-props"><span class="crm-badge" title="Versão ${p.versao || 1}">${escapeHtml(p.referencia_giaf || `sem ref. · v${p.versao || 1}`)}</span></span></div>
+      <div class="crm-card-linha crm-card-sub"><span class="${expirada ? 'crm-atrasada' : ''}"${expirada ? ' title="Validade ultrapassada"' : ''}>${data}</span><span>${escapeHtml(op ? this._primeiroNome(op.responsavel_id) : '')}</span></div>
+    </div>`;
+  },
+  // Largar um cartão noutra coluna: as regras estão em CrmPropostasLogica.aoLargar; enviar é sempre pela ação com pré-requisitos.
+  async moverProposta(id, para) {
+    const p = this.idx.proposta.get(id), op = p && this.idx.op.get(p.oportunidade_id);
+    if (!op) return;
+    if (!this.podeEditar()) { App.toast('Tens o CRM em "Só ver": não podes alterar.'); return; }
+    if (!this.podeAlterarOp(op)) { App.toast(this.textoSoDono(op)); return; }
+    const orcs = typeof Orc === 'undefined' ? [] : (Orc.d.resumos || []);
+    const vigente = CrmLogica.prerequisitosEnvio(this.d.propostas, orcs, op.id).proposta;
+    const r = CrmPropostasLogica.aoLargar(p, para, {
+      vigenteEnvioId: vigente && vigente.id, nome: this.nomeProposta(op.id),
+      orcamentoEnviado: orcs.some(o => o.proposta_id === p.id && ['enviado', 'validado'].includes(o.estado))
+    });
+    if (!r) return;
+    if (r.acao === 'recusar') { App.toast(r.texto); return; }
+    if (r.acao === 'enviar') { this.abrirMarcarEnviada(op.id); return; }
+    try { this.aposGuardarProposta(await this.gravar('propostas', Object.assign({}, p, { estado: para, valor: this.valorProposta(p) }))); }
+    catch (err) { this.avisoErro(err); this.renderAtual(); }
   },
   // O botão da ação «Marcar proposta como enviada»: aparece enquanto a oportunidade ainda não chegou a «Proposta enviada» (ou chegou sem
   // a proposta e o orçamento enviados, caso antigo a regularizar).

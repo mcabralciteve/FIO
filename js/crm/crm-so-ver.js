@@ -29,10 +29,10 @@ const CrmSoVer = {
     const cada = (seletor, fazer) => raiz.querySelectorAll(seletor).forEach(el => { if (!el.closest(this.FORA)) fazer(el); });
     cada(this.ESCONDER, el => { el.style.display = 'none'; });
     cada(this.PARADOS, el => { el.disabled = true; el.classList.add('crm-parado'); });
-    cada('[data-op-id][draggable="true"]', el => el.setAttribute('draggable', 'false'));
+    cada('[data-op-id][draggable="true"], [data-prop-id][draggable="true"]', el => el.setAttribute('draggable', 'false'));
     // "Editar" passa a "Ver" (a ficha abre com os campos parados) e "Cancelar" passa a "Fechar".
     const renomear = (seletor, texto) => cada(seletor, el => { if (el.textContent !== texto) el.textContent = texto; });
-    renomear('[data-sec-acao="editar"], [data-sec-acao="editar-proposta"], [data-crm-acao="abrir-proposta"]', 'Ver');
+    renomear('[data-sec-acao="editar"], [data-sec-acao="editar-proposta"], button[data-crm-acao="abrir-proposta"]', 'Ver');
     renomear('[data-acao-form="cancelar"]', 'Fechar');
     // Uma barra de ações que ficou sem botões não se mostra.
     cada('.crm-acoes-form', barra => {
