@@ -799,6 +799,13 @@ const Orc = {
       const prop = Crm.idx.proposta.get(o.proposta_id);
       if (prop) { Crm.abrirMarcarEnviada(prop.oportunidade_id); return; }
     }
+    // Validar põe a proposta como aceite: precisa do nº GIAF e da faturação definida.
+    if (para === 'validado') {
+      const prop = Crm.idx.proposta.get(o.proposta_id);
+      if (!prop) { App.toast('Guarda primeiro o orçamento.'); return; }
+      const faltas = prop.estado === 'aceite' ? [] : Crm.faltasDaProposta(prop);
+      if (faltas.length) { App.toast(faltas.join(' ')); return; }
+    }
     if (para === 'validado' && !confirm(`Validar este orçamento como o adjudicado (${E.euro(E.calcOrcamento(o).total)})? Só um orçamento por proposta pode ser validado${this.ehCandidatura() ? '.' : '; passa a ser a base da faturação.'}`)) return;
     if (para === 'rejeitado' && !confirm('Marcar este orçamento como rejeitado?')) return;
     try {
@@ -947,6 +954,8 @@ const Orc = {
     if ((this.proposta._pendente || !this.contexto().op.conta_id) && this.sujo && E.editavel(o) && !(await this.guardar(true))) return;
     const { op, conta } = this.contexto();
     if (!op.conta_id) { App.toast('Associa primeiro o cliente (conta) à oportunidade — escolhe-o no topo do orçamento.'); return; }
+    const prop = Crm.idx.proposta.get(o.proposta_id), faltas = prop && prop.estado === 'rascunho' ? Crm.faltasDaProposta(prop) : [];
+    if (faltas.length) { App.toast(faltas.join(' ')); return; }
     const par = await this.carregarParametros(true);
     const comEmail = Crm.d.contactos.filter(c => c.conta_id === op.conta_id && OrcEnvio.emailValido(c.email));
     const total = E.calcOrcamento(o).total;

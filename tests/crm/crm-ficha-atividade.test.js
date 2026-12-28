@@ -110,3 +110,9 @@ test('avisos: oportunidade nascida de um orçamento, ainda sem cliente', () => {
   assert.deepEqual(L.avisosDaOp(Object.assign(base(), { semConta: false })), []);
   assert.deepEqual(L.avisosDaOp(Object.assign(base(), { semConta: true, categoria: 'perdida' })).filter(a => /cliente/i.test(a.texto)), []);   // fechada: já não interessa
 });
+
+test('avisos: ganha com a proposta por regularizar', () => {
+  const av = L.avisosDaOp(Object.assign(base(), { categoria: 'ganha', estadoProva: 'ok', temProjeto: true, propostaPorRegularizar: 'Proposta em rascunho' }));
+  assert.deepEqual(av.map(a => [a.nivel, a.aba]), [['alerta', 'propostas']]);
+  assert.match(av[0].texto, /proposta em rascunho/);
+});

@@ -1232,7 +1232,7 @@ const CrmLogica = {
   },
   // O que precisa de atenção numa oportunidade, como avisos { nivel: 'alerta' | 'aviso' | 'info', texto, aba } (os mais graves primeiro).
   // dados: { categoria ('aberta'|'ganha'|'perdida'), fechoISO, tarefas, interacoes, reunioes (null = por carregar), nPropostas,
-  //          estadoProva (ver estadoProvaGanho), temProjeto, semModuloProjetos (quem vê não tem Projetos), ehCandidatura, hojeISO }
+  //          estadoProva (ver estadoProvaGanho), propostaPorRegularizar (texto de CrmPropostasLogica.porRegularizar), temProjeto, semModuloProjetos (quem vê não tem Projetos), ehCandidatura, hojeISO }
   avisosDaOp(d) {
     const av = [], hoje = d.hojeISO, pendentes = (d.tarefas || []).filter(t => !t.concluida);
     const atrasadas = pendentes.filter(t => t.data_limite && t.data_limite < hoje).length;
@@ -1248,6 +1248,7 @@ const CrmLogica = {
       if (d.semConta) av.push({ nivel: 'aviso', aba: 'resumo', texto: 'Ainda sem cliente: associa a conta antes de enviar a proposta' });
       if (!d.nPropostas) av.push({ nivel: 'info', aba: 'propostas', texto: `Ainda sem ${d.ehCandidatura ? 'candidatura' : 'proposta'}` });
     } else if (d.categoria === 'ganha') {
+      if (d.propostaPorRegularizar) av.push({ nivel: 'alerta', aba: 'propostas', texto: `Ganha, mas por regularizar: ${d.propostaPorRegularizar.toLowerCase()}` });
       if (d.estadoProva === 'excecao') av.push({ nivel: 'alerta', aba: 'projeto', texto: 'Ganha por exceção, sem comprovativo' });
       else if (d.estadoProva === 'anterior') av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Sem comprovativo do ganho registado' });
       if (!d.temProjeto && !d.semModuloProjetos) av.push({ nivel: 'aviso', aba: 'projeto', texto: 'Ganha e ainda sem projeto' });

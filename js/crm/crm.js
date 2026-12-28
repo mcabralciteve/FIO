@@ -994,9 +994,12 @@ const Crm = {
     const nome = this.nomeProposta(op.id), p = pre.proposta, o = pre.orcamento;
     const item = (ok, texto) => `<li style="list-style:none;margin:3px 0;color:var(${ok ? '--verde' : '--vermelho'});">${Icones.svg(ok ? 'check' : 'alert-triangle', 14)} ${escapeHtml(texto)}</li>`;
     const jaEnviada = !!p && p.estado !== 'rascunho';
+    // Nº GIAF e faturação: só para enviar; uma que já foi enviada (antes desta regra) ainda se pode regularizar.
+    const faltas = p && !jaEnviada ? this.faltasDaProposta(p) : [];
+    if (faltas.length) { pre.ok = false; pre.erros = pre.erros.concat(faltas); }
     const dias = (o && Number(o.validade_dias)) || 30;
     this.abrir(`Marcar ${nome} como enviada — ${op.titulo}`, `
-      <p class="hint" style="margin:0 0 8px;">Faz três coisas de uma vez: o orçamento fica <b>Enviado</b>, a ${nome} fica <b>Enviada</b> e a oportunidade passa para «${escapeHtml(marco.nome)}». Se alguma falhar, nenhuma muda.</p>
+      <p class="hint" style="margin:0 0 8px;">${this.opGanha(op) ? `O orçamento e a ${nome} ficam <b>Enviados</b>; a oportunidade continua ganha. Depois, passa a ${nome} a Aceite.` : `Faz três coisas de uma vez: o orçamento fica <b>Enviado</b>, a ${nome} fica <b>Enviada</b> e a oportunidade passa para «${escapeHtml(marco.nome)}». Se alguma falhar, nenhuma muda.`}</p>
       <ul style="margin:0 0 10px;padding:0;">
         ${item(!!p, p ? `${nome[0].toUpperCase() + nome.slice(1)} ${p.referencia_giaf || 'v' + p.versao} (${this.ESTADOS_PROPOSTA[p.estado] || p.estado})` : `Sem ${nome} ativa`)}
         ${p ? item(!!o, o ? `Orçamento v${o.versao} (${OrcLogica.ESTADOS[o.estado]}) — ${this.euro(Number(o.total) || 0)}` : 'Sem orçamento ativo') : ''}
@@ -1005,8 +1008,13 @@ const Crm = {
       ${pre.ok ? `<label>Data de envio <input type="date" id="crmEnvData" value="${escapeAttr(jaEnviada && p.data_envio ? p.data_envio : this.hoje())}"${jaEnviada && p.data_envio ? ' disabled' : ''}></label>
         <p class="hint" style="margin:4px 0 0;">${jaEnviada ? 'A data de envio e a validade já estão registadas.' : `A validade fica ${dias} dias depois do envio (a do orçamento), se estiver em branco.`}</p>` : ''}
       <span id="crmEnvMsg" class="calc-line" style="border:none;display:block;margin-top:6px;color:var(--vermelho);"></span>
-      <button class="btn btn-primary" id="crmEnvOk" style="margin-top:10px;"${pre.ok ? '' : ' disabled'}>Marcar como enviada</button>`, false, null, true);
+      <button class="btn btn-primary" id="crmEnvOk" style="margin-top:10px;"${pre.ok ? '' : ' disabled'}>Marcar como enviada</button>
+      ${faltas.length ? `<button type="button" class="btn" id="crmEnvProp" style="margin-top:10px;">Abrir ${nome}</button> <button type="button" class="btn" id="crmEnvOp" style="margin-top:10px;">Abrir oportunidade</button>` : ''}`, false, null, true);
     const m = this.corpo(), b = m.querySelector('#crmEnvOk');
+    if (faltas.length) {
+      m.querySelector('#crmEnvProp').addEventListener('click', () => this.abrirProposta(p.id));
+      m.querySelector('#crmEnvOp').addEventListener('click', () => this.abrirOportunidade(op.id));
+    }
     b.addEventListener('click', async () => {
       b.disabled = true;
       try {
@@ -1042,13 +1050,32 @@ const Crm = {
       } catch (err) { this.avisoErro(err); }
     });
   },
+  propostasDaOp(opId) { return this.d.propostas.filter(p => p.oportunidade_id === opId); },
+  opGanha(op) { return !!op && CrmLogica.categoriaDe(op, this.idx.etapa) === 'ganha'; },
+  // Ganha e já com proposta aceite: não se lhe juntam rascunhos nem se lhe tira a aceite, sem a reabrir.
+  ganhaComAceite(op) { return this.opGanha(op) && this.propostasDaOp(op.id).some(p => p.estado === 'aceite'); },
+  aoGanhar(op) {
+    return CrmPropostasLogica.aoGanhar(this.propostasDaOp(op.id), {
+      nome: this.nomeProposta(op.id), semEtapaEnvio: !CrmLogica.etapaEnviada(this.d.etapas, op.tipo_id), faltasDe: p => this.faltasDaProposta(p)
+    });
+  },
+  porRegularizar(op) { return this.opGanha(op) ? CrmPropostasLogica.porRegularizar(this.propostasDaOp(op.id), this.nomeProposta(op.id)) : ''; },
+  // Ainda não pode ser ganha: diz porquê e leva ao sítio onde se resolve.
+  abrirGanhaBloqueada(op, erros) {
+    this.abrir(`Ganha — ${op.titulo}`, `
+      <p style="margin:0 0 8px;">Uma oportunidade só passa a ganha com a ${this.nomeProposta(op.id)} aceite. Falta resolver:</p>
+      <ul style="margin:0 0 12px;padding:0;">${erros.map(e => `<li style="list-style:none;margin:3px 0;color:var(--vermelho);">${Icones.svg('alert-triangle', 14)} ${escapeHtml(e)}</li>`).join('')}</ul>
+      <button type="button" class="btn btn-primary" id="crmGanhaVer">Abrir a oportunidade</button>`, false, null, true);
+    this.corpo().querySelector('#crmGanhaVer').addEventListener('click', async () => { await this.abrirOportunidade(op.id); if (this.corpo().querySelector('#opTopo')) this.mostrarAbaOp('propostas'); });
+  },
   abrirModalGanha(op, etapa) {
-    const vigente = CrmLogica.propostaVigente(this.d.propostas, op.id);
-    const vProp = vigente ? this.valorProposta(vigente) : 0;
+    const g = this.aoGanhar(op);
+    if (!g.ok) { this.abrirGanhaBloqueada(op, g.erros); return; }
+    const vigente = g.proposta, vProp = this.valorProposta(vigente);
     const valor = vProp || op.valor_estimado;
     const podeProjeto = this.souAdmin() && !op.projeto_id;
     this.abrir(`Ganha — ${op.titulo}`, `
-      <p class="hint" style="margin:0 0 10px;">A oportunidade passa para "${escapeHtml(etapa.nome)}".${vigente ? ` ${this.ehCandidatura(op) ? 'Candidatura' : 'Proposta'} ${escapeHtml(vigente.referencia_giaf || 'v' + vigente.versao)} (${vProp ? this.euro(vProp) : 'sem orçamento'}).` : ''}</p>
+      <p class="hint" style="margin:0 0 10px;">A oportunidade passa para "${escapeHtml(etapa.nome)}"${g.aceitar ? ` e a ${this.nomeProposta(op.id)} fica <b>Aceite</b>` : ''}. ${this.ehCandidatura(op) ? 'Candidatura' : 'Proposta'} ${escapeHtml(vigente.referencia_giaf || 'v' + vigente.versao)} (${vProp ? this.euro(vProp) : 'sem orçamento'}).</p>
       <label>Valor final (€) <input type="number" id="crmGanhaValor" min="0" step="0.01" value="${Number(valor) || 0}"></label>
       ${this.htmlProvaGanho(op, true)}
       ${podeProjeto
@@ -1065,6 +1092,10 @@ const Crm = {
       const b = m.querySelector('#crmGanhaOk');
       b.disabled = true;
       try {
+        // Volta a ver-se agora: entretanto alguém pode ter mexido nas propostas. A proposta grava-se primeiro, para nunca haver uma ganha sem aceite.
+        const agora = this.aoGanhar(op);
+        if (!agora.ok) { this.abrirGanhaBloqueada(op, agora.erros); return; }
+        if (agora.aceitar) await this.gravar('propostas', Object.assign({}, agora.proposta, { estado: 'aceite', valor: this.valorProposta(agora.proposta) }));
         const gravada = await this.gravar('oportunidades', Object.assign({}, op, {
           etapa_id: etapa.id, motivo_perda_id: null, motivo_perda_notas: '', data_fecho: this.hoje(),
           valor_estimado: Number(m.querySelector('#crmGanhaValor').value) || 0
@@ -1492,7 +1523,7 @@ const Crm = {
     const ajuda = cand ? 'Aprovação: na data prevista de fecho · Pagamento intermédio: início + X% da duração · Saldo: último dia do trabalho.'
       : 'Adjudicação: na data prevista de fecho · X% de execução: início + X% da duração (50% de um projeto de 60 dias = dia 30) · Final: último dia do trabalho.';
     const desenhar = () => {
-      raiz.innerHTML = `<div style="font-weight:600;margin-bottom:4px;">Plano de faturação <span class="hint" style="font-weight:400;">(opcional — cada fatura fica ligada a um marco do projeto)</span></div>
+      raiz.innerHTML = `<div style="font-weight:600;margin-bottom:4px;">Plano de faturação <span class="hint" style="font-weight:400;">(${opts.nota || 'opcional — cada fatura fica ligada a um marco do projeto'})</span></div>
         ${plano.length ? `<table class="crm-plano"><thead><tr><th>Descrição</th><th>Marco</th><th>Data de faturação</th><th>% do valor</th><th></th></tr></thead><tbody>${plano.map((p, i) =>
           `<tr><td><input type="text" data-pf="descricao" data-i="${i}" value="${escapeAttr(p.descricao || '')}" placeholder="O que se fatura" style="width:200px"></td>
           <td><select data-pf="marco" data-i="${i}">${opcoesMarco(p)}</select>
@@ -1562,7 +1593,8 @@ const Crm = {
     if (this.projetoDaOpGanha(op)) { alvo.innerHTML = '<p class="hint">O projeto já existe: o plano de faturação que conta é o do projeto.</p>'; return; }
     raiz._planoProp = this.montarEditorPlano(alvo, {
       inicial: this.planoFaturasDaProposta(Object.assign({}, p, { oportunidade_id: opId })),
-      ctx: () => this.contextoPlano(this.idx.op.get(opId)), cand: this.ehCandidatura(op), atraso: this.defeitosDoTipo(op.tipo_id).atrasoFat
+      ctx: () => this.contextoPlano(this.idx.op.get(opId)), cand: this.ehCandidatura(op), atraso: this.defeitosDoTipo(op.tipo_id).atrasoFat,
+      nota: 'tem de somar 100% para se poder enviar ou aceitar a proposta'
     });
   },
   // Depois de gravar a proposta: grava o plano se mudou (numa proposta nova, se traz algum).
@@ -1813,8 +1845,9 @@ const Crm = {
   // Percorrem-se por qualquer ordem e nada se grava até "Criar oportunidade", que só aparece no último cartão e só fica ativo com o
   // obrigatório preenchido.
   // conteudo: { id do cartão: html }.
-  htmlCartoesOp(conteudo) {
-    const C = CrmNovaOpLogica.CARTOES;
+  htmlCartoesOp(conteudo) { return this.htmlCartoes(CrmNovaOpLogica.CARTOES, conteudo, 'Criar oportunidade'); },
+  // Os cartões servem também para registar uma proposta (abrirNovaProposta).
+  htmlCartoes(C, conteudo, rotuloCriar) {
     return `<div data-crm-campos class="crm-cartoes">
       <div class="crm-cartoes-passos">${C.map((c, i) => `<button type="button" class="crm-passo" data-cartao-ir="${c.id}"><span class="crm-passo-n">${i + 1}</span><span>${escapeHtml(c.nome)}${c.obrigatorio ? '' : ' <small>opcional</small>'}</span></button>`).join('')}</div>
       ${C.map(c => `<section data-cartao="${c.id}" aria-label="${escapeAttr(c.nome)}" hidden>${conteudo[c.id] || ''}</section>`).join('')}
@@ -1823,7 +1856,7 @@ const Crm = {
         <span id="opFaltas" class="crm-cartoes-faltas"></span>
         <button type="button" class="btn" id="opAnterior">Anterior</button>
         <button type="button" class="btn btn-primary" id="opSeguinte">Seguinte</button>
-        <button type="button" class="btn btn-primary" id="opGuardar" data-guardar hidden>Criar oportunidade</button>
+        <button type="button" class="btn btn-primary" id="opGuardar" data-guardar hidden>${rotuloCriar}</button>
       </div></div>`;
   },
   htmlProximoPasso() {
@@ -1835,13 +1868,18 @@ const Crm = {
       <p class="hint">Ao criar, fica registado quem criou a oportunidade (<b>${escapeHtml(this.recursoNome(this.meuRecursoId()))}</b>) e a data e hora. Vê-se no fim da aba Resumo e não se altera.</p>`;
   },
   ligarCartoesOp(m, pre) {
-    const L = CrmNovaOpLogica, q = s => m.querySelector(s), bCriar = q('#opGuardar');
-    let atual = L.CARTOES[0].id;
-    const visitados = new Set(), valor = s => { const el = q(s); return el ? el.value : ''; };
+    const L = CrmNovaOpLogica, valor = s => { const el = m.querySelector(s); return el ? el.value : ''; };
     const faltas = () => L.faltas({
       titulo: valor('#opTitulo'), contaId: valor('#opConta'), tipoId: valor('#opTipo'), etapaId: valor('#opEtapa'), motivoId: valor('#opMotivo'), fecho: valor('#opFecho'), responsavelId: valor('#opResp'), refGiaf: valor('#opRefGiaf'),
       dataContacto: valor('#opCData'), erroEstimativa: CrmCatalogos.lerCampos(m, true).erro || '', proximo: valor('#opProximo'), proximoData: valor('#opProximoData')
     }, { etapas: this.d.etapas, hojeISO: this.hoje() });
+    this.ligarCartoes(m, L, faltas, () => this.guardarOportunidadeDoForm(null, m, pre));
+    m.querySelector('#opTitulo').focus({ preventScroll: true });
+  },
+  // L: { CARTOES, vizinho }; faltas(): [{ cartao, texto }]; criar(): grava (só com tudo preenchido).
+  ligarCartoes(m, L, faltas, criar) {
+    const q = s => m.querySelector(s), bCriar = q('#opGuardar'), visitados = new Set();
+    let atual = L.CARTOES[0].id;
     const atualizar = () => {
       if (!bCriar.isConnected) return;   // a janela já mostra outra coisa
       const f = faltas();
@@ -1882,12 +1920,11 @@ const Crm = {
     bCriar.addEventListener('click', async () => {
       if (bCriar.dataset.aGravar === '1') return;   // um segundo clique criava outra igual
       bCriar.dataset.aGravar = '1'; bCriar.disabled = true;
-      try { await this.guardarOportunidadeDoForm(null, m, pre); }
+      try { await criar(); }
       finally { bCriar.dataset.aGravar = ''; atualizar(); }
     });
     m._atualizarCartoes = atualizar;
     atualizar();
-    q('#opTitulo').focus({ preventScroll: true });
   },
 
   // ---------- Responsável comercial: o nome e um botão que abre a escolha, com pesquisa ----------
@@ -2115,7 +2152,7 @@ const Crm = {
   },
   // Liga guardar/cancelar/eliminar de um formulário. "guardar" devolve a linha a gravar (ou uma
   // string de erro); depois de gravar chama aoFim(linhaGravada).
-  ligarForm(raiz, { chave, existente, montar, depois, aoFim, aoCancelar, confirmarEliminar }) {
+  ligarForm(raiz, { chave, existente, montar, depois, aoFim, aoCancelar, confirmarEliminar, impedirEliminar }) {
     const msg = raiz.querySelector('[data-msg]');
     const botao = n => raiz.querySelector(`[data-acao-form="${n}"]`);
     const bGuardar = botao('guardar');
@@ -2133,6 +2170,8 @@ const Crm = {
     botao('cancelar').addEventListener('click', () => (aoCancelar ? aoCancelar() : this.fecharOuVoltar()));
     const bEl = botao('eliminar');
     if (bEl) bEl.addEventListener('click', async () => {
+      const impede = impedirEliminar ? impedirEliminar() : '';
+      if (impede) { msg.textContent = impede; return; }
       if (!confirm(confirmarEliminar || 'Eliminar? Não se pode desfazer.')) return;
       try { await this.apagar(chave, existente.id); if (aoFim) aoFim(null); } catch (err) { this.avisoErro(err); }
     });
@@ -2151,18 +2190,18 @@ const Crm = {
       </div>
       <p class="hint" data-ref-aviso style="display:none;margin:0 0 6px;color:var(--vermelho);"></p>
       <div class="row-2">
-        <label>Versão <input type="number" data-f="versao" min="1" step="1" value="${Number(p.versao) || 1}"></label>
+        <label><span class="rotulo-campo">Versão <span class="nota">(automática)</span></span> <input type="number" data-f="versao" readonly tabindex="-1" value="${Number(p.versao) || 1}"></label>
         <label><span class="rotulo-campo">Valor (€) <span class="nota">(dos orçamentos)</span></span> <input type="text" readonly tabindex="-1" value="${escapeAttr(p.id ? this.euro(this.valorProposta(p)) + ' — ' + this.origemValorProposta(p) : 'sem orçamento')}"></label>
       </div>
       <div class="row-2">
         <label>Horas estimadas <input type="number" data-f="horas_estimadas" min="0" step="0.5" value="${p.horas_estimadas == null ? '' : p.horas_estimadas}" placeholder="opcional"></label>
-        <label><span class="rotulo-campo">Estado <span class="nota">(Enviada: com a ação «Marcar ${this.nomeProposta(p.oportunidade_id)} como enviada»)</span></span> <select data-f="estado">${Object.entries(this.ESTADOS_PROPOSTA).filter(([k]) => k === p.estado || !['enviada', 'anulada'].includes(k)).map(([k, v]) => `<option value="${k}"${p.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label><span class="rotulo-campo">Estado <span class="nota">(Enviada: com a ação «Marcar ${this.nomeProposta(p.oportunidade_id)} como enviada»)</span></span> <select data-f="estado">${CrmPropostasLogica.estadosNaFicha(p, this.ctxQuadroProposta(p)).map(k => [k, this.ESTADOS_PROPOSTA[k]]).map(([k, v]) => `<option value="${k}"${p.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <div class="row-2">
         <label>Data de envio <input type="date" data-f="data_envio" value="${escapeAttr(p.data_envio || '')}"></label>
         <label><span class="rotulo-campo">Validade <span class="nota">(em branco: 30 dias após o envio)</span></span> <input type="date" data-f="data_validade" value="${escapeAttr(p.data_validade || '')}"></label>
       </div>
-      <label>Documento (OneDrive / SharePoint) <input type="text" data-f="caminho_documento" value="${escapeAttr(p.caminho_documento || '')}" placeholder="Ligação https://… ou caminho da pasta/ficheiro"></label>
+      <label><span class="rotulo-campo">Diretório da proposta <span class="nota">(OneDrive / SharePoint)</span></span> <input type="text" data-f="caminho_documento" value="${escapeAttr(p.caminho_documento || '')}" placeholder="Ligação https://… ou caminho da pasta/ficheiro"></label>
       <label>Notas <textarea data-f="notas" rows="2">${escapeHtml(p.notas || '')}</textarea></label>
       <div data-plano-proposta style="margin-top:6px;"></div>`;
   },
@@ -2263,8 +2302,7 @@ const Crm = {
         aviso.textContent = `A oportunidade ainda não tem referência GIAF: preenche-a primeiro na ficha da oportunidade${doProjeto ? ` (o projeto ligado é o ${doProjeto})` : ''}. Até lá, a proposta fica sem referência.`;
       };
       mostrar();
-      selOp.addEventListener('change', () => { if (!p.id) inpV.value = CrmLogica.proximaVersao(this.d.propostas, selOp.value); mostrar(); this.montarPlanoProposta(raiz, p, selOp.value); });
-      inpV.addEventListener('input', mostrar);
+      selOp.addEventListener('change', () => { inpV.value = p.id && selOp.value === p.oportunidade_id ? p.versao : CrmLogica.proximaVersao(this.d.propostas, selOp.value); mostrar(); this.montarPlanoProposta(raiz, p, selOp.value); });
     }
     // Ao dar a proposta como enviada, já se vê a validade por omissão (30 dias após o envio); se ficar em branco, grava-se na mesma.
     const selEstado = raiz.querySelector('[data-f="estado"]'), inpEnvio = raiz.querySelector('[data-f="data_envio"]'), inpVal = raiz.querySelector('[data-f="data_validade"]');
@@ -2277,18 +2315,24 @@ const Crm = {
     this.ligarForm(raiz, {
       depois: g => this.gravarPlanoDaProposta(raiz._planoProp, g, !p.id),
       chave: 'propostas', existente: p, aoFim: g => { if (g) this.aposGuardarProposta(g); else this.renderAtual(); aoFim(g); }, aoCancelar,
+      impedirEliminar: () => p.estado === 'aceite' && this.opGanha(this.idx.op.get(p.oportunidade_id)) ? 'Esta é a aceite de uma oportunidade ganha: para a eliminar, reabre primeiro a oportunidade.' : '',
       confirmarEliminar: `Eliminar esta ${this.nomeProposta(p.oportunidade_id)}? (O documento no OneDrive/SharePoint não é afetado.)`,
       montar: v => {
         const nova = Object.assign({}, p, v, { oportunidade_id: v.oportunidade_id || p.oportunidade_id });
         nova.valor = p.id ? this.valorProposta(p) : 0;          // o valor não se escreve: vem dos orçamentos
         if (!nova.oportunidade_id) return 'Escolhe a oportunidade.';
         const erros = CrmLogica.validarProposta(nova);
-        // A versão é o nº sequencial da referência: não se pode repetir na mesma oportunidade.
-        if (this.d.propostas.some(x => x.id !== p.id && x.oportunidade_id === nova.oportunidade_id && Number(x.versao) === Number(nova.versao))) erros.push(`Já existe uma ${this.nomeProposta(nova.oportunidade_id)} com a versão ${nova.versao} nesta oportunidade.`);
+        // A versão é o nº sequencial da referência: não se pode repetir na mesma oportunidade (as repetidas de antes gravam-se).
+        if ((!p.id || nova.oportunidade_id !== p.oportunidade_id) && this.d.propostas.some(x => x.id !== p.id && x.oportunidade_id === nova.oportunidade_id && Number(x.versao) === Number(nova.versao))) erros.push(`Já existe uma ${this.nomeProposta(nova.oportunidade_id)} com a versão ${nova.versao} nesta oportunidade.`);
         nova.referencia_giaf = this.refDaProposta(nova.oportunidade_id, nova.versao);
         nova.data_validade = CrmLogica.validadePorOmissao(nova) || nova.data_validade || null;   // enviada sem validade → 30 dias após o envio
         const erroPlano = raiz._planoProp ? this.erroDoPlano(this.planoDoEditor(raiz._planoProp)) : '';
         if (erroPlano) erros.push(erroPlano);
+        if (String(p.caminho_documento || '').trim() && !nova.caminho_documento) erros.push('O diretório da proposta é obrigatório.');
+        if (nova.oportunidade_id !== p.oportunidade_id && p.estado === 'aceite' && this.opGanha(this.idx.op.get(p.oportunidade_id))) erros.push('Esta é a aceite de uma oportunidade ganha: para a mudar de oportunidade, reabre primeiro a oportunidade.');
+        if (nova.oportunidade_id !== p.oportunidade_id && nova.estado === 'rascunho' && this.ganhaComAceite(this.idx.op.get(nova.oportunidade_id))) erros.push('A oportunidade escolhida já está ganha e tem uma aceite: não pode receber um rascunho.');
+        const faltas = this.faltasDaProposta(nova, raiz._planoProp ? this.planoDoEditor(raiz._planoProp) : undefined);
+        if (CrmPropostasLogica.impedeGravar(p.estado, nova.estado, p.id ? this.faltasDaProposta(p) : [], faltas)) erros.push(...faltas);
         return erros.length ? erros.join(' ') : nova;
       }
     });
@@ -2302,10 +2346,93 @@ const Crm = {
     const ganha = CrmLogica.etapasDoTipo(this.d.etapas, op.tipo_id).find(e => e.categoria === 'ganha');
     if (ganha && confirm(`A ${this.nomeProposta(p.oportunidade_id)} ficou "Aceite". Marcar a oportunidade como Ganha?`)) setTimeout(() => this.moverEtapa(op.id, ganha.id), 0);
   },
+  // O que falta a uma proposta para ser enviada ou aceite (CrmPropostasLogica.faltasParaAvancar). plano: o do formulário aberto, se houver.
+  faltasDaProposta(p, plano) {
+    const op = this.idx.op.get(p.oportunidade_id);
+    return CrmPropostasLogica.faltasParaAvancar({
+      candidatura: this.ehCandidatura(op), refGiaf: this.refDaProposta(p.oportunidade_id, p.versao) || p.referencia_giaf,
+      semPlano: this.temPrevisao === false || !!this.projetoDaOpGanha(op), plano: plano || this.planoFaturasDaProposta(p)
+    });
+  },
+  // Registar uma proposta, em cartões: primeiro o cliente, depois uma oportunidade dele. Nada se grava até "Criar proposta".
+  // opId: aberta a partir da ficha dessa oportunidade (cliente e oportunidade já escolhidos).
+  abrirNovaProposta(opId) {
+    if (!this.podeEditar()) return;
+    const fixa = opId ? this.idx.op.get(opId) : null;
+    if (this.ganhaComAceite(fixa)) { App.toast(`A oportunidade está ganha com uma ${this.nomeProposta(fixa.id)} aceite: para criar outra, reabre primeiro a oportunidade.`); return; }
+    if (fixa && App.modalTemAlteracoes() && !confirm('Tens alterações por guardar na oportunidade. Continuar para a nova proposta e perdê-las?')) return;
+    const ops = fixa ? [fixa] : this.d.oportunidades.filter(o => o.conta_id && CrmLogica.categoriaDe(o, this.idx.etapa) === 'aberta' && this.podeAlterarOp(o)).sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
+    if (!ops.length) { App.toast('Não tens oportunidades em curso, com cliente, a que possas juntar uma proposta.'); return; }
+    const ids = new Set(ops.map(o => o.conta_id)), contas = this.contasOrdenadas().filter(c => ids.has(c.id));
+    const contaIni = fixa ? fixa.conta_id || '' : contas.length === 1 ? contas[0].id : '', dis = fixa ? ' disabled' : '';
+    const nome = fixa ? this.nomeProposta(fixa.id) : 'proposta';
+    this.abrir(`Nova ${nome}`, this.htmlCartoes(CrmPropostasLogica.CARTOES, {
+      oportunidade: `<div class="row-2">
+          <label><span class="rotulo-campo"><span class="obrig">*</span> Cliente</span><select id="npConta"${dis}>${this.opcoes(contas, contaIni, c => c.nome, 'Seleciona…')}</select></label>
+          <label><span class="rotulo-campo"><span class="obrig">*</span> Oportunidade</span><select id="npOp"${dis}></select></label>
+        </div>
+        ${fixa ? (fixa.conta_id ? '' : '<p class="hint" style="color:var(--vermelho);">Esta oportunidade ainda não tem cliente: associa-o primeiro na ficha.</p>') : '<p class="hint">Aparecem os clientes com oportunidades em curso que podes alterar.</p>'}
+        <div class="row-2">
+          <label><span class="rotulo-campo" id="npRefRotulo"></span> <input type="text" id="npRef" readonly tabindex="-1"></label>
+          <label><span class="rotulo-campo">Versão <span class="nota">(automática)</span></span> <input type="text" id="npVersao" readonly tabindex="-1"></label>
+        </div>
+        <p class="hint" id="npAviso" style="color:var(--vermelho);" hidden>A oportunidade ainda não tem nº GIAF. Podes criar a proposta, mas não a podes enviar sem ele; a proposta herda-o quando o preencheres na oportunidade.</p>`,
+      documento: `<label><span class="rotulo-campo"><span class="obrig">*</span> Diretório onde a proposta vai ser guardada <span class="nota">(OneDrive / SharePoint)</span></span> <input type="text" id="npCaminho" placeholder="Ligação https://… ou caminho da pasta"></label>
+        <label>Notas <textarea id="npNotas" rows="3"></textarea></label>`,
+      faturacao: '<div data-plano-proposta></div><p class="hint" id="npFatNota" style="margin-top:8px;">Podes criar já a proposta e definir a faturação depois, na ficha dela.</p>'
+    }, `Criar ${nome}`));
+    App.els.modal.classList.add('modal-proposta');
+    const m = this.corpo(), q = s => m.querySelector(s), selConta = q('#npConta'), selOp = q('#npOp');
+    const mostrarOp = () => {
+      const op = this.idx.op.get(selOp.value), cand = this.ehCandidatura(op), nova = op ? this.novaProposta(op.id) : null;
+      q('#npRefRotulo').innerHTML = cand ? 'Referência <span class="nota">(atribuída pelo sistema)</span>' : 'Nº GIAF <span class="nota">(da oportunidade)</span>';
+      q('#npRef').value = nova ? nova.referencia_giaf : '';
+      q('#npRef').placeholder = !op ? '' : cand ? 'atribuída ao criar' : 'sem nº GIAF';
+      q('#npVersao').value = nova ? nova.versao : '';
+      q('#npAviso').hidden = !op || cand || !!nova.referencia_giaf;
+      this.montarPlanoProposta(m, { id: null }, selOp.value);
+      if (cand) q('[data-plano-proposta]').innerHTML = '<p class="hint">Uma candidatura de I&D não tem faturação.</p>';
+      q('#npFatNota').hidden = !m._planoProp;
+    };
+    const encherOps = () => {
+      const l = ops.filter(o => fixa || (selConta.value && o.conta_id === selConta.value));
+      selOp.innerHTML = this.opcoes(l, l.length === 1 ? l[0].id : '', o => o.titulo, selConta.value ? 'Seleciona…' : 'Escolhe primeiro o cliente');
+      mostrarOp();
+    };
+    selConta.addEventListener('change', encherOps);
+    selOp.addEventListener('change', mostrarOp);
+    encherOps();
+    const faltas = () => CrmPropostasLogica.faltasNova({ contaId: selConta.value, oportunidadeId: selOp.value, caminho: q('#npCaminho').value, erroPlano: m._planoProp ? this.erroDoPlano(this.planoDoEditor(m._planoProp)) : '' });
+    this.ligarCartoes(m, CrmPropostasLogica, faltas, async () => {
+      if (faltas().length) return;
+      try {
+        const g = await this.gravar('propostas', Object.assign(this.novaProposta(selOp.value), { caminho_documento: q('#npCaminho').value.trim(), notas: q('#npNotas').value.trim() }));
+        await this.gravarPlanoDaProposta(m._planoProp, g, true);
+        this.renderAtual();
+        this.perguntarOrcamento(g);
+      } catch (err) { this.avisoErro(err); }
+    });
+  },
+  // Proposta criada: seguir já para a Orçamentação? (a proposta já está gravada; "Agora não" só fecha)
+  perguntarOrcamento(p) {
+    const op = this.idx.op.get(p.oportunidade_id), cand = this.ehCandidatura(op), nome = this.nomeProposta(p.oportunidade_id);
+    this.abrir(`${nome === 'candidatura' ? 'Candidatura' : 'Proposta'} criada`, `
+      <p style="margin:0 0 6px;"><b>${escapeHtml(p.referencia_giaf || 'v' + p.versao)}</b> · ${escapeHtml(op ? op.titulo : '')}</p>
+      <p style="margin:0 0 12px;">Queres seguir já para a Orçamentação?</p>
+      <div class="crm-acoes-form">
+        <button type="button" class="btn btn-primary" data-np-orc="servicos">${cand ? 'Orçamento de I&amp;D' : 'Orçamento de serviços'}</button>
+        ${cand ? '' : '<button type="button" class="btn btn-primary" data-np-orc="academia">Orçamento da Academia</button>'}
+        <button type="button" class="btn" data-np-orc="">Agora não</button>
+      </div>`, false, null, true);
+    this.corpo().querySelectorAll('[data-np-orc]').forEach(b => b.addEventListener('click', () => {
+      if (!b.dataset.npOrc) { this.fecharOuVoltar(); return; }
+      Orc.novo(p, b.dataset.npOrc === 'academia' ? 'academia' : undefined);
+    }));
+  },
   abrirProposta(id, opId) {
-    const p = id ? this.idx.proposta.get(id) : this.novaProposta(opId);
-    if (id && !p) return;
-    if (!id && !this.d.oportunidades.length) { App.toast('Cria primeiro uma oportunidade.'); return; }
+    if (!id) { this.abrirNovaProposta(opId); return; }
+    const p = this.idx.proposta.get(id);
+    if (!p) return;
     const cand = this.nomeProposta(p.oportunidade_id) === 'candidatura', Nome = cand ? 'Candidatura' : 'Proposta';
     this.abrir(id ? Nome : (cand ? 'Nova candidatura' : 'Nova proposta'), '<div id="propJanela">' + this.htmlFormProposta(p, !!opId) + this.botoesForm(!!id) + (id ? '<h4 class="crm-h">Orçamentos</h4><div id="propOrc"></div>' : '') + '</div>', false,
       id ? { chave: 'prop:' + id, rotulo: `${Nome} ${p.referencia_giaf || 'v' + p.versao}`, reabrir: () => this.abrirProposta(id) } : null);
@@ -2397,21 +2524,26 @@ const Crm = {
       <div class="crm-card-linha crm-card-sub"><span class="${expirada ? 'crm-atrasada' : ''}"${expirada ? ' title="Validade ultrapassada"' : ''}>${data}</span><span>${escapeHtml(op ? this._primeiroNome(op.responsavel_id) : '')}</span></div>
     </div>`;
   },
+  ctxQuadroProposta(p) {
+    const op = this.idx.op.get(p.oportunidade_id), orcs = typeof Orc === 'undefined' ? [] : (Orc.d.resumos || []);
+    const vigente = CrmLogica.prerequisitosEnvio(this.d.propostas, orcs, p.oportunidade_id).proposta;
+    return {
+      vigenteEnvioId: vigente && vigente.id, nome: this.nomeProposta(p.oportunidade_id), ganhaComAceite: this.ganhaComAceite(op), semEtapaEnvio: !!op && !CrmLogica.etapaEnviada(this.d.etapas, op.tipo_id),
+      orcamentoEnviado: orcs.some(o => o.proposta_id === p.id && ['enviado', 'validado'].includes(o.estado))
+    };
+  },
   // Largar um cartão noutra coluna: as regras estão em CrmPropostasLogica.aoLargar; enviar é sempre pela ação com pré-requisitos.
   async moverProposta(id, para) {
     const p = this.idx.proposta.get(id), op = p && this.idx.op.get(p.oportunidade_id);
     if (!op) return;
     if (!this.podeEditar()) { App.toast('Tens o CRM em "Só ver": não podes alterar.'); return; }
     if (!this.podeAlterarOp(op)) { App.toast(this.textoSoDono(op)); return; }
-    const orcs = typeof Orc === 'undefined' ? [] : (Orc.d.resumos || []);
-    const vigente = CrmLogica.prerequisitosEnvio(this.d.propostas, orcs, op.id).proposta;
-    const r = CrmPropostasLogica.aoLargar(p, para, {
-      vigenteEnvioId: vigente && vigente.id, nome: this.nomeProposta(op.id),
-      orcamentoEnviado: orcs.some(o => o.proposta_id === p.id && ['enviado', 'validado'].includes(o.estado))
-    });
+    const r = CrmPropostasLogica.aoLargar(p, para, this.ctxQuadroProposta(p));
     if (!r) return;
     if (r.acao === 'recusar') { App.toast(r.texto); return; }
     if (r.acao === 'enviar') { this.abrirMarcarEnviada(op.id); return; }
+    const faltas = this.faltasDaProposta(p);
+    if (CrmPropostasLogica.impedeGravar(p.estado, para, faltas, faltas)) { App.toast(faltas.join(' ')); return; }
     try { this.aposGuardarProposta(await this.gravar('propostas', Object.assign({}, p, { estado: para, valor: this.valorProposta(p) }))); }
     catch (err) { this.avisoErro(err); this.renderAtual(); }
   },
@@ -2419,11 +2551,13 @@ const Crm = {
   // a proposta e o orçamento enviados, caso antigo a regularizar).
   htmlBotaoMarcarEnviada(opId) {
     const op = this.idx.op.get(opId), etapa = op && this.idx.etapa.get(op.etapa_id), marco = op && CrmLogica.etapaEnviada(this.d.etapas, op.tipo_id);
-    if (!op || !etapa || !marco || etapa.categoria !== 'aberta' || !this.podeEditar() || !this.podeAlterarOp(op)) return '';
+    // Numa ganha só serve para regularizar uma proposta que ficou em rascunho.
+    const regularizar = this.opGanha(op) && !this.ganhaComAceite(op) && this.propostasDaOp(op.id).some(p => p.estado === 'rascunho');
+    if (!op || !etapa || !marco || (etapa.categoria !== 'aberta' && !regularizar) || !this.podeEditar() || !this.podeAlterarOp(op)) return '';
     const emOrdem = this.d.propostas.some(p => p.oportunidade_id === op.id && ['enviada', 'aceite'].includes(p.estado)) && typeof Orc !== 'undefined' && (Orc.d.resumos || []).some(o => ['enviado', 'validado'].includes(o.estado) && this.d.propostas.some(p => p.id === o.proposta_id && p.oportunidade_id === op.id && ['enviada', 'aceite'].includes(p.estado)));
-    if (etapa.ordem >= marco.ordem && emOrdem) return '';
+    if (!regularizar && etapa.ordem >= marco.ordem && emOrdem) return '';
     const nome = this.nomeProposta(opId);
-    return ` <button type="button" class="btn btn-sm btn-primary" data-sec-acao="marcar-enviada" title="Põe o orçamento e a ${nome} como enviados e a oportunidade em «${escapeAttr(marco.nome)}», tudo de uma vez">Marcar ${nome} como enviada</button>`;
+    return ` <button type="button" class="btn btn-sm btn-primary" data-sec-acao="marcar-enviada" title="Põe o orçamento e a ${nome} como enviados${regularizar ? '' : ` e a oportunidade em «${escapeAttr(marco.nome)}»`}, tudo de uma vez">Marcar ${nome} como enviada</button>`;
   },
   // Secção "Propostas" dentro da ficha da oportunidade.
   secPropostas(raiz, opId) {
@@ -2439,7 +2573,7 @@ const Crm = {
       this.ligarFormProposta(slot, p, () => this.secPropostas(raiz, opId), () => { slot.innerHTML = ''; });
     };
     this.ligarAcoes(raiz, {
-      'nova-proposta': () => abrirInline(this.novaProposta(opId)),
+      'nova-proposta': () => this.abrirNovaProposta(opId),
       'marcar-enviada': () => this.abrirMarcarEnviada(opId),
       'editar-proposta': b => abrirInline(this.idx.proposta.get(b.dataset.id))
     });
@@ -2740,7 +2874,7 @@ const Crm = {
     const dados = this._atividadeOp(op), cont = CrmLogica.contarAtividade(dados.atividade);
     const nProp = this.d.propostas.filter(p => p.oportunidade_id === op.id).length;
     const avisos = CrmLogica.avisosDaOp({ categoria: cat, fechoISO: op.data_prevista_fecho, tarefas: dados.tarefas, interacoes: dados.interacoes, reunioes: dados.reunioes,
-      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), temProjeto: !!op.projeto_id, semModuloProjetos: !this.veProjetos(), ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
+      nPropostas: nProp, estadoProva: CrmLogica.estadoProvaGanho(op, this.idx.etapa), propostaPorRegularizar: this.porRegularizar(op), temProjeto: !!op.projeto_id, semModuloProjetos: !this.veProjetos(), ehCandidatura: cand, semConta: !op.conta_id, hojeISO: this.hoje() });
     const ganha = cat === 'ganha';
     const abas = [{ k: 'resumo', r: 'Resumo' }, { k: 'propostas', r: cand ? 'Candidaturas' : 'Propostas', n: nProp }, { k: 'atividade', r: 'Atividade', n: cont.tudo, alerta: cont.atrasadas > 0 }];
     if (this.temAbaFaturacao(op)) abas.splice(2, 0, { k: 'faturacao', r: 'Faturação' });
@@ -3531,7 +3665,7 @@ const Crm = {
     const kpi = (key, rotulo, valor, sub, alerta) => ({ key, nome: rotulo.replace(', ' + rotuloPer, ''),
       html: `<div class="crm-kpi${alerta ? ' int-kpi-alerta' : ''}" data-cartao="${key}"><span class="crm-kpi-rotulo">${rotulo}</span>${pegaHtml(rotulo)}<b>${valor}</b><span class="crm-kpi-sub">${sub}</span></div>` });
     const nFechadas = fech.ganhas.n + fech.perdidas.n + fech.abandonadas.n;
-    const nSemProjeto = L.ganhasSemProjeto(ops, this.idx.etapa).length, nSemComprov = L.ganhasSemComprovativo(ops, this.idx.etapa).length;
+    const nSemProjeto = L.ganhasSemProjeto(ops, this.idx.etapa).length, nSemComprov = L.ganhasSemComprovativo(ops, this.idx.etapa).length, nSemAceite = ops.filter(o => this.porRegularizar(o)).length;
     const defsKpis = [
       kpi('emCurso', 'Em curso', abertas.n, 'oportunidades abertas'),
       kpi('valorEmCurso', 'Valor em curso', this.euro(abertas.valor), nOps(abertas.n)),
@@ -3610,6 +3744,7 @@ const Crm = {
       painel('motivos', 'Motivos de perda', rotuloPer, this.htmlBarras(motivos, 'Sem perdas neste período.')),
       painel('semProjeto', 'Ganhas sem projeto', 'falta passar à execução', this.htmlGanhasSemProjeto(ops)),
       painel('semComprovativo', 'Ganhas sem comprovativo', 'passadas por exceção: falta o documento', this.htmlGanhasSemComprovativo(ops)),
+      painel('semAceite', 'Ganhas sem proposta aceite', nSemAceite ? `${nSemAceite} por regularizar` : '', this.htmlGanhasSemAceite(ops)),
       painel('entrega', 'Do ganho à entrega', `faturado vs vendido, ganhas ${rotuloPer}`, (() => { const e = this.linhasEntrega(ops, per.de, per.ate); return this.htmlBarras(e.linhas, 'Sem projetos ligados a oportunidades ganhas neste período.', true) + (e.semPermissao ? `<p class="hint">${e.semPermissao} projeto(s) sem permissão para ver os números.</p>` : ''); })()),
       painel('atencao', 'A precisar de atenção', 'só as tuas oportunidades', botaoFechos + listaRisco, true)
     ];
@@ -4004,6 +4139,17 @@ ${p.tipoProjeto === 'id' ? '' : 'A previsão de faturas "por rubricas" passa a u
         <span class="crm-item-texto"><b>${escapeHtml(o.titulo)}</b> · ${escapeHtml(c ? c.nome : '—')}<br><span class="hint">«${escapeHtml(o.ganho_excecao_motivo || '')}»</span></span>
         <span class="hint">${this.euro(o.valor_estimado)} · ${escapeHtml(o.ganho_por_nome || '?')}${o.ganho_em ? ' · ' + this.data(String(o.ganho_em).slice(0, 10)) : ''}</span></div>`;
     }).join('')}${lista.length > 10 ? `<p class="hint">+ ${lista.length - 10} outras.</p>` : ''}</div>`;
+  },
+  // Dashboard: ganhas cuja proposta não está aceite (de antes da regra, ou importadas já ganhas) — todas, para se poderem corrigir uma a uma.
+  htmlGanhasSemAceite(ops) {
+    const lista = ops.map(o => ({ o, falta: this.porRegularizar(o) })).filter(x => x.falta).sort((a, b) => String(b.o.data_fecho || '').localeCompare(String(a.o.data_fecho || '')));
+    if (!lista.length) return this.vazioHtml('Todas as ganhas têm a proposta aceite.');
+    return `<div class="crm-lista" style="max-height:420px;overflow:auto;">${lista.map(({ o, falta }) => {
+      const c = this.idx.conta.get(o.conta_id);
+      return `<div class="crm-item crm-item-linha crm-linha" data-crm-acao="abrir-op" data-id="${escapeAttr(o.id)}">
+        <span class="crm-item-texto"><b>${escapeHtml(o.titulo)}</b> · ${escapeHtml(c ? c.nome : '—')}<br><span class="hint">${escapeHtml(falta)}</span></span>
+        <span class="hint">${this.euro(o.valor_estimado)}${o.data_fecho ? ' · ganha em ' + this.data(o.data_fecho) : ''}</span></div>`;
+    }).join('')}</div>`;
   },
   linhasEntrega(ops, de, ate) {
     const ganhas = ops.filter(o => CrmLogica.categoriaDe(o, this.idx.etapa) === 'ganha' && o.projeto_id && App.state.projetos[o.projeto_id] && CrmLogica._dentro(o.data_fecho, de, ate));
