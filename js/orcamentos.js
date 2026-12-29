@@ -550,7 +550,7 @@ const Orc = {
     const area = o.areas.find(a => a.id === this.areaAtiva) || o.areas[0];
     if (area) this.areaAtiva = area.id;
     const usadas = new Set(o.areas.map(a => a.equipa_id));
-    const livres = App.state.equipas.filter(e => !usadas.has(e.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    const livres = OrcCartoesLogica.areasPorDepartamento(App.state.equipas, App.state.departamentos, [...usadas]);
     const outroValidado = this.d.resumos.some(x => x.proposta_id === o.proposta_id && x.estado === 'validado' && x.id !== o.id);
     const ctx = { souAdmin: Crm.souAdmin(), outroValidado };
     const btnEstado = (para, rotulo, cls) => dono && E.podeTransitar(o.estado, para, ctx) ? `<button type="button" class="btn ${cls || ''}" data-orc-acao="estado|${para}">${rotulo}</button>` : '';
@@ -572,7 +572,7 @@ const Orc = {
         ${editavel || !Crm.podeEditar() || !dono ? '' : (soLeitura ? '<span class="hint">Só de leitura: o preço de uma candidatura de I&amp;D parte do custo das pessoas, e não tens acesso ao custo de todas as que estão neste orçamento.</span>' : '<span class="hint">Registo fechado — para alterar, cria uma nova versão.</span>')}</p>
       ${E.temCustoOculto(o) && !soLeitura ? '<p class="hint" style="margin:0 0 6px;">O custo de algumas pessoas está reservado: nessas linhas o custo e a margem aparecem como «—». O preço calcula-se na mesma.</p>' : ''}
       ${academia ? '' : `<div class="orc-abas">${o.areas.map(a => `<button type="button" class="chip-projeto${a.id === this.areaAtiva ? ' ativo' : ''}" data-orc-acao="aba|${a.id}">${escapeHtml(a.nome || 'Área')}</button>`).join('')}
-        ${editavel ? `<select data-orc="nova-area"><option value="">+ Acrescentar área…</option>${livres.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.nome)}</option>`).join('')}</select>` : ''}</div>`}
+        ${editavel ? `<select data-orc="nova-area"><option value="">+ Acrescentar área…</option>${livres.map(g => `<optgroup label="${escapeAttr(g.nome)}">${g.areas.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.nome)}</option>`).join('')}</optgroup>`).join('')}</select>` : ''}</div>`}
       <div class="orc-corpo">
         <div class="orc-principal">${area ? `
           ${editavel && !academia ? `<button type="button" class="btn btn-sm btn-danger" data-orc-acao="rm-area|${area.id}" style="float:right;">Remover esta área</button>` : ''}

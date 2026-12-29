@@ -23,6 +23,15 @@ const OrcCartoesLogica = {
   // O primeiro cartão por preencher, quando já se sabe o tipo e a proposta.
   primeiroDoConteudo(tipo) { return tipo === 'academia' ? 'acao' : 'areas'; },
   linhasDe(orc, seccao) { return ((orc && orc.areas) || []).reduce((s, a) => s + (a.linhas || []).filter(l => l.seccao === seccao).length, 0); },
+  // As áreas (equipas) que ainda não estão no orçamento, por departamento: [{ id, nome, areas }], por ordem alfabética. Só saem
+  // departamentos com áreas livres; as áreas sem departamento (ou de um que já não existe) ficam no fim, com o id '__sem'.
+  areasPorDepartamento(equipas, departamentos, usadas) {
+    const fora = new Set(usadas || []), porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt'), deps = departamentos || [];
+    const livres = (equipas || []).filter(e => !fora.has(e.id)).sort(porNome);
+    return deps.slice().sort(porNome).map(d => ({ id: d.id, nome: d.nome, areas: livres.filter(e => e.departamentoId === d.id) }))
+      .concat({ id: '__sem', nome: 'Sem departamento', areas: livres.filter(e => !deps.some(d => d.id === e.departamentoId)) })
+      .filter(g => g.areas.length);
+  },
   // O que falta para se poder guardar: [{ cartao, texto }]. d: { tipo, contaId, opId, propostaId, orc }.
   faltas(d) {
     const f = [], junta = (cartao, texto) => f.push({ cartao, texto });
@@ -32,7 +41,7 @@ const OrcCartoesLogica = {
     if (!d.propostaId) junta('proposta', 'Proposta');
     if (!d.propostaId || !d.tipo) return f;   // o conteúdo só existe depois de se saber de que proposta é
     if (d.tipo === 'academia') { if (!this.linhasDe(d.orc, 'acao')) junta('acao', 'Uma ação de formação'); }
-    else if (!((d.orc && d.orc.areas) || []).length) junta('areas', 'Um departamento');
+    else if (!((d.orc && d.orc.areas) || []).length) junta('areas', 'Uma área');
     return f;
   }
 };

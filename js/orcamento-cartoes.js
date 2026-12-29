@@ -51,6 +51,12 @@ Object.assign(Orc, {
     corpo.addEventListener('change', ev => {
       const c = ev.target.closest('[data-orc-escolha]');
       if (!c || !this.cartao) return;
+      if (c.dataset.orcEscolha === 'dep') {   // cartão Departamentos: só muda a lista de áreas
+        this.criar.depArea = c.value; this.render();
+        const area = App.els.modalCorpo.querySelector('[data-orc="nova-area"]');
+        if (area && !area.disabled) area.focus();
+        return;
+      }
       this.escolherProposta(c.dataset.orcEscolha, c.value);
     });
   },
@@ -170,10 +176,15 @@ Object.assign(Orc, {
       ${c.opId && !ps.length ? `<p class="hint" style="color:var(--vermelho);">Esta oportunidade ainda não tem uma ${Crm.nomeProposta(c.opId)} em aberto.</p><button type="button" class="btn btn-sm" data-orc-cartao="nova-proposta">+ Criar ${Crm.nomeProposta(c.opId)}</button>` : ''}`;
   },
   htmlCartaoAreas(o) {
-    const usadas = new Set(o.areas.map(a => a.equipa_id)), livres = App.state.equipas.filter(e => !usadas.has(e.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    return `${o.areas.length ? `<div class="crm-lista">${o.areas.map(a => `<div class="crm-item crm-item-linha"><span class="crm-item-texto"><b>${escapeHtml(a.nome || 'Área')}</b></span>
-        <button type="button" class="btn btn-sm btn-danger" data-orc-acao="rm-area|${a.id}">Remover</button></div>`).join('')}</div>` : '<p class="hint">Junta pelo menos um departamento ou área.</p>'}
-      <label style="max-width:340px;margin-top:10px;">Juntar departamento / área <select data-orc="nova-area"><option value="">Seleciona…</option>${livres.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.nome)}</option>`).join('')}</select></label>
+    // Primeiro o departamento e depois a área. O departamento fica escolhido, para se juntarem várias áreas dele seguidas.
+    const grupos = OrcCartoesLogica.areasPorDepartamento(App.state.equipas, App.state.departamentos, o.areas.map(a => a.equipa_id));
+    const dep = grupos.find(g => g.id === this.criar.depArea) || null;
+    const nomeDep = a => { const e = App.state.equipas.find(x => x.id === a.equipa_id), d = e && App.state.departamentos.find(x => x.id === e.departamentoId); return d ? d.nome : ''; };
+    return `${o.areas.length ? `<div class="crm-lista">${o.areas.map(a => `<div class="crm-item crm-item-linha"><span class="crm-item-texto"><b>${escapeHtml(a.nome || 'Área')}</b>${nomeDep(a) ? ` <span class="hint">${escapeHtml(nomeDep(a))}</span>` : ''}</span>
+        <button type="button" class="btn btn-sm btn-danger" data-orc-acao="rm-area|${a.id}">Remover</button></div>`).join('')}</div>` : '<p class="hint">Junta pelo menos uma área.</p>'}
+      <div class="row-2" style="max-width:700px;margin-top:10px;">
+        <label>Departamento <select data-orc-escolha="dep">${Crm.opcoes(grupos, dep ? dep.id : '', g => g.nome, 'Seleciona…')}</select></label>
+        <label>Juntar área <select data-orc="nova-area"${dep ? '' : ' disabled'}>${Crm.opcoes(dep ? dep.areas : [], '', e => e.nome, dep ? 'Seleciona…' : 'Escolhe primeiro o departamento')}</select></label></div>
       ${this.criar.tipo === 'id' ? `<div class="row-2" style="margin-top:10px;">
         <label>Taxa de financiamento (%) <input type="number" min="1" max="200" step="any" data-orc="cab|taxa_financiamento" value="${escapeAttr(o.taxa_financiamento || '')}" placeholder="Ex.: 85"></label>
         <label>Taxa de ocupação prevista (%) <input type="number" min="1" max="100" step="any" data-orc="cab|taxa_alocacao" value="${escapeAttr(o.taxa_alocacao || '')}" placeholder="100"></label></div>` : ''}`;
