@@ -138,16 +138,41 @@ const MenuLateral = {
     faturacaoAVencer: ['faturacao', false],
     ausenciasParaAprovar: ['ausencias', false],
   },
+  // O balão ao passar o rato no número: a que se refere. [singular, plural], a seguir ao número.
+  TEXTOS_CONTADORES: {
+    crmFollowups: ['follow-up teu em atraso', 'follow-ups teus em atraso'],
+    minhasAcoes: ['ação de reuniões tua em atraso', 'ações de reuniões tuas em atraso'],
+    meusDiasIncompletos: ['dia teu por preencher, nos últimos 10 dias úteis', 'dias teus por preencher, nos últimos 10 dias úteis'],
+    interessesRever: ['interesse de I&D teu para rever', 'interesses de I&D teus para rever'],
+    licencasAprovar: ['licença para aprovares', 'licenças para aprovares'],
+    faturacaoAVencer: ['fatura por emitir, com data prevista já passada ou nos próximos 30 dias', 'faturas por emitir, com data prevista já passada ou nos próximos 30 dias'],
+    ausenciasParaAprovar: ['pedido de ausência para aprovares', 'pedidos de ausência para aprovares'],
+  },
+  textoContador(chave, n) {
+    const t = this.TEXTOS_CONTADORES[chave];
+    return t ? `${n} ${n === 1 ? t[0] : t[1]}` : '';
+  },
   contadoresPorAba(itens) {
     const porAba = {};
     (itens || []).forEach(it => {
       const m = this.MAPA_CONTADORES[it.key];
       if (!m || !(it.n > 0)) return;
-      const c = porAba[m[0]] || (porAba[m[0]] = { n: 0, urgente: false });
+      const c = porAba[m[0]] || (porAba[m[0]] = { n: 0, urgente: false, motivos: [] });
       c.n += it.n;
       c.urgente = c.urgente || m[1];
+      c.motivos.push(this.textoContador(it.key, it.n));
     });
     return porAba;
+  },
+  // O número de um grupo do menu: a soma dos seus separadores, com os motivos de todos.
+  somarContadores(lista) {
+    const total = { n: 0, urgente: false, motivos: [] };
+    lista.forEach(x => {
+      total.n += x.n;
+      total.urgente = total.urgente || x.urgente;
+      total.motivos.push(...x.motivos);
+    });
+    return total;
   },
   marcarContadores(itens) {
     this._contadores = this.contadoresPorAba(itens);
@@ -159,6 +184,7 @@ const MenuLateral = {
       const s = document.createElement('span');
       s.className = 'menu-contador' + (x.urgente ? ' urgente' : '');
       s.textContent = x.n > 99 ? '99+' : String(x.n);
+      s.title = x.motivos.join('\n');
       return s;
     };
     document.querySelectorAll('#menuItens .sub-btn').forEach(b => {
@@ -170,13 +196,13 @@ const MenuLateral = {
     document.querySelectorAll('#menuItens .grupo-btn').forEach(g => {
       const antigo = g.querySelector('.menu-contador');
       if (antigo) antigo.remove();
-      const total = { n: 0, urgente: false };
+      const visiveis = [];
       document.querySelectorAll(`#tabsNav .tabs-grupo[data-grupo="${g.dataset.grupo}"] .tab-btn`).forEach(t => {
         const x = c[t.dataset.tab];
         if (!x || t.hidden || getComputedStyle(t).display === 'none') return;
-        total.n += x.n;
-        total.urgente = total.urgente || x.urgente;
+        visiveis.push(x);
       });
+      const total = this.somarContadores(visiveis);
       if (total.n) g.appendChild(pilula(total));
     });
   },
