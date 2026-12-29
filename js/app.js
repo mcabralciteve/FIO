@@ -61,21 +61,17 @@ const App = {
   tipoCap: 'total',              // 'total' | 'servicos' | 'id' | 'servicos+id'
   vistaCap: 'pct',               // 'pct' | 'horas' | 'ambos'
   _dadosCap: null,               // o que está no ecrã da Capacidade (para exportar)
-  filtrosRegisto: { pessoa: '', projeto: '', de: '', ate: '', texto: '', ligacao: '' },
+  filtrosRegisto: { dept: '', equipa: '', pessoa: '', projeto: '', de: '', ate: '', texto: '', ligacao: '' },
   paginaRegistos: 1,
   TAMANHO_PAGINA_REGISTOS: 20,
-  // Sem "dept" de propósito (ao contrário dos outros filtros Direção/Área/Colaborador) — ver
-  // aplicarFiltroEquipaSimples: escolher aqui um departamento inteiro juntava várias equipas de
-  // uma vez no mesmo mês, e um calendário com gente a mais deixa de se conseguir ler.
-  filtrosCalendarioRegisto: { equipa: '', pessoa: '', projeto: '' },
+  // As três vistas do Registo do Dia escolhem por Departamento → Equipa → Pessoa (ver filtrarOrgRegisto).
+  filtrosCalendarioRegisto: { dept: '', equipa: '', pessoa: '', projeto: '' },
   calMesAtual: null,
   // Estado do Registo do Dia — só do lado do cliente, tal como filtrosCalendarioRegisto/calMesAtual
   // acima (nunca persistido nem sincronizado; cada pessoa escolhe de novo ao voltar à aba).
   diaRegistoPessoa: '',
-  // Mesmo espírito de filtrosCalendarioRegisto.equipa (Equipa → Pessoa, sem Departamento — ver
-  // aplicarFiltroEquipaSimples) só que aqui a Pessoa não vive num objeto de filtros, é
-  // diaRegistoPessoa — por isso esta fica solta, não dentro de um "filtrosRegistoDia".
-  filtroEquipaDia: '',
+  // Departamento e equipa da Vista Individual; a pessoa é diaRegistoPessoa.
+  filtrosDia: { dept: '', equipa: '' },
   mesRegistoDiaAtual: null,
   // Separador "Dia" — dois modos, a mesma aba: "pessoal" (editável, uma pessoa de cada vez — a
   // antiga vista "Dia") e "equipa" (só leitura, todas as pessoas — a antiga vista "Calendário").
@@ -356,6 +352,7 @@ const App = {
       btnDesfazer: document.getElementById('btnDesfazer'),
       btnRefazer: document.getElementById('btnRefazer'),
       btnAlternarTema: document.getElementById('btnAlternarTema'),
+      fRegDept: document.getElementById('fRegDept'), fRegEquipa: document.getElementById('fRegEquipa'),
       fRegPessoa: document.getElementById('fRegPessoa'),
       fRegProjeto: document.getElementById('fRegProjeto'),
       fRegDe: document.getElementById('fRegDe'),
@@ -449,6 +446,7 @@ const App = {
       btnAlocHoje: document.getElementById('btnAlocHoje'),
       alocMesLabel: document.getElementById('alocMesLabel'),
       calendarioAlocacoes: document.getElementById('calendarioAlocacoes'),
+      fCalDept: document.getElementById('fCalDept'),
       fCalEquipa: document.getElementById('fCalEquipa'),
       fCalPessoa: document.getElementById('fCalPessoa'),
       fCalProjeto: document.getElementById('fCalProjeto'),
@@ -457,6 +455,7 @@ const App = {
       btnCalHoje: document.getElementById('btnCalHoje'),
       calMesLabel: document.getElementById('calMesLabel'),
       calendarioRegistos: document.getElementById('calendarioRegistos'),
+      fDiaDept: document.getElementById('fDiaDept'),
       fDiaEquipa: document.getElementById('fDiaEquipa'),
       diaPessoa: document.getElementById('diaPessoa'),
       diaMsg: document.getElementById('diaMsg'),
@@ -1157,13 +1156,23 @@ const App = {
     const dep = eq ? this.state.departamentos.find(d => d.id === eq.departamentoId) : null;
     return { equipaId: eq ? eq.id : '', equipaNome: eq ? eq.nome : 'Sem equipa', deptId: dep ? dep.id : '', deptNome: dep ? dep.nome : 'Sem departamento' };
   },
+  // O mesmo, para os filtros do Registo do Dia: quem não tem equipa mas está ligado a um departamento (ou o dirige) conta
+  // nele, e a falta de equipa ou de departamento é uma escolha ('__sem__'), não o mesmo que "todas".
+  orgParaRegisto(r) {
+    const o = this.orgDoRecurso(r);
+    if (!o.deptId && r) {
+      const id = PessoasLogica.departamentosDaPessoa(r, this.state)[0], dep = this.state.departamentos.find(d => d.id === id);
+      if (dep) { o.deptId = dep.id; o.deptNome = dep.nome; }
+    }
+    return Object.assign(o, { equipaId: o.equipaId || '__sem__', deptId: o.deptId || '__sem__' });
+  },
   // Preenche os selects Departamento/Equipa a partir dos recursos possíveis (a equipa só oferece as
   // do departamento escolhido), repõe '' se o valor guardado deixou de existir, e devolve os
   // recursos que passam nos dois filtros. Mexer no Departamento limpa Equipa e Pessoa, e mexer na
   // Equipa limpa a Pessoa (ver reagirMudancaFiltroOrg).
-  aplicarFiltroOrg(selDept, selEquipa, recursos, f) {
+  aplicarFiltroOrg(selDept, selEquipa, recursos, f, orgDe = r => this.orgDoRecurso(r)) {
     if (!selDept || !selEquipa) return recursos;
-    const orgs = recursos.map(r => ({ r, o: this.orgDoRecurso(r) }));
+    const orgs = recursos.map(r => ({ r, o: orgDe(r) }));
     const depts = new Map();
     orgs.forEach(({ o }) => depts.set(o.deptId || '__sem__', o.deptNome));
     const listaDept = [...depts.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt'));
@@ -1176,24 +1185,18 @@ const App = {
     selEquipa.value = equipas.has(f.equipa) ? f.equipa : '';
     return orgs.filter(({ o }) => (!selDept.value || (o.deptId || '__sem__') === selDept.value) && (!selEquipa.value || o.equipaId === selEquipa.value)).map(({ r }) => r);
   },
-  // Versão sem o nível de Departamento — só Equipa (lista plana de todas as equipas presentes nos
-  // recursos possíveis). Usada onde escolher um departamento inteiro juntaria várias equipas de
-  // uma vez, deixando um calendário mensal com gente a mais para se conseguir ler (ver Vista de
-  // Equipa do Registo de Horas — filtrosCalendarioRegisto não tem "dept" de propósito).
-  aplicarFiltroEquipaSimples(selEquipa, recursos, f) {
-    if (!selEquipa) return recursos;
-    const orgs = recursos.map(r => ({ r, o: this.orgDoRecurso(r) }));
-    const equipas = new Map();
-    orgs.forEach(({ o }) => equipas.set(o.equipaId, o.equipaNome));
-    const lista = [...equipas.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt'));
-    selEquipa.innerHTML = '<option value="">Todas</option>' + lista.map(([id, nome]) => `<option value="${escapeAttr(id)}">${escapeHtml(nome)}</option>`).join('');
-    selEquipa.value = equipas.has(f.equipa) ? f.equipa : '';
-    return orgs.filter(({ o }) => !selEquipa.value || o.equipaId === selEquipa.value).map(({ r }) => r);
+  // O mesmo filtro nas vistas do Registo do Dia: o Departamento só aparece a quem vê mais do que um.
+  filtrarOrgRegisto(selDept, selEquipa, recursos, f) {
+    const passam = this.aplicarFiltroOrg(selDept, selEquipa, recursos, f, r => this.orgParaRegisto(r));
+    if (selDept) selDept.closest('.zoom-label').style.display = selDept.options.length > 2 ? '' : 'none';   // "Todos" + um
+    return passam;
   },
-  // <option>s de pessoas agrupadas por departamento (<optgroup>), depois por nome.
-  opcoesPessoasPorDepartamento(recursos, valorDe) {
-    const grupos = new Map();
-    recursos.forEach(r => { const o = this.orgDoRecurso(r); (grupos.get(o.deptNome) || grupos.set(o.deptNome, []).get(o.deptNome)).push(r); });
+  // <option>s de pessoas agrupadas por departamento (<optgroup>), depois por nome. Com noRegisto (vistas do
+  // Registo do Dia), se forem todas do mesmo departamento os grupos são as equipas.
+  opcoesPessoasPorDepartamento(recursos, valorDe, noRegisto) {
+    const grupos = new Map(), orgs = recursos.map(r => ({ r, o: noRegisto ? this.orgParaRegisto(r) : this.orgDoRecurso(r) }));
+    const chave = noRegisto && new Set(orgs.map(({ o }) => o.deptId)).size === 1 ? 'equipaNome' : 'deptNome';
+    orgs.forEach(({ r, o }) => (grupos.get(o[chave]) || grupos.set(o[chave], []).get(o[chave])).push(r));
     return [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([dept, lista]) =>
       `<optgroup label="${escapeAttr(dept)}">${lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(r => `<option value="${escapeAttr(valorDe(r))}">${escapeHtml(r.nome)}</option>`).join('')}</optgroup>`).join('');
   },
@@ -1215,8 +1218,10 @@ const App = {
     const equipa = vista => valor => VistaPreferida.guardar(this.usuarioAtualId, vista, !!valor);
     ouvir(e.fAlocEquipa, valor => equipa('alocacoes.equipa')(valor || e.fAlocDept.value));   // «Todas» num departamento continua a ser a minha vista
     ouvir(e.fAlocDept, equipa('alocacoes.equipa'));
-    ouvir(e.fCalEquipa, equipa('calendario'));
-    ouvir(e.fDiaEquipa, equipa('registoDia'));
+    [['calendario', e.fCalDept, e.fCalEquipa], ['registoDia', e.fDiaDept, e.fDiaEquipa], ['registos.equipa', e.fRegDept, e.fRegEquipa]].forEach(([vista, dept, eq]) => {
+      ouvir(eq, valor => equipa(vista)(valor || dept.value));
+      ouvir(dept, equipa(vista));
+    });
     if (e.painelEquipasCap) e.painelEquipasCap.addEventListener('change', () => setTimeout(() => VistaPreferida.guardar(this.usuarioAtualId, 'capacidade', this.filtroEquipasCap.size > 0)));
   },
   // Filtros por omissão de várias vistas (Gantt, Alocações, Registo de Horas, Calendário de
@@ -1230,16 +1235,20 @@ const App = {
     if (!meuRecurso) return;
     // Alocações abre na própria pessoa (com o departamento e a equipa dela, para alargar à equipa
     // basta pôr "Pessoa: Todas"); se a pessoa não estiver entre as que pode ver, o render deixa
-    // "Todas" e fica a equipa. O Registo do Dia (Individual e de equipa) abre na equipa da pessoa
-    // (não tem nível de departamento, ver filtrosCalendarioRegisto/filtroEquipaDia).
+    // "Todas" e fica a equipa. O Registo do Dia, nas três vistas, abre no departamento e na
+    // equipa da pessoa.
     const org = this.orgDoRecurso(meuRecurso);
     // Quem escolheu ver tudo numa vista continua a ver tudo (js/vista-preferida.js).
     const so = vista => VistaPreferida.soMinhas(this.usuarioAtualId, vista);
     this.filtrosAlocacoes.dept = so('alocacoes.equipa') ? org.deptId : '';
     this.filtrosAlocacoes.equipa = so('alocacoes.equipa') ? org.equipaId : '';
     this.filtrosAlocacoes.pessoa = so('alocacoes') ? meuRecurso.id : '';
-    this.filtrosCalendarioRegisto.equipa = so('calendario') ? org.equipaId : '';
-    this.filtroEquipaDia = so('registoDia') ? org.equipaId : '';
+    const orgReg = this.orgParaRegisto(meuRecurso), ou = id => id === '__sem__' ? '' : id;
+    const minhaOrg = sim => ({ dept: sim ? ou(orgReg.deptId) : '', equipa: sim ? ou(orgReg.equipaId) : '' });
+    Object.assign(this.filtrosCalendarioRegisto, minhaOrg(so('calendario')));
+    this.filtrosDia = minhaOrg(so('registoDia'));
+    // Quem já tinha escolhido ver todas as pessoas na Listagem continua a ver todas.
+    Object.assign(this.filtrosRegisto, minhaOrg(VistaPreferida.soMinhas(this.usuarioAtualId, 'registos.equipa', so('registos'))));
     this.filtrosRegisto.pessoa = so('registos') ? meuRecurso.nome : '';
     this.diaRegistoPessoa = meuRecurso.nome;
     if (meuRecurso.equipaId && so('capacidade')) this.filtroEquipasCap = new Set([String(meuRecurso.equipaId)]);
@@ -5758,10 +5767,11 @@ const App = {
   // porque quem chama (Dashboard) só tem o id à mão. Sem iso (caso "equipaDiasIncompletos", que só
   // sabe que HÁ dias em falta, não qual): abre no mês atual e centra em "hoje", tal como o botão
   // "Registar horas de hoje".
-  // Mostra a Vista Individual desta pessoa (sem mudar a vista preferida) e sem um filtro de equipa que a esconda.
+  // Mostra a Vista Individual desta pessoa (sem mudar a vista preferida) e sem um filtro de departamento ou equipa que a esconda.
   abrirVistaIndividual(recurso) {
     this.diaRegistoPessoa = recurso.nome;
-    if (this.filtroEquipaDia && this.filtroEquipaDia !== recurso.equipaId) this.filtroEquipaDia = '';
+    const o = this.orgParaRegisto(recurso), f = this.filtrosDia;
+    if ((f.dept && f.dept !== o.deptId) || (f.equipa && f.equipa !== o.equipaId)) this.filtrosDia = { dept: o.deptId, equipa: o.equipaId };
     this.modoRegistoDia = 'pessoal';
     this.aplicarModoRegistoDia();
   },
@@ -8240,7 +8250,11 @@ const App = {
   // Filtros da Listagem. A verdade está em filtrosRegisto; os <select> só a mostram.
   renderFiltrosRegisto() {
     const e = this.els, f = this.filtrosRegisto;
-    e.fRegPessoa.innerHTML = '<option value="">Todas</option>' + this.recursosPermitidosRegisto().map(r => `<option value="${escapeAttr(r.nome)}">${escapeHtml(r.nome)}</option>`).join('');
+    const permitidos = this.recursosPermitidosRegisto();
+    const daOrg = this.filtrarOrgRegisto(e.fRegDept, e.fRegEquipa, permitidos, f);
+    f.dept = e.fRegDept.value; f.equipa = e.fRegEquipa.value;
+    e.fRegEquipa.closest('.zoom-label').style.display = permitidos.length > 1 ? '' : 'none';
+    e.fRegPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(daOrg, r => r.nome, true);
     e.fRegPessoa.value = f.pessoa || '';
     if (e.fRegPessoa.selectedIndex < 0) { f.pessoa = ''; e.fRegPessoa.value = ''; }
     // Só os projetos com registos que posso ver.
@@ -8627,11 +8641,11 @@ const App = {
   },
   aplicarFiltrosRegisto() {
     const e = this.els;
-    this.filtrosRegisto = {
-      pessoa: e.fRegPessoa.value, projeto: e.fRegProjeto.value,
+    this.filtrosRegisto = this.reagirMudancaFiltroOrg(this.filtrosRegisto, {
+      dept: e.fRegDept.value, equipa: e.fRegEquipa.value, pessoa: e.fRegPessoa.value, projeto: e.fRegProjeto.value,
       de: e.fRegDe.value, ate: e.fRegAte.value, texto: e.fRegTexto.value.trim().toLowerCase(),
       ligacao: e.fRegLigacao ? e.fRegLigacao.value : ''
-    };
+    });
     this.paginaRegistos = 1;
     this.renderTabelaRegistos();
   },
@@ -8688,8 +8702,13 @@ const App = {
     const { campo, dir } = this.ordenacaoRegistos;
     const mult = dir === 'desc' ? -1 : 1;
     const ver = this.filtroVerRegisto();
+    const daOrg = (f.dept || f.equipa) && new Set(this.state.recursos.filter(r => {
+      const o = this.orgParaRegisto(r);
+      return (!f.dept || o.deptId === f.dept) && (!f.equipa || o.equipaId === f.equipa);
+    }).map(r => r.nome));
     return this.state.registos.filter(r => {
       if (!ver(r)) return false;
+      if (daOrg && !daOrg.has(r.pessoa)) return false;
       if (f.pessoa && r.pessoa !== f.pessoa) return false;
       if (f.projeto && r.projetoIdInterno !== f.projeto) return false;
       if (f.de && r.data < f.de) return false;
@@ -8924,7 +8943,7 @@ const App = {
   aplicarFiltrosCalendarioRegisto() {
     const e = this.els;
     this.filtrosCalendarioRegisto = this.reagirMudancaFiltroOrg(this.filtrosCalendarioRegisto,
-      { equipa: e.fCalEquipa.value, pessoa: e.fCalPessoa.value, projeto: e.fCalProjeto.value });
+      { dept: e.fCalDept.value, equipa: e.fCalEquipa.value, pessoa: e.fCalPessoa.value, projeto: e.fCalProjeto.value });
     this.renderCalendarioRegisto();
   },
   // Vista mensal tipo Outlook: uma grelha de semanas/dias, com uma barra por registo em cada dia
@@ -8947,14 +8966,11 @@ const App = {
     });
     projetosDisponiveis.sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt'));
 
-    // Só Equipa → Pessoa, sem Departamento (ver filtrosCalendarioRegisto/aplicarFiltroEquipaSimples)
-    // — pessoas continuam agrupadas por departamento no próprio select, só não dá para escolher um
-    // departamento inteiro de uma vez.
     const recursosCal = pessoasDisponiveis.map(n => this.state.recursos.find(r => r.nome === n) || { id: '', nome: n, equipaId: null });
-    const recursosOrg = this.aplicarFiltroEquipaSimples(e.fCalEquipa, recursosCal, this.filtrosCalendarioRegisto);
+    const recursosOrg = this.filtrarOrgRegisto(e.fCalDept, e.fCalEquipa, recursosCal, this.filtrosCalendarioRegisto);
     if (e.fCalPessoa) {
       const valorPessoa = this.filtrosCalendarioRegisto.pessoa;
-      e.fCalPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.nome);
+      e.fCalPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.nome, true);
       e.fCalPessoa.value = recursosOrg.some(r => r.nome === valorPessoa) ? valorPessoa : '';
     }
     const nomesOrg = new Set(recursosOrg.map(r => r.nome));
@@ -9097,13 +9113,11 @@ const App = {
     if (!e.diaPessoa) return;
     const recursosPermitidos = this.recursosPermitidosRegisto();
     const somenteEuProprio = !this.souAdmin() && recursosPermitidos.length <= 1;
-    // Equipa → Pessoa (agrupada por departamento), mesmo espírito do filtro da Vista de equipa (ver
-    // aplicarFiltroEquipaSimples/opcoesPessoasPorDepartamento) — só esconde a Equipa para quem só se
-    // pode ver a si próprio, onde escolher equipa não tem nenhum efeito.
+    // Departamento → Equipa → Pessoa. Quem só se pode ver a si próprio não escolhe departamento nem equipa.
+    const recursosOrg = this.filtrarOrgRegisto(e.fDiaDept, e.fDiaEquipa, recursosPermitidos, somenteEuProprio ? {} : this.filtrosDia);
     if (e.fDiaEquipa) e.fDiaEquipa.closest('.zoom-label').style.display = somenteEuProprio ? 'none' : '';
-    const recursosOrg = somenteEuProprio ? recursosPermitidos : this.aplicarFiltroEquipaSimples(e.fDiaEquipa, recursosPermitidos, { equipa: this.filtroEquipaDia });
     const nomesPermitidos = new Set(recursosOrg.map(r => r.nome));
-    e.diaPessoa.innerHTML = '<option value="">Seleciona…</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.nome);
+    e.diaPessoa.innerHTML = '<option value="">Seleciona…</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.nome, true);
     // Ao contrário de renderProjetoSelect (que É o seu próprio change-handler, daí a necessidade de
     // uma "semente única" — ver _filtroGestorGanttSemeado), aqui o change do <select> tem um
     // handler à parte (ver wireEvents) que já escreve em this.diaRegistoPessoa ANTES de chamar este
@@ -13856,14 +13870,15 @@ const App = {
     document.getElementById('btnCapHoje').addEventListener('click', () => { e.selMesInicioCap.value = ''; this.renderCapacidade(); });
 
     document.querySelectorAll('.link-tab').forEach(a => a.addEventListener('click', (ev) => { ev.preventDefault(); this.verFaturacaoDoProjeto(); }));
-    [e.fRegPessoa, e.fRegProjeto, e.fRegLigacao, e.fRegDe, e.fRegAte].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosRegisto()));
+    [e.fRegDept, e.fRegEquipa, e.fRegPessoa, e.fRegProjeto, e.fRegLigacao, e.fRegDe, e.fRegAte].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosRegisto()));
     e.fRegTexto.addEventListener('input', () => this.aplicarFiltrosRegisto());
     document.getElementById('btnLimparFiltrosRegisto').addEventListener('click', () => {
-      e.fRegPessoa.value = ''; e.fRegProjeto.value = ''; e.fRegDe.value = ''; e.fRegAte.value = ''; e.fRegTexto.value = ''; if (e.fRegLigacao) e.fRegLigacao.value = '';
+      e.fRegDept.value = ''; e.fRegEquipa.value = ''; e.fRegPessoa.value = ''; e.fRegProjeto.value = ''; e.fRegDe.value = ''; e.fRegAte.value = ''; e.fRegTexto.value = ''; if (e.fRegLigacao) e.fRegLigacao.value = '';
       this.aplicarFiltrosRegisto();
     });
     document.getElementById('btnExportRegistosCsv').addEventListener('click', () => this.exportarRegistosCsv());
 
+    if (e.fCalDept) e.fCalDept.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
     if (e.fCalEquipa) e.fCalEquipa.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
     if (e.fCalPessoa) e.fCalPessoa.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
     if (e.fCalProjeto) e.fCalProjeto.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
@@ -13875,11 +13890,12 @@ const App = {
     if (e.btnModoDiaEquipa) e.btnModoDiaEquipa.addEventListener('click', () => this.alternarModoRegistoDia('equipa'));
     if (e.btnModoDiaLista) e.btnModoDiaLista.addEventListener('click', () => this.alternarModoRegistoDia('lista'));
 
-    if (e.fDiaEquipa) e.fDiaEquipa.addEventListener('change', () => {
-      this.filtroEquipaDia = e.fDiaEquipa.value;
-      this.diaRegistoPessoa = ''; // mudar de equipa limpa a pessoa, mesmo espírito de reagirMudancaFiltroOrg
+    [e.fDiaDept, e.fDiaEquipa].filter(Boolean).forEach(el => el.addEventListener('change', () => {
+      const n = this.reagirMudancaFiltroOrg(this.filtrosDia, { dept: e.fDiaDept.value, equipa: e.fDiaEquipa.value, pessoa: '' });
+      this.filtrosDia = { dept: n.dept, equipa: n.equipa };
+      this.diaRegistoPessoa = ''; // mudar de departamento ou de equipa limpa a pessoa
       this.renderRegistoDia();
-    });
+    }));
     if (e.diaPessoa) e.diaPessoa.addEventListener('change', () => { this.diaRegistoPessoa = e.diaPessoa.value; this.renderRegistoDia(); });
     const btnDiaAnt = document.getElementById('btnDiaAnt');
     const btnDiaSeg = document.getElementById('btnDiaSeg');
