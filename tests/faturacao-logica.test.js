@@ -47,3 +47,17 @@ test('estado, datas e nº de fatura', () => {
   assert.equal(passa({ dataPrevista: '2026-12-01' }, { ate: '2026-12-01' }), true);
   assert.equal(passa({ dataPrevista: '2026-12-01', numeroRegisto: 'FT 2026/9' }, { numRegisto: 'ft 2026' }), true);
 });
+
+test('avisos: só as faturas por emitir previstas para o mês em que estamos', () => {
+  const faturas = [
+    { id: 'passado', dataPrevista: '2026-11-30' },
+    { id: 'inicio', dataPrevista: '2026-12-01' },
+    { id: 'fim', dataPrevista: '2026-12-31' },
+    { id: 'emitida', dataPrevista: '2026-12-15', emitida: true },
+    { id: 'seguinte', dataPrevista: '2027-01-01' },
+    { id: 'outroAno', dataPrevista: '2025-12-10' },
+    { id: 'semData', dataPrevista: '' },
+  ];
+  assert.deepEqual(F.porEmitirNoMes(faturas, '2026-12-29').map(x => x.id), ['inicio', 'fim']);
+  assert.deepEqual(F.porEmitirNoMes(undefined, '2026-12-29'), []);
+});

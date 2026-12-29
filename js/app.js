@@ -5288,16 +5288,14 @@ const App = {
     }));
     return n;
   },
-  // Quantas faturas por emitir vencem nos próximos 30 dias, nos projetos que posso editar — mesmo
-  // critério do cartão "Faturação a vencer".
-  faturasAVencerCount() {
-    const daqui30ISO = DateUtil.toISO(DateUtil.addDays(DateUtil.parseISO(DateUtil.todayISO()), 30));
-    let n = 0;
-    this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
-      (p.faturas || []).forEach(f => { if (!f.emitida && f.dataPrevista && f.dataPrevista <= daqui30ISO) n++; });
-    });
-    return n;
+  // Faturas por emitir previstas para este mês, nos projetos que posso editar: [{ p, f }]. É a mesma
+  // lista para o cartão "Faturação a vencer", o sino e o menu.
+  faturasAVencer() {
+    const hojeISO = DateUtil.todayISO();
+    return this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id))
+      .flatMap(p => FaturacaoLogica.porEmitirNoMes(p.faturas, hojeISO).map(f => ({ p, f })));
   },
+  faturasAVencerCount() { return this.faturasAVencer().length; },
   // Quantas pessoas da minha equipa de gestão têm sobre-alocação real detetada — mesmo critério do
   // cartão "Consultores em risco".
   consultoresRiscoCount() {
@@ -5385,7 +5383,7 @@ const App = {
     }
     if (this.souAdmin() || this.souGestorDeAlgumProjeto()) {
       const faturas = this.moduloDoCartaoPermitido('faturacaoAVencer') ? this.faturasAVencerCount() : 0;
-      if (faturas) itens.push({ key: 'faturacaoAVencer', n: faturas, texto: `${faturas} fatura(s) a vencer`, sub: 'Faturação a vencer (próx. 30 dias)' });
+      if (faturas) itens.push({ key: 'faturacaoAVencer', n: faturas, texto: `${faturas} fatura(s) por emitir`, sub: 'Previstas para este mês' });
       const risco = this.moduloDoCartaoPermitido('consultoresRisco') ? this.consultoresRiscoCount() : 0;
       if (risco) itens.push({ key: 'consultoresRisco', n: risco, texto: `${risco} consultor(es) em risco`, sub: 'Sobre-alocação detetada' });
     }
@@ -5452,7 +5450,6 @@ const App = {
     const hojeISO = DateUtil.todayISO();
     const hojeObj = DateUtil.parseISO(hojeISO);
     const daqui7ISO = DateUtil.toISO(DateUtil.addDays(hojeObj, 7));
-    const daqui30ISO = DateUtil.toISO(DateUtil.addDays(hojeObj, 30));
     const NOMES_DIA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
     if (e.dashboardSaudacao) {
       e.dashboardSaudacao.textContent = `Olá${perfil ? ', ' + perfil.nome.split(' ')[0] : ''} — hoje é ${NOMES_DIA[hojeObj.getDay()].toLowerCase()}, ${DateUtil.formatShort(hojeObj)}.`;
@@ -5616,18 +5613,13 @@ const App = {
     }
 
     if (gestorOuAdmin && !ocultos.has('faturacaoAVencer')) {
-      const linhas = [];
-      this.meusProjetosEnvolvidos().filter(p => this.possoEditarProjetoBase(p.id)).forEach(p => {
-        (p.faturas || []).forEach(f => {
-          if (!f.emitida && f.dataPrevista && f.dataPrevista <= daqui30ISO) linhas.push({ p, f });
-        });
-      });
+      const linhas = this.faturasAVencer();
       linhas.sort((a, b) => a.f.dataPrevista.localeCompare(b.f.dataPrevista));
       const corpo = linhas.length ? linhas.map(({ p, f }) => `
         <div class="dash-linha dash-linha-link" data-dash-fatura="${p.id}">
           <span class="dash-linha-principal">${escapeHtml(p.nome)} — ${this.valorFatura(f, p).toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €</span>
           <span class="dash-linha-sub">Prevista ${DateUtil.formatShort(DateUtil.parseISO(f.dataPrevista))}</span>
-        </div>`).join('') : '<p class="hint">Sem faturas por emitir nos próximos 30 dias.</p>';
+        </div>`).join('') : '<p class="hint">Sem faturas por emitir previstas para este mês.</p>';
       html += this.cartaoDashboard('Faturação a vencer', corpo, null, 'faturacaoAVencer');
     }
 

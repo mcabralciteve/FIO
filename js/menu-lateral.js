@@ -145,7 +145,7 @@ const MenuLateral = {
     meusDiasIncompletos: ['dia teu por preencher, nos últimos 10 dias úteis', 'dias teus por preencher, nos últimos 10 dias úteis'],
     interessesRever: ['interesse de I&D teu para rever', 'interesses de I&D teus para rever'],
     licencasAprovar: ['licença para aprovares', 'licenças para aprovares'],
-    faturacaoAVencer: ['fatura por emitir, com data prevista já passada ou nos próximos 30 dias', 'faturas por emitir, com data prevista já passada ou nos próximos 30 dias'],
+    faturacaoAVencer: ['fatura por emitir, prevista para este mês', 'faturas por emitir, previstas para este mês'],
     ausenciasParaAprovar: ['pedido de ausência para aprovares', 'pedidos de ausência para aprovares'],
   },
   textoContador(chave, n) {

@@ -60,6 +60,12 @@ const FaturacaoLogica = {
     if (f.ate && fatura.dataPrevista > f.ate) return false;
     if (f.numRegisto && !String(fatura.numeroRegisto || '').toLowerCase().includes(f.numRegisto)) return false;
     return true;
+  },
+
+  // Avisos (menu, sino e cartão do Início): só as faturas por emitir previstas para o mês em que estamos.
+  porEmitirNoMes(faturas, hojeISO) {
+    const mes = hojeISO.slice(0, 7);
+    return (faturas || []).filter(f => !f.emitida && String(f.dataPrevista || '').slice(0, 7) === mes);
   }
 };
 
