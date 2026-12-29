@@ -2576,3 +2576,61 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 .ausp-email dd{margin:0;overflow-wrap:anywhere;}
 .ausp-corpo{white-space:pre-wrap;font:inherit;font-size:13px;background:var(--cinza-100);border-radius:var(--radius);padding:10px 12px;margin:10px 0 0;}
 .dia-ferias.a-retirar{outline:2px dashed var(--vermelho);outline-offset:-3px;}
+
+/* ---------- Registo do Dia: Vista de equipa (js/vista-equipa.js) ---------- */
+.ve-verde{--ve:var(--verde);}
+.ve-amarelo{--ve:var(--amarelo);}
+.ve-vermelho{--ve:var(--vermelho);}
+.ve-cinza,.ve-aberto,.ve-livre{--ve:var(--cinza-500);}
+.ve-legenda{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 10px;font-size:12.5px;color:var(--cinza-500);}
+.ve-legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--cinza-300);margin-right:6px;vertical-align:-2px;}
+.ve-dia.ve-verde,.ve-dia.ve-amarelo,.ve-dia.ve-vermelho,.ve-legenda .ve-verde,.ve-legenda .ve-amarelo,.ve-legenda .ve-vermelho{background:color-mix(in srgb,var(--ve) 22%,var(--branco));}
+.ve-dia.ve-cinza,.ve-legenda .ve-cinza{background:color-mix(in srgb,var(--cinza-500) 26%,var(--branco));}
+.ve-dia.ve-livre,.ve-legenda .ve-livre{background:repeating-linear-gradient(135deg,var(--cinza-100),var(--cinza-100) 6px,var(--branco) 6px,var(--branco) 12px);}
+.ve-area{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;}
+.ve-area.ve-com-detalhe{grid-template-columns:minmax(0,1fr) minmax(300px,370px);}
+.ve-dia{cursor:pointer;min-height:104px;padding:6px 8px;gap:2px;}
+.ve-dia:hover{filter:brightness(.97);}
+.ve-dia:focus-visible{outline:2px solid var(--azul);outline-offset:-2px;}
+.ve-dia.fora-mes{opacity:.5;}
+.ve-dia.fora-mes .cal-dia-numero{color:var(--cinza-700);}
+.ve-dia.ve-amarelo,.ve-legenda .ve-amarelo{background:color-mix(in srgb,#f0b90b 30%,var(--branco));}
+.ve-dia.ve-sel,.ve-dia.hoje.ve-sel{box-shadow:inset 0 0 0 3px var(--cinza-900);}
+.ve-hoje{font-weight:500;color:var(--azul);}
+.ve-horas{font-size:20px;font-weight:700;line-height:1.2;color:var(--cinza-900);margin-top:4px;white-space:nowrap;}
+.ve-horas small{font-size:12px;font-weight:500;color:var(--cinza-700);}
+.ve-barra{display:block;height:6px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--cinza-900) 14%,transparent);}
+.ve-barra i{display:block;height:100%;background:var(--ve);}
+.ve-texto{font-size:11.5px;line-height:1.3;color:var(--cinza-700);margin-top:2px;}
+.ve-detalhe{border:1px solid var(--cinza-200);border-radius:var(--radius);background:var(--branco);box-shadow:var(--shadow);padding:14px;position:sticky;top:10px;}
+.ve-detalhe[hidden]{display:none;}
+.ve-det-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;}
+.ve-det-topo h3{margin:0;font-size:16px;}
+.ve-det-topo .hint{margin:2px 0 0;}
+.ve-det-lista{max-height:62vh;overflow-y:auto;}
+.ve-pessoa{border-top:1px solid var(--cinza-200);}
+.ve-pessoa summary{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:5px 4px;align-items:center;padding:9px 4px;cursor:pointer;list-style:none;}
+.ve-pessoa summary::-webkit-details-marker{display:none;}
+.ve-pessoa summary::before{content:'▸';color:var(--cinza-500);}
+.ve-pessoa[open] summary::before{content:'▾';}
+.ve-pessoa summary:hover{background:var(--surface-2);}
+.ve-pessoa summary .ve-barra{grid-column:2/-1;}
+.ve-nome small{display:block;font-size:11.5px;color:var(--cinza-500);}
+.ve-valor{font-weight:700;font-size:13px;white-space:nowrap;}
+.ve-registos{padding:0 4px 12px 18px;}
+.ve-registo{display:flex;gap:9px;align-items:stretch;width:100%;padding:6px 4px;border:0;border-radius:6px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.ve-registo:hover{background:var(--surface-2);}
+.ve-registo i{flex:0 0 4px;border-radius:3px;}
+.ve-registo span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-size:13px;}
+.ve-registo small{display:block;font-size:11.5px;color:var(--cinza-500);}
+.ve-registo em{font-style:normal;font-weight:600;font-size:13px;white-space:nowrap;}
+.ve-registos .btn{margin-top:6px;}
+@media (max-width:1100px){
+  .ve-area.ve-com-detalhe{grid-template-columns:minmax(0,1fr);}
+  .ve-detalhe{position:static;}
+}
+@media (max-width:700px){
+  .ve-dia{min-height:64px;padding:4px;}
+  .ve-dia .ve-texto,.ve-dia .ve-horas small{display:none;}
+  .ve-dia .ve-horas{font-size:14px;}
+}

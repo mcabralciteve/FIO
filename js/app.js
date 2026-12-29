@@ -65,7 +65,7 @@ const App = {
   paginaRegistos: 1,
   TAMANHO_PAGINA_REGISTOS: 20,
   // As três vistas do Registo do Dia escolhem por Departamento → Equipa → Pessoa (ver filtrarOrgRegisto).
-  filtrosCalendarioRegisto: { dept: '', equipa: '', pessoa: '', projeto: '' },
+  filtrosCalendarioRegisto: { dept: '', equipa: '', pessoa: '' },
   calMesAtual: null,
   // Estado do Registo do Dia — só do lado do cliente, tal como filtrosCalendarioRegisto/calMesAtual
   // acima (nunca persistido nem sincronizado; cada pessoa escolhe de novo ao voltar à aba).
@@ -450,7 +450,6 @@ const App = {
       fCalDept: document.getElementById('fCalDept'),
       fCalEquipa: document.getElementById('fCalEquipa'),
       fCalPessoa: document.getElementById('fCalPessoa'),
-      fCalProjeto: document.getElementById('fCalProjeto'),
       btnCalMesAnt: document.getElementById('btnCalMesAnt'),
       btnCalMesSeg: document.getElementById('btnCalMesSeg'),
       btnCalHoje: document.getElementById('btnCalHoje'),
@@ -9045,101 +9044,11 @@ const App = {
   aplicarFiltrosCalendarioRegisto() {
     const e = this.els;
     this.filtrosCalendarioRegisto = this.reagirMudancaFiltroOrg(this.filtrosCalendarioRegisto,
-      { dept: e.fCalDept.value, equipa: e.fCalEquipa.value, pessoa: e.fCalPessoa.value, projeto: e.fCalProjeto.value });
+      { dept: e.fCalDept.value, equipa: e.fCalEquipa.value, pessoa: e.fCalPessoa.value });
     this.renderCalendarioRegisto();
   },
-  // Vista mensal tipo Outlook: uma grelha de semanas/dias, com uma barra por registo em cada dia
-  // (altura proporcional às horas desse registo). Só leitura — não há aqui edição/arrastar.
-  renderCalendarioRegisto() {
-    const e = this.els;
-    if (!e.calendarioRegistos) return;
-    if (!this.calMesAtual) { const hoje = new Date(); this.calMesAtual = { ano: hoje.getFullYear(), mes: hoje.getMonth() }; }
-
-    const registosPermitidos = this.registosCalendarioPermitidos();
-    const pessoasDisponiveis = [...new Set(registosPermitidos.map(r => r.pessoa))].sort((a, b) => a.localeCompare(b, 'pt'));
-    const projetosDisponiveis = [];
-    const idsProjetoVistos = new Set();
-    registosPermitidos.forEach(r => {
-      // Registos sem projeto (Ausência justificada, Formação, etc.) não entram no filtro de
-      // Projeto — não há nada de útil para filtrar por aí, sempre aparecem independentemente dele.
-      if (!r.projetoIdInterno || idsProjetoVistos.has(r.projetoIdInterno)) return;
-      idsProjetoVistos.add(r.projetoIdInterno);
-      projetosDisponiveis.push({ idInterno: r.projetoIdInterno, nome: r.projetoNome, cliente: r.cliente });
-    });
-    projetosDisponiveis.sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt'));
-
-    const recursosCal = pessoasDisponiveis.map(n => this.state.recursos.find(r => r.nome === n) || { id: '', nome: n, equipaId: null });
-    const recursosOrg = this.filtrarOrgRegisto(e.fCalDept, e.fCalEquipa, recursosCal, this.filtrosCalendarioRegisto);
-    if (e.fCalPessoa) {
-      const valorPessoa = this.filtrosCalendarioRegisto.pessoa;
-      e.fCalPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.nome, true);
-      e.fCalPessoa.value = recursosOrg.some(r => r.nome === valorPessoa) ? valorPessoa : '';
-    }
-    const nomesOrg = new Set(recursosOrg.map(r => r.nome));
-    if (e.fCalProjeto) {
-      const valorProjeto = this.filtrosCalendarioRegisto.projeto;
-      e.fCalProjeto.innerHTML = '<option value="">Todos</option>' + projetosDisponiveis.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.idInterno)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
-      e.fCalProjeto.value = projetosDisponiveis.some(p => p.idInterno === valorProjeto) ? valorProjeto : '';
-    }
-    // Nunca reatribui this.filtrosCalendarioRegisto a partir do <select> aqui (ao contrário de
-    // aplicarFiltrosCalendarioRegisto, que o faz mesmo, ao reagir a uma mudança real do
-    // utilizador) — fazê-lo apagava para sempre uma preferência válida (ex.: "eu próprio", posto
-    // por aplicarFiltrosPorDefeito) só por ainda não haver nenhum registo dessa pessoa NESTE
-    // render específico; assim que ela registar a primeira hora, o próximo render volta a
-    // encontrá-la sozinho. O filtro real usa antes os valores já mostrados no ecrã.
-    const pessoaFiltro = e.fCalPessoa ? e.fCalPessoa.value : '';
-    const projetoFiltro = e.fCalProjeto ? e.fCalProjeto.value : '';
-    const registosFiltrados = registosPermitidos.filter(r => nomesOrg.has(r.pessoa) && (!pessoaFiltro || r.pessoa === pessoaFiltro) && (!projetoFiltro || r.projetoIdInterno === projetoFiltro));
-
-    const { ano, mes } = this.calMesAtual;
-    const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-    if (e.calMesLabel) e.calMesLabel.textContent = `${NOMES_MES[mes]} ${ano}`;
-
-    const primeiroDiaMes = new Date(ano, mes, 1);
-    const ultimoDiaMes = new Date(ano, mes + 1, 0);
-    const inicioGrelha = new Date(primeiroDiaMes);
-    inicioGrelha.setDate(inicioGrelha.getDate() - inicioGrelha.getDay());
-    const fimGrelha = new Date(ultimoDiaMes);
-    fimGrelha.setDate(fimGrelha.getDate() + (6 - fimGrelha.getDay()));
-
-    const porDia = {};
-    registosFiltrados.forEach(r => { (porDia[r.data] = porDia[r.data] || []).push(r); });
-    const deptDe = new Map(recursosOrg.map(r => [r.nome, this.orgDoRecurso(r).deptNome]));
-    Object.values(porDia).forEach(lista => lista.sort((a, b) => (deptDe.get(a.pessoa) || '').localeCompare(deptDe.get(b.pessoa) || '', 'pt') || a.pessoa.localeCompare(b.pessoa, 'pt') || a.projetoNome.localeCompare(b.projetoNome, 'pt')));
-
-    const hojeISO = DateUtil.todayISO();
-    const mostrarPessoaNaBarra = !pessoaFiltro && recursosOrg.length > 1;
-    const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    let html = '<div class="cal-cabecalho">' + DIAS_SEMANA.map(d => `<div>${d}</div>`).join('') + '</div><div class="cal-grelha">';
-    let cursor = new Date(inicioGrelha);
-    while (cursor <= fimGrelha) {
-      const iso = DateUtil.toISO(cursor);
-      const foraDoMes = cursor.getMonth() !== mes;
-      const registosDoDia = porDia[iso] || [];
-      const totalHoras = registosDoDia.reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
-      const blocos = registosDoDia.map(r => {
-        const horas = parseFloat(r.horas) || 0;
-        const altura = Math.max(20, Math.min(horas * 12, 96));
-        const cor = this.corPessoaCalendario(r.pessoa);
-        // Um registo sem projeto (Ausência justificada, Formação, etc.) não tem "projetoNome" — usa
-        // o nome do Tipo de Trabalho no lugar, para nunca mostrar uma barra em branco.
-        const rotulo = r.projetoNome || (r.cliente ? `${this.tipoTrabalhoPorId(r.tipoTrabalhoId).nome} — ${r.cliente}` : this.tipoTrabalhoPorId(r.tipoTrabalhoId).nome);
-        const linha1 = mostrarPessoaNaBarra ? `${escapeHtml(r.pessoa)} — ${escapeHtml(rotulo)}` : escapeHtml(rotulo);
-        const titulo = `${escapeAttr(r.pessoa)} · ${escapeAttr(rotulo)}${this.nomeTarefaRegisto(r) ? ' · ' + escapeAttr(this.nomeTarefaRegisto(r)) : ''} · ${horas}h${r.horaInicio ? ' (' + escapeAttr(IntervaloHoras.rotulo(r.horaInicio, r.horaFim)) + ')' : ''}${r.notas ? ' · ' + escapeAttr(r.notas) : ''}`;
-        return `<div class="cal-bloco" style="height:${altura}px;background:${cor};" title="${titulo}">
-          <span class="cal-bloco-linha1">${linha1}</span>
-          <span class="cal-bloco-linha2">${escapeHtml(this.nomeTarefaRegisto(r) || r.oportunidadeTexto || '')} · ${horas}h</span>
-        </div>`;
-      }).join('');
-      html += `<div class="cal-dia${foraDoMes ? ' fora-mes' : ''}${iso === hojeISO ? ' hoje' : ''}">
-        <div class="cal-dia-cabecalho"><span class="cal-dia-numero">${cursor.getDate()}</span>${totalHoras ? `<span class="cal-dia-total">${totalHoras}h</span>` : ''}</div>
-        <div class="cal-dia-blocos">${blocos}</div>
-      </div>`;
-      cursor = DateUtil.addDays(cursor, 1);
-    }
-    html += '</div>';
-    e.calendarioRegistos.innerHTML = html;
-  },
+  // Vista de equipa: calendário com o preenchimento de cada dia e detalhe por pessoa (js/vista-equipa.js).
+  renderCalendarioRegisto() { VistaEquipa.render(); },
 
   // Alterna entre as três vistas do separador "Dia" — "pessoal" (calendário editável), "equipa"
   // (calendário só de leitura) e "lista" (tabela com todos os registos, filtros e exportação) — sem
@@ -13997,7 +13906,6 @@ const App = {
     if (e.fCalDept) e.fCalDept.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
     if (e.fCalEquipa) e.fCalEquipa.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
     if (e.fCalPessoa) e.fCalPessoa.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
-    if (e.fCalProjeto) e.fCalProjeto.addEventListener('change', () => this.aplicarFiltrosCalendarioRegisto());
     if (e.btnCalMesAnt) e.btnCalMesAnt.addEventListener('click', () => this.navegarMesCalendario(-1));
     if (e.btnCalMesSeg) e.btnCalMesSeg.addEventListener('click', () => this.navegarMesCalendario(1));
     if (e.btnCalHoje) e.btnCalHoje.addEventListener('click', () => this.irParaHojeCalendario());

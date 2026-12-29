@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229q">
+<link rel="stylesheet" href="css/style.css?v=20261229u">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -1312,12 +1312,11 @@
     </div>
 
     <div id="diaModoEquipa" hidden>
-      <p class="pagina-sub">Vista mensal, só de leitura, das horas lançadas por toda a gente — cada barra representa um registo desse dia, com altura proporcional às horas.</p>
+      <p class="pagina-sub">O que a equipa já registou e o que falta, dia a dia. São esperadas 8 h por pessoa em cada dia útil, sem contar feriados nem ausências. Clica num dia para ver o detalhe por pessoa.</p>
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
         <label class="zoom-label">Departamento <select id="fCalDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Equipa <select id="fCalEquipa"><option value="">Todas</option></select></label>
         <label class="zoom-label">Pessoa <select id="fCalPessoa"><option value="">Todas</option></select></label>
-        <label class="zoom-label">Projeto <select id="fCalProjeto"><option value="">Todos</option></select></label>
       </div>
       <div class="cal-topbar">
         <button type="button" id="btnCalMesAnt" class="ib" data-icone="chevron-left" data-tip="Mês anterior" aria-label="Mês anterior"></button>
@@ -1325,7 +1324,11 @@
         <button type="button" id="btnCalMesSeg" class="ib" data-icone="chevron-right" data-tip="Mês seguinte" aria-label="Mês seguinte"></button>
         <strong id="calMesLabel"></strong>
       </div>
-      <div id="calendarioRegistos" class="calendario-registos"></div>
+      <div class="ve-legenda"><span><i class="ve-verde"></i>Todos completos</span><span><i class="ve-amarelo"></i>80% ou mais</span><span><i class="ve-vermelho"></i>Abaixo de 80%</span><span><i class="ve-cinza"></i>Sem registos</span><span><i class="ve-livre"></i>Sem horas a registar</span></div>
+      <div class="ve-area">
+        <div id="calendarioRegistos" class="calendario-registos"></div>
+        <aside id="veDetalhe" class="ve-detalhe" aria-label="Detalhe do dia" hidden></aside>
+      </div>
     </div>
 
     <div id="diaModoLista" hidden>
@@ -1849,6 +1852,8 @@
 <script src="js/comparar.js?v=20261223d"></script>
 <script src="js/forecast-comercial-logica.js?v=20261222d"></script>
 <script src="js/forecast-comercial.js?v=20261223vv"></script>
+<script src="js/preenchimento-dia-logica.js?v=20261229u"></script>
+<script src="js/vista-equipa.js?v=20261229u"></script>
 <script src="js/registo-tipos-logica.js?v=20261229t"></script>
 <script src="js/registo-comercial.js?v=20261229k"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
@@ -1869,6 +1874,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229t"></script>
+<script src="js/app.js?v=20261229u"></script>
 </body>
 </html>
