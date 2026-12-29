@@ -660,7 +660,7 @@
       <button type="button" class="btn btn-sm" data-pes-acao="pessoas:saida" title="Registar a saída desta pessoa da empresa (fica inativa; o histórico mantém-se)">🚪 Saída</button>
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="pessoas:eliminar" title="Eliminar (só pessoas sem histórico — para quem saiu, usa Saída)">🗑 Eliminar</button>
     </div>
-    <p class="pagina-sub">Lista central de pessoas, partilhada por todos os projetos — os mesmos dados de custo/alocação usados no Gantt e na Capacidade. Quem cria conta na plataforma aparece aqui automaticamente (ligado pelo email); define aqui o "Acesso" de quem já tem conta (Administrador/Utilizador). O que cada pessoa pode fazer em cada módulo (incluindo o Comercial) define-se em "Acessos por módulo". Margem bruta calculada automaticamente.</p>
+    <p class="pagina-sub">Lista central de pessoas, partilhada por todos os projetos — os mesmos dados de custo/alocação usados no Gantt e na Capacidade. Quem cria conta na plataforma aparece aqui automaticamente (ligado pelo email); define aqui o "Acesso" de quem já tem conta (Administrador/Utilizador). O que cada pessoa pode fazer em cada módulo (incluindo o Comercial) define-se em "Acessos por módulo". O custo, a venda e a margem vêm do <b>perfil de orçamento</b> de cada pessoa; quem ainda não tem perfil mantém os valores que tinha.</p>
     <div class="pes-filtros" data-pes-filtros="pessoas">
       <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar por nome ou email…" aria-label="Pesquisar pessoas">
       <label>Departamento <select data-pes-f="departamentoId"></select></label>
@@ -681,6 +681,7 @@
             <th data-col="papel" data-sort="papel">Cargo<span class="col-resizer"></span></th>
             <th data-col="departamento" data-sort="departamento">Departamento<span class="col-resizer"></span></th>
             <th data-col="equipa" data-sort="equipa">Equipa<span class="col-resizer"></span></th>
+            <th data-col="perfil" data-sort="perfil">Perfil de orçamento<span class="col-resizer"></span></th>
             <th data-col="precoCusto" data-sort="precoCusto">Preço custo (€/h)<span class="col-resizer"></span></th>
             <th data-col="precoVenda" data-sort="precoVenda">Preço venda (€/h)<span class="col-resizer"></span></th>
             <th data-col="margem" data-sort="margem">Margem bruta<span class="col-resizer"></span></th>
@@ -762,7 +763,8 @@
       <button type="button" class="btn btn-sm" data-perfil-acao="pessoas" title="Ver as pessoas com este perfil">👥 Ver pessoas</button>
       <button type="button" class="btn btn-sm" data-perfil-acao="ativo" title="Um perfil desativado deixa de se poder escolher; os orçamentos que já o usam não mudam">Desativar</button>
     </div>
-    <p class="pagina-sub"><b>Quanto custa e por quanto se vende uma hora de cada tipo de trabalho</b> (ex.: Consultor Sénior). Serve para orçamentar sem escolher uma pessoa; o cargo de cada um na organização é outra coisa e está em «Cargos». Cada perfil tem um <b>custo</b> e uma <b>venda</b> de referência (€/h), que ficam copiados na linha do orçamento e aí se podem ajustar. Na ficha da pessoa pode escolher-se o seu perfil: preenche o custo e a venda de quem ainda não os tem. Mudar um valor aqui não altera os orçamentos já feitos nem os valores das pessoas. Um perfil não se apaga: desativa-se.</p>
+    <p class="pagina-sub"><b>Quanto custa e por quanto se vende uma hora de cada tipo de trabalho</b> (ex.: Consultor Sénior). Serve para orçamentar sem escolher uma pessoa; o cargo de cada um na organização é outra coisa e está em «Cargos». Cada perfil tem um <b>custo</b> e uma <b>venda</b> de referência (€/h), que ficam copiados na linha do orçamento e aí se podem ajustar. <b>São também os valores das pessoas que têm o perfil:</b> mudar um valor aqui muda-o para todas elas, a partir do mês que escolheres. Os meses anteriores e os orçamentos já feitos não mudam. Um perfil não se apaga: desativa-se.</p>
+    <p id="perfisAviso" hidden style="margin:0 0 10px;color:var(--vermelho);"><span></span> <button type="button" class="btn btn-sm" data-perfil-acao="alinhar">Usar os do perfil</button></p>
     <div class="table-scroll" style="max-width:860px;">
       <table class="tabela-crud" id="tabelaPerfis">
         <thead><tr><th>Perfil</th><th>Senioridade</th><th>Custo de referência (€/h)</th><th>Venda de referência (€/h)</th><th>Margem</th><th>Pessoas</th><th>Ativo</th></tr></thead>
@@ -1773,7 +1775,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/crm/reunioes-logica.js?v=20261223nx"></script>
 <script src="js/crm/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261229l"></script>
+<script src="js/sync.js?v=20261229m"></script>
 <script src="js/estado-local-logica.js?v=20261222a"></script>
 <script src="js/gantt.js?v=20261218a"></script>
 <script src="js/capacidade.js?v=20261222cf"></script>
@@ -1784,7 +1786,7 @@
 <script src="js/reserva-historico.js?v=20261207a"></script>
 <script src="js/backup.js?v=20261218a"></script>
 <script src="js/analise-horas.js?v=20261229k"></script>
-<script src="js/analise-financeira.js?v=20261216j"></script>
+<script src="js/analise-financeira.js?v=20261229m"></script>
 <script src="js/crm/crm-logica.js?v=20261228d"></script>
 <script src="js/crm/crm-so-ver.js?v=20261228e"></script>
 <script src="js/tempo-real-logica.js?v=20261221a"></script>
@@ -1808,8 +1810,9 @@
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261222cf"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orc-perfis-logica.js?v=20261229l"></script>
-<script src="js/orc-perfis.js?v=20261229l"></script>
+<script src="js/custos-logica.js?v=20261229m"></script>
+<script src="js/orc-perfis-logica.js?v=20261229m"></script>
+<script src="js/orc-perfis.js?v=20261229m"></script>
 <script src="js/orcamentos.js?v=20261229j"></script>
 <script src="js/orcamento-cartoes-logica.js?v=20261229j"></script>
 <script src="js/orcamento-cartoes.js?v=20261229j"></script>
@@ -1820,13 +1823,13 @@
 <script src="js/agendamento-logica.js?v=20261101a"></script>
 <script src="js/sugestao-gantt-logica.js?v=20261229i"></script>
 <script src="js/sugestao-gantt.js?v=20261218mg"></script>
-<script src="js/recursos-projeto-logica.js?v=20261217f"></script>
+<script src="js/recursos-projeto-logica.js?v=20261229m"></script>
 <script src="js/recursos-projeto.js?v=20261222a"></script>
-<script src="js/recursos-portefolio.js?v=20261218mg"></script>
+<script src="js/recursos-portefolio.js?v=20261229m"></script>
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
-<script src="js/previsao-logica.js?v=20261223ds"></script>
-<script src="js/previsao.js?v=20261222g"></script>
+<script src="js/previsao-logica.js?v=20261229m"></script>
+<script src="js/previsao.js?v=20261229m"></script>
 <script src="js/faturacao-logica.js?v=20261223ft"></script>
 <script src="js/comparar-logica.js?v=20261223d"></script>
 <script src="js/comparar.js?v=20261223d"></script>
@@ -1849,6 +1852,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261229l"></script>
+<script src="js/app.js?v=20261229m"></script>
 </body>
 </html>

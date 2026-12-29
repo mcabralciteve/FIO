@@ -94,24 +94,36 @@ const PrevisaoLogica = {
   // O financiamento é sobre os custos com pessoal, por isso a parte de cada área num I&D é a do seu custo (horas × custo/hora),
   // e não a das suas horas. Devolve (equipaId, pessoa?) → peso de UMA hora: o custo/hora da pessoa; sem pessoa (ou sem custo na
   // ficha), o custo médio da equipa e, na falta dele, o de todos. null nos outros projetos (ou sem custos): contam as horas.
-  //   ativos: recursos { equipaId, precoCusto } que fazem as médias.
+  //   ativos: recursos { equipaId, precoCusto, custosAntes } que fazem as médias.
+  // Com a data (3.º argumento) usa os custos desse mês: uma mudança de custo não altera a repartição dos meses anteriores.
+  C() { return typeof CustosLogica !== 'undefined' ? CustosLogica : require('./custos-logica.js'); },
   pesoDaHora(p, ativos) {
     if (!p || p.tipoProjeto !== 'id') return null;
-    const soma = {}, n = {};
-    let total = 0, k = 0;
-    (ativos || []).forEach(r => {
-      if (r.custoOculto || !(r.precoCusto > 0)) return;
-      const eq = r.equipaId || '';
-      soma[eq] = (soma[eq] || 0) + r.precoCusto; n[eq] = (n[eq] || 0) + 1;
-      total += r.precoCusto; k++;
-    });
-    if (!k) return null;
-    return (equipaId, pessoa) => (pessoa && pessoa.precoCusto > 0 ? pessoa.precoCusto : (n[equipaId] ? soma[equipaId] / n[equipaId] : total / k));
+    const medias = mes => {
+      const soma = {}, n = {};
+      let total = 0, k = 0;
+      (ativos || []).forEach(r => {
+        const c = r.custoOculto ? 0 : this.C().noMes(r, mes);
+        if (!(c > 0)) return;
+        const eq = r.equipaId || '';
+        soma[eq] = (soma[eq] || 0) + c; n[eq] = (n[eq] || 0) + 1;
+        total += c; k++;
+      });
+      return { k, geral: k ? total / k : 0, daEquipa: eq => (n[eq] ? soma[eq] / n[eq] : 0) };
+    };
+    const atual = medias(''), porMes = new Map();
+    if (!atual.k) return null;
+    return (equipaId, pessoa, data) => {
+      const mes = String(data || '').slice(0, 7);
+      if (!porMes.has(mes)) porMes.set(mes, mes ? medias(mes) : atual);
+      const m = porMes.get(mes);
+      return (pessoa && this.C().noMes(pessoa, mes)) || m.daEquipa(equipaId) || m.geral || atual.geral;   // mês sem custo nenhum: todas as horas pesam o mesmo
+    };
   },
   // { equipaId: horas } → o mesmo pesado pelo custo de cada equipa. Sem peso (não é I&D) ou sem horas, fica como está.
-  ponderar(porEquipa, peso) {
+  ponderar(porEquipa, peso, data) {
     if (!porEquipa || !peso) return porEquipa;
-    return Object.fromEntries(Object.entries(porEquipa).map(([eq, h]) => [eq, h * peso(eq)]));
+    return Object.fromEntries(Object.entries(porEquipa).map(([eq, h]) => [eq, h * peso(eq, null, data)]));
   },
 
   // A parte "k" (0 a 1) de um resultado de faturacaoContratada.
@@ -133,7 +145,8 @@ const PrevisaoLogica = {
   //   ocupacao (0 a 1, I&D): cada hora registada conta como 1/ocupacao horas do orçamento.
   // Devolve { rec, fat, recPorEquipa: { equipaId: { mês: € } } }. A parte de cada equipa num mês é a sua quota das horas desse mês
   // (num mês sem horas — o do fecho —, a das horas acumuladas; sem horas nenhumas, fica na equipa do projeto).
-  // "quotas" (orçamento por área): onde fica o que se reconhece sem horas nenhumas, em vez da equipa do projeto.
+  // "quotas" (orçamento por área): onde fica o que se reconhece sem horas nenhumas, em vez da equipa do projeto; pode ser uma
+  // função do mês ('AAAA-MM'), para usar os custos da época.
   realizadoDoProjeto({ valorVendido, horasVendidas, equipaProjeto, horas, faturas, dataConclusao, hojeISO, meses, quotas, ocupacao }) {
     const mesHoje = hojeISO.slice(0, 7);
     const rec = this.vazio(meses), fat = this.vazio(meses), recPorEquipa = {};
@@ -164,7 +177,7 @@ const PrevisaoLogica = {
       anterior = total;
       if (!(m in rec) || Math.abs(doValor) < 0.005) return;
       rec[m] = doValor;
-      const base = soma(doMes) > 0 ? doMes : (acum > 0 ? acumEq : (quotas || { [equipaProjeto || '']: 1 }));
+      const base = soma(doMes) > 0 ? doMes : (acum > 0 ? acumEq : ((typeof quotas === 'function' ? quotas(m) : quotas) || { [equipaProjeto || '']: 1 }));
       const t = soma(base);
       Object.entries(base).forEach(([eq, h]) => { const parte = recPorEquipa[eq] || (recPorEquipa[eq] = this.vazio(meses)); parte[m] += doValor * h / t; });
     });
@@ -444,7 +457,7 @@ const PrevisaoLogica = {
   // Custo da equipa por mês: cada pessoa custa dias úteis × horasDia × custo/hora — férias incluídas (o salário é pago), feriados não.
   // Por omissão o mês atual conta só a partir de hoje (o que falta); com desdeISO = '' os meses contam inteiros (mapa do ano civil,
   // que inclui o já realizado). Quem tem data de saída conta até esse dia; uma pessoa inativa sem data de saída não conta.
-  // pessoas: [{ id, precoCusto, ativo, dataSaida }].
+  // Cada mês usa o custo que a pessoa tinha nesse mês. pessoas: [{ id, precoCusto, custosAntes, ativo, dataSaida }].
   custoEquipa({ pessoas, meses, hojeISO, feriados, horasDia, desdeISO }) {
     const porMes = this.vazio(meses), semCusto = [];
     const desde = desdeISO === undefined ? hojeISO : desdeISO;
@@ -459,7 +472,7 @@ const PrevisaoLogica = {
       meses.forEach(m => {
         const chave = m + '|' + (p.dataSaida || '');
         if (!dias.has(chave)) dias.set(chave, this.diasUteisDoMes(m, feriados, desde, p.dataSaida || null));
-        porMes[m] += dias.get(chave) * (horasDia || 8) * p.precoCusto;
+        porMes[m] += dias.get(chave) * (horasDia || 8) * this.C().noMes(p, m);
       });
     });
     return { porMes, nPessoas, semCusto };

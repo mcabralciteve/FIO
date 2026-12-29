@@ -2,6 +2,7 @@
 // Um perfil: { id, nome, senioridade, precoVenda, precoCusto, custoOculto, ordem, ativo }, com UM custo e UMA venda de referência (€/h).
 // Vêm de crm_orc_perfis e, o custo, da tabela protegida crm_orc_perfis_custos (supabase/crm/crm_orc_perfis.sql).
 const OrcPerfisLogica = {
+  C() { return typeof CustosLogica !== 'undefined' ? CustosLogica : require('./custos-logica.js'); },
   n(v) { const x = Number(v); return Number.isFinite(x) ? x : 0; },
   _norm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); },
 
@@ -47,16 +48,40 @@ const OrcPerfisLogica = {
     else return { erro: 'Campo desconhecido.' };
     return { perfil: p };
   },
-  // Uma pessoa com este perfil: os valores de referência só preenchem o que ela ainda não tem (0 ou vazio), nunca o que já
-  // tem. Devolve { precoCusto, precoVenda }, cada um com o valor a pôr ou null. Sem acesso ao custo do perfil, não o sugere.
-  sugerirPessoa(p, pessoa) {
-    const d = this.diferencas(p, pessoa), x = pessoa || {};
-    return { precoCusto: this.n(x.precoCusto) > 0 ? null : d.precoCusto, precoVenda: this.n(x.precoVenda) > 0 ? null : d.precoVenda };
+  // ---- O perfil manda nos valores das pessoas que o têm ----
+  // Cada pessoa guarda uma CÓPIA do custo e da venda do seu perfil (recurso.precoCusto / precoVenda): é essa cópia que a Previsão,
+  // os projetos, a Capacidade e os orçamentos leem. Um valor por preencher no perfil (0), ou a que não se tem acesso, não se copia:
+  // a pessoa mantém o que tinha. Quem não tem perfil também.
+  valoresPara(p, pessoa) {
+    const x = pessoa || {}, ref = (v, seu) => (v > 0 ? v : this.n(seu));
+    return { precoCusto: p && !p.custoOculto ? ref(p.precoCusto, x.precoCusto) : this.n(x.precoCusto), precoVenda: p ? ref(p.precoVenda, x.precoVenda) : this.n(x.precoVenda) };
   },
-  // Os valores de referência diferentes dos da pessoa (null = igual, por preencher no perfil ou sem acesso).
-  diferencas(p, pessoa) {
-    const x = pessoa || {}, dif = (ref, seu) => (ref > 0 && ref !== this.n(seu) ? ref : null);
-    return { precoCusto: p && !p.custoOculto ? dif(p.precoCusto, x.precoCusto) : null, precoVenda: p ? dif(p.precoVenda, x.precoVenda) : null };
+  pessoasDe(perfil, recursos) { return (recursos || []).filter(r => r.perfilOrcamentoId === perfil.id); },
+  // Pessoas cuja cópia não é igual ao perfil (ex.: receberam-no antes desta regra, ou uma gravação falhou a meio).
+  desalinhadas(perfis, recursos) {
+    return (recursos || []).filter(r => {
+      const p = r.perfilOrcamentoId && !r.custoOculto && (perfis || []).find(x => x.id === r.perfilOrcamentoId);
+      if (!p) return false;
+      const v = this.valoresPara(p, r);
+      return v.precoCusto !== this.n(r.precoCusto) || v.precoVenda !== this.n(r.precoVenda);
+    });
+  },
+  // Põe a cópia em dia. Altera os recursos dados e devolve quantos mudaram. "desde" ({ mes, sempreSeZero }): a partir de quando vale
+  // o custo novo (ver CustosLogica.mudar); a venda não tem histórico, porque não entra em resultados passados.
+  alinhar(perfis, recursos, desde) {
+    const l = this.desalinhadas(perfis, recursos);
+    l.forEach(r => this._copiar(perfis.find(p => p.id === r.perfilOrcamentoId), r, desde));
+    return l.length;
+  },
+  _copiar(perfil, recurso, desde) {
+    const v = this.valoresPara(perfil, recurso);
+    this.C().mudar(recurso, v.precoCusto, desde);
+    recurso.precoVenda = v.precoVenda;
+  },
+  // Dá (ou tira, com perfil null) o perfil a uma pessoa. Ao tirar, ficam os últimos valores.
+  atribuir(recurso, perfil, desde) {
+    recurso.perfilOrcamentoId = perfil ? perfil.id : null;
+    if (perfil) this._copiar(perfil, recurso, desde);
   },
   linhaPerfil(p) { return { id: p.id, nome: p.nome, senioridade: p.senioridade, preco_venda: p.precoVenda, ordem: p.ordem, ativo: p.ativo }; },
   linhaCusto(p) { return { perfil_id: p.id, preco_custo: p.precoCusto }; }

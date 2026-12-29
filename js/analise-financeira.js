@@ -63,7 +63,7 @@ const AnaliseFinanceira = {
   //   dataConclusao: data real de conclusão — só para projetos concluídos ('' nos outros, cancelados incluídos)
   //   ocupacao: ocupação prevista de um I&D (0 a 1): cada hora registada conta como 1/ocupacao horas do orçamento
   // Devolve: { porMes: { 'AAAA-MM': { horasTotal, reconhecido, planeado, faturado, porEquipa: { equipaId: { horas, share, reconhecido, planeado, faturado } } } } }
-  //   quotas: { equipaId: fração } do orçamento de horas por área (I&D); substitui a equipa do projeto enquanto não há horas
+  //   quotas: { equipaId: fração } do orçamento de horas por área (I&D), ou uma função do mês que as devolve; substitui a equipa do projeto enquanto não há horas
   curvaProjeto({ valorVendido, horasVendidas, equipaIdProjeto, horas, faturas, meses, dataConclusao, quotas, ocupacao }) {
     if (!horasVendidas) return null;
     valorVendido = valorVendido || 0;
@@ -96,7 +96,7 @@ const AnaliseFinanceira = {
         // Ainda sem nenhuma hora lançada, mas já há faturas planeadas/emitidas (ex.: adiantamento
         // no arranque) ou o projeto foi concluído sem horas — atribui-se à equipa própria do projeto,
         // a única pista que existe nesse caso.
-        Object.entries(quotas || { [equipaIdProjeto || '']: 1 }).forEach(([eq, share]) => {
+        Object.entries((typeof quotas === 'function' ? quotas(mesChave) : quotas) || { [equipaIdProjeto || '']: 1 }).forEach(([eq, share]) => {
           porEquipa[eq || this.SEM_EQUIPA] = { horas: 0, share, reconhecido: reconhecido * share, planeado: planeado * share, faturado: faturado * share };
         });
       }

@@ -65,12 +65,23 @@ test('horas do projeto: o nome do perfil acompanha a linha sem pessoa e chega ao
   assert.equal(d[0].perfil, 'Gestor');
 });
 
-test('perfil na ficha da pessoa: só preenche o que falta; o resto fica como referência; custo sem acesso não se sugere', () => {
-  const p = { precoCusto: 30, precoVenda: 60, custoOculto: false };
-  assert.deepEqual(P.sugerirPessoa(p, { precoCusto: 0, precoVenda: '' }), { precoCusto: 30, precoVenda: 60 });
-  assert.deepEqual(P.sugerirPessoa(p, { precoCusto: '25', precoVenda: 0 }), { precoCusto: null, precoVenda: 60 });
-  assert.deepEqual(P.diferencas(p, { precoCusto: '25', precoVenda: '60' }), { precoCusto: 30, precoVenda: null });
-  assert.deepEqual(P.sugerirPessoa(Object.assign({}, p, { precoCusto: 0, custoOculto: true }), {}), { precoCusto: null, precoVenda: 60 });
-  assert.deepEqual(P.sugerirPessoa({ precoCusto: 0, precoVenda: 0 }, { precoCusto: 0 }), { precoCusto: null, precoVenda: null });
-  assert.deepEqual(P.sugerirPessoa(null, {}), { precoCusto: null, precoVenda: null });
+test('o perfil manda: a pessoa fica com os valores dele; o que o perfil não tem, ou não se vê, não se copia', () => {
+  const p = { id: 'p', precoCusto: 30, precoVenda: 60, custoOculto: false }, r = { id: 'a', precoCusto: 25, precoVenda: 0 };
+  P.atribuir(r, p);
+  assert.deepEqual(r, { id: 'a', precoCusto: 30, precoVenda: 60, perfilOrcamentoId: 'p' });
+  P.atribuir(r, null);
+  assert.deepEqual(r, { id: 'a', precoCusto: 30, precoVenda: 60, perfilOrcamentoId: null });
+  assert.deepEqual(P.valoresPara({ precoCusto: 0, precoVenda: 70 }, r), { precoCusto: 30, precoVenda: 70 });
+  assert.deepEqual(P.valoresPara({ precoCusto: 0, precoVenda: 70, custoOculto: true }, r), { precoCusto: 30, precoVenda: 70 });
+});
+
+test('mudar um perfil só mexe nas pessoas que o têm e que estão diferentes', () => {
+  const perfis = [{ id: 'p', precoCusto: 30, precoVenda: 60 }, { id: 'q', precoCusto: 0, precoVenda: 0 }];
+  const rs = [{ id: 'a', perfilOrcamentoId: 'p', precoCusto: 20, precoVenda: 60 }, { id: 'b', perfilOrcamentoId: 'p', precoCusto: 30, precoVenda: 60 }, { id: 'c', precoCusto: 9, precoVenda: 9 },
+    { id: 'd', perfilOrcamentoId: 'q', precoCusto: 8, precoVenda: 8 }, { id: 'e', perfilOrcamentoId: 'p', precoCusto: 0, precoVenda: 60, custoOculto: true }, { id: 'f', perfilOrcamentoId: 'apagado', precoCusto: 7, precoVenda: 7 }];
+  assert.deepEqual(P.desalinhadas(perfis, rs).map(r => r.id), ['a']);
+  assert.equal(P.pessoasDe(perfis[0], rs).length, 3);
+  assert.equal(P.alinhar(perfis, rs), 1);
+  assert.deepEqual(rs.map(r => r.precoCusto), [30, 30, 9, 8, 0, 7]);
+  assert.equal(P.alinhar(perfis, rs), 0);
 });

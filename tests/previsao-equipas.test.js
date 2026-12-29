@@ -37,6 +37,7 @@ function montar() {
   const ctx = { App, Crm: { carregado: false }, console, escapeHtml: esc, escapeAttr: esc, DateUtil: { todayISO: () => HOJE }, document: { getElementById: () => null, querySelectorAll: () => [] }, module: undefined };
   vm.createContext(ctx);
   const ler = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8').replace(/if \(typeof module[^\n]*\n?/g, '');
+  vm.runInContext(ler('custos-logica.js'), ctx);
   vm.runInContext(ler('previsao-logica.js'), ctx);
   vm.runInContext(ler('previsao.js'), ctx);
   return { Previsao: vm.runInContext('Previsao', ctx), PL: vm.runInContext('PrevisaoLogica', ctx), ctx };

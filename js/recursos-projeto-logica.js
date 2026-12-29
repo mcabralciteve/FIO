@@ -13,14 +13,15 @@
 //              faz cada hora real valer 1/ocupação horas do orçamento.
 //   Tabela   = previsão × preço de venda da pessoa: o valor "a preço de tabela", só como referência (não existe nos I&D).
 const RecursosProjetoLogica = {
+  C() { return typeof CustosLogica !== 'undefined' ? CustosLogica : require('./custos-logica.js'); },
   TOLERANCIA: 0.5, // horas: diferenças menores não geram aviso
   r2(n) { return Math.round((Number(n) || 0) * 100) / 100; },
 
   // projeto:   { valorVendido, horasVendidas, tipoProjeto, ocupacao (0 a 1), concluido, fechado (concluído ou cancelado) }
-  // recursos:  [{ id, nome, papel, precoCusto, precoVenda }]
+  // recursos:  [{ id, nome, papel, precoCusto, custosAntes, precoVenda }]   (as horas feitas usam o custo do mês em que se fizeram)
   // orcamento: [{ recursoId, horas }] ou null (projeto sem orçamento de horas)
   // tarefas:   [{ id, nome, recursoId, planeado, registado, concluida }]   (uma por tarefa-folha e pessoa)
-  // registos:  [{ pessoa (nome), horas }]   (os registos deste projeto)
+  // registos:  [{ pessoa (nome), data, horas }]   (os registos deste projeto)
   calcular({ projeto, recursos, orcamento, tarefas, registos }) {
     const p = projeto || {}, r2 = n => this.r2(n), tol = this.TOLERANCIA;
     // Ocupação prevista (I&D): só esta fração das horas planeadas custa tempo à equipa (o resto fica livre para serviços), como na
@@ -32,7 +33,7 @@ const RecursosProjetoLogica = {
     (recursos || []).forEach(r => { if (!porNome.has(r.nome)) porNome.set(r.nome, r); });
     const nova = (r) => ({
       recursoId: r ? r.id : null, nome: r ? r.nome : 'Registos sem pessoa na lista', papel: r ? r.papel || '' : '',
-      precoCusto: r ? Number(r.precoCusto) || 0 : 0, precoVenda: r ? Number(r.precoVenda) || 0 : 0, custoOculto: !!(r && r.custoOculto),
+      precoCusto: r ? Number(r.precoCusto) || 0 : 0, custosAntes: (r && r.custosAntes) || [], custoReal: 0, precoVenda: r ? Number(r.precoVenda) || 0 : 0, custoOculto: !!(r && r.custoOculto),
       orcamento: null, planeado: 0, real: 0, falta: 0, tarefas: [], alertas: []
     });
     const linhaDe = (r) => {
@@ -70,7 +71,9 @@ const RecursosProjetoLogica = {
       if (!(h > 0)) return;
       const r = porNome.get(reg.pessoa);
       if (!r) { semPessoa += h; return; }
-      linhaDe(r).real += h;
+      const linha = linhaDe(r);
+      linha.real += h;
+      linha.custoReal += h * this.C().noMes(r, reg.data);
     });
     if (semPessoa > 0) linhaDe(null).real += semPessoa;
 
@@ -79,8 +82,7 @@ const RecursosProjetoLogica = {
       l.previsao = l.real + l.falta;
       const nasTarefas = l.tarefas.reduce((s, t) => s + t.registado, 0);
       l.semTarefa = Math.max(0, r2(l.real - nasTarefas));
-      l.custoReal = l.real * l.precoCusto;
-      l.custoPrevisto = l.previsao * l.precoCusto;
+      l.custoPrevisto = l.custoReal + l.falta * l.precoCusto;
       l.semCusto = l.recursoId !== null && !l.custoOculto && !(l.precoCusto > 0) && l.previsao > 0;
       l.tabela = id ? null : l.previsao * l.precoVenda;
     });
@@ -91,14 +93,14 @@ const RecursosProjetoLogica = {
     const ocupacao = oc;
     const realTotal = lista.reduce((s, l) => s + l.real, 0);
     const reconhecido = !temValor ? 0 : (p.concluido ? valor : valor * Math.min(1, realTotal / ocupacao / vendidas));
-    const quotas = (campo) => {
-      const pesos = lista.map(l => id && l.recursoId !== null ? l[campo] * l.precoCusto : (id ? 0 : l[campo]));
+    const quotas = (campo, custo) => {
+      const pesos = lista.map(l => id && l.recursoId !== null ? l[custo] : (id ? 0 : l[campo]));
       let soma = pesos.reduce((s, x) => s + x, 0);
       let uso = pesos;
       if (!(soma > 0)) { uso = lista.map(l => l[campo]); soma = uso.reduce((s, x) => s + x, 0); } // I&D sem custos: pelas horas
       return uso.map(x => (soma > 0 ? x / soma : 0));
     };
-    const qReal = quotas('real'), qPrev = quotas('previsao');
+    const qReal = quotas('real', 'custoReal'), qPrev = quotas('previsao', 'custoPrevisto');
     lista.forEach((l, i) => {
       l.proveitoReal = temValor ? reconhecido * qReal[i] : null;
       l.proveitoPrevisto = temValor ? valor * qPrev[i] : null;
@@ -180,7 +182,7 @@ const RecursosProjetoLogica = {
 
   // A mesma conta de calcular(), mês a mês. "reais" são as horas já registadas; "futuros" as horas que faltam, repartidas pelos
   // meses em que se espera fazê-las (quem chama usa a mesma distribuição da Capacidade). Cada pessoa soma, no fim, a sua previsão
-  // final. O custo é horas × custo/hora; o proveito previsto da pessoa reparte-se pelos meses na proporção das horas.
+  // final. O custo é horas × custo/hora (o do mês, nas horas já feitas); o proveito previsto da pessoa reparte-se pelos meses na proporção das horas.
   // Devolve { meses, linhas: [{ recursoId, nome, celulas: { mês: { real, futuro, horas, custo, proveito, margem } }, total }], total }.
   porMes(res, reais, futuros) {
     const r2 = n => this.r2(n);
@@ -203,7 +205,7 @@ const RecursosProjetoLogica = {
       const celulas = {}, linhaTotal = vazio();
       meses.forEach(m => {
         const real = ((reais[chave] || {})[m]) || 0, futuro = ((futuros[chave] || {})[m]) || 0, horas = real + futuro;
-        const custo = horas * l.precoCusto;
+        const custo = real * this.C().noMes(l, m) + futuro * l.precoCusto;
         const proveito = res.temValor ? (somaHoras > 0 ? l.proveitoPrevisto * horas / somaHoras : 0) : null;
         const c = { real, futuro, horas, custo, proveito, margem: res.temValor ? proveito - custo : null };
         celulas[m] = c; somar(linhaTotal, c); somar(total.celulas[m], c);

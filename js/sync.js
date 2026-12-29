@@ -332,6 +332,7 @@ const Sync = {
     return { data: todas, error: null };
   },
   // Custo por hora de cada pessoa e de cada cargo (supabase/financeiro_protecao_4.sql): tabelas protegidas, só o Administrador escreve.
+  // Os custos anteriores (recursos_custos_historico) gravam-se ANTES do atual: se falharem, o atual não muda e o passado fica protegido.
   // Só se grava o que mudou e que a pessoa pode ver (custoOculto = a base não o devolveu); quem não tem direitos recebe 42501 e segue.
   async gravarCustos(antes, depois) {
     if (!this.temCustosPessoas) return;
@@ -342,11 +343,17 @@ const Sync = {
     const antesCar = new Map(((antes && antes.cargos) || []).map(c => [c.id, c]));
     const cargos = this.temCargos ? ((depois && depois.cargos) || []).filter(c => !c.custoOculto && (!antesCar.has(c.id) || mudou(antesCar.get(c.id).precoCusto, c.precoCusto)))
       .map(c => ({ cargo_id: c.id, preco_custo: c.precoCusto === null || c.precoCusto === undefined || c.precoCusto === '' ? null : Number(c.precoCusto) })) : [];
-    for (const [tabela, linhas, chave] of [['recursos_custos', pessoas, 'recurso_id'], ['cargos_custos', cargos, 'cargo_id']]) {
+    const hist = this.temCustosHistorico ? CustosLogica.diferencas(antes && antes.recursos, depois && depois.recursos) : { gravar: [], apagar: [] };
+    // (pessoa nova: a linha dela em "recursos" já foi gravada antes de aqui chegar)
+    for (const [tabela, linhas, chave] of [['recursos_custos_historico', hist.gravar, 'recurso_id,ate'], ['recursos_custos', pessoas, 'recurso_id'], ['cargos_custos', cargos, 'cargo_id']]) {
       if (!linhas.length) continue;
       const { error } = await supabaseClient.from(tabela).upsert(linhas, { onConflict: chave });
       if (error && error.code !== '42501') throw error;
       if (error) console.warn('Sem direitos para gravar custos por hora: não foram gravados.', error);
+    }
+    for (const l of hist.apagar) {   // desfazer uma mudança
+      const { error } = await supabaseClient.from('recursos_custos_historico').delete().eq('recurso_id', l.recurso_id).eq('ate', l.ate);
+      if (error && error.code !== '42501') throw error;
     }
   },
   // Valor vendido e orçamento base de um projeto vão para a tabela protegida (função gravar_financeiro_projeto): só escreve se mudou
@@ -366,7 +373,7 @@ const Sync = {
     this._finGravado[projeto.id] = marca;
   },
   async carregarDeSupabase() {
-    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf, rc, cc] = await Promise.all([
+    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf, rc, cc, rch] = await Promise.all([
       supabaseClient.from('equipas').select('*'),
       supabaseClient.from('departamentos').select('*'),
       supabaseClient.from('recursos').select('*'),
@@ -406,7 +413,9 @@ const Sync = {
       this.lerTudo('projetos_financeiro', [], ['projeto_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
       // Custo por hora das pessoas e dos cargos (supabase/financeiro_protecao_4.sql): a base só devolve as linhas que esta pessoa pode ver.
       this.lerTudo('recursos_custos', [], ['recurso_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
-      this.lerTudo('cargos_custos', [], ['cargo_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
+      this.lerTudo('cargos_custos', [], ['cargo_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
+      // Custos anteriores (supabase/custos_historico.sql): sem a tabela, o passado usa o custo atual, como sempre usou.
+      this.lerTudo('recursos_custos_historico', [], ['recurso_id', 'ate']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
     ]);
     [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt].forEach(r => { if (r.error) throw r.error; });
     if (he.error) { console.warn('historico_equipas ainda não existe no Supabase — corre supabase/schema.sql. A app continua, mas sem histórico de mudanças de equipa.', he.error); he.data = []; }
@@ -434,7 +443,10 @@ const Sync = {
     // Sem a tabela nova (SQL por correr) lê-se o custo das colunas antigas; com ela, uma pessoa/cargo sem linha visível tem o custo oculto.
     this.temCustosPessoas = !rc.error && !cc.error;
     if (!this.temCustosPessoas) console.warn('recursos_custos/cargos_custos ainda não existem no Supabase — corre supabase/financeiro_protecao_4.sql. A app lê o custo das colunas antigas.', rc.error || cc.error);
-    const custoDaPessoa = {}, custoDoCargo = {};
+    this.temCustosHistorico = this.temCustosPessoas && !rch.error;
+    const custoDaPessoa = {}, custoDoCargo = {}, custosAntes = {};
+    ((this.temCustosHistorico && rch.data) || []).forEach(l => { (custosAntes[l.recurso_id] = custosAntes[l.recurso_id] || []).push({ ate: l.ate, custo: Number(l.preco_custo) || 0 }); });
+    Object.values(custosAntes).forEach(l => l.sort((a, b) => a.ate.localeCompare(b.ate)));
     (rc.data || []).forEach(l => { custoDaPessoa[l.recurso_id] = l; });
     (cc.data || []).forEach(l => { custoDoCargo[l.cargo_id] = l; });
     const paraNum = v => (v === null || v === undefined ? null : Number(v));
@@ -458,7 +470,7 @@ const Sync = {
       const custoOculto = this.temCustosPessoas && !l;
       return {
       id: r.id, nome: r.nome, email: r.email || '', papel: r.papel, equipaId: r.equipa_id, cargoId: r.cargo_id || null, departamentoId: r.departamento_id || null, perfilOrcamentoId: r.perfil_orcamento_id || null,
-      precoCusto: custoOculto ? 0 : (Number(l ? l.preco_custo : r.preco_custo) || 0), custoOculto, precoVenda: Number(r.preco_venda) || 0,
+      precoCusto: custoOculto ? 0 : (Number(l ? l.preco_custo : r.preco_custo) || 0), custoOculto, custosAntes: custosAntes[r.id] || [], precoVenda: Number(r.preco_venda) || 0,
       authUserId: r.auth_user_id, acesso: r.acesso, lembretesEmail: r.lembretes_email !== false, resumoSecoes: r.resumo_secoes || {},
       pilotoLembretes: !!r.piloto_lembretes,
       // Pessoas inativas (supabase/pessoas_inativas.sql): sem as colunas, toda a gente é "ativa".

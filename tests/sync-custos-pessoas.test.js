@@ -17,7 +17,7 @@ function montar(erroUpsert) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'sync.js'), 'utf8'), ctx);
   const Sync = vm.runInContext('Sync', ctx);
   Sync.temCustosPessoas = true; Sync.temCargos = true;
-  return { Sync, upserts };
+  return { Sync, upserts, ctx };
 }
 const J = o => JSON.parse(JSON.stringify(o));
 
@@ -67,4 +67,28 @@ test('custo oculto: a vista Recursos do projeto não avisa «sem custo/hora»', 
   const l = id => (r.linhas || r.pessoas || []).find(x => x.recursoId === id);
   assert.equal(l('a').semCusto, false);
   assert.equal(l('b').semCusto, true);
+});
+
+test('custo com histórico: grava-se primeiro o anterior; se falhar, o atual não muda; desfazer apaga', async () => {
+  const historico = (erro) => {
+    const m = montar(), ordem = [];
+    m.Sync.temCustosHistorico = true;
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'custos-logica.js'), 'utf8'), m.ctx);
+    m.ctx.supabaseClient.from = t => ({
+      upsert: async l => { ordem.push([t, J(l)]); return { error: erro || null }; },
+      delete: () => ({ eq: (c1, v1) => ({ eq: async (c2, v2) => { ordem.push(['apagar ' + t, { [c1]: v1, [c2]: v2 }]); return { error: null }; } }) })
+    });
+    return { Sync: m.Sync, ordem };
+  };
+  const a = { recursos: [{ id: 'a', precoCusto: 20, custosAntes: [] }], cargos: [] };
+  const d = { recursos: [{ id: 'a', precoCusto: 30, custosAntes: [{ ate: '2026-12-01', custo: 20 }] }], cargos: [] };
+  const h = historico();
+  await h.Sync.gravarCustos(a, d);
+  assert.deepEqual(h.ordem, [['recursos_custos_historico', [{ recurso_id: 'a', ate: '2026-12-01', preco_custo: 20 }]], ['recursos_custos', [{ recurso_id: 'a', preco_custo: 30 }]]]);
+  h.ordem.length = 0;
+  await h.Sync.gravarCustos(d, a);
+  assert.deepEqual(h.ordem, [['recursos_custos', [{ recurso_id: 'a', preco_custo: 20 }]], ['apagar recursos_custos_historico', { recurso_id: 'a', ate: '2026-12-01' }]]);
+  const f = historico({ code: 'XX000', message: 'falhou' });
+  await assert.rejects(() => f.Sync.gravarCustos(a, d));
+  assert.equal(f.ordem.length, 1);
 });

@@ -78,11 +78,12 @@ const Previsao = {
         const valor = parseFloat(r.horas) || 0;
         let m = String(r.data || '').slice(0, 7);
         if (m > mesHoje) m = mesHoje;
-        if (pessoa && pessoa.precoCusto > 0 && meses.includes(m)) {
+        const custoHora = L.C().noMes(pessoa, m);   // o custo da época, não o atual
+        if (custoHora > 0 && meses.includes(m)) {
           const alvo = custoRealEq[equipaId] || (custoRealEq[equipaId] = L.vazio(meses));
-          alvo[m] += valor * pessoa.precoCusto;
+          alvo[m] += valor * custoHora;
         }
-        return peso ? { data: r.data, equipaId, valor, peso: valor * peso(equipaId, pessoa) } : { data: r.data, equipaId, valor };
+        return peso ? { data: r.data, equipaId, valor, peso: valor * peso(equipaId, pessoa, m) } : { data: r.data, equipaId, valor };
       });
       // Horas por fazer de cada tarefa, também por EQUIPA do consultor (consultor sem equipa, ou que já não existe, conta na equipa do projeto).
       // Ao mesmo tempo, o custo dessas horas por mês e por equipa (custo/hora de cada consultor) — para a rentabilidade.
@@ -119,7 +120,7 @@ const Previsao = {
       const fat = semFat || cancelado ? this.semFaturas(meses) : L.faturacaoContratada({ faturas, hojeISO, meses });
       const real = L.realizadoDoProjeto({
         valorVendido: p.valorVendido, horasVendidas: p.horasVendidas, equipaProjeto: p.equipaId || '', horas: horasReais, faturas,
-        dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses, quotas: quotaArea, ocupacao: ocup
+        dataConclusao: concluido ? p.dataConclusao || '' : '', hojeISO, meses, quotas: peso ? m => L.quotas(L.ponderar(porArea, peso, m)) : quotaArea, ocupacao: ocup
       });
       const temReal = L.total(real.rec, meses) > 0.5 || L.total(real.fat, meses) > 0.5;
       const comReceita = p.valorVendido > 0 && p.horasVendidas > 0;

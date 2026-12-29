@@ -55,7 +55,10 @@ const OrcPerfis = {
       if (b.dataset.perfilAcao === 'novo') this.criar();
       else if (p && b.dataset.perfilAcao === 'editar') this.focar(p.id);
       else if (p && b.dataset.perfilAcao === 'pessoas') { App.filtroOrg.pessoas = { perfilId: p.id }; App.abaOrg = 'pessoas'; App.renderTabelaRecursosCentral(); }
-      else if (p && b.dataset.perfilAcao === 'ativo') this.alterar(p.id, 'ativo', !p.ativo);
+      else if (b.dataset.perfilAcao === 'alinhar') {
+        const l = OrcPerfisLogica.desalinhadas(this.lista, App.state.recursos);
+        if (l.length) this.pedirMes({ titulo: 'Usar os valores do perfil', texto: `Passam a ter os valores do seu perfil: ${l.map(x => x.nome).join(', ')}.`, pessoas: l, aoConfirmar: desde => this.alinhar(this.lista, desde) });
+      } else if (p && b.dataset.perfilAcao === 'ativo') this.alterar(p.id, 'ativo', !p.ativo);
     });
     raiz.addEventListener('change', ev => {
       const c = ev.target.closest('[data-perfil-campo]');
@@ -76,6 +79,10 @@ const OrcPerfis = {
     ps.disabled = !p; ps.hidden = Sync.temPerfilPessoa !== true;
     const at = raiz.querySelector('[data-perfil-acao="ativo"]');
     at.disabled = !p; at.textContent = p && !p.ativo ? 'Reativar' : 'Desativar';
+    const fora = Sync.temPerfilPessoa === true && this.carregado ? OrcPerfisLogica.desalinhadas(this.lista, App.state.recursos).length : 0;
+    const av = raiz.querySelector('#perfisAviso');
+    av.hidden = !fora;
+    av.querySelector('span').textContent = fora === 1 ? '1 pessoa tem valores diferentes dos do seu perfil.' : `${fora} pessoas têm valores diferentes dos do seu perfil.`;
     document.getElementById('perfisN').textContent = this.lista.filter(x => x.ativo).length;
   },
   render() {
@@ -116,12 +123,63 @@ const OrcPerfis = {
   async alterar(id, campo, valor) {
     const r = OrcPerfisLogica.alterar(this.lista, id, campo, valor);
     if (r.erro) { App.toast(r.erro); this.render(); return; }
-    this.lista = this.lista.map(p => (p.id === id ? r.perfil : p));
+    const p = r.perfil, antes = this.lista.find(x => x.id === id), preco = campo === 'precoCusto' || campo === 'precoVenda';
+    const afetadas = preco && p[campo] > 0 && Sync.temPerfilPessoa === true ? OrcPerfisLogica.pessoasDe(p, App.state.recursos).filter(x => !(campo === 'precoCusto' && x.custoOculto) && OrcPerfisLogica.n(x[campo]) !== p[campo]) : [];
+    if (!afetadas.length) return this.aplicar(p, campo);
+    const quem = afetadas.length === 1 ? 'a pessoa que tem' : `as ${afetadas.length} pessoas que têm`;
+    const texto = `${campo === 'precoCusto' ? 'O custo' : 'A venda'} de "${OrcPerfisLogica.rotulo(p)}" passa de ${antes[campo]} para ${p[campo]} €/h, também para ${quem} este perfil. Os orçamentos já feitos não mudam.`;
+    this.render();   // o campo volta ao valor anterior até se confirmar
+    if (campo === 'precoCusto') this.pedirMes({ titulo: 'Mudar o custo do perfil', texto, pessoas: afetadas, aoConfirmar: desde => this.aplicar(p, campo, desde) });
+    else if (confirm(texto + ' Continuar?')) await this.aplicar(p, campo);
+  },
+  // Guarda o perfil alterado e, se foi um valor, copia-o para as pessoas que o têm.
+  async aplicar(p, campo, desde) {
+    this.lista = this.lista.map(x => (x.id === p.id ? p : x));
     // Só a margem e a barra mudam: não se refaz a tabela, para não se perder o campo em que já se está a escrever.
-    const tr = this.painel().querySelector(`tr[data-id="${CSS.escape(id)}"]`);
-    if (tr) { tr.children[4].textContent = OrcLogica.pct(OrcPerfisLogica.margemPct(r.perfil)); tr.querySelector('[data-perfil-campo="ativo"]').checked = r.perfil.ativo; }
+    const tr = this.painel().querySelector(`tr[data-id="${CSS.escape(p.id)}"]`);
+    if (tr) {
+      tr.children[4].textContent = OrcLogica.pct(OrcPerfisLogica.margemPct(p)); tr.querySelector('[data-perfil-campo="ativo"]').checked = p.ativo;
+      const c = tr.querySelector(`[data-perfil-campo="${campo}"]`);
+      if (c && c.type === 'number') c.value = p[campo] || '';
+    }
     this.atualizarBarra();
-    await this.guardar(r.perfil, campo === 'precoCusto');
+    if (await this.guardar(p, campo === 'precoCusto') && (campo === 'precoCusto' || campo === 'precoVenda')) this.alinhar([p], desde);
+  },
+  // Copia os valores dos perfis dados para as pessoas que os têm (só grava as que mudam).
+  alinhar(perfis, desde) {
+    const n = OrcPerfisLogica.alinhar(perfis, App.state.recursos, desde);
+    if (n) { App.persist(); App.renderTabelaRecursosCentral(); App.toast(`Valores atualizados em ${n} pessoa${n === 1 ? '' : 's'}.`); }
+    this.atualizarBarra();
+  },
+  // Pergunta a partir de que mês vale um custo novo; os meses anteriores ficam com o que tinham. Fechar a janela = não mudar nada.
+  // pessoas: as que mudam de custo. aoConfirmar recebe { mes, sempreSeZero } (vazio sem a tabela do histórico: aí o passado também muda).
+  pedirMes({ titulo, texto, pessoas, aoConfirmar }) {
+    if (Sync.temCustosHistorico !== true) {
+      if (confirm(texto + ' Os resultados dos meses passados também mudam (falta correr supabase/custos_historico.sql). Continuar?')) aoConfirmar({});
+      return;
+    }
+    App.abrirModal(titulo, `<p style="margin-top:0;">${escapeHtml(texto)}</p>${this.htmlMes(pessoas.filter(x => !(x.precoCusto > 0)).length)}
+      <div class="barra-guardar"><span class="hint barra-msg" id="mesMsg"></span><button type="button" class="btn btn-primary" id="btnMesOk">Mudar o custo</button><button type="button" class="btn" id="btnMesCancelar">Cancelar</button></div>`);
+    const q = s => App.els.modalCorpo.querySelector(s);
+    q('#btnMesCancelar').addEventListener('click', () => App.fecharModal());
+    q('#btnMesOk').addEventListener('click', () => {
+      const desde = this.lerMes(App.els.modalCorpo);
+      if (desde.erro) { q('#mesMsg').style.color = 'var(--vermelho)'; q('#mesMsg').textContent = desde.erro; return; }
+      App.fecharModal();
+      aoConfirmar(desde);
+    });
+  },
+  htmlMes(aZero) {
+    const mes = DateUtil.todayISO().slice(0, 7);
+    return `<label>Custo novo a partir de <input type="month" data-mes-custo value="${mes}" max="${mes}" style="max-width:200px;"></label>
+      <p class="hint" style="margin:4px 0 0;">Os meses anteriores ficam com o custo que tinham, na Previsão e nos projetos.</p>
+      ${aZero ? `<label style="flex-direction:row;align-items:center;gap:8px;margin-top:8px;"><input type="checkbox" data-mes-zero> <span>${aZero === 1 ? 'A pessoa que está' : `As ${aZero} pessoas que estão`} a 0 €/h ${aZero === 1 ? 'passa' : 'passam'} a ter este custo também nos meses anteriores</span></label>` : ''}`;
+  },
+  lerMes(raiz) {
+    const mes = raiz.querySelector('[data-mes-custo]').value, zero = raiz.querySelector('[data-mes-zero]');
+    if (!CustosLogica.mesValido(mes)) return { erro: 'Indica o mês (AAAA-MM).' };
+    if (mes > DateUtil.todayISO().slice(0, 7)) return { erro: 'O mês não pode ser no futuro.' };
+    return { mes, sempreSeZero: !!(zero && zero.checked) };
   },
   async criar() {
     const p = OrcPerfisLogica.novo(this.lista, crypto.randomUUID());
