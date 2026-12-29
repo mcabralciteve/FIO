@@ -96,7 +96,6 @@ const App = {
   // Decisões (aprovar/rejeitar) marcadas no Calendário de Férias, ainda não submetidas — chave é o
   // id do registo pendente, valor é 'aprovar'/'rejeitar' (ver alternarDiaFerias/submeterDecisoesFerias).
   decisoesFerias: null,
-  calEquipaAusenciasMes: null,
   alocMesAtual: null,
   CORES_CALENDARIO: ['#2a6a9a', '#1f8a5b', '#c8951f', '#6b4fa0', '#3e8fc0', '#b0562f', '#4a8f7a', '#8a4f7a'],
   filtrosFaturacao: { dept: '', area: '', cliente: '', gestor: '', projeto: '', estado: '', de: '', ate: '', numRegisto: '' },
@@ -403,8 +402,6 @@ const App = {
       ausModoLista: document.getElementById('ausModoLista'),
       ausModoEquipa: document.getElementById('ausModoEquipa'),
       ausModoCalendario: document.getElementById('ausModoCalendario'),
-      calendarioEquipaAusencias: document.getElementById('calendarioEquipaAusencias'),
-      equipaAusMesLabel: document.getElementById('equipaAusMesLabel'),
       selPessoaCalFerias: document.getElementById('selPessoaCalFerias'),
       fCalAusDept: document.getElementById('fCalAusDept'),
       fCalAusEquipa: document.getElementById('fCalAusEquipa'),
@@ -7218,7 +7215,7 @@ const App = {
     if (e.btnModoAusLista) e.btnModoAusLista.classList.toggle('ativo', lista);
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.classList.toggle('ativo', equipa);
     if (e.btnModoAusCalendario) e.btnModoAusCalendario.classList.toggle('ativo', calendario);
-    if (equipa) { this.renderCalendarioEquipaAusencias(); this.centrarHojeCalendario(); }
+    if (equipa) this.renderCalendarioEquipaAusencias();
     if (calendario) this.renderCalendarioFerias();
     AusPedidos.render();
   },
@@ -7661,85 +7658,9 @@ const App = {
     window.open(`mailto:${destinatarios.join(',')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\n'))}`, '_blank');
   },
 
-  // ---------- Ausências: Vista de Equipa (calendário mensal, colorido por pessoa) ----------
-  // Mesmo padrão visual dos outros calendários de equipa (Alocações/Registo do Dia — .cal-grelha/
-  // .cal-dia/.cal-bloco, cor por pessoa via corPessoaCalendario), mas a fonte de dados é
-  // state.ausencias (qualquer tipo, não só Férias) em vez de tarefas/registos. Usa os mesmos
-  // filtros Direção/Área/Colaborador partilhados com a Lista (fAusDept/fAusEquipa/fAusPessoa).
-  navegarMesEquipaAusencias(delta) {
-    if (!this.calEquipaAusenciasMes) { const hoje = new Date(); this.calEquipaAusenciasMes = { ano: hoje.getFullYear(), mes: hoje.getMonth() }; }
-    let { ano, mes } = this.calEquipaAusenciasMes;
-    mes += delta;
-    if (mes < 0) { mes = 11; ano--; } else if (mes > 11) { mes = 0; ano++; }
-    this.calEquipaAusenciasMes = { ano, mes };
-    this.renderCalendarioEquipaAusencias();
-    this.centrarHojeCalendario();
-  },
-  irParaHojeEquipaAusencias() {
-    const hoje = new Date();
-    this.calEquipaAusenciasMes = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
-    this.renderCalendarioEquipaAusencias();
-    this.centrarHojeCalendario();
-  },
-  renderCalendarioEquipaAusencias() {
-    const e = this.els;
-    if (!e.calendarioEquipaAusencias) return;
-    if (!this.calEquipaAusenciasMes) { const hoje = new Date(); this.calEquipaAusenciasMes = { ano: hoje.getFullYear(), mes: hoje.getMonth() }; }
-
-    // Direção → Área → Colaborador — os mesmos <select>s da Lista (ver renderTabelaAusencias);
-    // funcionam em qualquer um dos dois modos porque só dependem de escopoAusenciasPermitido() e
-    // de filtrosAusencias, nunca do modo ativo.
-    const escopo = this.escopoAusenciasPermitido();
-    const recursosOrg = this.aplicarFiltroOrg(e.fAusDept, e.fAusEquipa, escopo, this.filtrosAusencias);
-    const valorPessoa = this.filtrosAusencias.pessoa;
-    const pessoasOrdenadas = [...recursosOrg].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    e.fAusPessoa.innerHTML = '<option value="">Todos</option>' + pessoasOrdenadas.map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
-    e.fAusPessoa.value = recursosOrg.some(r => r.id === valorPessoa) ? valorPessoa : '';
-    this.filtrosAusencias.pessoa = e.fAusPessoa.value;
-    const recursosFinal = this.filtrosAusencias.pessoa ? recursosOrg.filter(r => r.id === this.filtrosAusencias.pessoa) : recursosOrg;
-    const idsFinal = new Set(recursosFinal.map(r => r.id));
-
-    const { ano, mes } = this.calEquipaAusenciasMes;
-    const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-    if (e.equipaAusMesLabel) e.equipaAusMesLabel.textContent = `${NOMES_MES[mes]} ${ano}`;
-
-    const primeiroDiaMes = new Date(ano, mes, 1);
-    const ultimoDiaMes = new Date(ano, mes + 1, 0);
-    const inicioGrelha = new Date(primeiroDiaMes);
-    inicioGrelha.setDate(inicioGrelha.getDate() - inicioGrelha.getDay());
-    const fimGrelha = new Date(ultimoDiaMes);
-    fimGrelha.setDate(fimGrelha.getDate() + (6 - fimGrelha.getDay()));
-
-    const hojeISO = DateUtil.todayISO();
-    const mostrarPessoaNaBarra = !this.filtrosAusencias.pessoa && recursosFinal.length > 1;
-    const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    let html = '<div class="cal-cabecalho">' + DIAS_SEMANA.map(d => `<div>${d}</div>`).join('') + '</div><div class="cal-grelha">';
-    let cursor = new Date(inicioGrelha);
-    while (cursor <= fimGrelha) {
-      const iso = DateUtil.toISO(cursor);
-      const foraDoMes = cursor.getMonth() !== mes;
-      const ausenciasDoDia = this.state.ausencias
-        .filter(a => idsFinal.has(a.recursoId) && a.estado !== 'rejeitada' && iso >= a.dataInicio && iso <= a.dataFim)
-        .map(a => ({ a, r: this.state.recursos.find(x => x.id === a.recursoId) }))
-        .sort((x, y) => (x.r?.nome || '').localeCompare(y.r?.nome || '', 'pt'));
-      const blocos = ausenciasDoDia.map(({ a, r }) => {
-        const cor = this.corPessoaCalendario(r ? r.nome : a.recursoId);
-        const pendente = a.estado === 'pendente';
-        const rotuloCompleto = `${r ? r.nome : '—'} — ${a.tipo}${pendente ? ' (pendente de aprovação)' : ''}`;
-        const linha1 = mostrarPessoaNaBarra ? `${r ? r.nome : '—'} — ${a.tipo}` : a.tipo;
-        return `<div class="cal-bloco" style="height:24px;background:${cor};${pendente ? 'border:2px dashed rgba(0,0,0,.4);' : ''}" title="${escapeAttr(rotuloCompleto)}">
-          <span class="cal-bloco-linha1">${escapeHtml(linha1)}${pendente ? '' : ''}</span>
-        </div>`;
-      }).join('');
-      html += `<div class="cal-dia${foraDoMes ? ' fora-mes' : ''}${iso === hojeISO ? ' hoje' : ''}">
-        <div class="cal-dia-cabecalho"><span class="cal-dia-numero">${cursor.getDate()}</span></div>
-        <div class="cal-dia-blocos">${blocos}</div>
-      </div>`;
-      cursor = DateUtil.addDays(cursor, 1);
-    }
-    html += '</div>';
-    e.calendarioEquipaAusencias.innerHTML = html;
-  },
+  // ---------- Ausências: Vista de Equipa (ver js/ausencias-equipa.js) ----------
+  // Só com a vista à frente: os filtros são partilhados com a Lista, que tem outras pessoas nas opções.
+  renderCalendarioEquipaAusencias() { if (this.modoAusencias === 'equipa') AusEquipa.render(); },
 
   // ---------- Tab: Equipa — Alocações ----------
   // Mesma vista mensal tipo Outlook do Calendário de Registo de Horas, mas com dados PLANEADOS
@@ -13848,12 +13769,7 @@ const App = {
     if (e.btnModoAusLista) e.btnModoAusLista.addEventListener('click', () => this.alternarModoAusencias('lista'));
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.addEventListener('click', () => this.alternarModoAusencias('equipa'));
     if (e.btnModoAusCalendario) e.btnModoAusCalendario.addEventListener('click', () => this.alternarModoAusencias('calendario'));
-    const btnEquipaAusAnt = document.getElementById('btnEquipaAusMesAnt');
-    if (btnEquipaAusAnt) btnEquipaAusAnt.addEventListener('click', () => this.navegarMesEquipaAusencias(-1));
-    const btnEquipaAusHoje = document.getElementById('btnEquipaAusHoje');
-    if (btnEquipaAusHoje) btnEquipaAusHoje.addEventListener('click', () => this.irParaHojeEquipaAusencias());
-    const btnEquipaAusSeg = document.getElementById('btnEquipaAusMesSeg');
-    if (btnEquipaAusSeg) btnEquipaAusSeg.addEventListener('click', () => this.navegarMesEquipaAusencias(1));
+    AusEquipa.ligar();
     if (e.selPessoaCalFerias) e.selPessoaCalFerias.addEventListener('change', () => this.selecionarPessoaCalFerias(e.selPessoaCalFerias.value));
     if (e.fCalAusDept) e.fCalAusDept.addEventListener('change', () => this.mudarFiltroCalAus());
     if (e.fCalAusEquipa) e.fCalAusEquipa.addEventListener('change', () => this.mudarFiltroCalAus());

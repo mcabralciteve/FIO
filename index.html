@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229u">
+<link rel="stylesheet" href="css/style.css?v=20261229v">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -1063,14 +1063,21 @@
     </div>
 
     <div id="ausModoEquipa" hidden>
-      <p class="pagina-sub">Ausências da tua equipa/departamento, por dia — a cor identifica a pessoa (a mesma usada nos outros calendários da app); um contorno tracejado amarelo assinala um pedido ainda pendente de aprovação.</p>
-      <div class="cal-topbar">
-        <button type="button" class="btn btn-sm" id="btnEquipaAusMesAnt">‹</button>
+      <div class="cal-topbar aeq-topo">
+        <button type="button" class="btn btn-sm" id="btnEquipaAusMesAnt" aria-label="Período anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
         <button type="button" class="btn btn-sm" id="btnEquipaAusHoje">Hoje</button>
-        <button type="button" class="btn btn-sm" id="btnEquipaAusMesSeg" aria-label="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
-        <strong id="equipaAusMesLabel"></strong>
+        <button type="button" class="btn btn-sm" id="btnEquipaAusMesSeg" aria-label="Período seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
+        <strong id="ausEquipaPeriodo"></strong>
+        <button type="button" class="btn btn-sm" data-aeq-meses="1">Mês</button>
+        <button type="button" class="btn btn-sm" data-aeq-meses="3">3 meses</button>
+        <label class="aeq-so"><input type="checkbox" id="ausEquipaSo"> Só quem tem ausências</label>
       </div>
-      <div id="calendarioEquipaAusencias" class="calendario-registos"></div>
+      <div class="aeq-legenda"><span><i class="k-ferias"></i>Férias</span><span><i class="k-baixa"></i>Baixa</span><span><i class="k-formacao"></i>Formação</span><span><i class="k-outro"></i>Outro</span><span><i class="k-ferias pend"></i>Por aprovar</span><span><i class="p"></i>Fim de semana ou feriado</span></div>
+      <div class="ve-area" id="ausEquipaArea">
+        <div class="aeq-mapa" id="ausEquipaMapa"></div>
+        <aside class="ve-detalhe" id="ausEquipaDetalhe" aria-live="polite" hidden></aside>
+      </div>
+      <p class="hint" id="ausEquipaNota" style="margin-top:10px;">"Disponíveis" conta quem não tem ausência em cada dia útil; os pedidos por aprovar já contam como ausência. Fica a vermelho quando é menos de metade das pessoas.</p>
     </div>
 
     <div id="ausModoCalendario">
@@ -1861,6 +1868,8 @@
 <script src="js/intervalo-horas.js?v=20261120a"></script>
 <script src="js/registo-repeticao-logica.js?v=20261229k"></script>
 <script src="js/ausencias-calendario.js?v=20261229q"></script>
+<script src="js/ausencias-equipa-logica.js?v=20261229v"></script>
+<script src="js/ausencias-equipa.js?v=20261229v"></script>
 <script src="js/ausencias-pedidos-logica.js?v=20261229r"></script>
 <script src="js/ausencias-pedidos.js?v=20261229r"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
@@ -1874,6 +1883,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229u"></script>
+<script src="js/app.js?v=20261229v"></script>
 </body>
 </html>
