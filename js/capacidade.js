@@ -516,11 +516,11 @@ const Capacidade = {
   // por ordem de gravidade — os mesmos 3 limiares e as mesmas cores em toda a app:
   // "crítico" (vermelho) — sobre-alocação real (ver intervalosCriticos), OU a % total (arredondada) fica acima do limiar crítico:
   // exatamente no limiar (ex.: 100%) ainda é "aviso" (capacidade cheia, não excedida);
-  // "conflito" (laranja) — trabalho agendado num dia sem disponibilidade (feriado/ausência), não é
+  // "conflito" (amarelo) — trabalho agendado num dia sem disponibilidade (feriado/ausência), não é
   // sobre-alocação, é a agenda a ignorar uma indisponibilidade conhecida;
-  // "aviso" (laranja) — entre o limiar alto e o crítico, perto do limite;
+  // "aviso" (amarelo) — entre o limiar alto e o crítico, perto do limite;
   // "ok" (verde) — entre o limiar baixo e o alto, ocupação confortável;
-  // "subutilizado" (amarelo) — acima de 0% mas abaixo do limiar baixo;
+  // "subutilizado" (azul, "Com folga" no ecrã) — acima de 0% mas abaixo do limiar baixo;
   // "vazio" (cinza) — 0%, sem alocação nenhuma.
   classeResumo(resumo) {
     const lim = this.limiaresOcupacao();
@@ -536,10 +536,11 @@ const Capacidade = {
   // "resumo" desse dia e reaproveita classeResumo, para nunca poder divergir da Capacidade.
   // "intervalosPrecalculados" evita recalcular intervalosCriticos uma vez por dia do calendário —
   // quem desenha um mês inteiro (30 dias) deve calcular uma vez só e passar aqui.
-  classeDia(date, recursoId, intervalosPrecalculados) {
+  // "alocPrecalculada": as horas do dia, se quem chama já as somou.
+  classeDia(date, recursoId, intervalosPrecalculados, alocPrecalculada) {
     const recurso = { id: recursoId };
     const cap = this.capacidadeDiaria(date, recurso);
-    const aloc = this.alocacaoDiaria(date, recursoId);
+    const aloc = alocPrecalculada !== undefined ? alocPrecalculada : this.alocacaoDiaria(date, recursoId);
     const lim = this.limiaresOcupacao();
     // "pct" aqui é só ilustrativo (distribuição de cada tarefa, ver horasTarefaNoDia) — pode passar
     // de 100% num dia isolado sem existir sobre-alocação real nenhuma (é exatamente o falso

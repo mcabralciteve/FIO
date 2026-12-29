@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229x">
+<link rel="stylesheet" href="css/style.css?v=20261229z">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -899,10 +899,10 @@
 <section class="tab-panel" id="tab-alocacoes">
   <div class="pagina">
     <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Alocações</h2><p class="pagina-sub">Vista mensal da alocação planeada de cada pessoa aos projetos — cada barra representa uma tarefa ativa nesse dia, com altura proporcional à média de horas por dia útil (horas atribuídas à tarefa a dividir pelos dias úteis do seu prazo). Clica numa barra para abrir esse projeto no Gantt. Administrador vê toda a equipa; Gestor de Projeto só vê quem está nos seus projetos. Com uma Pessoa escolhida no filtro, o fundo de cada dia mostra também o semáforo de ocupação desse dia (ver legenda).</p></div>
+      <div class="pagina-titulo"><h2>Alocações</h2><p class="pagina-sub">Horas de projeto de cada pessoa, dia a dia. Clica num dia para ver as tarefas.</p></div>
     </div>
-    <div class="legend-row" id="legendaOcupacao"></div>
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
+      <div class="aloc-vistas"><button type="button" class="btn btn-sm" data-aloc-vista="pessoa">Pessoa</button><button type="button" class="btn btn-sm" data-aloc-vista="equipa">Equipa</button></div>
       <label class="zoom-label">Departamento <select id="fAlocDept"><option value="">Todos</option></select></label>
       <label class="zoom-label">Equipa <select id="fAlocEquipa"><option value="">Todas</option></select></label>
       <label class="zoom-label">Pessoa <select id="fAlocPessoa"><option value="">Todas</option></select></label>
@@ -910,12 +910,18 @@
       <label class="zoom-label">Cliente <select id="fAlocCliente"><option value="">Todos</option></select></label>
     </div>
     <div class="cal-topbar">
-      <button type="button" class="btn btn-sm" id="btnAlocMesAnt">‹</button>
+      <button type="button" class="btn btn-sm" id="btnAlocMesAnt" aria-label="Mês anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
       <button type="button" class="btn btn-sm" id="btnAlocHoje">Hoje</button>
       <button type="button" class="btn btn-sm" id="btnAlocMesSeg" aria-label="Mês seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
       <strong id="alocMesLabel"></strong>
+      <label class="aeq-so" id="alocSoLinha"><input type="checkbox" id="alocSo"> Só quem está sobre-alocado</label>
     </div>
-    <div id="calendarioAlocacoes" class="calendario-registos"></div>
+    <div class="legend-row" id="legendaOcupacao"></div>
+    <div class="ve-area" id="alocArea">
+      <div id="calendarioAlocacoes" class="calendario-registos"></div>
+      <aside class="ve-detalhe" id="alocDetalhe" aria-live="polite" hidden></aside>
+    </div>
+    <p class="hint" id="alocNota" style="margin-top:10px;"></p>
   </div>
 </section>
 
@@ -1232,9 +1238,9 @@
     <div data-cfg-sub="ocupacao" hidden>
     <div class="card" style="max-width:480px;">
       <h3 style="margin-top:0;">Cores de Ocupação/Alocação</h3>
-      <p class="pagina-sub" style="margin-top:0;">Limiares (% da capacidade diária de 8h) que definem as cores usadas em Capacidade, Alocações e nos avisos de sobreposição no Gantt. Abaixo do 1º limiar = subutilizado (amarelo); entre o 1º e o 2º = confortável (verde); entre o 2º e o 3º = perto do limite (laranja); acima do 3º = sobre-alocado (vermelho) — exatamente no 3º (ex.: 100%) ainda é perto do limite.</p>
+      <p class="pagina-sub" style="margin-top:0;">Limiares (% da capacidade diária de 8h) que definem as cores usadas em Capacidade, Alocações e nos avisos de sobreposição no Gantt. Abaixo do 1º limiar = com folga (azul); entre o 1º e o 2º = confortável (verde); entre o 2º e o 3º = perto do limite (amarelo); acima do 3º = sobre-alocado (vermelho) — exatamente no 3º (ex.: 100%) ainda é perto do limite.</p>
       <div class="row-2">
-        <label>Subutilizado abaixo de (%) <input type="number" id="ocupLimiteBaixo" min="1" max="99" step="1"></label>
+        <label>Com folga abaixo de (%) <input type="number" id="ocupLimiteBaixo" min="1" max="99" step="1"></label>
         <label>Perto do limite a partir de (%) <input type="number" id="ocupLimiteAlto" min="1" max="199" step="1"></label>
       </div>
       <label>Sobre-alocado acima de (%)<input type="number" id="ocupLimiteCritico" min="1" max="300" step="1"></label>
@@ -1823,7 +1829,7 @@
 <script src="js/sync.js?v=20261229q"></script>
 <script src="js/estado-local-logica.js?v=20261222a"></script>
 <script src="js/gantt.js?v=20261218a"></script>
-<script src="js/capacidade.js?v=20261222cf"></script>
+<script src="js/capacidade.js?v=20261229z"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
 <script src="js/reserva-viatura.js?v=20261130a"></script>
 <script src="js/reserva-clientes.js?v=20261229a"></script>
@@ -1900,6 +1906,8 @@
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
 <script src="js/orcprev-estado.js?v=20261229h"></script>
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
+<script src="js/alocacoes-logica.js?v=20261229z"></script>
+<script src="js/alocacoes.js?v=20261229z"></script>
 <script src="js/capacidade-comercial.js?v=20261222a"></script>
 <script src="js/capacidade-excel.js?v=20261106a"></script>
 <script src="js/crm/reunioes.js?v=20261223vv"></script>
@@ -1908,6 +1916,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229y"></script>
+<script src="js/app.js?v=20261229z"></script>
 </body>
 </html>

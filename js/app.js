@@ -7664,14 +7664,7 @@ const App = {
   renderCalendarioEquipaAusencias() { if (this.modoAusencias === 'equipa') AusEquipa.render(); },
 
   // ---------- Tab: Equipa — Alocações ----------
-  // Mesma vista mensal tipo Outlook do Calendário de Registo de Horas, mas com dados PLANEADOS
-  // (tarefas do Gantt com recurso atribuído), não horas efetivamente lançadas — reaproveita as
-  // funções de repartição diária já existentes em Capacidade (horasTarefaNoDia), em vez de
-  // reimplementar o cálculo. Permissão igual à do Registo de Horas: Admin vê toda a gente; Gestor
-  // só vê pessoas que já têm alguma tarefa nos projetos que gere (recursosPermitidosRegisto()).
-  // Mostra sempre o quadro completo da pessoa (todos os projetos em que trabalha, não só os do
-  // Gestor que está a ver) — é a mesma vista que a Capacidade já mostra ao Administrador, agora
-  // também acessível ao Gestor para as pessoas dos seus próprios projetos.
+  // Calendário de uma pessoa e mapa da equipa: js/alocacoes.js. Aqui ficam só o mês, os filtros e os projetos que se podem escolher.
   projetosAlocacaoPermitidos() {
     const todos = Object.values(this.state.projetos);
     return this.souAdmin() ? todos : todos.filter(p => this.souGestorDe(p.id));
@@ -7688,6 +7681,7 @@ const App = {
   irParaHojeAlocacoes() {
     const hoje = new Date();
     this.alocMesAtual = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
+    Alocacoes._mostrarHoje = true;
     this.renderCalendarioAlocacoes();
     this.centrarHojeCalendario();
   },
@@ -7697,118 +7691,7 @@ const App = {
       { dept: e.fAlocDept.value, equipa: e.fAlocEquipa.value, pessoa: e.fAlocPessoa.value, projeto: e.fAlocProjeto.value, cliente: e.fAlocCliente.value });
     this.renderCalendarioAlocacoes();
   },
-  renderCalendarioAlocacoes() {
-    const e = this.els;
-    if (!e.calendarioAlocacoes) return;
-    this.renderLegendaOcupacao('legendaOcupacao');
-    if (!this.souGestorDeAlgumProjeto() && !this.souLiderDeAlgumaEquipa()) return; // sem acesso (separador nem devia estar visível)
-    // Ver a nota em renderTabelaTarefas — garante que este render nunca reaproveita um cache do
-    // motor de capacidade calculado antes da última alteração a ausências/feriados/tarefas.
-    Capacidade.limparCaches();
-    this.limparCacheDiasUteisEntre();
-    if (!this.alocMesAtual) { const hoje = new Date(); this.alocMesAtual = { ano: hoje.getFullYear(), mes: hoje.getMonth() }; }
-
-    const recursosPermitidos = this.recursosAtivos(this.recursosPermitidosRegisto());
-    const projetosPermitidos = this.projetosAlocacaoPermitidos();
-
-    // Departamento → Equipa → Pessoa (pessoas agrupadas por departamento no próprio select).
-    const recursosOrg = this.aplicarFiltroOrg(e.fAlocDept, e.fAlocEquipa, recursosPermitidos, this.filtrosAlocacoes);
-    if (e.fAlocPessoa) {
-      const valorPessoa = this.filtrosAlocacoes.pessoa;
-      e.fAlocPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.id);
-      e.fAlocPessoa.value = recursosOrg.some(r => r.id === valorPessoa) ? valorPessoa : '';
-    }
-    if (e.fAlocProjeto) {
-      const valorProjeto = this.filtrosAlocacoes.projeto;
-      e.fAlocProjeto.innerHTML = '<option value="">Todos</option>' + projetosPermitidos.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
-      e.fAlocProjeto.value = projetosPermitidos.some(p => p.id === valorProjeto) ? valorProjeto : '';
-    }
-    if (e.fAlocCliente) {
-      const clientes = [...new Set(projetosPermitidos.map(p => p.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
-      const valorCliente = this.filtrosAlocacoes.cliente;
-      e.fAlocCliente.innerHTML = '<option value="">Todos</option>' + clientes.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
-      e.fAlocCliente.value = clientes.includes(valorCliente) ? valorCliente : '';
-    }
-    this.filtrosAlocacoes = {
-      dept: e.fAlocDept ? e.fAlocDept.value : '',
-      equipa: e.fAlocEquipa ? e.fAlocEquipa.value : '',
-      pessoa: e.fAlocPessoa ? e.fAlocPessoa.value : '',
-      projeto: e.fAlocProjeto ? e.fAlocProjeto.value : '',
-      cliente: e.fAlocCliente ? e.fAlocCliente.value : ''
-    };
-    const f = this.filtrosAlocacoes;
-    const recursosAtivos = f.pessoa ? recursosOrg.filter(r => r.id === f.pessoa) : recursosOrg;
-
-    const { ano, mes } = this.alocMesAtual;
-    const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-    if (e.alocMesLabel) e.alocMesLabel.textContent = `${NOMES_MES[mes]} ${ano}`;
-
-    const primeiroDiaMes = new Date(ano, mes, 1);
-    const ultimoDiaMes = new Date(ano, mes + 1, 0);
-    const inicioGrelha = new Date(primeiroDiaMes);
-    inicioGrelha.setDate(inicioGrelha.getDate() - inicioGrelha.getDay());
-    const fimGrelha = new Date(ultimoDiaMes);
-    fimGrelha.setDate(fimGrelha.getDate() + (6 - fimGrelha.getDay()));
-
-    const hojeISO = DateUtil.todayISO();
-    const mostrarPessoaNaBarra = !f.pessoa && recursosAtivos.length > 1;
-    // Calculado uma vez para o mês inteiro (não uma vez por dia) — ver nota grande em
-    // Capacidade.intervalosCriticos; só interessa quando há uma Pessoa escolhida (é o que ativa o
-    // semáforo de ocupação por dia, mais abaixo).
-    const intervalosCriticosPessoa = f.pessoa ? Capacidade.intervalosCriticos({ id: f.pessoa }) : [];
-    const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    let html = '<div class="cal-cabecalho">' + DIAS_SEMANA.map(d => `<div>${d}</div>`).join('') + '</div><div class="cal-grelha">';
-    let cursor = new Date(inicioGrelha);
-    while (cursor <= fimGrelha) {
-      const iso = DateUtil.toISO(cursor);
-      const foraDoMes = cursor.getMonth() !== mes;
-      const itens = [];
-      recursosAtivos.forEach(r => {
-        Capacidade.tarefasAtivasNoDia(cursor, r.id).forEach(({ projeto, tarefa }) => {
-          if (f.projeto && projeto.id !== f.projeto) return;
-          if (f.cliente && projeto.cliente !== f.cliente) return;
-          const horas = Capacidade.horasTarefaNoDia(projeto, tarefa, r.id, cursor);
-          if (horas <= 0) return;
-          itens.push({ pessoa: r.nome, dept: this.orgDoRecurso(r).deptNome, projetoId: projeto.id, projetoNome: projeto.nome, cliente: projeto.cliente || '', tarefaNome: tarefa.nome, horas });
-        });
-      });
-      itens.sort((a, b) => a.dept.localeCompare(b.dept, 'pt') || a.pessoa.localeCompare(b.pessoa, 'pt') || a.projetoNome.localeCompare(b.projetoNome, 'pt'));
-      const totalHoras = itens.reduce((s, x) => s + x.horas, 0);
-      // Cor sempre por PROJETO (não por pessoa): mantém-se útil mesmo com uma só pessoa
-      // selecionada no filtro, caso em que uma cor por pessoa seria sempre a mesma para tudo.
-      // Cada bloco é um link para o Gantt desse projeto (data-projeto-id, ligado depois de montar
-      // o HTML — ver o forEach de ".cal-bloco-link" mais abaixo).
-      const blocos = itens.map(it => {
-        const altura = Math.max(20, Math.min(it.horas * 12, 96));
-        const cor = this.corPessoaCalendario(it.projetoNome);
-        const nomeComCliente = `${it.projetoNome}${it.cliente ? ' (' + it.cliente + ')' : ''}`;
-        const linha1 = mostrarPessoaNaBarra ? `${it.pessoa} — ${nomeComCliente}` : nomeComCliente;
-        // Só é link se eu próprio tiver acesso ao Gantt desse projeto — um Gestor pode ver aqui um
-        // projeto de outra pessoa partilhada que ele não gere nem consulta (vê o quadro completo
-        // da pessoa, ver nota acima); clicar nesse caso levaria a um Gantt sem esse projeto na
-        // lista, um beco sem saída confuso, por isso fica só informativo (sem link).
-        const podeAbrir = this.estouEnvolvidoEm(it.projetoId);
-        const titulo = `${escapeAttr(it.pessoa)} · ${escapeAttr(nomeComCliente)} · ${escapeAttr(it.tarefaNome)} · ${it.horas.toFixed(1)}h/dia útil${podeAbrir ? ' — clica para abrir no Gantt' : ''}`;
-        return `<div class="cal-bloco${podeAbrir ? ' cal-bloco-link' : ''}" ${podeAbrir ? `data-projeto-id="${escapeAttr(it.projetoId)}"` : ''} style="height:${altura}px;background:${cor};" title="${titulo}">
-          <span class="cal-bloco-linha1">${escapeHtml(linha1)}</span>
-          <span class="cal-bloco-linha2">${escapeHtml(it.tarefaNome)} · ${it.horas.toFixed(1)}h</span>
-        </div>`;
-      }).join('');
-      // Semáforo de ocupação no fundo da célula — só faz sentido com uma pessoa escolhida no
-      // filtro (com "Todas" a célula mistura gente diferente, uma única cor de fundo enganava).
-      const classeOcupacao = f.pessoa ? ` ocupacao-${Capacidade.classeDia(cursor, f.pessoa, intervalosCriticosPessoa)}` : '';
-      html += `<div class="cal-dia${classeOcupacao}${foraDoMes ? ' fora-mes' : ''}${iso === hojeISO ? ' hoje' : ''}">
-        <div class="cal-dia-cabecalho"><span class="cal-dia-numero">${cursor.getDate()}</span>${totalHoras ? `<span class="cal-dia-total">${totalHoras.toFixed(1)}h</span>` : ''}</div>
-        <div class="cal-dia-blocos">${blocos}</div>
-      </div>`;
-      cursor = DateUtil.addDays(cursor, 1);
-    }
-    html += '</div>';
-    e.calendarioAlocacoes.innerHTML = html;
-    e.calendarioAlocacoes.querySelectorAll('.cal-bloco-link').forEach(el => {
-      el.addEventListener('click', () => this.abrirProjetoNoGantt(el.dataset.projetoId));
-    });
-  },
+  renderCalendarioAlocacoes() { Alocacoes.render(); },
 
   // ---------- Tab: Capacidade ----------
   // Avança/recua um mês o "A partir de" da Capacidade — mantém o mesmo horizonte, só desloca o
@@ -7835,9 +7718,9 @@ const App = {
     const lim = Capacidade.limiaresOcupacao();
     const baixo = Math.round(lim.baixo * 100), alto = Math.round(lim.alto * 100), critico = Math.round(lim.critico * 100);
     el.innerHTML = `
-      <span><span class="legend-swatch" style="background:#f3e3b6;"></span> Subutilizado (&lt;${baixo}%)</span>
+      <span><span class="legend-swatch" style="background:#d3e6f6;"></span> Com folga (&lt;${baixo}%)</span>
       <span><span class="legend-swatch" style="background:#cde4d8;"></span> Confortável (${baixo}–${alto}%)</span>
-      <span><span class="legend-swatch" style="background:#f6ddc4;"></span> Perto do limite (${alto}–${critico}%)</span>
+      <span><span class="legend-swatch" style="background:#fbe7a6;"></span> Perto do limite (${alto}–${critico}%)</span>
       <span><span class="legend-swatch" style="background:#f1cfc9;"></span> Sobre-alocado (&gt;${critico}%)</span>
       <span><span class="legend-swatch" style="background:#f4f5f7;"></span> Sem capacidade/alocação</span>`;
   },
@@ -8179,7 +8062,7 @@ const App = {
       await new Promise(resolver => setTimeout(resolver, 30)); // deixa o aviso aparecer antes do cálculo
       const fServicos = Capacidade.filtroTipoProjeto('servicos'), fID = Capacidade.filtroTipoProjeto('id');
       const AZ = '1F3A5F', AZ2 = '2A6A9A', NUM = '#,##0.0;-#,##0.0;"–"';
-      const COR = { critico: ['F1CFC9', '6E241C'], aviso: ['F6DDC4', '7A3A10'], conflito: ['F6DDC4', '7A3A10'], ok: ['CDE4D8', '1F4B34'], subutilizado: ['F3E3B6', '6B4F0F'], vazio: ['F4F5F7', '6B7280'] };
+      const COR = { critico: ['F1CFC9', '6E241C'], aviso: ['FBE7A6', '5C4300'], conflito: ['FBE7A6', '5C4300'], ok: ['CDE4D8', '1F4B34'], subutilizado: ['D3E6F6', '1D4466'], vazio: ['F4F5F7', '6B7280'] };
       const r1 = (n) => Math.round(n * 10) / 10;
       const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
       const calc = (rec, m) => {
@@ -8210,7 +8093,7 @@ const App = {
           ({ v: t, e: { negrito: true, cor: AZ, fundo: mi % 2 ? 'E3EEF8' : 'D3E3F3', alinha: 'center', quebra: true, borda: 'fina' } }))), [])) }
       ].concat(modeloExcel.linhas, (d.libertadas || []).some(h => h > 0.5) ? [{ celulas: [{ v: 'Libertadas pelos I&D, só serviços (h)', e: { italico: true }, colspan: 2 }].concat(d.libertadas.map(h => ({ v: r1(h), e: { italico: true, alinha: 'center' }, colspan: 5 }))) }] : [], d.comOcupacao ? [nota('Nos I&D com ocupação prevista contam só as horas que se espera gastar.')] : [], [{ altura: 8, celulas: [] },
         nota('Total = todas as horas alocadas ao consultor no mês (inclui projetos sem tipo e outras atividades), por isso não é a soma de Serviços + I&D.'),
-        nota('Ocupação = Total ÷ Capacidade. Cores: verde confortável · amarelo subutilizado · laranja perto do limite · vermelho sobre-alocado (limiares em Configurações → Equipa).'),
+        nota('Ocupação = Total ÷ Capacidade. Cores: verde confortável · azul com folga · amarelo perto do limite · vermelho sobre-alocado (limiares em Configurações → Equipa).'),
         nota('Capacidade = dias úteis × 8h, a descontar feriados, ausências e horas registadas fora de projetos.')], modeloExcel.notas.map(t => nota(t)));
       const spec = {
         nome: 'Capacidade', paisagem: true,
@@ -12839,7 +12722,7 @@ const App = {
     const critico = parseFloat(e.ocupLimiteCritico.value);
     if (!(baixo > 0) || !(alto > baixo) || !(critico > alto)) {
       e.ocupMsg.style.color = 'var(--vermelho)';
-      e.ocupMsg.textContent = 'Os limiares têm de ser crescentes (subutilizado < perto do limite < sobre-alocado) e maiores que zero.';
+      e.ocupMsg.textContent = 'Os limiares têm de ser crescentes (com folga < perto do limite < sobre-alocado) e maiores que zero.';
       return;
     }
     e.ocupMsg.style.color = 'var(--cinza-500)';
@@ -13951,6 +13834,7 @@ const App = {
     if (e.fAusPessoa) e.fAusPessoa.addEventListener('change', () => this.aplicarFiltrosAusencias());
     if (e.fAlocProjeto) e.fAlocProjeto.addEventListener('change', () => this.aplicarFiltrosAlocacoes());
     if (e.fAlocCliente) e.fAlocCliente.addEventListener('change', () => this.aplicarFiltrosAlocacoes());
+    Alocacoes.ligar();
     if (e.btnAlocMesAnt) e.btnAlocMesAnt.addEventListener('click', () => this.navegarMesAlocacoes(-1));
     if (e.btnAlocMesSeg) e.btnAlocMesSeg.addEventListener('click', () => this.navegarMesAlocacoes(1));
     if (e.btnAlocHoje) e.btnAlocHoje.addEventListener('click', () => this.irParaHojeAlocacoes());

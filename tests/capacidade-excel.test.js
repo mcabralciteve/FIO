@@ -8,7 +8,7 @@ const X = require('../js/xlsx-estilo.js');
 const E = require('../js/capacidade-excel.js');
 const C = require('../js/capacidade-comercial.js');
 
-const COR = { critico: ['F1CFC9', '6E241C'], aviso: ['F6DDC4', '7A3A10'], ok: ['CDE4D8', '1F4B34'], subutilizado: ['F3E3B6', '6B4F0F'] };
+const COR = { critico: ['F1CFC9', '6E241C'], aviso: ['FBE7A6', '5C4300'], ok: ['CDE4D8', '1F4B34'], subutilizado: ['D3E6F6', '1D4466'] };
 const classe = (pct) => pct > 1 ? 'critico' : pct >= 0.9 ? 'aviso' : pct >= 0.7 ? 'ok' : 'subutilizado';
 const opcoes = { primeiraLinha: 6, COR, classe };
 const mes = (s, i, t, cap) => ({ s, i, t, cap });
