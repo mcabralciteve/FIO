@@ -2,10 +2,10 @@
 // O nº de pessoas acompanha a lista e continua editável: se se escrever outro número, a diferença para a lista (gente de
 // fora da app) mantém-se quando se junta ou tira um colega. Regras puras testadas em tests/reserva-pessoas.test.js.
 const ReservaPessoas = {
-  MAXIMO: 8,
+  MAXIMO: 30, // colegas mostrados de cada vez
   escolhidas: [], // [{id, nome}]
   extras: 0,      // pessoas contadas além do requisitante e das escolhidas
-  resultados: [], ativo: -1,
+  filtro: { departamentoId: '', equipaId: '' },
 
   // ---------- Regras ----------
   numero(nEscolhidas, extras) { return Math.max(1, 1 + nEscolhidas + extras); },
@@ -26,6 +26,17 @@ const ReservaPessoas = {
     const fora = new Set([requisitanteId, ...(escolhidas || []).map(p => p.id)]);
     return (recursos || []).filter(r => !fora.has(r.id) && !(inativa && inativa(r)));
   },
+  // Os departamentos e as áreas (equipas) com alguém para escolher; escolhido o departamento, só as áreas dele.
+  // pessoas: [{ id, nome, equipaId, deptIds }].
+  opcoesFiltro(pessoas, equipas, departamentos, departamentoId) {
+    const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt');
+    return {
+      departamentos: (departamentos || []).filter(d => pessoas.some(p => p.deptIds.includes(d.id))).sort(porNome),
+      areas: (equipas || []).filter(e => (!departamentoId || e.departamentoId === departamentoId) && pessoas.some(p => p.equipaId === e.id)).sort(porNome)
+    };
+  },
+  // A lista nunca abre com toda a gente: só depois de se escolher o departamento ou a área, ou de se escreverem duas letras.
+  podeListar(filtro, texto) { return !!(filtro.departamentoId || filtro.equipaId || String(texto || '').trim().length >= 2); },
   // Os endereços de quem vai (o email atual de cada pessoa) e os nomes de quem não tem.
   emails(escolhidas, recursos) {
     const emails = [], semEmail = [];
@@ -48,17 +59,20 @@ const ReservaPessoas = {
   // ---------- Ecrã ----------
   el(id) { return document.getElementById(id); },
   ligar() {
-    const campo = this.el('reservaPessoaProcura'), caixa = this.el('reservaPessoasLista'),
+    const campo = this.el('reservaPessoaProcura'), lista = this.el('reservaPessoasLista'), dep = this.el('reservaPessoaDep'), area = this.el('reservaPessoaArea'),
       etiquetas = this.el('reservaPessoasEscolhidas'), numero = this.el('reservaNumPessoas');
-    if (!campo || !caixa || !etiquetas || !numero) return;
-    campo.addEventListener('input', () => this.abrir());
-    campo.addEventListener('keydown', ev => this.tecla(ev));
-    campo.addEventListener('blur', () => this.fechar());
-    // "mousedown" com preventDefault: o campo não perde o foco antes de a escolha ficar feita.
-    caixa.addEventListener('mousedown', ev => {
-      ev.preventDefault();
-      const opcao = ev.target.closest('[data-i]');
-      if (opcao) this.escolher(Number(opcao.dataset.i));
+    if (!campo || !lista || !dep || !area || !etiquetas || !numero) return;
+    campo.addEventListener('input', () => this.mostrarLista());
+    campo.addEventListener('keydown', ev => { if (ev.key === 'Enter') ev.preventDefault(); });   // aqui o Enter nunca envia o pedido
+    dep.addEventListener('change', () => { this.filtro.departamentoId = dep.value; this.mostrarLista(); });
+    area.addEventListener('change', () => { this.filtro.equipaId = area.value; this.mostrarLista(); });
+    lista.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-pessoa]');
+      if (!b || b.disabled) return;
+      const id = b.dataset.pessoa, r = App.state.recursos.find(x => x.id === id);
+      if (this.escolhidas.some(p => p.id === id)) this.tirar(id); else if (r) this.juntarPessoa(r);
+      const novo = lista.querySelector(`[data-pessoa="${CSS.escape(id)}"]`);   // a lista foi redesenhada: o cursor fica onde estava
+      if (novo) novo.focus({ preventScroll: true });
     });
     etiquetas.addEventListener('click', ev => {
       const b = ev.target.closest('[data-tirar]');
@@ -73,10 +87,10 @@ const ReservaPessoas = {
   // Formulário de volta a vazio.
   reiniciar() {
     this.escolhidas = []; this.extras = 0;
+    this.filtro = { departamentoId: '', equipaId: '' };
     if (typeof document === 'undefined') return;
     const campo = this.el('reservaPessoaProcura');
     if (campo) campo.value = '';
-    this.fechar();
     this.mostrar();
   },
   // Um pedido já enviado volta ao formulário. "numPessoas" vem vazio nos pedidos antigos que não o registavam.
@@ -111,6 +125,8 @@ const ReservaPessoas = {
         `<button type="button" tabindex="-1" data-tirar="${escapeAttr(p.id)}" title="Retirar" aria-label="Retirar ${escapeAttr(p.nome)}"${campo && campo.disabled ? ' disabled' : ''}>${Icones.svg('x', 14)}</button></span>`;
     }).join('');
     this.mostrarNota();
+    this.mostrarLista();
+    if (typeof ReservaCartoes !== 'undefined') ReservaCartoes.atualizar();
   },
   mostrarNota() {
     const nota = this.el('reservaNumPessoasHint'), numero = this.el('reservaNumPessoas');
@@ -119,75 +135,36 @@ const ReservaPessoas = {
     const quem = requisitante && requisitante.id !== App.perfilAtual()?.recursoId ? requisitante.nome : 'tu';
     nota.textContent = this.nota(this.escolhidas.length, Math.floor(Number(numero.value || NaN)), quem);
   },
-  abrir() {
-    const campo = this.el('reservaPessoaProcura'), caixa = this.el('reservaPessoasLista');
-    if (document.activeElement !== campo || !campo.value.trim()) { this.fechar(); return; }
-    const requisitante = App.requisitanteDoFormReserva();
-    const todas = ReservaClientes.filtrar(
-      this.candidatas(App.state.recursos, requisitante && requisitante.id, this.escolhidas, r => App.recursoInativo(r)), campo.value);
-    this.resultados = todas.slice(0, this.MAXIMO);
-    this.ativo = ReservaClientes.preferida(this.resultados, campo.value);
-    let html = this.resultados.map((r, i) => {
-      const equipa = App.state.equipas.find(e => e.id === r.equipaId);
-      return `<div class="sugestao" role="option" id="reservaPessoa${i}" data-i="${i}" aria-selected="false"><b>${escapeHtml(r.nome)}</b><span>${escapeHtml(equipa ? equipa.nome : '')}</span></div>`;
-    }).join('');
-    if (!todas.length) html = '<div class="sugestoes-nota">Não há mais ninguém registado com esse nome — se for de fora, conta-o no nº de pessoas.</div>';
-    else {
-      const mais = todas.length - this.resultados.length;
-      html += `<div class="sugestoes-nota">${mais ? `Mais ${mais} — continua a escrever. ` : ''}Tab ou Enter junta a pessoa.</div>`;
-    }
-    caixa.innerHTML = html;
-    caixa.hidden = false;
-    campo.setAttribute('aria-expanded', 'true');
-    campo.removeAttribute('aria-activedescendant');
-    this.realcar(false);
+  // Os colegas que se podem juntar, pelos filtros; quem já vai fica marcado e um clique retira-o.
+  mostrarLista() {
+    const lista = this.el('reservaPessoasLista'), dep = this.el('reservaPessoaDep'), area = this.el('reservaPessoaArea'), campo = this.el('reservaPessoaProcura');
+    if (!lista || !dep || !area || !campo) return;
+    const S = App.state, requisitante = App.requisitanteDoFormReserva();
+    const pessoas = this.candidatas(S.recursos, requisitante && requisitante.id, [], r => App.recursoInativo(r))
+      .map(r => ({ id: r.id, nome: r.nome, equipaId: r.equipaId || '', deptIds: PessoasLogica.departamentosDaPessoa(r, S) }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    const f = this.filtro;
+    if (!this.opcoesFiltro(pessoas, S.equipas, S.departamentos, '').departamentos.some(d => d.id === f.departamentoId)) f.departamentoId = '';
+    const o = this.opcoesFiltro(pessoas, S.equipas, S.departamentos, f.departamentoId);
+    if (!o.areas.some(e => e.id === f.equipaId)) f.equipaId = '';   // a área era de outro departamento
+    this.preencher(dep, o.departamentos, f.departamentoId, 'Todos');
+    this.preencher(area, o.areas, f.equipaId, 'Todas');
+    const nome = (l, id) => ((l || []).find(x => x.id === id) || {}).nome || '';
+    const nota = t => `<div class="sugestoes-nota">${t}</div>`;
+    if (!this.podeListar(f, campo.value)) { lista.innerHTML = nota('Escolhe o departamento e a área, ou escreve o nome do colega.'); return; }
+    const todas = CrmNovaOpLogica.filtrarPessoas(pessoas, { texto: campo.value, departamentoId: f.departamentoId, equipaId: f.equipaId }, S.equipas, S.departamentos);
+    if (!todas.length) { lista.innerHTML = nota('Ninguém com esta pesquisa. Se for de fora da app, conta-o no nº de pessoas.'); return; }
+    lista.innerHTML = todas.slice(0, this.MAXIMO).map(p => {
+      const vai = this.escolhidas.some(x => x.id === p.id), onde = [nome(S.equipas, p.equipaId), ...p.deptIds.map(d => nome(S.departamentos, d))].filter(Boolean).join(' · ');
+      return `<button type="button" class="crm-escolha-item${vai ? ' ativo' : ''}" data-pessoa="${escapeAttr(p.id)}" aria-pressed="${vai}"${campo.disabled ? ' disabled' : ''}>` +
+        `<span><b>${escapeHtml(p.nome)}</b>${onde ? `<br><small>${escapeHtml(onde)}</small>` : ''}</span><small>${vai ? '✓ vai' : 'Juntar'}</small></button>`;
+    }).join('') + (todas.length > this.MAXIMO ? nota(`Mais ${todas.length - this.MAXIMO}: escolhe a área ou escreve o nome.`) : '');
   },
-  fechar() {
-    const campo = this.el('reservaPessoaProcura'), caixa = this.el('reservaPessoasLista');
-    if (!campo || !caixa) return;
-    caixa.hidden = true;
-    caixa.innerHTML = '';
-    this.resultados = []; this.ativo = -1;
-    campo.setAttribute('aria-expanded', 'false');
-    campo.removeAttribute('aria-activedescendant');
-  },
-  tecla(ev) {
-    const campo = this.el('reservaPessoaProcura'), aberta = !this.el('reservaPessoasLista').hidden, n = this.resultados.length;
-    if (ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) {
-      // Neste campo o Enter nunca envia o pedido.
-      ev.preventDefault();
-      if (this.ativo >= 0) this.escolher(this.ativo);
-    } else if (ev.key === 'Backspace' && !campo.value && this.escolhidas.length) {
-      ev.preventDefault();
-      this.tirar(this.escolhidas[this.escolhidas.length - 1].id);
-    } else if (!aberta) {
-      return;
-    } else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && n) {
-      ev.preventDefault();
-      this.ativo = ev.key === 'ArrowDown' ? (this.ativo + 1) % n : (this.ativo <= 0 ? n - 1 : this.ativo - 1);
-      this.realcar(true);
-    } else if (ev.key === 'Tab' && !ev.shiftKey) {
-      if (this.ativo >= 0) this.escolher(this.ativo); // e o Tab segue para o campo seguinte
-    } else if (ev.key === 'Escape') {
-      ev.preventDefault(); ev.stopPropagation();
-      this.fechar();
-    }
-  },
-  realcar(rolar) {
-    const campo = this.el('reservaPessoaProcura'), caixa = this.el('reservaPessoasLista');
-    caixa.querySelectorAll('[data-i]').forEach(o => {
-      const sim = Number(o.dataset.i) === this.ativo;
-      o.classList.toggle('ativa', sim);
-      o.setAttribute('aria-selected', String(sim));
-      if (sim) { campo.setAttribute('aria-activedescendant', o.id); if (rolar) o.scrollIntoView({ block: 'nearest' }); }
-    });
-  },
-  escolher(i) {
-    const pessoa = this.resultados[i];
-    if (!pessoa) return;
-    this.el('reservaPessoaProcura').value = '';
-    this.fechar();
-    this.juntarPessoa(pessoa);
+  // Só redesenha as opções quando mudam, para não fechar uma lista aberta.
+  preencher(campo, itens, valor, todos) {
+    const html = `<option value="">${todos}</option>` + itens.map(i => `<option value="${escapeAttr(i.id)}">${escapeHtml(i.nome)}</option>`).join('');
+    if (campo._html !== html) { campo.innerHTML = html; campo._html = html; }
+    campo.value = valor;
   }
 };
 if (typeof module !== 'undefined') module.exports = ReservaPessoas;

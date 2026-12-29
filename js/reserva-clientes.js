@@ -125,6 +125,7 @@ const ReservaClientes = {
   mostrarNota() {
     const local = this.el('reservaLocalidade'), nota = this.el('reservaLocalidadeHint');
     if (local && nota) nota.textContent = local.value && local.value === this.localidadeAuto ? '(do cliente; podes alterar)' : '';
+    if (typeof ReservaCartoes !== 'undefined') ReservaCartoes.atualizar();   // a app pode ter mudado a localidade
   },
   abrir() {
     const campo = this.el('reservaEmpresa'), caixa = this.el('reservaEmpresaLista');

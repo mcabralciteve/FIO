@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229v">
+<link rel="stylesheet" href="css/style.css?v=20261229x">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -1257,7 +1257,7 @@
     <div class="card" style="max-width:480px;">
      <div>
       <h3 style="margin-top:0;">Reserva de viatura</h3>
-      <p class="pagina-sub" style="margin-top:0;">Emails da equipa que trata dos pedidos de reserva de viatura — usados para pré-preencher o destinatário do email aberto a cada pedido.</p>
+      <p class="pagina-sub" style="margin-top:0;">Emails da equipa que trata dos pedidos de reserva de viatura — recebem cada pedido por email, com o Excel em anexo.</p>
       <label>Email 1 <input type="email" id="defEmail1"></label>
       <label>Email 2 <input type="email" id="defEmail2"></label>
      </div>
@@ -1633,100 +1633,122 @@
 <section class="tab-panel" id="tab-viaturas">
   <div class="pagina">
     <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Pedido de Reserva de Viatura</h2><p class="pagina-sub">Associado a um projeto (da lista, ou outro cujo nome escreves), ou a uma atividade comercial/interna/outra — ao submeter, o Mapa de Despesas (DFRH-008/12) é gerado automaticamente e é aberto o teu cliente de email com os destinatários e o assunto já preenchidos.</p></div>
+      <div class="pagina-titulo"><h2>Pedido de Reserva de Viatura</h2><p class="pagina-sub">A app envia o pedido por email à equipa de viaturas, com o Mapa de Despesas (DFRH-008/12) em anexo. Quem vai na viatura fica em cópia.</p></div>
     </div>
 
-    <form id="formReservaViatura" class="form-secoes">
-        <div id="reservaAlteracaoAviso" class="aviso-alteracao" style="display:none;">
-          <span id="reservaAlteracaoTexto"></span>
-          <span class="hint">Ao voltar a enviar, o registo no histórico é substituído e o email segue como alteração.</span>
-          <button type="button" class="btn btn-sm" id="btnCancelarAlteracaoReserva">Cancelar alteração</button>
-        </div>
-        <section class="card form-secao"><h3>Pedido</h3>
-        <div class="calc-line" style="border:none;padding:0 0 8px;">Requisitante: <b id="reservaRequisitanteInfo">—</b></div>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Associar a</span>
-          <select id="reservaTipoAssociacao" required>
-            <option value="">Seleciona…</option>
-            <option value="projeto">Projeto</option>
-            <option value="comercial">Atividade Comercial</option>
-            <option value="interna">Atividade Interna</option>
-            <option value="outra">Outra</option>
-          </select>
-        </label>
-        <div class="row-2">
-          <label id="reservaProjetoWrap"><span class="rotulo-campo"><span class="obrig">*</span> Projeto</span>
-            <select id="reservaProjeto"><option value="">Seleciona…</option></select>
-            <input type="text" id="reservaProjetoOutro" maxlength="150" autocomplete="off" placeholder="Escreve o nome do projeto" style="display:none;margin-top:6px;">
-          </label>
-          <label><span class="rotulo-campo">Gestor de Projeto <span class="nota" id="reservaGestorHint">(sugerido; podes editar)</span></span>
-            <input type="text" id="reservaGestor" autocomplete="off">
-          </label>
-        </div>
-        <div class="row-2">
-          <div class="campo-sugestoes">
-            <label><span class="rotulo-campo"><span class="obrig">*</span> <span id="reservaEmpresaRotulo">Empresa / Evento</span> <span class="nota" id="reservaEmpresaHint"></span></span>
-              <input type="text" id="reservaEmpresa" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="reservaEmpresaLista">
-            </label>
-            <div id="reservaEmpresaLista" class="sugestoes" role="listbox" aria-label="Clientes" hidden></div>
+    <form id="formReservaViatura" novalidate>
+      <div id="reservaAlteracaoAviso" class="aviso-alteracao" style="display:none;">
+        <span id="reservaAlteracaoTexto"></span>
+        <span class="hint">Ao voltar a enviar, o registo no histórico é substituído e o email segue como alteração.</span>
+        <button type="button" class="btn btn-sm" id="btnCancelarAlteracaoReserva">Cancelar alteração</button>
+      </div>
+      <div class="card"><div class="crm-cartoes" id="reservaCartoes">
+          <div class="crm-cartoes-passos">
+            <button type="button" class="crm-passo" data-reserva-ir="motivo"><span class="crm-passo-n">1</span><span>Motivo</span></button>
+            <button type="button" class="crm-passo" data-reserva-ir="destino"><span class="crm-passo-n">2</span><span>Destino e datas</span></button>
+            <button type="button" class="crm-passo" data-reserva-ir="pessoas"><span class="crm-passo-n">3</span><span>Pessoas <small>opcional</small></span></button>
+            <button type="button" class="crm-passo" data-reserva-ir="conferir"><span class="crm-passo-n">4</span><span>Conferir e enviar</span></button>
           </div>
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Localidade <span class="nota" id="reservaLocalidadeHint"></span></span>
-            <input type="text" id="reservaLocalidade" required autocomplete="off">
-          </label>
-        </div>
-        <div class="row-2">
-          <label><span class="rotulo-campo">Área / Unidade <span class="nota">(automático)</span></span>
-            <input type="text" id="reservaArea" readonly>
-          </label>
-          <label><span class="rotulo-campo">Chefia direta / Diretor <span class="nota">(automático)</span></span>
-            <input type="text" id="reservaChefia" readonly>
-          </label>
-        </div>
-        </section>
-        <section class="card form-secao"><h3>Viagem</h3>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Justificação <span class="nota" id="reservaJustificacaoHint"></span></span>
-          <textarea id="reservaJustificacao" rows="2" required></textarea>
-        </label>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Distância prevista, ida e volta (km)</span>
-          <input type="number" id="reservaDistanciaKm" min="0" step="1" required>
-        </label>
-        <div class="campo-sugestoes">
-          <label><span class="rotulo-campo">Outras pessoas que vão <span class="nota">(seguem em conhecimento no email)</span></span>
-            <input type="text" id="reservaPessoaProcura" autocomplete="off" placeholder="Escreve o nome de um colega" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="reservaPessoasLista">
-          </label>
-          <div id="reservaPessoasLista" class="sugestoes" role="listbox" aria-label="Colegas" hidden></div>
-        </div>
-        <div id="reservaPessoasEscolhidas" class="pessoas-escolhidas"></div>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Nº de pessoas que vão na viatura <span class="nota" id="reservaNumPessoasHint">(só tu)</span></span>
-          <input type="number" id="reservaNumPessoas" min="1" max="9" step="1" value="1" required>
-        </label>
-        </section>
-        <section class="card form-secao"><h3>Datas e horas</h3>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Data do pedido</span>
-          <input type="date" id="reservaDataPedido" required>
-        </label>
-        <div class="row-2">
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Data de início</span>
-            <input type="date" id="reservaDataInicio" required>
-          </label>
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Hora de início ("Das")</span>
-            <input type="time" id="reservaHoraInicio" required>
-          </label>
-        </div>
-        <div class="row-2">
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Data de fim</span>
-            <input type="date" id="reservaDataFim" required>
-          </label>
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Hora de fim ("às")</span>
-            <input type="time" id="reservaHoraFim" required>
-          </label>
-        </div>
-        </section>
-        <div class="barra-guardar barra-sem-fundo sem-estado">
-          <span id="reservaMsg" class="calc-line barra-msg"></span>
-          <button type="submit" class="btn btn-primary" id="btnReservaViatura">Gerar Excel e Enviar por Email</button>
-        </div>
-        <p class="hint" style="margin-top:10px;"><span class="obrig">*</span> campo obrigatório</p>
-      </form>
+          <section data-reserva-cartao="motivo" aria-label="Motivo">
+            <span class="rotulo-campo reserva-rotulo"><span class="obrig">*</span> Associar a</span>
+            <select id="reservaTipoAssociacao" hidden>
+              <option value="">Seleciona…</option>
+              <option value="projeto">Projeto</option>
+              <option value="comercial">Atividade Comercial</option>
+              <option value="interna">Atividade Interna</option>
+              <option value="outra">Outra</option>
+            </select>
+            <div class="orc-tipos reserva-tipos" id="reservaTipos">
+              <button type="button" class="orc-tipo" data-reserva-tipo="projeto" aria-pressed="false"><b>Projeto</b><span>Da lista dos teus projetos, ou outro que escreves.</span></button>
+              <button type="button" class="orc-tipo" data-reserva-tipo="comercial" aria-pressed="false"><b>Atividade Comercial</b><span>Visitas e reuniões com clientes.</span></button>
+              <button type="button" class="orc-tipo" data-reserva-tipo="interna" aria-pressed="false"><b>Atividade Interna</b><span>Deslocações do próprio CITEVE.</span></button>
+              <button type="button" class="orc-tipo" data-reserva-tipo="outra" aria-pressed="false"><b>Outra</b><span>Descreves na justificação.</span></button>
+            </div>
+            <div class="row-2">
+              <label id="reservaProjetoWrap"><span class="rotulo-campo"><span class="obrig">*</span> Projeto</span>
+                <select id="reservaProjeto"><option value="">Seleciona…</option></select>
+                <input type="text" id="reservaProjetoOutro" maxlength="150" autocomplete="off" placeholder="Escreve o nome do projeto" style="display:none;margin-top:6px;">
+              </label>
+              <label><span class="rotulo-campo">Gestor de Projeto <span class="nota" id="reservaGestorHint">(sugerido; podes editar)</span></span>
+                <input type="text" id="reservaGestor" autocomplete="off">
+              </label>
+            </div>
+            <label><span class="rotulo-campo"><span class="obrig">*</span> Justificação <span class="nota" id="reservaJustificacaoHint"></span></span>
+              <textarea id="reservaJustificacao" rows="3" required></textarea>
+            </label>
+          </section>
+          <section data-reserva-cartao="destino" aria-label="Destino e datas" hidden>
+            <div class="row-2">
+              <div class="campo-sugestoes">
+                <label><span class="rotulo-campo"><span class="obrig">*</span> <span id="reservaEmpresaRotulo">Empresa / Evento</span> <span class="nota" id="reservaEmpresaHint"></span></span>
+                  <input type="text" id="reservaEmpresa" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="reservaEmpresaLista">
+                </label>
+                <div id="reservaEmpresaLista" class="sugestoes" role="listbox" aria-label="Clientes" hidden></div>
+              </div>
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Localidade <span class="nota" id="reservaLocalidadeHint"></span></span>
+                <input type="text" id="reservaLocalidade" required autocomplete="off">
+              </label>
+            </div>
+            <div class="row-2">
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Data de início</span>
+                <input type="date" id="reservaDataInicio" required>
+              </label>
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Hora de início ("Das")</span>
+                <input type="time" id="reservaHoraInicio" required>
+              </label>
+            </div>
+            <div class="row-2">
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Data de fim</span>
+                <input type="date" id="reservaDataFim" required>
+              </label>
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Hora de fim ("às")</span>
+                <input type="time" id="reservaHoraFim" required>
+              </label>
+            </div>
+            <div class="row-2">
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Distância prevista, ida e volta (km)</span>
+                <input type="number" id="reservaDistanciaKm" min="0" step="1" required>
+              </label>
+            </div>
+          </section>
+          <section data-reserva-cartao="pessoas" aria-label="Pessoas" hidden>
+            <span class="rotulo-campo reserva-rotulo">Outras pessoas que vão <span class="nota">(seguem em conhecimento no email)</span></span>
+            <div class="reserva-filtros">
+              <label>Departamento <select id="reservaPessoaDep"></select></label>
+              <label>Área <select id="reservaPessoaArea"></select></label>
+              <label>Procurar <input type="search" id="reservaPessoaProcura" autocomplete="off" placeholder="Nome do colega"></label>
+            </div>
+            <div id="reservaPessoasLista" class="crm-escolha-lista reserva-lista" role="group" aria-label="Colegas"></div>
+            <div id="reservaPessoasEscolhidas" class="pessoas-escolhidas"></div>
+            <div class="row-2">
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Nº de pessoas que vão na viatura <span class="nota" id="reservaNumPessoasHint">(só tu)</span></span>
+                <input type="number" id="reservaNumPessoas" min="1" max="9" step="1" value="1" required>
+              </label>
+            </div>
+            <p class="hint">Se fores só tu, podes passar à frente.</p>
+          </section>
+          <section data-reserva-cartao="conferir" aria-label="Conferir e enviar" hidden>
+            <input type="hidden" id="reservaArea"><input type="hidden" id="reservaChefia">
+            <div id="reservaResumo" class="reserva-resumo"></div>
+            <div class="row-2">
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Data do pedido</span>
+                <input type="date" id="reservaDataPedido" required>
+              </label>
+            </div>
+            <p class="hint">As respostas vão para quem fez o pedido. O pedido só entra no histórico depois de o email sair.</p>
+          </section>
+          <div class="crm-acoes-form barra-guardar sem-estado">
+            <span id="reservaMsg" class="calc-line barra-msg"></span>
+            <span id="reservaFaltas" class="crm-cartoes-faltas"></span>
+            <button type="button" class="btn" id="btnReservaAnterior">Anterior</button>
+            <button type="button" class="btn btn-primary" id="btnReservaSeguinte">Seguinte</button>
+            <button type="submit" class="btn btn-primary" id="btnReservaViatura" hidden>Enviar pedido</button>
+            <button type="button" class="btn" id="btnReservaTeste" hidden>Enviar só para mim (teste)</button>
+            <button type="button" class="btn" id="btnReservaPrograma" hidden>Descarregar o Excel e abrir o meu email</button>
+            <button type="button" class="btn" id="btnReservaRegistar" hidden>O email chegou: só registar</button>
+          </div>
+      </div></div>
+    </form>
   </div>
 </section>
 
@@ -1804,8 +1826,11 @@
 <script src="js/capacidade.js?v=20261222cf"></script>
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
 <script src="js/reserva-viatura.js?v=20261130a"></script>
-<script src="js/reserva-clientes.js?v=20261204b"></script>
-<script src="js/reserva-pessoas.js?v=20261218mg"></script>
+<script src="js/reserva-clientes.js?v=20261229a"></script>
+<script src="js/reserva-pessoas.js?v=20261229a"></script>
+<script src="js/reserva-cartoes-logica.js?v=20261229a"></script>
+<script src="js/reserva-envio.js?v=20261229a"></script>
+<script src="js/reserva-cartoes.js?v=20261229a"></script>
 <script src="js/reserva-historico.js?v=20261207a"></script>
 <script src="js/backup.js?v=20261218a"></script>
 <script src="js/analise-horas.js?v=20261229k"></script>
@@ -1883,6 +1908,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229v"></script>
+<script src="js/app.js?v=20261229x"></script>
 </body>
 </html>

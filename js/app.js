@@ -367,7 +367,6 @@ const App = {
       reservaProjetoWrap: document.getElementById('reservaProjetoWrap'),
       reservaProjeto: document.getElementById('reservaProjeto'),
       reservaProjetoOutro: document.getElementById('reservaProjetoOutro'),
-      reservaRequisitanteInfo: document.getElementById('reservaRequisitanteInfo'),
       reservaGestor: document.getElementById('reservaGestor'),
       reservaEmpresa: document.getElementById('reservaEmpresa'),
       reservaEmpresaHint: document.getElementById('reservaEmpresaHint'),
@@ -560,6 +559,7 @@ const App = {
       Calls.limpar();
       ReservaClientes.limpar();
       ReservaPessoas.reiniciar();
+      ReservaCartoes.reiniciar();
       this.filtrosReservas = null;
       this._opcoesComerciais = null;
       OrcprevEstado.limpar();
@@ -9971,7 +9971,6 @@ const App = {
     // O projeto do pedido que se está a alterar tem de continuar escolhível, mesmo não sendo um dos meus.
     const doPedido = original && original.projetoId ? this.state.projetos[original.projetoId] : null;
     if (doPedido && !projetos.some(p => p.id === doPedido.id)) projetos.push(doPedido);
-    if (e.reservaRequisitanteInfo) e.reservaRequisitanteInfo.textContent = original ? original.requisitanteNome : (recurso ? recurso.nome : '—');
     // "Área/Unidade" impressa = nome do Departamento da equipa/unidade da pessoa; "Chefia" = Diretor
     // desse departamento. Ambos só leitura, tal como o Gestor de Projeto abaixo.
     e.reservaArea.value = (original && original.area) || (departamento ? departamento.nome : '');
@@ -10012,6 +10011,7 @@ const App = {
       else { e.reservaMsg.textContent = ''; }
     }
     e.formReservaViatura.querySelectorAll('input,select,textarea,button').forEach(c => { c.disabled = semAcesso; });
+    e.formReservaViatura.dataset.bloqueado = semAcesso ? '1' : '';
     if (!e.reservaDataPedido.value) e.reservaDataPedido.value = DateUtil.todayISO();
     ReservaPessoas.mostrar();
   },
@@ -10061,7 +10061,7 @@ const App = {
           `Estás a alterar o pedido de ${original.requisitanteNome} — ${original.projetoNome}, de ${dia(original.dataInicio)} ${original.horaInicio} a ${dia(original.dataFim)} ${original.horaFim}.`;
       }
     }
-    this.els.btnReservaViatura.textContent = original ? 'Guardar Alteração e Voltar a Enviar' : 'Gerar Excel e Enviar por Email';
+    this.els.btnReservaViatura.textContent = original ? 'Guardar alteração e voltar a enviar' : 'Enviar pedido';
   },
   // Põe um pedido do histórico no formulário. A data do pedido passa a ser a de hoje (é um novo envio), mas pode mudar-se.
   alterarReservaViatura(id) {
@@ -10096,8 +10096,8 @@ const App = {
     e.reservaHoraFim.value = r.horaFim || '';
     ReservaClientes.reiniciar();
     this.renderTabelaReservasViatura();
+    ReservaCartoes.abrirNoResumo();
     e.formReservaViatura.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    e.reservaJustificacao.focus({ preventScroll: true });
   },
   cancelarAlteracaoReserva() {
     const e = this.els;
@@ -10108,9 +10108,12 @@ const App = {
     e.reservaMsg.textContent = '';
     e.reservaDataPedido.value = DateUtil.todayISO();
     this.renderFormReservaViatura();
+    ReservaCartoes.reiniciar();
     this.renderTabelaReservasViatura();
   },
-  async submeterFormReservaViatura() {
+  // modo: 'app' (a app envia o email com o Excel em anexo), 'teste' (só para mim; nada se grava), 'programa' (descarrega o Excel e abre
+  // o programa de email da pessoa) ou 'registar' (o email já tinha chegado: só falta o histórico).
+  async submeterFormReservaViatura(modo = 'app') {
     const e = this.els;
     const original = this.reservaEmAlteracao();
     const recurso = this.requisitanteDoFormReserva();
@@ -10152,8 +10155,6 @@ const App = {
       hora_fim: e.reservaHoraFim.value
     };
     if (!requisitante) { this.toast('A tua conta ainda não está associada a um consultor.'); return; }
-    const porJuntar = document.getElementById('reservaPessoaProcura').value.trim();
-    if (porJuntar) { this.toast(`«${porJuntar}» não foi adicionado: escolhe a pessoa na lista ou apaga o texto.`); return; }
     const participantes = ReservaPessoas.escolhidas.filter(p => p.id !== requisitante.id).map(p => ({ id: p.id, nome: p.nome }));
     if (!Number.isFinite(numPessoas) || numPessoas < 1) { this.toast('Indica quantas pessoas vão na viatura (mínimo 1).'); return; }
     if (!tipo) { this.toast('Escolhe a que associar este pedido, em "Associar a".'); return; }
@@ -10165,12 +10166,28 @@ const App = {
     if (dados.data_fim < dados.data_inicio || (dados.data_fim === dados.data_inicio && dados.hora_fim <= dados.hora_inicio)) {
       this.toast('A data/hora de fim tem de ser depois da data/hora de início.'); return;
     }
-    e.btnReservaViatura.disabled = true;
-    e.reservaMsg.style.color = 'var(--cinza-500)';
-    e.reservaMsg.textContent = 'A gerar o Excel…';
+    e.formReservaViatura.dataset.aEnviar = '1';
+    ReservaCartoes.falha = null;
+    ReservaCartoes.atualizar();
+    const diz = (texto, cor) => { e.reservaMsg.style.color = `var(--${cor})`; e.reservaMsg.textContent = texto; };
+    diz(modo === 'programa' ? 'A gerar o Excel…' : modo === 'registar' ? 'A registar…' : 'A enviar…', 'cinza-500');
     try {
-      const { blob, nomeFicheiro } = await ReservaViatura.gerarBlob(dados);
-      this.descarregarBlob(blob, nomeFicheiro);
+      const nomeFicheiro = ReservaViatura.nomeFicheiro(dados.data_inicio);
+      const blob = modo === 'registar' ? null : (await ReservaViatura.gerarBlob(dados)).blob;
+      const eu = this.state.recursos.find(r => r.id === this.perfilAtual()?.recursoId);
+      // Os dados podem ter sido atualizados enquanto o Excel era gerado: procura-se de novo o pedido que se está a alterar.
+      const anterior = original ? this.state.reservasViatura.find(r => r.id === original.id) : null;
+      if (original && !anterior) throw new Error('o pedido que estavas a alterar já não existe.');
+      const opcoesEmail = Object.assign({ participantes }, anterior ? { anterior, alteradoPor: eu && eu.id !== requisitante.id ? eu.nome : '' } : {});
+      if (modo === 'app' || modo === 'teste') {
+        const destinos = this.destinatariosReserva();
+        const r = await ReservaEnvio.enviar({
+          reservaId: original ? original.id : null, projeto: dados.projeto, dataInicio: dados.data_inicio, participantes: participantes.map(p => p.id),
+          para: destinos.para, cc: destinos.cc, corpoTexto: this.mensagemReservaViatura(dados, opcoesEmail).corpo, teste: modo === 'teste'
+        }, blob);
+        if (r.erro) { ReservaCartoes.falhou(r.semResposta && modo === 'app'); diz(r.erro, 'vermelho'); return; }
+        if (modo === 'teste') { diz(`Teste enviado para ${r.para.join(', ')}. Nada seguiu para a equipa de viaturas.`, 'verde'); return; }
+      } else if (blob) this.descarregarBlob(blob, nomeFicheiro);
 
       const reserva = this.novaReservaViaturaObj({
         projetoId: ehProjeto && projeto ? projeto.id : null, projetoNome: rotuloAssociacao,
@@ -10179,20 +10196,11 @@ const App = {
         dataPedido: dados.data_pedido, dataInicio: dados.data_inicio, horaInicio: dados.hora_inicio,
         dataFim: dados.data_fim, horaFim: dados.hora_fim, nomeFicheiro, participantes
       });
-      let opcoesEmail = {};
-      if (original) {
-        // Substitui o pedido no histórico (mesmo id e mesma data de criação). Procura-se de novo: os dados podem ter sido
-        // atualizados enquanto o Excel era gerado.
-        const i = this.state.reservasViatura.findIndex(r => r.id === original.id);
-        if (i < 0) throw new Error('o pedido que estavas a alterar já não existe.');
-        const anterior = this.state.reservasViatura[i];
-        this.state.reservasViatura[i] = Object.assign(reserva, { id: anterior.id, criadoEm: anterior.criadoEm });
-        const eu = this.state.recursos.find(r => r.id === this.perfilAtual()?.recursoId);
-        opcoesEmail = { anterior, alteradoPor: eu && eu.id !== requisitante.id ? eu.nome : '' };
-        this.reservaEmAlteracaoId = null;
-      } else {
-        this.state.reservasViatura.push(reserva);
-      }
+      // Uma alteração substitui o pedido no histórico (mesmo id e mesma data de criação). Se o apagaram durante o envio, volta a entrar: o email já saiu.
+      if (anterior) Object.assign(reserva, { id: anterior.id, criadoEm: anterior.criadoEm });
+      const i = this.state.reservasViatura.findIndex(r => r.id === reserva.id);
+      if (i >= 0) this.state.reservasViatura[i] = reserva; else this.state.reservasViatura.push(reserva);
+      this.reservaEmAlteracaoId = null;
       this.persist();
       this.renderTabelaReservasViatura();
 
@@ -10201,26 +10209,37 @@ const App = {
       const semEmail = ReservaPessoas.emails(participantes, this.state.recursos).semEmail;
       const emCopia = ReservaPessoas.juntar(participantes.map(p => p.nome).filter(n => !semEmail.includes(n)));
       const faltaAvisar = semEmail.length ? ` Sem email registado: ${ReservaPessoas.juntar(semEmail)} — avisa à parte.` : '';
-      if (emails.length) {
-        this.abrirEmailReservaViatura(dados, nomeFicheiro, emails, Object.assign({ participantes }, opcoesEmail));
-        e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). A abrir o email${emCopia ? `, com ${emCopia} em conhecimento` : ''} — não te esqueças de anexar o ficheiro antes de enviar.${faltaAvisar}`;
+      if (modo === 'app') {
+        diz(`${feito}Email enviado à equipa de viaturas, com o Excel em anexo. ${eu && (eu.email || '').trim() ? `Recebes uma cópia${emCopia ? `, tal como ${emCopia}` : ''}.` : emCopia ? `Em cópia: ${emCopia}.` : ''}${faltaAvisar}`, 'verde');
+      } else if (modo === 'registar') {
+        diz(`${feito}Pedido registado no histórico.`, 'verde');
+      } else if (emails.length) {
+        this.abrirEmailReservaViatura(dados, nomeFicheiro, emails, opcoesEmail);
+        diz(`${feito}Excel descarregado (${nomeFicheiro}). A abrir o email${emCopia ? `, com ${emCopia} em conhecimento` : ''} — não te esqueças de anexar o ficheiro antes de enviar.${faltaAvisar}`, 'verde');
       } else {
-        e.reservaMsg.textContent = `${feito}Excel descarregado (${nomeFicheiro}). Não há emails da equipa de viaturas configurados (o Administrador configura em Configurações → Viaturas) — envia o ficheiro manualmente${emCopia ? `, com ${emCopia} em conhecimento` : ''}.${faltaAvisar}`;
+        diz(`${feito}Excel descarregado (${nomeFicheiro}). Não há emails da equipa de viaturas configurados (o Administrador configura em Configurações → Viaturas) — envia o ficheiro manualmente${emCopia ? `, com ${emCopia} em conhecimento` : ''}.${faltaAvisar}`, 'verde');
       }
-      e.reservaMsg.style.color = 'var(--verde)';
       e.formReservaViatura.reset();
       ReservaClientes.reiniciar();
       ReservaPessoas.reiniciar();
       e.reservaDataPedido.value = DateUtil.todayISO();
       this.renderFormReservaViatura();
+      ReservaCartoes.reiniciar();
     } catch (err) {
       console.error(err);
-      e.reservaMsg.style.color = 'var(--vermelho)';
-      e.reservaMsg.textContent = 'Erro ao gerar o Excel: ' + err.message;
+      diz('Não consegui preparar o pedido: ' + err.message, 'vermelho');
     } finally {
-      e.btnReservaViatura.disabled = false;
+      e.formReservaViatura.dataset.aEnviar = '';
+      ReservaCartoes.atualizar();
     }
   },
+  // Quem recebe o email do pedido que está no formulário (o resumo mostra-os antes de enviar).
+  destinatariosReserva() {
+    const original = this.reservaEmAlteracao(), eu = this.perfilAtual()?.recursoId;
+    return ReservaEnvio.destinatarios(this.emailsViaturasConfigurados(),
+      [...ReservaPessoas.escolhidas.map(p => p.id), original ? original.requisitanteId : eu, eu], this.state.recursos, r => this.recursoInativo(r));
+  },
+  // Alternativa ao envio pela app, quando ele falha.
   // mailto: nunca consegue anexar ficheiros (limitação da própria plataforma web) — por isso o
   // Excel já foi descarregado antes disto ser chamado, e o corpo do email pede explicitamente
   // para o anexar à mão. É a aproximação mais próxima possível de "abrir o Outlook com tudo
@@ -10231,7 +10250,8 @@ const App = {
   abrirEmailReservaViatura(dados, nomeFicheiro, emails, opts) {
     window.location.href = this.urlEmailReservaViatura(dados, nomeFicheiro, emails, opts);
   },
-  urlEmailReservaViatura(dados, nomeFicheiro, emails, opts) {
+  // O assunto é igual ao que a função "viatura-enviar" monta.
+  mensagemReservaViatura(dados, opts) {
     const { anterior, alteradoPor, participantes } = opts || {};
     const dia = iso => DateUtil.formatShort(DateUtil.parseISO(iso));
     const assunto = `${anterior ? 'ALTERAÇÃO — ' : ''}Reserva de Viatura — ${dados.projeto} — ${dia(dados.data_inicio)}`;
@@ -10247,9 +10267,13 @@ const App = {
       ...(participantes && participantes.length ? [`Também vão: ${participantes.map(p => p.nome).join(', ')}`] : []),
       `De: ${DateUtil.formatShort(DateUtil.parseISO(dados.data_inicio))} ${dados.hora_inicio}`,
       `Até: ${DateUtil.formatShort(DateUtil.parseISO(dados.data_fim))} ${dados.hora_fim}`,
-      `Justificação: ${dados.justificacao}`, '',
-      `Anexa o ficheiro "${nomeFicheiro}" (acabou de ser descarregado) antes de enviares este email.`
+      `Justificação: ${dados.justificacao}`
     ].join('\n');
+    return { assunto, corpo };
+  },
+  urlEmailReservaViatura(dados, nomeFicheiro, emails, opts) {
+    const m = this.mensagemReservaViatura(dados, opts), participantes = (opts || {}).participantes, assunto = m.assunto;
+    const corpo = `${m.corpo}\n\nAnexa o ficheiro "${nomeFicheiro}" (acabou de ser descarregado) antes de enviares este email.`;
     const copia = ReservaPessoas.emails(participantes, this.state.recursos).emails.filter(x => !emails.includes(x))
       .map(x => encodeURIComponent(x).replace(/%40/g, '@'));
     return `mailto:${emails.join(',')}?${copia.length ? `cc=${copia.join(',')}&` : ''}subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
@@ -13869,6 +13893,7 @@ const App = {
     if (bCancelarAlteracao) bCancelarAlteracao.addEventListener('click', () => this.cancelarAlteracaoReserva());
     ReservaClientes.ligar();
     ReservaPessoas.ligar();
+    ReservaCartoes.ligar();
     Interesses.ligar();
     Calls.ligar();
     this.ligarHistoricoReservas();
@@ -13876,7 +13901,6 @@ const App = {
       this.preencherAutomaticosReserva();
       if (e.reservaProjeto.value === this.RESERVA_PROJETO_OUTRO && e.reservaProjetoOutro) e.reservaProjetoOutro.focus();
     });
-    if (e.reservaTipoAssociacao) e.reservaTipoAssociacao.addEventListener('change', () => { this.renderFormReservaViatura(); this.preencherAutomaticosReserva(); });
     if (e.btnGuardarDefinicoes) e.btnGuardarDefinicoes.addEventListener('click', () => this.guardarDefinicoes('horas'));
     if (e.btnGuardarDefEquipa) e.btnGuardarDefEquipa.addEventListener('click', () => this.guardarDefinicoes('equipa'));
     if (e.btnGuardarDefViaturas) e.btnGuardarDefViaturas.addEventListener('click', () => this.guardarDefinicoes('viaturas'));
