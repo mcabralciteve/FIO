@@ -6645,6 +6645,7 @@ const App = {
       departamentos: {},
       cargos: {},
       acessos: {
+        modulo: opcoes(AcessosLogica.MODULOS.map(m => [m.id, m.nome]), 'Todos'),
         departamentoId: opcoes(deps, 'Todos'),
         equipaId: opcoes(this.state.equipas.filter(eq => !this.filtroOrg.acessos.departamentoId || eq.departamentoId === this.filtroOrg.acessos.departamentoId).sort(porNome).map(e => [e.id, e.nome]).concat([['__sem', '— sem equipa —']]), 'Todas')
       }
