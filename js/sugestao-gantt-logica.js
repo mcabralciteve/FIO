@@ -32,16 +32,18 @@ const SugestaoGanttLogica = (() => {
         horas = numero(d.horas_sessao) + numero(d.horas_prep);
         detalhe = `${numero(d.horas_prep)} h de preparação + ${numero(d.horas_sessao)} h de sessão`;
       }
-      if (horas > 0) linhas.push({ descricao: texto(l.descricao, 200) || 'Sem descrição', recursoId: l.recurso_id || null, horas: arred(horas), detalhe });
+      if (horas > 0) linhas.push(comPerfil({ descricao: texto(l.descricao, 200) || 'Sem descrição', recursoId: l.recurso_id || null, horas: arred(horas), detalhe }, d.perfil_nome));
     }));
     return linhas;
   }
+  // Nome do perfil de orçamento de uma linha sem pessoa (só quando existe).
+  function comPerfil(linha, perfil) { const p = linha.recursoId ? '' : texto(perfil, 120); return p ? Object.assign(linha, { perfil: p }) : linha; }
   // A cópia das horas do orçamento guardada no projeto (supabase/projeto_horas_orcamento.sql), no formato usado aqui;
   // null se o projeto não tiver orçamento com horas. "estado" só é 'validado' quando todos os orçamentos o estão.
   function orcamentoDaCopia(copia) {
-    const linhas = ((copia && copia.linhas) || []).map(l => ({
+    const linhas = ((copia && copia.linhas) || []).map(l => comPerfil({
       descricao: texto(l.descricao, 200) || 'Sem descrição', recursoId: l.recurso_id || null, horas: arred(numero(l.horas)), detalhe: l.detalhe || ''
-    })).filter(l => l.horas > 0);
+    }, l.perfil)).filter(l => l.horas > 0);
     if (!linhas.length) return null;
     const orcs = copia.orcamentos || [];
     const porValidar = orcs.find(o => o.estado !== 'validado');
@@ -87,7 +89,7 @@ const SugestaoGanttLogica = (() => {
       ? pessoas.map(q => `- ${q.codigo}${q.equipa ? ` — equipa ${q.equipa}` : ''}${q.gestor ? ' — gestor de projeto' : ''}`).join('\n')
       : '- (sem pessoas indicadas: deixa "pessoas" vazio)';
     const orcamento = linhas.length
-      ? linhas.map((l, i) => `- L${i + 1}: ${l.descricao} — ${codigoDe(l.recursoId) || 'sem pessoa atribuída'} — ${l.horas} h${l.detalhe ? ` (${l.detalhe})` : ''}`).join('\n')
+      ? linhas.map((l, i) => `- L${i + 1}: ${l.descricao} — ${codigoDe(l.recursoId) || `sem pessoa atribuída${l.perfil ? ` (perfil: ${l.perfil})` : ''}`} — ${l.horas} h${l.detalhe ? ` (${l.detalhe})` : ''}`).join('\n')
         + `\n- Total do orçamento: ${arred(linhas.reduce((s, l) => s + l.horas, 0))} h`
       : '- (não disponível)';
     const regraHoras = linhas.length

@@ -254,7 +254,7 @@ const OrcLogica = {
   // Numa candidatura (aoCusto) o preço É o custo, por isso quem o não vê não pode usar esse consultor (ver consultorUsavel).
   aplicarConsultor(linha, recurso, aoCusto) {
     linha.recurso_id = recurso ? recurso.id : null;
-    if (linha.dados) delete linha.dados.perfil;
+    if (linha.dados) { delete linha.dados.perfil; delete linha.dados.perfil_nome; }
     if (this.SECCOES_HORAS.includes(linha.seccao)) {
       const oculto = !!(recurso && recurso.custoOculto);
       linha.custoOculto = oculto;
@@ -272,10 +272,12 @@ const OrcLogica = {
     // custoOculto: basta uma pessoa sem custo à vista para a média do custo não ser fiável (não se mostra nem se grava).
     return { n: (pessoas || []).length, precoVenda: media('precoVenda'), precoCusto: media('precoCusto'), custoOculto: (pessoas || []).some(r => r.custoOculto) };
   },
-  // A linha fica sem consultor, marcada com a equipa (dados.perfil) e com a média COPIADA.
-  aplicarPerfil(linha, equipaId, perfil, aoCusto) {
+  // A linha fica sem consultor, marcada com o perfil (dados.perfil: a equipa, ou um perfil de js/orc-perfis.js) e com os valores COPIADOS.
+  // Um perfil da lista leva também o nome (dados.perfil_nome), para o Excel e para as horas do projeto.
+  aplicarPerfil(linha, perfilId, perfil, aoCusto) {
     this.aplicarConsultor(linha, { id: null, precoVenda: perfil.precoVenda, precoCusto: perfil.precoCusto, custoOculto: perfil.custoOculto }, aoCusto);
-    linha.dados.perfil = equipaId;
+    linha.dados.perfil = perfilId;
+    if (perfil.nome) linha.dados.perfil_nome = perfil.nome;
     return linha;
   },
 

@@ -6101,15 +6101,15 @@ const App = {
     const num = (n) => (Number(n) || 0).toLocaleString('pt-PT', { maximumFractionDigits: 2 });
     document.getElementById('dpResOrcHoras').textContent = `${num(orc.total)} h · v${orc.versao}`;
     const porPessoa = new Map();
-    orc.linhas.forEach(l => porPessoa.set(l.recursoId, (porPessoa.get(l.recursoId) || 0) + l.horas));
-    const nome = (id) => (id ? this.nomeUtilizador(id) : 'Sem pessoa atribuída');
+    const nome = (l) => (l.recursoId ? this.nomeUtilizador(l.recursoId) : (l.perfil ? `${l.perfil} (perfil, sem pessoa)` : 'Sem pessoa atribuída'));
+    orc.linhas.forEach(l => porPessoa.set(nome(l), (porPessoa.get(nome(l)) || 0) + l.horas));
     document.getElementById('dpOrcHoras').innerHTML = `
       ${orc.estado !== 'validado' ? `<p class="hint" style="margin-top:0;">Orçamento ainda por validar (${escapeHtml((OrcLogica.ESTADOS[orc.estado] || orc.estado).toLowerCase())}).</p>` : ''}
       <table class="dp-orc"><tbody>
-        ${orc.linhas.map(l => `<tr><td>${escapeHtml(l.descricao)}<div class="dp-orc-quem">${escapeHtml(nome(l.recursoId))}${l.detalhe ? ' · ' + escapeHtml(l.detalhe) : ''}</div></td><td>${num(l.horas)} h</td></tr>`).join('')}
+        ${orc.linhas.map(l => `<tr><td>${escapeHtml(l.descricao)}<div class="dp-orc-quem">${escapeHtml(nome(l))}${l.detalhe ? ' · ' + escapeHtml(l.detalhe) : ''}</div></td><td>${num(l.horas)} h</td></tr>`).join('')}
         <tr class="dp-orc-total"><td>Total</td><td>${num(orc.total)} h</td></tr>
       </tbody></table>
-      <p class="hint" style="margin-bottom:2px;">Por pessoa: ${[...porPessoa].map(([id, h]) => `${escapeHtml(nome(id))} ${num(h)} h`).join(' · ')}</p>`;
+      <p class="hint" style="margin-bottom:2px;">Por pessoa: ${[...porPessoa].map(([quem, h]) => `${escapeHtml(quem)} ${num(h)} h`).join(' · ')}</p>`;
   },
   // Relê da base de dados as horas que o orçamento pôs nos projetos (depois de mexer num orçamento no Comercial). Só
   // atualiza estes dois campos, sem contar como alteração por gravar.
@@ -6550,6 +6550,10 @@ const App = {
     // Sem a tabela de cargos (supabase/cargos.sql por correr) não há aba Cargos nem filtro por cargo.
     const comCargos = typeof Sync !== 'undefined' && Sync.temCargos === true;
     if (!comCargos && this.abaOrg === 'cargos') this.abaOrg = 'pessoas';
+    // Perfis de orçamento (js/orc-perfis.js): só o Administrador os gere.
+    const comPerfis = this.souAdmin();
+    if (!comPerfis && this.abaOrg === 'perfis') this.abaOrg = 'pessoas';
+    raiz.querySelectorAll('[data-pes-aba="perfis"]').forEach(b => { b.hidden = !comPerfis; });
     raiz.querySelectorAll('[data-pes-aba="cargos"]').forEach(b => { b.hidden = !comCargos; });
     raiz.querySelectorAll('[data-pes-f="cargoId"]').forEach(el => { if (el.parentElement) el.parentElement.hidden = !comCargos; });
     raiz.querySelectorAll('[data-pes-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.pesAba === this.abaOrg));
@@ -6570,7 +6574,7 @@ const App = {
     if (bSaida) bSaida.textContent = pSel && PessoasLogica.estado(pSel, DateUtil.todayISO()) !== 'ativo' ? '🚪 Saída / reativar' : '🚪 Saída';
     this.atualizarFiltrosOrg(raiz);
   },
-  irParaAbaOrg(aba) { this.abaOrg = aba; if (aba === 'acessos') this.renderTabelaAcessos(); this.atualizarOrganizacao(); },
+  irParaAbaOrg(aba) { this.abaOrg = aba; if (aba === 'acessos') this.renderTabelaAcessos(); this.atualizarOrganizacao(); if (aba === 'perfis') OrcPerfis.abrir(); },
   acaoOrg(acao) {
     const [tipo, qual] = acao.split(':');
     const sel = this._selecionadoOrg(tipo);

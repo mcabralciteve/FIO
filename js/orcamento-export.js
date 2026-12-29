@@ -126,7 +126,7 @@ const OrcExport = {
     // ---------------- Uma folha por área ----------------
     const equipaDoPerfil = id => (typeof App !== 'undefined' && App.state.equipas.find(e => e.id === id) || {}).nome || 'equipa';
     const consultor = l => (l.recurso_id ? (typeof App !== 'undefined' && App.state.recursos.find(r => r.id === l.recurso_id) || {}).nome
-      : ((l.dados || {}).perfil ? `Perfil médio — ${equipaDoPerfil(l.dados.perfil)}` : '')) || '';
+      : ((l.dados || {}).perfil_nome ? l.dados.perfil_nome : (l.dados || {}).perfil ? `Perfil médio — ${equipaDoPerfil(l.dados.perfil)}` : '')) || '';
     const custo = l => { const c = O.custoLinha(l, par); return r2(c.horas + c.outros); };   // horas × custo/hora + despesas, materiais, produtos
     orc.areas.forEach(area => {
       const linhas = [...faixa(`ORÇAMENTO INTERNO — ${area.nome || 'Área'}`, `${ctx.cliente || ''}${ctx.projeto ? ' | ' + ctx.projeto : ''} | v${orc.versao}`, 14)];

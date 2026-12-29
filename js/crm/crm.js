@@ -76,6 +76,7 @@ const Crm = {
     this.erroCarga = null;
     this.followupsAtrasados = 0;
     if (typeof Orc !== 'undefined') Orc.limpar();
+    if (typeof OrcPerfis !== 'undefined') OrcPerfis.limpar();
   },
   // Os pedidos do Supabase devolvem no máximo 1000 linhas — lê-se por páginas até acabar.
   async _lerTudo(tabela) {

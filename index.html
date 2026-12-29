@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229h">
+<link rel="stylesheet" href="css/style.css?v=20261229i">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -646,6 +646,7 @@
       <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="departamentos">Departamentos <span class="crm-aba-n" data-pes-n="departamentos">0</span></button>
       <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="equipas">Equipas <span class="crm-aba-n" data-pes-n="equipas">0</span></button>
       <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="cargos" hidden>Cargos <span class="crm-aba-n" data-pes-n="cargos">0</span></button>
+      <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="perfis" hidden>Perfis de orçamento <span class="crm-aba-n" id="perfisN"></span></button>
       <button type="button" class="crm-aba-btn ativo" role="tab" data-pes-aba="pessoas" title="O número conta as pessoas que ainda estão na empresa (ativas ou a sair); a lista mostra também quem já saiu.">Pessoas <span class="crm-aba-n" data-pes-n="pessoas">0</span></button>
       <button type="button" class="crm-aba-btn" role="tab" data-pes-aba="acessos" title="Quem tem acesso a que módulos">Acessos por módulo</button>
     </div>
@@ -747,6 +748,23 @@
           <th data-col="nPessoas">Pessoas<span class="col-resizer"></span></th>
         </tr></thead>
         <tbody id="corpoTabelaEquipas"></tbody>
+      </table>
+    </div>
+    </div>
+
+    <div class="crm-aba-painel" data-pes-painel="perfis" hidden>
+    <div class="pes-barra">
+      <button type="button" class="btn btn-primary btn-sm" data-perfil-acao="novo">+ Perfil</button>
+      <span class="pes-barra-sep"></span>
+      <span class="pes-sel" id="perfilSel"></span>
+      <button type="button" class="btn btn-sm btn-primary" data-perfil-acao="editar" title="Editar o nome do perfil selecionado">✏ Editar</button>
+      <button type="button" class="btn btn-sm" data-perfil-acao="ativo" title="Um perfil desativado deixa de se poder escolher; os orçamentos que já o usam não mudam">Desativar</button>
+    </div>
+    <p class="pagina-sub">Perfis para orçamentar sem escolher uma pessoa. Cada um tem um <b>custo</b> e uma <b>venda</b> de referência (€/h), que ficam copiados na linha do orçamento e aí se podem ajustar. Mudar um valor aqui não altera os orçamentos já feitos. Um perfil não se apaga: desativa-se.</p>
+    <div class="table-scroll" style="max-width:860px;">
+      <table class="tabela-crud" id="tabelaPerfis">
+        <thead><tr><th>Perfil</th><th>Senioridade</th><th>Custo de referência (€/h)</th><th>Venda de referência (€/h)</th><th>Margem</th><th>Ativo</th></tr></thead>
+        <tbody id="corpoTabelaPerfis"></tbody>
       </table>
     </div>
     </div>
@@ -1771,7 +1789,7 @@
 <script src="js/arrastar-cartoes.js?v=20261221a"></script>
 <script src="js/crm/crm-nova-op-logica.js?v=20261228b"></script>
 <script src="js/crm/crm-propostas-logica.js?v=20261228b"></script>
-<script src="js/crm/crm.js?v=20261228g"></script>
+<script src="js/crm/crm.js?v=20261229i"></script>
 <script src="js/crm/crm-catalogos-logica.js?v=20261228b"></script>
 <script src="js/crm/crm-catalogos.js?v=20261228b"></script>
 <script src="js/crm/crm-lead-logica.js?v=20261222cf"></script>
@@ -1781,13 +1799,15 @@
 <script src="js/crm/interesses.js?v=20261223vv"></script>
 <script src="js/crm/calls-logica.js?v=20261218a"></script>
 <script src="js/crm/calls.js?v=20261222cf"></script>
-<script src="js/orcamento-logica.js?v=20261228a"></script>
+<script src="js/orcamento-logica.js?v=20261229i"></script>
 <script src="js/orcamento-academia.js?v=20261222x"></script>
-<script src="js/orcamento-export.js?v=20261218d"></script>
+<script src="js/orcamento-export.js?v=20261229i"></script>
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261222cf"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orcamentos.js?v=20261228c"></script>
+<script src="js/orc-perfis-logica.js?v=20261229i"></script>
+<script src="js/orc-perfis.js?v=20261229i"></script>
+<script src="js/orcamentos.js?v=20261229i"></script>
 <script src="js/orcamento-cartoes-logica.js?v=20261228a"></script>
 <script src="js/orcamento-cartoes.js?v=20261228a"></script>
 <script src="js/pessoas-logica.js?v=20261229a"></script>
@@ -1795,7 +1815,7 @@
 <script src="js/acessos-logica.js?v=20261223a"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
-<script src="js/sugestao-gantt-logica.js?v=20261228a"></script>
+<script src="js/sugestao-gantt-logica.js?v=20261229i"></script>
 <script src="js/sugestao-gantt.js?v=20261218mg"></script>
 <script src="js/recursos-projeto-logica.js?v=20261217f"></script>
 <script src="js/recursos-projeto.js?v=20261222a"></script>
@@ -1826,6 +1846,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261229h"></script>
+<script src="js/app.js?v=20261229i"></script>
 </body>
 </html>

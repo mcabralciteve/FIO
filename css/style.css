@@ -1527,7 +1527,7 @@ input.crm-invalido{border-color:var(--vermelho);outline:1px solid var(--vermelho
 .orc-abas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;}
 .orc-tab input.orc-num,.orc-tab input.orc-txt,.orc-tab select{padding:3px 5px;font-size:12px;}
 .orc-tab input.orc-txt{min-width:170px;width:100%;}
-.orc-tab select{max-width:140px;}
+.orc-tab select{max-width:190px;}
 .orc-tab td,.orc-tab th{white-space:nowrap;}
 .orc-tab td:first-child{white-space:normal;}
 .orc-avisos{margin:0;padding-left:18px;font-size:12px;color:var(--cinza-700);}
