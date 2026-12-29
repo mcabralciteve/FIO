@@ -778,7 +778,7 @@ const Previsao = {
       const p = App.state.projetos[l.id] || {};
       const opt = (v, r) => `<option value="${v}"${(p.tipoProjeto || '') === v ? ' selected' : ''}>${r}</option>`;
       return `<tr><td>${escapeHtml(l.nome)}</td><td class="prev-sub">${l.tipoOrigem === 'crm' ? 'deduzido do CRM: ' + escapeHtml(l.tipo) : 'sem tipo'}</td>
-        <td><select data-prev-tipo="${escapeAttr(l.id)}"${semSql ? ' disabled' : ''}>${opt('', 'Por classificar')}${opt('servicos', 'Serviços')}${opt('id', 'I&amp;D')}</select></td>
+        <td><select data-prev-tipo="${escapeAttr(l.id)}"${semSql ? ' disabled' : ''}>${p.tipoProjeto ? '' : '<option value="" selected disabled hidden>Escolhe o tipo…</option>'}${opt('servicos', 'Serviços')}${opt('id', 'I&amp;D')}</select></td>
         <td><label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" data-prev-semfat="${escapeAttr(l.id)}"${PrevisaoLogica.semFaturacao(p) ? ' checked' : ''}${semSql || p.tipoProjeto === 'id' ? ' disabled' : ''}> sem faturação</label></td></tr>`;
     }).join('');
     return `<details class="prev-classificar"${this.classificarAberto ? ' open' : ''}><summary><b>${lista.length}</b> projeto(s) por classificar (tipo e faturação) — abrir</summary>
@@ -822,7 +822,7 @@ const Previsao = {
       if (selTipo || chkSem) {
         const p = App.state.projetos[(selTipo || chkSem).dataset.prevTipo || (selTipo || chkSem).dataset.prevSemfat];
         if (!p || !App.souAdmin()) return;
-        if (selTipo) p.tipoProjeto = selTipo.value || ''; else p.semFaturacao = !!chkSem.checked;
+        if (selTipo) p.tipoProjeto = RegistoTiposLogica.tipoValido(selTipo.value) || p.tipoProjeto; else p.semFaturacao = !!chkSem.checked;
         App.persist();
         this.render();
         return;

@@ -61,7 +61,7 @@ const App = {
   tipoCap: 'total',              // 'total' | 'servicos' | 'id' | 'servicos+id'
   vistaCap: 'pct',               // 'pct' | 'horas' | 'ambos'
   _dadosCap: null,               // o que está no ecrã da Capacidade (para exportar)
-  filtrosRegisto: { dept: '', equipa: '', pessoa: '', projeto: '', de: '', ate: '', texto: '', ligacao: '' },
+  filtrosRegisto: { dept: '', equipa: '', pessoa: '', tipo: '', projeto: '', de: '', ate: '', texto: '', ligacao: '' },
   paginaRegistos: 1,
   TAMANHO_PAGINA_REGISTOS: 20,
   // As três vistas do Registo do Dia escolhem por Departamento → Equipa → Pessoa (ver filtrarOrgRegisto).
@@ -354,6 +354,7 @@ const App = {
       btnAlternarTema: document.getElementById('btnAlternarTema'),
       fRegDept: document.getElementById('fRegDept'), fRegEquipa: document.getElementById('fRegEquipa'),
       fRegPessoa: document.getElementById('fRegPessoa'),
+      fRegTipo: document.getElementById('fRegTipo'),
       fRegProjeto: document.getElementById('fRegProjeto'),
       fRegDe: document.getElementById('fRegDe'),
       fRegAte: document.getElementById('fRegAte'),
@@ -1552,6 +1553,9 @@ const App = {
       <label>Gestor de Projeto
         <select id="novoProjGestor">${opcoesGestor}</select>
       </label>
+      <label><span class="rotulo-campo"><span class="obrig">*</span> Tipo de projeto</span>
+        <select id="novoProjTipo"><option value="">Escolhe o tipo…</option><option value="servicos">Serviços</option><option value="id">I&amp;D</option></select>
+      </label>
       ${Sync.temContaId !== false ? `<label><span class="rotulo-campo"><span class="obrig">*</span> Cliente <span class="nota">(conta do CRM; projetos internos: CITEVE)</span></span>
         <select id="novoProjConta"><option value="">A carregar as contas…</option></select>
       </label>
@@ -1599,6 +1603,8 @@ const App = {
       selConta.addEventListener('change', () => { contaEscolhidaAMao = !!selConta.value; });
       selTipoRef.addEventListener('change', sugerirConta);
     }
+    const selTipoProj = this.els.modalCorpo.querySelector('#novoProjTipo');
+    selTipoProj.value = RegistoTiposLogica.tipoValido(opts.tipoProjeto);
     if (opts.nome) inpNome.value = opts.nome;
     if (opts.gestorRecursoId && [...selGestor.options].some(o => o.value === opts.gestorRecursoId)) selGestor.value = opts.gestorRecursoId;
     inpRef.value = opts.refGiaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO());   // o ano vem posto; falta o número do GIAF
@@ -1607,6 +1613,8 @@ const App = {
     this.els.modalCorpo.querySelector('#btnConfirmarNovoProjeto').addEventListener('click', () => {
       const nome = inpNome.value.trim();
       if (!nome) { inpNome.focus(); return; }
+      const tipoProjeto = RegistoTiposLogica.tipoValido(selTipoProj.value);
+      if (!tipoProjeto) { this.toast('Escolhe o tipo de projeto: Serviços ou I&D.'); selTipoProj.focus(); return; }
       const comContasNovo = !!selConta && !selConta.dataset.falhou;
       const conta = comContasNovo && Crm.carregado ? Crm.idx.conta.get(selConta.value) : null;
       if (comContasNovo && !conta) { this.toast(Crm.carregado ? 'Escolhe o cliente (conta do CRM). Nos projetos internos, a conta CITEVE.' : 'As contas ainda estão a carregar — aguarda um instante.'); selConta.focus(); return; }
@@ -1616,7 +1624,7 @@ const App = {
       if (opts.descricao) p.descricao = opts.descricao;
       if (opts.valorVendido) p.valorVendido = Number(opts.valorVendido) || 0;
       if (opts.horasVendidas) p.horasVendidas = Number(opts.horasVendidas) || 0;
-      if (opts.tipoProjeto) p.tipoProjeto = opts.tipoProjeto;
+      p.tipoProjeto = tipoProjeto;
       // Previsão da oportunidade → projeto: datas, área e faturas (em % do valor vendido, no último dia de cada mês do plano).
       const copiar = this.els.modalCorpo.querySelector('#novoProjCopiarPrevisao');
       if (opts.previsao && copiar && copiar.checked) {
@@ -1657,6 +1665,7 @@ const App = {
     if (!this.souAdmin()) return;
     const atual = this.projetoAtivo();
     if (!atual) return;
+    if (!RegistoTiposLogica.tipoValido(atual.tipoProjeto)) { this.toast('Define primeiro o tipo deste projeto (Serviços ou I&D), em Dados do Projeto → Classificação.'); return; }
     const copia = JSON.parse(JSON.stringify(atual));
     copia.id = this.novoIdProjeto();
     copia.nome = atual.nome + ' (cópia)';
@@ -3816,19 +3825,25 @@ const App = {
   },
 
   // ---------- Tipos de Trabalho (Registo do Dia) ----------
-  // "Projeto" não é uma linha desta lista — é um pseudo-tipo fixo (id null), sempre disponível e
-  // sempre a exigir projeto/tarefa; ver tipoTrabalhoPorId/tiposTrabalhoAtivos. Esta tabela só guarda
+  // As horas em projetos não são linhas desta lista: são dois tipos fixos (id null), "Projetos I&D" e "Serviços de
+  // Consultoria", dados pelo tipo do projeto (js/registo-tipos-logica.js; ver tipoDoRegisto). O "Projeto" genérico só serve
+  // aos registos cujo projeto já não se encontra. Esta tabela só guarda
   // as outras categorias (Ausência justificada, Formação interna, etc.), geridas pelo Administrador.
   TIPO_TRABALHO_PROJETO: { id: null, nome: 'Projeto', cor: '#2563eb', requerProjeto: true, ativo: true, criaAusencia: false, comercial: false },
   tipoTrabalhoPorId(id) {
     if (!id) return this.TIPO_TRABALHO_PROJETO;
     return this.state.tiposTrabalho.find(tt => tt.id === id) || this.TIPO_TRABALHO_PROJETO;
   },
-  // "Projeto" sempre primeiro, seguido dos tipos ativos (os desativados deixam de poder ser
+  // O tipo a mostrar num registo; nas horas de projeto, o do projeto (que se pode passar, se já se conhece).
+  tipoDoRegisto(r, projeto) {
+    if (r.tipoTrabalhoId) return this.tipoTrabalhoPorId(r.tipoTrabalhoId);
+    return RegistoTiposLogica.doProjeto(projeto || this.projetoDoRegisto(r)) || this.TIPO_TRABALHO_PROJETO;
+  },
+  // Os dois tipos de projeto sempre primeiro, seguidos dos tipos ativos (os desativados deixam de poder ser
   // escolhidos em registos novos, mas continuam a mostrar-se corretamente nos já existentes — ver
   // tipoTrabalhoPorId, que não filtra por "ativo").
   tiposTrabalhoAtivos() {
-    return [this.TIPO_TRABALHO_PROJETO, ...this.state.tiposTrabalho.filter(tt => tt.ativo).sort((a, b) => (a.ordem || 0) - (b.ordem || 0))];
+    return [...RegistoTiposLogica.TIPOS_PROJETO, ...this.state.tiposTrabalho.filter(tt => tt.ativo).sort((a, b) => (a.ordem || 0) - (b.ordem || 0))];
   },
   novoTipoTrabalhoObj(nome) {
     return { id: crypto.randomUUID(), nome: nome || 'Novo tipo', cor: '#64748b', ativo: true, criaAusencia: false, comercial: false, candidatura: false, notasObrigatorias: false, orcprevAtividade: '', ordem: this.state.tiposTrabalho.length };
@@ -8336,11 +8351,18 @@ const App = {
     e.fRegPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(daOrg, r => r.nome, true);
     e.fRegPessoa.value = f.pessoa || '';
     if (e.fRegPessoa.selectedIndex < 0) { f.pessoa = ''; e.fRegPessoa.value = ''; }
-    // Só os projetos com registos que posso ver.
-    const porId = new Map();
+    // Só os tipos e os projetos com registos que posso ver; com um tipo escolhido, só os projetos dele.
+    const porId = new Map(), tipos = new Map();
     this.registosCalendarioPermitidos().forEach(r => {
+      const tipo = this.tipoDoRegisto(r), chave = RegistoTiposLogica.chave(tipo) || '__projeto__';
+      tipos.set(chave, tipo.nome);
+      if (f.tipo && chave !== f.tipo) return;
       if (r.projetoIdInterno && !porId.has(r.projetoIdInterno)) porId.set(r.projetoIdInterno, this.projetoDoRegisto(r) || { idInterno: r.projetoIdInterno, nome: r.projetoNome, cliente: r.cliente });
     });
+    e.fRegTipo.innerHTML = '<option value="">Todos</option>' + [...tipos].sort((a, b) => a[1].localeCompare(b[1], 'pt'))
+      .map(([k, nome]) => `<option value="${escapeAttr(k)}">${escapeHtml(nome)}</option>`).join('');
+    e.fRegTipo.value = f.tipo || '';
+    if (e.fRegTipo.selectedIndex < 0) { f.tipo = ''; e.fRegTipo.value = ''; }
     e.fRegProjeto.innerHTML = '<option value="">Todos</option>' + [...porId].sort((a, b) => this.compararProjetos(a[1], b[1]))
       .map(([id, p]) => `<option value="${escapeAttr(id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
     e.fRegProjeto.value = f.projeto || '';
@@ -8721,7 +8743,7 @@ const App = {
   aplicarFiltrosRegisto() {
     const e = this.els;
     this.filtrosRegisto = this.reagirMudancaFiltroOrg(this.filtrosRegisto, {
-      dept: e.fRegDept.value, equipa: e.fRegEquipa.value, pessoa: e.fRegPessoa.value, projeto: e.fRegProjeto.value,
+      dept: e.fRegDept.value, equipa: e.fRegEquipa.value, pessoa: e.fRegPessoa.value, tipo: e.fRegTipo.value, projeto: e.fRegProjeto.value,
       de: e.fRegDe.value, ate: e.fRegAte.value, texto: e.fRegTexto.value.trim().toLowerCase(),
       ligacao: e.fRegLigacao ? e.fRegLigacao.value : ''
     });
@@ -8731,7 +8753,7 @@ const App = {
   // Extrai de um registo o valor comparável para a coluna de ordenação atual.
   valorOrdenacaoRegisto(r, campo) {
     switch (campo) {
-      case 'tipo': return this.tipoTrabalhoPorId(r.tipoTrabalhoId).nome.toLowerCase();
+      case 'tipo': return this.tipoDoRegisto(r).nome.toLowerCase();
       case 'projeto': return `${r.projetoIdInterno || ''} ${r.projetoNome || ''}`.toLowerCase();
       case 'tarefaNome': return this.nomeTarefaRegisto(r).toLowerCase();
       case 'horas': return parseFloat(r.horas) || 0;
@@ -8789,6 +8811,7 @@ const App = {
       if (!ver(r)) return false;
       if (daOrg && !daOrg.has(r.pessoa)) return false;
       if (f.pessoa && r.pessoa !== f.pessoa) return false;
+      if (f.tipo && (RegistoTiposLogica.chave(this.tipoDoRegisto(r)) || '__projeto__') !== f.tipo) return false;
       if (f.projeto && r.projetoIdInterno !== f.projeto) return false;
       if (f.de && r.data < f.de) return false;
       if (f.ate && r.data > f.ate) return false;
@@ -8851,7 +8874,7 @@ const App = {
     pagina.forEach(r => {
       const tr = document.createElement('tr');
       const podeEditar = this.possoEditarRegisto(r);
-      const tipo = this.tipoTrabalhoPorId(r.tipoTrabalhoId);
+      const tipo = this.tipoDoRegisto(r);
       const tipoHtml = `<span class="tipo-dot" style="background:${escapeAttr(tipo.cor)}"></span>${escapeHtml(tipo.nome)}`;
       if (!podeEditar) {
         tr.innerHTML = `
@@ -8883,13 +8906,13 @@ const App = {
       const semProjeto = !tipo.requerProjeto;
       tr.innerHTML = `
         <td><input type="date" value="${r.data}" data-campo="data" style="min-width:120px"></td>
-        <td><select data-campo="pessoa">${opcoesPessoa}</select></td>
+        <td><select data-campo="pessoa" style="min-width:95px">${opcoesPessoa}</select></td>
         <td>${tipoHtml}</td>
         <td>${semProjeto ? '<span style="color:var(--cinza-500)">—</span>' : '<select data-campo="projetoIdInterno" style="min-width:200px"></select>'}</td>
         <td class="cel-cliente">${escapeHtml(r.cliente) || '<span style="color:var(--cinza-500)">—</span>'}</td>
-        <td>${semProjeto ? (r.oportunidadeTexto ? `<span title="Oportunidade ou candidatura associada">${escapeHtml(r.oportunidadeTexto)}</span>` : '<span style="color:var(--cinza-500)">—</span>') : '<select data-campo="tarefaNome" style="min-width:160px"></select>'}</td>
+        <td>${semProjeto ? (r.oportunidadeTexto ? `<span title="Oportunidade ou candidatura associada">${escapeHtml(r.oportunidadeTexto)}</span>` : '<span style="color:var(--cinza-500)">—</span>') : '<select data-campo="tarefaNome" style="min-width:120px"></select>'}</td>
         <td><input type="number" min="0.1" step="0.1" value="${parseFloat(r.horas) || 0}" data-campo="horas" style="width:60px"${r.horaInicio ? ` title="${escapeAttr(IntervaloHoras.rotulo(r.horaInicio, r.horaFim))}"` : ''}>${r.horaInicio ? `<div class="hint" style="font-size:10.5px;white-space:nowrap;">${escapeHtml(IntervaloHoras.rotulo(r.horaInicio, r.horaFim))}</div>` : ''}</td>
-        <td><input type="text" value="${escapeAttr(r.notas)}" data-campo="notas" style="min-width:160px"></td>
+        <td><input type="text" value="${escapeAttr(r.notas)}" data-campo="notas" style="min-width:110px"></td>
         <td><span style="color:var(--cinza-500);font-size:11px">${escapeHtml(r.origem)}</span></td>
         <td class="col-acoes"><button class="btn-icon" data-editar-registo="${r.id}" title="Editar este registo (todos os campos, como no Registo do Dia)">${Icones.svg('pencil', 14)}</button><button class="btn-icon" data-eliminar="${r.id}" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="pessoa"]').value = r.pessoa;
@@ -9264,7 +9287,7 @@ const App = {
       const totalHoras = registosDoDia.reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
       const denom = Math.max(CAP, totalHoras);
       const blocosHtml = registosDoDia.map(r => {
-        const tipo = this.tipoTrabalhoPorId(r.tipoTrabalhoId);
+        const tipo = this.tipoDoRegisto(r);
         const horas = parseFloat(r.horas) || 0;
         const largura = denom > 0 ? (horas / denom * 100) : 0;
         // Só junta "Projeto — " ao título quando há mesmo um projeto (senão repete o nome do tipo
@@ -9326,7 +9349,7 @@ const App = {
     if (!dataAlvo) return;
 
     if (registoExistente && !this.possoEditarRegisto(registoExistente)) {
-      const tipoRO = this.tipoTrabalhoPorId(registoExistente.tipoTrabalhoId);
+      const tipoRO = this.tipoDoRegisto(registoExistente);
       this.abrirModal('Bloco de trabalho', `
         <p><b>Data:</b> ${DateUtil.formatShort(DateUtil.parseISO(registoExistente.data))}</p>
         <p><b>Tipo:</b> ${escapeHtml(tipoRO.nome)}</p>
@@ -9347,7 +9370,13 @@ const App = {
     let tipos = this.tiposTrabalhoAtivos().filter(tt => !tt.criaAusencia || (!registoExistente && podeMarcarAusenciaAqui));
     // Um gestor de projeto só regista horas de projeto às pessoas que não lidera.
     if (!this.vejoTudoDaPessoa(recurso)) tipos = tipos.filter(tt => tt.requerProjeto);
-    const tipoInicialId = registoExistente ? (registoExistente.tipoTrabalhoId || '') : (tipoPreSelecionadoId || '');
+    const projetosBase = !registoExistente && recurso ? this.projetosRegistoDaPessoa(pessoa) : [];
+    const projetoPedido = opts && opts.projetoIdInterno ? projetosBase.find(p => p.idInterno === opts.projetoIdInterno) : null;
+    // Um registo cujo projeto já não se encontra (ou sem tipo) mantém o "Projeto" genérico, só para ele.
+    const tipoAtual = registoExistente ? this.tipoDoRegisto(registoExistente) : null;
+    if (tipoAtual === this.TIPO_TRABALHO_PROJETO && !registoExistente.tipoTrabalhoId) tipos = [tipoAtual, ...tipos];
+    const tipoInicialId = registoExistente ? (registoExistente.tipoTrabalhoId || RegistoTiposLogica.chave(tipoAtual))
+      : (tipoPreSelecionadoId || RegistoTiposLogica.chave(RegistoTiposLogica.tipoInicial(projetosBase, projetoPedido)));
     // Um tipo entretanto desativado continua a aparecer aqui, só para ESTE registo — senão a
     // edição ficava sempre a mostrar "Projeto" (o <select> cai na primeira opção quando nenhuma
     // bate certo), mesmo não sendo esse o tipo real, e arriscava reclassificar o registo sem se
@@ -9359,7 +9388,7 @@ const App = {
     // (continua "perdido", tal e qual estava, sem inventar um valor novo).
     let tipoOriginalEliminado = false;
     let valorSelecionadoInicial = tipoInicialId;
-    if (tipoInicialId && !tipos.some(tt => String(tt.id || '') === String(tipoInicialId))) {
+    if (tipoInicialId && !tipos.some(tt => RegistoTiposLogica.chave(tt) === String(tipoInicialId))) {
       const tipoDesativado = this.state.tiposTrabalho.find(tt => tt.id === tipoInicialId);
       if (tipoDesativado) {
         tipos = [...tipos, tipoDesativado];
@@ -9390,7 +9419,7 @@ const App = {
       </div>
       <label>Tipo de trabalho
         <select id="blocoTipo">
-          ${tipos.map(tt => `<option value="${tt.id || ''}" ${String(tt.id || '') === String(valorSelecionadoInicial) ? 'selected' : ''}>${escapeHtml(tt.nome)}</option>`).join('')}
+          ${tipos.map(tt => `<option value="${escapeAttr(RegistoTiposLogica.chave(tt))}" ${RegistoTiposLogica.chave(tt) === String(valorSelecionadoInicial) ? 'selected' : ''}>${escapeHtml(tt.nome)}</option>`).join('')}
         </select>
       </label>
       ${tipoOriginalEliminado ? '<p class="hint" style="color:var(--vermelho);">' + Icones.svg('alert-triangle', 14) + ' O tipo de trabalho original deste registo foi entretanto eliminado em Tipos de Trabalho. Continua marcado como tal — dá para editar horas/notas à mesma sem escolher outro; troca aqui o tipo só se quiseres mesmo reclassificar este registo.</p>' : ''}
@@ -9409,6 +9438,7 @@ const App = {
       </label>` : ''}
       <div id="blocoProjetoWrap">
         <label>Projeto <select id="blocoProjeto"><option value="">Seleciona…</option></select></label>
+        <p class="hint" id="blocoProjetoHint" style="margin:0;" hidden></p>
         <label>Tarefa <select id="blocoTarefa"><option value="">Seleciona…</option></select></label>
       </div>
       <div id="blocoComercialWrap" style="display:none;"></div>
@@ -9472,10 +9502,14 @@ const App = {
     };
     const preencherProjetos = () => {
       const projetoEscolhido = selProjeto.value, tarefaEscolhida = selTarefa.value;
-      const projetosDaPessoa = recurso ? this.projetosRegistoDaPessoa(pessoa) : [];
+      const tipoEscolhido = resolverTipoSelecionado(), todos = recurso ? this.projetosRegistoDaPessoa(pessoa) : [];
       // O projeto de um registo já existente fica sempre na lista, mesmo suspenso.
       const projetoAtual = registoExistente && registoExistente.pessoa === pessoa ? this.projetoDoRegisto(registoExistente) : null;
-      if (projetoAtual && !projetosDaPessoa.some(p => p.id === projetoAtual.id)) projetosDaPessoa.push(projetoAtual);
+      if (projetoAtual && !todos.some(p => p.id === projetoAtual.id)) todos.push(projetoAtual);
+      const projetosDaPessoa = RegistoTiposLogica.projetosDoTipo(todos, tipoEscolhido);
+      const hint = m.querySelector('#blocoProjetoHint');
+      hint.hidden = !!projetosDaPessoa.length;
+      hint.textContent = 'Sem projetos deste tipo com tarefas atribuídas a esta pessoa.';
       selProjeto.innerHTML = '<option value="">Seleciona…</option>' + projetosDaPessoa.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.idInterno)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
       if (registoExistente && projetosDaPessoa.some(p => p.idInterno === registoExistente.projetoIdInterno)) selProjeto.value = registoExistente.projetoIdInterno;
       if (projetoEscolhido && projetosDaPessoa.some(p => p.idInterno === projetoEscolhido)) selProjeto.value = projetoEscolhido;
@@ -9499,7 +9533,7 @@ const App = {
         const marcador = tipos.find(tt => tt.id === '__perdido__');
         return { ...marcador, id: tipoInicialId };
       }
-      return this.tipoTrabalhoPorId(selTipo.value || null);
+      return RegistoTiposLogica.porChave(selTipo.value) || this.tipoTrabalhoPorId(selTipo.value || null);
     };
     // Um tipo "cria ausência" (Férias, Baixa, etc. — ver App.state.tiposTrabalho / coluna "Cria
     // Ausência" no separador Tipos de Trabalho) pode ser registado de duas formas: por DIAS (um período
@@ -11475,7 +11509,7 @@ const App = {
     filtrados.forEach(r => {
       const a = this.auditarLigacaoRegisto(r);
       linhas.push([
-        r.data, r.pessoa, this.tipoTrabalhoPorId(r.tipoTrabalhoId).nome, [r.projetoIdInterno, r.projetoNome].filter(Boolean).join(' — '), r.cliente || '',
+        r.data, r.pessoa, this.tipoDoRegisto(r).nome, [r.projetoIdInterno, r.projetoNome].filter(Boolean).join(' — '), r.cliente || '',
         this.nomeTarefaRegisto(r), parseFloat(r.horas) || 0, r.notas || '', r.origem || '',
         !a ? 'n/a (sem projeto)' : (a.ok ? 'OK' : a.motivo), r.tarefaNome || '', r.oportunidadeTexto || ''
       ]);
@@ -11591,9 +11625,9 @@ const App = {
       const rec = porNome.get(r.pessoa) || null;
       if (!admin && !(rec && idsEscopo.has(rec.id))) return;
       const org = this.orgDoRecurso(rec);
-      const tipo = this.tipoTrabalhoPorId(r.tipoTrabalhoId);
       const emProjeto = !!(r.projetoIdInterno || r.projetoId);
       const projReal = emProjeto ? projetoDoRegisto(r) : null;
+      const tipo = this.tipoDoRegisto(r, projReal);
       const idInt = projReal ? (projReal.idInterno || '') : (r.projetoIdInterno || '');
       const nomeProj = projReal ? projReal.nome : (r.projetoNome || '');
       const clienteProj = projReal ? (projReal.cliente || '') : (r.cliente || '');
@@ -11610,7 +11644,7 @@ const App = {
         tarefa: emProjeto ? (r.tarefaNome || '') : '',
         equipaId: org.equipaId, equipa: org.equipaNome, deptId: org.deptId, dept: org.deptNome,
         projetoKey: emProjeto ? (projReal ? projReal.id : (r.projetoId || r.projetoIdInterno)) : '', projeto: projetoRotulo, emProjeto, cliente: emProjeto ? clienteProj : '',
-        tipoKey: tipo.id || '__projeto__', tipo: tipo.nome
+        tipoKey: RegistoTiposLogica.chave(tipo) || '__projeto__', tipo: tipo.nome
       };
       if (comFiltros) {
         if (f.dept && (i.deptId || '__sem__') !== f.dept) return;
@@ -13801,7 +13835,8 @@ const App = {
     if (e.projTipoProjeto) e.projTipoProjeto.addEventListener('change', () => {
       const p = this.projetoAtivo();
       if (!p || !this.souAdmin()) return;
-      p.tipoProjeto = e.projTipoProjeto.value || '';
+      if (!RegistoTiposLogica.tipoValido(e.projTipoProjeto.value)) { e.projTipoProjeto.value = p.tipoProjeto || ''; return; }
+      p.tipoProjeto = e.projTipoProjeto.value;
       this.persist(); this.renderTabelaProjetos(); this.renderInfoProjeto();
     });
     const horasArea = document.getElementById('projHorasArea');
@@ -13951,10 +13986,10 @@ const App = {
     document.getElementById('btnCapHoje').addEventListener('click', () => { e.selMesInicioCap.value = ''; this.renderCapacidade(); });
 
     document.querySelectorAll('.link-tab').forEach(a => a.addEventListener('click', (ev) => { ev.preventDefault(); this.verFaturacaoDoProjeto(); }));
-    [e.fRegDept, e.fRegEquipa, e.fRegPessoa, e.fRegProjeto, e.fRegLigacao, e.fRegDe, e.fRegAte].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosRegisto()));
+    [e.fRegDept, e.fRegEquipa, e.fRegPessoa, e.fRegTipo, e.fRegProjeto, e.fRegLigacao, e.fRegDe, e.fRegAte].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosRegisto()));
     e.fRegTexto.addEventListener('input', () => this.aplicarFiltrosRegisto());
     document.getElementById('btnLimparFiltrosRegisto').addEventListener('click', () => {
-      e.fRegDept.value = ''; e.fRegEquipa.value = ''; e.fRegPessoa.value = ''; e.fRegProjeto.value = ''; e.fRegDe.value = ''; e.fRegAte.value = ''; e.fRegTexto.value = ''; if (e.fRegLigacao) e.fRegLigacao.value = '';
+      e.fRegDept.value = ''; e.fRegEquipa.value = ''; e.fRegPessoa.value = ''; e.fRegTipo.value = ''; e.fRegProjeto.value = ''; e.fRegDe.value = ''; e.fRegAte.value = ''; e.fRegTexto.value = ''; if (e.fRegLigacao) e.fRegLigacao.value = '';
       this.aplicarFiltrosRegisto();
     });
     document.getElementById('btnExportRegistosCsv').addEventListener('click', () => this.exportarRegistosCsv());

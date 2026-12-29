@@ -370,8 +370,8 @@
               <select id="projTipoRef"><option value="giaf">GIAF</option><option value="interno">Interno (INT-AAAA-NNN)</option></select>
             </label>
             <div class="row-2">
-              <label><span class="rotulo-campo">Tipo de projeto <span class="nota">(para a Previsão)</span></span>
-                <select id="projTipoProjeto"><option value="">Por classificar</option><option value="servicos">Serviços</option><option value="id">I&amp;D</option></select>
+              <label><span class="rotulo-campo"><span class="obrig">*</span> Tipo de projeto <span class="nota">(para a Previsão e o registo de horas)</span></span>
+                <select id="projTipoProjeto"><option value="" disabled hidden>Escolhe o tipo…</option><option value="servicos">Serviços</option><option value="id">I&amp;D</option></select>
               </label>
               <label class="check-ativo-projeto" style="align-self:end;padding-bottom:6px;" title="Projeto sem faturação ao cliente: conta para o reconhecimento, não para a faturação. Os projetos de I&amp;D nunca têm faturação: o valor reconhece-se pela execução.">
                 <input type="checkbox" id="projSemFaturacao"> Sem faturação ao cliente
@@ -1131,7 +1131,7 @@
     </div>
     <div data-cfg-sub="tipos">
     <div class="pagina-head">
-      <div class="pagina-titulo"><h3 style="margin:0 0 2px;">Tipos de trabalho</h3><p class="pagina-sub">Categorias disponíveis no Registo do Dia, além de "Projeto" (que já existe sempre e não se edita aqui — cada bloco de projeto continua a exigir escolher o projeto/tarefa, como sempre). Desativar um tipo tira-o das opções para registos novos, sem apagar os que já existem.</p></div>
+      <div class="pagina-titulo"><h3 style="margin:0 0 2px;">Tipos de trabalho</h3><p class="pagina-sub">Categorias disponíveis no Registo do Dia, além de "Projetos I&amp;D" e "Serviços de Consultoria" (que já existem sempre e não se editam aqui — cada bloco de projeto continua a exigir escolher o projeto/tarefa, como sempre). Desativar um tipo tira-o das opções para registos novos, sem apagar os que já existem.</p></div>
       <button id="btnAddTipoTrabalho" class="btn btn-primary btn-sm">+ Tipo de Trabalho</button>
     </div>
     <div class="table-scroll">
@@ -1334,6 +1334,7 @@
         <label class="zoom-label">Departamento <select id="fRegDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Equipa <select id="fRegEquipa"><option value="">Todas</option></select></label>
         <label class="zoom-label">Pessoa <select id="fRegPessoa"><option value="">Todas</option></select></label>
+        <label class="zoom-label">Tipo <select id="fRegTipo"><option value="">Todos</option></select></label>
         <label class="zoom-label">Projeto <select id="fRegProjeto"><option value="">Todos</option></select></label>
         <label class="zoom-label">Ligação à tarefa <select id="fRegLigacao"><option value="">Todos os registos</option><option value="auditoria">Sem tarefa atual (auditoria)</option></select></label>
         <label class="zoom-label">De <input type="date" id="fRegDe"></label>
@@ -1841,13 +1842,14 @@
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261229m"></script>
-<script src="js/previsao.js?v=20261229m"></script>
+<script src="js/previsao.js?v=20261229t"></script>
 <script src="js/faturacao-logica.js?v=20261229b"></script>
 <script src="js/faturacao.js?v=20261229a"></script>
 <script src="js/comparar-logica.js?v=20261223d"></script>
 <script src="js/comparar.js?v=20261223d"></script>
 <script src="js/forecast-comercial-logica.js?v=20261222d"></script>
 <script src="js/forecast-comercial.js?v=20261223vv"></script>
+<script src="js/registo-tipos-logica.js?v=20261229t"></script>
 <script src="js/registo-comercial.js?v=20261229k"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
@@ -1867,6 +1869,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229q"></script>
+<script src="js/app.js?v=20261229t"></script>
 </body>
 </html>
