@@ -8,7 +8,8 @@ const TempoRealLogica = {
   // aqui: cada gravação de um projeto escreve sempre também a linha em "projetos" (com atualizado_em).
   TABELAS_ESTADO: [
     'projetos', 'recursos', 'equipas', 'departamentos', 'tipos_trabalho', 'feriados', 'ausencias',
-    'registos', 'reservas_viatura', 'historico_equipas', 'pessoas_substituicoes', 'configuracoes', 'tarefa_comentarios'
+    'registos', 'reservas_viatura', 'historico_equipas', 'pessoas_substituicoes', 'configuracoes', 'tarefa_comentarios',
+    'ausencias_pedidos', 'ferias_processos'
   ],
   // Tabelas que o Crm.carregar() lê (Crm.TABELAS, faturas das oportunidades e resumos dos orçamentos).
   TABELAS_CRM: [

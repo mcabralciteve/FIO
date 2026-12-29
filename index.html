@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229j">
+<link rel="stylesheet" href="css/style.css?v=20261229q">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -1024,9 +1024,11 @@
       <h2>Ausências</h2>
     </div>
     <div class="filters" style="display:flex;gap:8px;margin-bottom:12px;">
-      <button type="button" class="chip-projeto ativo" id="btnModoAusLista">Lista</button>
+      <button type="button" class="chip-projeto ativo" id="btnModoAusCalendario">Calendário</button>
+      <button type="button" class="chip-projeto" id="btnModoAusLista">Lista</button>
       <button type="button" class="chip-projeto" id="btnModoAusEquipa" style="display:none;">Vista de Equipa</button>
-      <button type="button" class="chip-projeto" id="btnModoAusCalendario">Calendário de Ausências</button>
+      <button type="button" class="chip-projeto" id="btnModoAusAprovacoes" style="display:none;">Aprovações</button>
+      <button type="button" class="chip-projeto" id="btnModoAusRegisto" style="display:none;">Registo anual de férias</button>
     </div>
 
     <div id="ausFiltrosPartilhados" class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
@@ -1035,12 +1037,15 @@
       <label class="zoom-label">Colaborador <select id="fAusPessoa"><option value="">Todos</option></select></label>
     </div>
 
-    <div id="ausModoLista">
+    <div id="ausModoAprovacoes" hidden></div>
+    <div id="ausModoRegisto" hidden></div>
+
+    <div id="ausModoLista" hidden>
       <div class="pagina-head">
         <span></span>
         <button id="btnAddAusencia" class="btn btn-primary btn-sm">+ Ausência</button>
       </div>
-      <p class="pagina-sub">As tuas próprias ausências, e as da tua equipa/departamento se lideras alguma — um pedido criado por ti fica pendente até ser aprovado pelo teu Team Leader/Diretor (ou pelo Administrador); as criadas por quem já aprova nascem já aprovadas. Para marcar, o Calendário ao lado é mais simples.</p>
+      <p class="pagina-sub" id="ausListaTexto">As tuas próprias ausências, e as da tua equipa/departamento se lideras alguma — um pedido criado por ti fica pendente até ser aprovado pelo teu Team Leader/Diretor (ou pelo Administrador); as criadas por quem já aprova nascem já aprovadas. Para marcar, o Calendário ao lado é mais simples.</p>
       <div class="table-scroll">
         <table class="tabela-crud" id="tabelaAusencias">
           <thead><tr>
@@ -1068,8 +1073,10 @@
       <div id="calendarioEquipaAusencias" class="calendario-registos"></div>
     </div>
 
-    <div id="ausModoCalendario" hidden>
-      <p class="pagina-sub">Escolhe o tipo em "Marcar como" e clica nos dias — feriados e fins de semana já vêm bloqueados; clicar num dia marcado desmarca-o. No fim, carrega em "Submeter alterações": só o que mudou face ao estado anterior é enviado para aprovação do Team Leader/Diretor, com conhecimento de RH.</p>
+    <div id="ausModoCalendario">
+      <div id="ausAvisoRegisto"></div>
+      <p class="pagina-sub" id="calAusTextoNovo" hidden>Escolhe o tipo em "Marcar como" e clica nos dias; clicar num dia marcado desmarca-o. O pedido passa pelo team leader e depois pelo diretor, e acompanhas o estado por baixo do calendário.</p>
+      <p class="pagina-sub" id="calAusTexto">Escolhe o tipo em "Marcar como" e clica nos dias — feriados e fins de semana já vêm bloqueados; clicar num dia marcado desmarca-o. No fim, carrega em "Submeter alterações": só o que mudou face ao estado anterior é enviado para aprovação do Team Leader/Diretor, com conhecimento de RH.</p>
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <label class="zoom-label">Direção <select id="fCalAusDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Área <select id="fCalAusEquipa"><option value="">Todas</option></select></label>
@@ -1107,7 +1114,8 @@
         <button type="button" class="btn btn-primary" id="btnSubmeterDecisoesFerias" hidden>Submeter decisões</button>
       </div>
       <div id="calendarioFerias" class="ano-ferias-grelha"></div>
-      <p class="hint" style="margin-top:6px;">Um pedido pendente de outra pessoa (que possas decidir) tem um clique próprio: amarelo (por decidir) → verde (a aprovar) → vermelho (a rejeitar) → amarelo outra vez.</p>
+      <div id="ausPedidosPessoa"></div>
+      <p class="hint" id="calAusDecisoesTexto" style="margin-top:6px;">Um pedido pendente de outra pessoa (que possas decidir) tem um clique próprio: amarelo (por decidir) → verde (a aprovar) → vermelho (a rejeitar) → amarelo outra vez.</p>
     </div>
   </div>
 </section>
@@ -1205,7 +1213,7 @@
     <div class="card" style="max-width:480px;">
      <div>
       <h3>Ausências</h3>
-      <p class="pagina-sub" style="margin-top:0;">Email de RH notificado (a par do Team Leader/Diretor da pessoa) sempre que uma ausência é criada, alterada, aprovada, rejeitada ou eliminada.</p>
+      <p class="pagina-sub" style="margin-top:0;">Email de RH notificado (a par do Team Leader/Diretor da pessoa) quando uma ausência é aprovada e no mapa anual de férias.</p>
       <label>Email de RH <input type="email" id="defEmailRH"></label>
      </div>
       <div class="barra-guardar">
@@ -1779,7 +1787,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/crm/reunioes-logica.js?v=20261223nx"></script>
 <script src="js/crm/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261229m"></script>
+<script src="js/sync.js?v=20261229q"></script>
 <script src="js/estado-local-logica.js?v=20261222a"></script>
 <script src="js/gantt.js?v=20261218a"></script>
 <script src="js/capacidade.js?v=20261222cf"></script>
@@ -1793,7 +1801,7 @@
 <script src="js/analise-financeira.js?v=20261229m"></script>
 <script src="js/crm/crm-logica.js?v=20261228d"></script>
 <script src="js/crm/crm-so-ver.js?v=20261228e"></script>
-<script src="js/tempo-real-logica.js?v=20261221a"></script>
+<script src="js/tempo-real-logica.js?v=20261229q"></script>
 <script src="js/tempo-real.js?v=20261221a"></script>
 <script src="js/arrastar-cartoes.js?v=20261221a"></script>
 <script src="js/crm/crm-nova-op-logica.js?v=20261228b"></script>
@@ -1845,7 +1853,9 @@
 <script src="js/navegacao.js?v=20261112a"></script>
 <script src="js/intervalo-horas.js?v=20261120a"></script>
 <script src="js/registo-repeticao-logica.js?v=20261229k"></script>
-<script src="js/ausencias-calendario.js?v=20261216a"></script>
+<script src="js/ausencias-calendario.js?v=20261229q"></script>
+<script src="js/ausencias-pedidos-logica.js?v=20261229q"></script>
+<script src="js/ausencias-pedidos.js?v=20261229q"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
 <script src="js/orcprev-estado.js?v=20261229h"></script>
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
@@ -1856,7 +1866,7 @@
 <script src="js/licencas.js?v=20261221a"></script>
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
-<script src="js/menu-lateral.js?v=20261229b"></script>
-<script src="js/app.js?v=20261229p"></script>
+<script src="js/menu-lateral.js?v=20261229q"></script>
+<script src="js/app.js?v=20261229q"></script>
 </body>
 </html>

@@ -82,7 +82,7 @@ const App = {
   filtrosAusencias: { dept: '', equipa: '', pessoa: '' },
   // Alterna entre a tabela (Lista) e o Calendário de Ausências, dentro do separador Ausências — mesma
   // ideia de modoRegistoDia, mas não vale a pena persistir entre sessões (ver aplicarModoAusencias).
-  modoAusencias: 'lista',
+  modoAusencias: 'calendario',
   // Estado do Calendário de Ausências (os nomes "Ferias" são de quando só marcava férias) — só do lado do cliente, como
   // diaRegistoPessoa/calMesAtual. "calFeriasSelecao" é um Map dia (ISO) → tipo de ausência com o que está marcado no ecrã,
   // mutado por cada clique num dia; só é comparado com o que já existia em state.ausencias no momento de "Submeter"
@@ -3909,22 +3909,33 @@ const App = {
   escopoAusenciasPermitido() {
     const meuRecurso = this.state.recursos.find(r => r.id === this.perfilAtual()?.recursoId);
     if (this.souAdmin()) return this.state.recursos;
-    const liderados = this.recursosDaMinhaLideranca();
+    let liderados = this.recursosDaMinhaLideranca();
+    // No circuito em dois passos, o Diretor também decide por quem está no departamento sem ter equipa.
+    if (meuRecurso && AusPedidos.ativo() && this.souDiretorDeAlgumDepartamento()) {
+      const ids = new Set(liderados.map(r => r.id));
+      liderados = liderados.concat(this.state.recursos.filter(r => !ids.has(r.id) && this.souDiretorDe(AusPedidosLogica.departamento(this.state, r.id))));
+    }
     if (!meuRecurso) return liderados;
     return liderados.some(r => r.id === meuRecurso.id) ? liderados : [meuRecurso, ...liderados];
   },
   possoGerirAusencia(a) {
     if (this.souAdmin()) return true;
     if (this.perfilAtual()?.recursoId === a.recursoId) return true;
-    return this.souLiderDeAlgumaEquipa() && this.escopoAusenciasPermitido().some(r => r.id === a.recursoId);
+    return (AusPedidos.ativo() || this.souLiderDeAlgumaEquipa()) && this.escopoAusenciasPermitido().some(r => r.id === a.recursoId);
   },
   // A vista "Lista" (tabela editável) só existe para quem aprova ausências — Admin, Team Leaders e Diretores. É só uma
   // simplificação do ecrã (pedido do utilizador: a Lista confundia os consultores); o que cada um pode ver/gerir continua
   // a ser decidido por escopoAusenciasPermitido/possoGerirAusencia.
-  podeVerListaAusencias() { return this.souAdmin() || this.souLiderDeAlgumaEquipa(); },
+  // Com o circuito em dois passos a Lista é só de consulta, por isso é para todos.
+  podeVerListaAusencias() { return AusPedidos.ativo() || this.souAdmin() || this.souLiderDeAlgumaEquipa(); },
   // Quem pode aprovar/rejeitar — nunca a própria pessoa (mesmo sendo Team Leader/Diretor), exceto o
   // Administrador: ninguém se aprova a si próprio.
   podeDecidirAusencia(a) {
+    // Circuito em dois passos: decide-se o pedido, em Aprovações. Aqui só ficam os pedidos feitos antes dele, que cabem ao Diretor.
+    if (AusPedidos.ativo()) {
+      if (AusPedidosLogica.pedidoDaAusencia(AusPedidos.pedidos, a.id)) return false;
+      return this.souAdmin() || (!!this.perfilAtual()?.recursoId && AusPedidosLogica.diretor(this.state, a.recursoId, DateUtil.todayISO()) === this.perfilAtual().recursoId);
+    }
     if (this.souAdmin()) return true;
     if (this.perfilAtual()?.recursoId === a.recursoId) return false;
     return this.souLiderDeAlgumaEquipa() && this.escopoAusenciasPermitido().some(r => r.id === a.recursoId);
@@ -3947,6 +3958,7 @@ const App = {
   eliminarAusencia(id) {
     const a = this.state.ausencias.find(x => x.id === id);
     if (!a || !this.possoGerirAusencia(a)) return;
+    if (AusPedidos.ativo()) { AusPedidos.submeter(a.recursoId, [], [a]); return; }
     this.state.ausencias = this.state.ausencias.filter(x => x.id !== id);
     this.persist();
     this.renderTabelaAusencias();
@@ -3969,6 +3981,16 @@ const App = {
     if ('dataInicio' in alteracoes && !this.anoDataPlausivel(alteracoes.dataInicio)) return;
     if ('dataFim' in alteracoes && !this.anoDataPlausivel(alteracoes.dataFim)) return;
     const antes = { dataInicio: a.dataInicio, dataFim: a.dataFim, tipo: a.tipo };
+    if (AusPedidos.ativo()) {
+      // Mudar datas ou tipo é um pedido novo; as notas gravam-se logo, sem mexer na aprovação.
+      const nova = Object.assign({}, a, alteracoes);
+      if (DateUtil.parseISO(nova.dataFim) < DateUtil.parseISO(nova.dataInicio)) { this.toast('A data de fim não pode ser anterior à de início.'); return; }
+      if (['dataInicio', 'dataFim', 'tipo'].some(c => nova[c] !== a[c])) { AusPedidos.submeter(a.recursoId, [nova], [a]); return; }
+      a.notas = nova.notas;
+      this.persist();
+      this.renderTabelaAusencias();
+      return;
+    }
     Object.assign(a, alteracoes);
     if (DateUtil.parseISO(a.dataFim) < DateUtil.parseISO(a.dataInicio)) {
       if ('dataInicio' in alteracoes && !('dataFim' in alteracoes)) a.dataFim = a.dataInicio;
@@ -4965,7 +4987,7 @@ const App = {
   REFEITAS_AO_ABRIR: { dashboard: ['renderDashboard'], gantt: ['renderGanttAtual'], dia: ['renderRegistoDia', 'renderTabelaRegistos'], alocacoes: ['renderCalendarioAlocacoes'], cfgBackup: ['verEstadoBackup'] },
   ABAS_SUJAS: {
     gantt: ['renderTabelaTarefas'], projetos: ['renderTabelaProjetos'], portefolio: ['renderPortefolio'], cfgHoras: ['renderQuadroOrcprev'],
-    ausencias: ['renderTabelaAusencias', 'renderCalendarioEquipaAusencias', 'renderCalendarioFerias'],
+    ausencias: ['renderTabelaAusencias', 'renderCalendarioEquipaAusencias', 'renderCalendarioFerias', 'renderAusPedidos'],
     capacidade: ['renderFiltroEquipaCap', 'renderCapacidade'], faturacao: ['renderFaturacao'],
     acompanhamento: ['renderAcompanhamento']
   },
@@ -5335,6 +5357,7 @@ const App = {
     if (Crm.podeVer()) n += Crm.followupsAtrasados;
     if (Licencas.podeVer()) n += Licencas.contarParaAprovar(); // licenças por aprovar pelo Diretor
     n += this.interessesARever();
+    if (AusPedidos.registoPorMarcar()) n += 1;
     if (this.souAdmin() || this.souGestorDeAlgumProjeto()) {
       if (this.moduloDoCartaoPermitido('faturacaoAVencer')) n += this.faturasAVencerCount();
       if (this.moduloDoCartaoPermitido('consultoresRisco')) n += this.consultoresRiscoCount();
@@ -5351,6 +5374,7 @@ const App = {
   // Quantos pedidos de ausência (das pessoas que posso decidir) estão pendentes — mesmo critério do
   // cartão "Pedidos de ausência para aprovar" (nunca conta os meus próprios, ver podeDecidirAusencia).
   ausenciasParaAprovarCount() {
+    if (AusPedidos.ativo()) return AusPedidos.contarParaMim();
     return this.state.ausencias.filter(a => a.estado === 'pendente' && this.podeDecidirAusencia(a)).length;
   },
   renderNotificacoes() {
@@ -5380,6 +5404,8 @@ const App = {
       const n = this.diasIncompletosRecurso(meuRecurso.id, this.DIAS_JANELA_REGISTO_INCOMPLETO).length;
       if (n) itens.push({ key: 'meusDiasIncompletos', n: n, texto: `${n} dia(s) por preencher`, sub: 'Os meus dias por preencher' });
     }
+    const regFerias = AusPedidos.registoPorMarcar();
+    if (regFerias) itens.push({ key: 'feriasPorMarcar', n: 1, texto: `Marca as tuas férias de ${regFerias.ano}`, sub: regFerias.prazo ? `Até ${DateUtil.formatShort(DateUtil.parseISO(regFerias.prazo))}` : 'Horas → Ausências' });
     const passosAtrasados = this.moduloDoCartaoPermitido('meusPassos') ? this.meusPassosAtrasadosCount() : 0;
     if (passosAtrasados) itens.push({ key: 'meusPassos', n: passosAtrasados, texto: `${passosAtrasados} next step(s) atrasado(s)`, sub: 'Os meus Next Steps' });
     const acoesAtrasadas = Reunioes.acoesAtrasadas();
@@ -5399,7 +5425,7 @@ const App = {
     }
     if (this.souAdmin() || this.souLiderDeAlgumaEquipa()) {
       const aus = this.moduloDoCartaoPermitido('ausenciasParaAprovar') ? this.ausenciasParaAprovarCount() : 0;
-      if (aus) itens.push({ key: 'ausenciasParaAprovar', n: aus, texto: `${aus} pedido(s) de ausência`, sub: 'Para aprovar' });
+      if (aus) itens.push({ key: 'ausenciasParaAprovar', n: aus, texto: `${aus} pedido(s) de ausência`, sub: AusPedidos.ativo() ? 'Para decidir ou comunicar aos RH' : 'Para aprovar' });
       const eq = this.moduloDoCartaoPermitido('equipaDiasIncompletos') ? this.equipaDiasIncompletosCount() : 0;
       if (eq) itens.push({ key: 'equipaDiasIncompletos', n: eq, texto: `${eq} pessoa(s) da equipa`, sub: 'Com registos incompletos' });
     }
@@ -5430,6 +5456,8 @@ const App = {
     if (key === 'crmFollowups') { this.irParaAba('crmFollowups'); return; }
     if (key === 'interessesRever') { Interesses.verARever(); return; }
     if (key === 'licencasAprovar') { Licencas.verParaAprovar(); return; }
+    if (key === 'feriasPorMarcar') { AusPedidos.irPara('calendario', AusPedidos.registoPorMarcar()?.ano); return; }
+    if (key === 'ausenciasParaAprovar' && AusPedidos.ativo()) { AusPedidos.irPara('aprovacoes'); return; }
     if (key === 'codigosProjeto') { this.abrirModalAuditoriaCodigos(); return; }
     if (key === 'backup') {
       this.irParaAba('cfgBackup');
@@ -5571,7 +5599,7 @@ const App = {
         corpo = minhas.length ? minhas.map(a => `
           <div class="dash-linha dash-linha-link" data-dash-ausencia="${a.id}">
             <span class="dash-linha-principal">${escapeHtml(a.tipo)} — ${DateUtil.formatShort(DateUtil.parseISO(a.dataInicio))} a ${DateUtil.formatShort(DateUtil.parseISO(a.dataFim))}</span>
-            <span class="dash-linha-sub">${ROTULOS_ESTADO[a.estado] || a.estado}${a.estado === 'rejeitada' && a.motivoRejeicao ? ' — ' + escapeHtml(a.motivoRejeicao) : ''}</span>
+            <span class="dash-linha-sub">${escapeHtml(this.rotuloAusencia(a, ROTULOS_ESTADO))}${a.estado === 'rejeitada' && a.motivoRejeicao ? ' — ' + escapeHtml(a.motivoRejeicao) : ''}</span>
           </div>`).join('') : '<p class="hint">Sem ausências futuras.</p>';
       }
       html += this.cartaoDashboard('As minhas ausências', corpo, null, 'minhasAusencias');
@@ -5583,6 +5611,11 @@ const App = {
     }
 
     if (liderOuAdmin && !ocultos.has('ausenciasParaAprovar')) {
+      if (AusPedidos.ativo()) {
+        const meus = [...AusPedidos.porDecidir(), ...AusPedidos.porComunicar()], n = AusPedidos.antigos().length;
+        html += this.cartaoDashboard('Pedidos de ausência para aprovar', (meus.map(p => `<div class="dash-linha dash-linha-link" data-dash-aprovacoes><span class="dash-linha-principal">${escapeHtml(AusPedidos.nome(p.recursoId))}</span><span class="dash-linha-sub">${p.linhas.map(l => escapeHtml(l.tipo) + ' ' + AusPedidos.periodo(l)).join(', ')} · ${p.estado === 'aprovado' ? 'comunicar aos RH' : 'decidir'}</span></div>`).join('')
+          + (n ? `<div class="dash-linha dash-linha-link" data-dash-aprovacoes><span class="dash-linha-principal">${n} pedido(s) anterior(es) ao novo circuito</span></div>` : '')) || '<p class="hint">Sem pedidos pendentes.</p>', null, 'ausenciasParaAprovar');
+      } else {
       const pendentes = this.state.ausencias
         .filter(a => a.estado === 'pendente' && this.podeDecidirAusencia(a))
         .sort((a, b) => a.dataInicio.localeCompare(b.dataInicio));
@@ -5595,6 +5628,7 @@ const App = {
         </div>`;
       }).join('') : '<p class="hint">Sem pedidos pendentes.</p>';
       html += this.cartaoDashboard('Pedidos de ausência para aprovar', corpo, null, 'ausenciasParaAprovar');
+      }
     }
 
     if (liderOuAdmin && Crm.podeVer() && !ocultos.has('crmComercial')) {
@@ -5741,6 +5775,7 @@ const App = {
       if (elProjeto) { this.abrirProjetoNoGantt(elProjeto.dataset.dashProjeto); return; }
       const elDia = ev.target.closest('[data-dash-dia]');
       if (elDia) { this.irParaRegistoDoDia(elDia.dataset.dashDia, this.perfilAtual()?.recursoId); return; }
+      if (ev.target.closest('[data-dash-aprovacoes]')) { AusPedidos.irPara('aprovacoes'); return; }
       const elAusencia = ev.target.closest('[data-dash-ausencia]');
       if (elAusencia) { this.irParaAusencia(elAusencia.dataset.dashAusencia); return; }
       const elFatura = ev.target.closest('[data-dash-fatura]');
@@ -5801,6 +5836,11 @@ const App = {
   // (ex.: Gestor de projeto sem liderar a equipa dela), o filtro de pessoa simplesmente não pega
   // (ver renderTabelaAusencias) e mostra-se a lista completa dentro do que já se pode ver — nunca
   // mostra nada a mais.
+  // O estado de uma ausência em texto: no circuito em dois passos diz em que passo está o pedido.
+  rotuloAusencia(a, rotulos) {
+    const p = AusPedidos.ativo() && a.estado !== 'rejeitada' ? AusPedidosLogica.pedidoDaAusencia(AusPedidos.pedidos, a.id) : null;
+    return p ? AusPedidosLogica.rotulo(p, this.state, AusPedidos.processos, DateUtil.todayISO()).texto : (rotulos[a.estado] || a.estado);
+  },
   irParaAusencia(ausenciaId) {
     const a = this.state.ausencias.find(x => x.id === ausenciaId);
     if (!a) return;
@@ -7088,6 +7128,16 @@ const App = {
         default: return a.dataInicio || '';
       }
     });
+    if (AusPedidos.ativo()) {
+      const fora = AusPedidosLogica.idsARetirar(AusPedidos.pedidos);
+      tbody.innerHTML = ausencias.map(a => {
+        const p = AusPedidosLogica.pedidoDaAusencia(AusPedidos.pedidos, a.id);
+        const selo = fora.has(a.id) ? '<span class="ausp-selo espera">Retirada em aprovação</span>' : p && a.estado !== 'rejeitada' ? AusPedidos.selo(p)
+          : `<span class="ausp-selo ${a.estado === 'pendente' ? 'espera' : a.estado === 'rejeitada' ? 'mau' : 'ok'}">${a.estado === 'pendente' ? 'Aguarda diretor' : a.estado === 'rejeitada' ? 'Recusada' : 'Aprovada'}</span>`;
+        return `<tr data-ausencia-id="${escapeAttr(a.id)}"${a.estado === 'pendente' ? ' class="linha-pendente"' : ''}><td>${escapeHtml(nomeRecursoDe(a))}</td><td>${escapeHtml(a.tipo)}</td><td>${DateUtil.formatShort(DateUtil.parseISO(a.dataInicio))}</td><td>${DateUtil.formatShort(DateUtil.parseISO(a.dataFim))}</td><td>${escapeHtml(a.notas || '')}</td><td>${selo}${a.estado === 'rejeitada' && a.motivoRejeicao ? `<div class="hint">${escapeHtml(a.motivoRejeicao)}</div>` : ''}</td><td></td></tr>`;
+      }).join('') || '<tr><td colspan="7" class="hint">Sem ausências.</td></tr>';
+      return;
+    }
     ausencias.forEach(a => {
       const podeGerir = this.possoGerirAusencia(a);
       const podeDecidir = this.podeDecidirAusencia(a) && a.estado === 'pendente';
@@ -7138,19 +7188,27 @@ const App = {
     if (this.modoAusencias === 'equipa' && !podeVerEquipa) this.modoAusencias = 'lista';
     // A Lista é só para quem aprova ausências (ver podeVerListaAusencias): os outros ficam no Calendário de Ausências.
     if (this.modoAusencias === 'lista' && !this.podeVerListaAusencias()) this.modoAusencias = 'calendario';
+    if ((this.modoAusencias === 'aprovacoes' && !AusPedidos.podeAprovacoes()) || (this.modoAusencias === 'registo' && !AusPedidos.podeRegisto())) this.modoAusencias = 'calendario';
+    ['aprovacoes', 'registo'].forEach(m => {
+      const nome = m === 'registo' ? 'Registo' : 'Aprovacoes', sim = this.modoAusencias === m;
+      document.getElementById('ausModo' + nome).hidden = !sim;
+      document.getElementById('btnModoAus' + nome).classList.toggle('ativo', sim);
+    });
     const lista = this.modoAusencias === 'lista';
     const equipa = this.modoAusencias === 'equipa';
     const calendario = this.modoAusencias === 'calendario';
     e.ausModoLista.hidden = !lista;
     if (e.ausModoEquipa) e.ausModoEquipa.hidden = !equipa;
     e.ausModoCalendario.hidden = !calendario;
-    if (e.ausFiltrosPartilhados) e.ausFiltrosPartilhados.style.display = calendario ? 'none' : 'flex';
+    if (e.ausFiltrosPartilhados) e.ausFiltrosPartilhados.style.display = (lista || equipa) && this.escopoAusenciasPermitido().length > 1 ? 'flex' : 'none';
     if (e.btnModoAusLista) e.btnModoAusLista.classList.toggle('ativo', lista);
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.classList.toggle('ativo', equipa);
     if (e.btnModoAusCalendario) e.btnModoAusCalendario.classList.toggle('ativo', calendario);
     if (equipa) { this.renderCalendarioEquipaAusencias(); this.centrarHojeCalendario(); }
     if (calendario) this.renderCalendarioFerias();
+    AusPedidos.render();
   },
+  renderAusPedidos() { AusPedidos.render(); },
   alternarModoAusencias(modo) {
     this.modoAusencias = modo;
     this.aplicarModoAusencias();
@@ -7174,7 +7232,18 @@ const App = {
     if (!(this.calFeriasSelecao instanceof Map)) this.recarregarSelecaoFerias();
     if (!this.decisoesFerias) this.decisoesFerias = new Map();
   },
-  ausenciasDoCalendario(recursoId) { return this.state.ausencias.filter(a => a.recursoId === recursoId); },
+  // Os períodos aprovados que a pessoa já pediu para retirar não contam como marcados (ficam assinalados, ver construirMesFerias).
+  ausenciasDoCalendario(recursoId) {
+    const fora = AusPedidos.ativo() ? AusPedidosLogica.idsARetirar(AusPedidos.pedidos) : new Set();
+    return this.state.ausencias.filter(a => a.recursoId === recursoId && !fora.has(a.id));
+  },
+  diasARetirar(recursoId) {
+    const s = new Set();
+    if (!AusPedidos.ativo()) return s;
+    const fora = AusPedidosLogica.idsARetirar(AusPedidos.pedidos);
+    this.state.ausencias.filter(a => a.recursoId === recursoId && fora.has(a.id)).forEach(a => AusenciasCal.diasDe(a).forEach(d => s.add(d)));
+    return s;
+  },
   // O pedido pendente (de qualquer tipo) que cobre este dia para este recurso — usado para saber se um clique deve entrar
   // no ciclo de decisão (aprovar/rejeitar) em vez de marcar/desmarcar (ver alternarDiaFerias).
   registoPendenteNoDia(iso, recursoId) {
@@ -7184,6 +7253,7 @@ const App = {
   // aprovada; só "rejeitada" fica de fora) — é o "estado anterior" com que a seleção é comparada ao Submeter.
   recarregarSelecaoFerias() {
     this.calFeriasSelecao = AusenciasCal.selecaoDeAusencias(this.ausenciasDoCalendario(this.calFeriasRecursoId));
+    this._calBase = new Map(this.calFeriasSelecao);
   },
   // Porque é que este dia não se pode marcar — fim de semana ou feriado; '' se estiver livre.
   motivoDiaBloqueadoFerias(iso) {
@@ -7323,9 +7393,12 @@ const App = {
           } else {
             const rej = rejeitadas && rejeitadas.get(iso);
             if (rej && !gravado.has(iso)) classes.push('rejeitado');
+            const aRetirar = !gravado.has(iso) && this._calRetirar && this._calRetirar.has(iso);
+            if (aRetirar) classes.push('a-retirar');
             if (gravado.has(iso)) classes.push('por-submeter');
             titulo = gravado.has(iso) ? `Desmarcado (era ${gravado.get(iso).tipo}) — por submeter; clica para marcar ${this.calAusTipo}` : `Clica para marcar ${this.calAusTipo}`;
             if (rej && !gravado.has(iso)) titulo = `${rej.tipo} — rejeitada${rej.motivo ? ': ' + rej.motivo : ''} — clica para marcar ${this.calAusTipo}`;
+            if (aRetirar) titulo = 'Aprovada; pediste para a retirar (em aprovação)';
           }
         }
         if (iso === hojeISO) classes.push('hoje');
@@ -7378,6 +7451,10 @@ const App = {
     const hojeISO = DateUtil.todayISO();
     const ausencias = this.ausenciasDoCalendario(recurso.id);
     const gravado = AusenciasCal.mapaDias(ausencias);
+    const baseNova = AusenciasCal.selecaoDeAusencias(ausencias);
+    this.calFeriasSelecao = AusenciasCal.fundir(this._calBase || baseNova, baseNova, this.calFeriasSelecao);
+    this._calBase = baseNova;
+    this._calRetirar = this.diasARetirar(recurso.id);
     const rejeitadas = this.filtroVerAus.estado === 'rejeitada'
       ? AusenciasCal.mapaRejeitadas(ausencias.filter(a => AusenciasCal.passaFiltro(a.tipo, a.estado, this.filtroVerAus))) : null;
     let html = '';
@@ -7405,6 +7482,7 @@ const App = {
         : '';
     }
     if (e.btnSubmeterDecisoesFerias) e.btnSubmeterDecisoesFerias.hidden = !(nAprovar || nRejeitar);
+    AusPedidos.renderMeus();
   },
   // Resumo do ano da pessoa em vista, pelo que está GRAVADO (o que ainda não foi submetido não entra): dias úteis de férias
   // aprovados e em aprovação, o mesmo para as outras ausências, e a lista dos períodos.
@@ -7441,6 +7519,7 @@ const App = {
     if (!recurso || !this.escopoAusenciasPermitido().some(r => r.id === recurso.id)) { this.toast('Não tens permissão para editar as ausências desta pessoa.'); return; }
     const { aCriar, aEliminar } = this.diffCalendarioFerias(recurso.id);
     if (!aCriar.length && !aEliminar.length) { this.toast('Sem alterações para submeter.'); return; }
+    if (AusPedidos.ativo()) { AusPedidos.abrirSubmissao(recurso, aCriar, aEliminar); return; }
     this.abrirModalSubmissaoFerias(recurso, aCriar, aEliminar);
   },
   // O resumo das datas (o que muda) nunca é editável aqui — só a mensagem de acompanhamento o é
@@ -9547,6 +9626,7 @@ const App = {
         if (!this.anoDataPlausivel(dataFim)) { this.toast('Indica uma data de fim válida.'); return; }
         if (DateUtil.parseISO(dataFim) < DateUtil.parseISO(data)) { this.toast('A data de fim não pode ser anterior à de início.'); return; }
         const novaAusencia = this.novoAusenciaObj(recurso.id, data, dataFim, tipo.nome, notas);
+        if (AusPedidos.ativo()) { this.fecharModal(); AusPedidos.submeter(recurso.id, [novaAusencia], []); return; }
         const meuRecursoId = this.perfilAtual()?.recursoId;
         novaAusencia.criadoPor = meuRecursoId || null;
         novaAusencia.estado = (novaAusencia.criadoPor === novaAusencia.recursoId && !this.souAdmin()) ? 'pendente' : 'aprovada';
@@ -13820,6 +13900,7 @@ const App = {
     this.ligarOrganizacao();   // abas Pessoas/Equipas/Departamentos e ações sobre a linha selecionada
     document.getElementById('btnAddFeriado').addEventListener('click', () => this.adicionarFeriado());
     document.getElementById('btnAddAusencia').addEventListener('click', () => this.adicionarAusencia());
+    AusPedidos.ligar();
     if (e.btnModoAusLista) e.btnModoAusLista.addEventListener('click', () => this.alternarModoAusencias('lista'));
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.addEventListener('click', () => this.alternarModoAusencias('equipa'));
     if (e.btnModoAusCalendario) e.btnModoAusCalendario.addEventListener('click', () => this.alternarModoAusencias('calendario'));

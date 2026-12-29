@@ -111,3 +111,10 @@ test('filtro por tipo e estado; as rejeitadas só aparecem quando se pedem', () 
   assert.deepStrictEqual(rej.periodos.map(p => p.dataInicio), ['2026-05-04']);
   assert.strictEqual(C.resumo(lista, 2026, util).periodos.length, 3);
 });
+
+test('fundir: segue o que mudou na base sem perder o que a pessoa marcou', () => {
+  const M = o => new Map(Object.entries(o)), F = C.fundir.bind(C);
+  const antiga = M({ a: 'Férias', b: 'Férias', c: 'Baixa' });
+  assert.deepEqual([...F(antiga, M({ c: 'Baixa' }), M({ a: 'Férias', b: 'Férias', c: 'Baixa' }))], [['c', 'Baixa']]);            // recusado: sai do ecrã
+  assert.deepEqual(Object.fromEntries(F(antiga, M({ a: 'Férias', c: 'Baixa', e: 'Outro' }), M({ a: 'Férias', b: 'Férias', d: 'Outro' }))), { a: 'Férias', d: 'Outro', e: 'Outro' });
+});

@@ -137,6 +137,7 @@ const MenuLateral = {
     licencasAprovar: ['licencas', false],
     faturacaoAVencer: ['faturacao', false],
     ausenciasParaAprovar: ['ausencias', false],
+    feriasPorMarcar: ['ausencias', false],
   },
   // O balão ao passar o rato no número: a que se refere. [singular, plural], a seguir ao número.
   TEXTOS_CONTADORES: {
@@ -147,6 +148,7 @@ const MenuLateral = {
     licencasAprovar: ['licença para aprovares', 'licenças para aprovares'],
     faturacaoAVencer: ['fatura por emitir, prevista para este mês', 'faturas por emitir, previstas para este mês'],
     ausenciasParaAprovar: ['pedido de ausência para aprovares', 'pedidos de ausência para aprovares'],
+    feriasPorMarcar: ['registo de férias por submeteres', 'registos de férias por submeteres'],
   },
   textoContador(chave, n) {
     const t = this.TEXTOS_CONTADORES[chave];

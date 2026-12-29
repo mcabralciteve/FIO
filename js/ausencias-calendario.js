@@ -105,6 +105,17 @@ const AusenciasCal = {
     return { aCriar: this.intervalos(porCriar, bloqueado), aEliminar };
   },
 
+  // Os dados mudaram na base (ex.: o team leader recusou) com o calendário aberto: os dias em que a pessoa não mexeu seguem o que
+  // está agora gravado; os que ela marcou ou desmarcou ficam como os deixou. Três Maps dia → tipo; devolve a nova seleção.
+  fundir(baseAntiga, baseNova, selecao) {
+    const s = new Map();
+    new Set([...baseAntiga.keys(), ...baseNova.keys(), ...selecao.keys()]).forEach(d => {
+      const v = selecao.get(d) === baseAntiga.get(d) ? baseNova.get(d) : selecao.get(d);
+      if (v) s.set(d, v);
+    });
+    return s;
+  },
+
   // Resumo de um ano, em DIAS ÚTEIS, do que está gravado: por categoria, quantos dias aprovados e quantos em aprovação.
   // Devolve { linhas: [{ categoria, aprovados, pendentes }] (pela ordem de TIPOS; Férias aparece sempre), periodos: [...] }.
   // Com filtro (ver passaFiltro): só conta o que passa; com um tipo escolhido sai só essa categoria; a filtrar por rejeitadas

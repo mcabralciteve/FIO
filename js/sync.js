@@ -72,7 +72,7 @@ const Sync = {
     await Promise.all([
       this.sincronizarListaSimples('feriados', antes.feriados, depois.feriados,
         f => ({ id: f.id, data: f.data, descricao: f.descricao })),
-      this.sincronizarListaSimples('ausencias', antes.ausencias, depois.ausencias,
+      this.sincronizarSoMudadas('ausencias', antes.ausencias, depois.ausencias,
         a => ({
           id: a.id, recurso_id: a.recursoId, data_inicio: a.dataInicio, data_fim: a.dataFim, tipo: a.tipo, notas: a.notas,
           estado: a.estado || 'aprovada', criado_por: a.criadoPor || null,
@@ -107,6 +107,15 @@ const Sync = {
       const { error } = await supabaseClient.from(tabela).upsert(listaDepois.map(paraLinha));
       if (error) throw error;
     }
+  },
+
+  // Como a anterior, mas só envia as linhas que mudaram: nas ausências, reenviar a lista toda podia anular uma aprovação que outra
+  // pessoa tivesse acabado de gravar.
+  async sincronizarSoMudadas(tabela, listaAntes, listaDepois, paraLinha) {
+    const antes = new Map((listaAntes || []).map(x => [x.id, JSON.stringify(x)]));
+    const mudadas = (listaDepois || []).filter(x => antes.get(x.id) !== JSON.stringify(x));
+    const ids = new Set((listaDepois || []).map(x => x.id));
+    return this.sincronizarListaSimples(tabela, (listaAntes || []).filter(x => !ids.has(x.id)), mudadas, paraLinha);
   },
 
   // Registos podem crescer para centenas/milhares — ao contrário das tabelas acima, nunca reenvia
@@ -373,7 +382,7 @@ const Sync = {
     this._finGravado[projeto.id] = marca;
   },
   async carregarDeSupabase() {
-    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf, rc, cc, rch] = await Promise.all([
+    const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf, rc, cc, rch, aped, fpro] = await Promise.all([
       supabaseClient.from('equipas').select('*'),
       supabaseClient.from('departamentos').select('*'),
       supabaseClient.from('recursos').select('*'),
@@ -415,10 +424,14 @@ const Sync = {
       this.lerTudo('recursos_custos', [], ['recurso_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
       this.lerTudo('cargos_custos', [], ['cargo_id']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
       // Custos anteriores (supabase/custos_historico.sql): sem a tabela, o passado usa o custo atual, como sempre usou.
-      this.lerTudo('recursos_custos_historico', [], ['recurso_id', 'ate']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } }))
+      this.lerTudo('recursos_custos_historico', [], ['recurso_id', 'ate']).then(r => r, () => ({ data: [], error: { message: 'sem tabela' } })),
+      // Pedidos de ausência e registo anual de férias (supabase/ausencias_pedidos.sql): sem as tabelas, vale o circuito antigo.
+      this.lerTudo('ausencias_pedidos'), this.lerTudo('ferias_processos')
     ]);
     [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt].forEach(r => { if (r.error) throw r.error; });
     if (he.error) { console.warn('historico_equipas ainda não existe no Supabase — corre supabase/schema.sql. A app continua, mas sem histórico de mudanças de equipa.', he.error); he.data = []; }
+
+    this.receberPedidosAus(aped, fpro);
 
     // Fora de App.state de propósito: nunca entra no diff/gravação do projeto, e escreve-se à parte (adicionarComentario...).
     this.temComentarios = !co.error;
@@ -491,11 +504,7 @@ const Sync = {
       id: r.authUserId, nome: r.nome, email: r.email, papel: r.acesso, recursoId: r.id
     }));
     const feriados = fer.data.map(r => ({ id: r.id, data: r.data, descricao: r.descricao }));
-    const ausencias = aus.data.map(r => ({
-      id: r.id, recursoId: r.recurso_id, dataInicio: r.data_inicio, dataFim: r.data_fim, tipo: r.tipo, notas: r.notas,
-      estado: r.estado || 'aprovada', criadoPor: r.criado_por || null,
-      decididoPor: r.decidido_por || null, decididoEm: r.decidido_em || null, motivoRejeicao: r.motivo_rejeicao || ''
-    }));
+    const ausencias = aus.data.map(r => this.deLinhaAusencia(r));
     const registos = reg.data.map(r => ({
       id: r.id, data: r.data, pessoa: r.pessoa, projetoIdInterno: r.projeto_id_interno, projetoId: r.projeto_id,
       projetoNome: r.projeto_nome, cliente: r.cliente || '', tarefaNome: r.tarefa_nome, tarefaId: r.tarefa_id || null,
@@ -619,6 +628,38 @@ const Sync = {
       departamentos, cargos, equipas, recursos, feriados, ausencias, registos, projetos, utilizadores, tiposTrabalho,
       reservasViatura, historicoEquipas, configuracoes, projetoAtivoId: Object.keys(projetos)[0] || null
     };
+  },
+
+  // ---------- Pedidos de ausência (supabase/ausencias_pedidos.sql) ----------
+  // Fora de App.state (como os comentários): escrevem-se por funções da base, nunca pelo diff da app. Ver js/ausencias-pedidos.js.
+  deLinhaAusencia(r) {
+    return {
+      id: r.id, recursoId: r.recurso_id, dataInicio: r.data_inicio, dataFim: r.data_fim, tipo: r.tipo, notas: r.notas,
+      estado: r.estado || 'aprovada', criadoPor: r.criado_por || null,
+      decididoPor: r.decidido_por || null, decididoEm: r.decidido_em || null, motivoRejeicao: r.motivo_rejeicao || ''
+    };
+  },
+  // Só a FALTA das tabelas liga o circuito antigo. Qualquer outro erro sobe: um corte de rede não pode dispensar uma aprovação.
+  receberPedidosAus(ped, pro) {
+    const falta = e => !!e && (['42P01', 'PGRST205'].includes(e.code) || e.message === 'sem tabela');
+    [ped, pro].forEach(r => { if (r.error && !falta(r.error)) throw r.error; });
+    this.temPedidosAus = !ped.error && !pro.error;
+    if (!this.temPedidosAus) console.warn('ausencias_pedidos ainda não existe no Supabase — corre supabase/ausencias_pedidos.sql. A app continua com uma só aprovação.');
+    if (typeof AusPedidos === 'undefined') return;
+    AusPedidos.receber({
+      pedidos: this.temPedidosAus ? ped.data.map(r => AusPedidosLogica.deLinhaPedido(r)) : [],
+      processos: this.temPedidosAus ? pro.data.map(r => AusPedidosLogica.deLinhaProcesso(r)) : []
+    });
+  },
+  async funcaoAusencias(nome, args) {
+    const { data, error } = await supabaseClient.rpc(nome, args);
+    if (error) throw error;
+    return data;
+  },
+  async lerAusencias() {
+    const [a, p, f] = await Promise.all([this.lerTudo('ausencias'), this.lerTudo('ausencias_pedidos'), this.lerTudo('ferias_processos')]);
+    [a, p, f].forEach(r => { if (r.error) throw r.error; });
+    return { ausencias: a.data.map(r => this.deLinhaAusencia(r)), pedidos: p.data.map(r => AusPedidosLogica.deLinhaPedido(r)), processos: f.data.map(r => AusPedidosLogica.deLinhaProcesso(r)) };
   },
 
   // ---------- Comentários das tarefas ----------
