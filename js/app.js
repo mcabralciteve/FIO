@@ -784,6 +784,7 @@ const App = {
       delete eq.diretor; // idem — o diretor passa a ser do departamento, não da equipa
       if (eq.liderId === undefined) eq.liderId = null;
       if (eq.departamentoId === undefined) eq.departamentoId = null;
+      if (eq.descricao === undefined) eq.descricao = '';
     });
     this.state.recursos.forEach(r => { if (r.equipaId === undefined) r.equipaId = null; if (r.departamentoId === undefined) r.departamentoId = null; if (r.email === undefined) r.email = ''; if (r.pilotoLembretes === undefined) r.pilotoLembretes = false; if (r.ativo === undefined) r.ativo = true; if (r.dataSaida === undefined) r.dataSaida = null; if (r.crmAcesso === undefined) r.crmAcesso = false; if (r.crmSoVer === undefined) r.crmSoVer = false; });
     if (!this.state.registos) this.state.registos = [];
@@ -1482,7 +1483,7 @@ const App = {
     // DPC... já SÃO as unidades/áreas). "departamentoId" e "liderId" ficam vazios de propósito —
     // uma unidade nova ainda não pertence a nenhum departamento nem tem líder óbvio; o
     // Administrador atribui os dois a seguir (ver renderTabelaEquipas).
-    return { id: crypto.randomUUID(), nome: nome || 'Nova equipa', departamentoId: null, liderId: null };
+    return { id: crypto.randomUUID(), nome: nome || 'Nova equipa', departamentoId: null, liderId: null, descricao: '' };
   },
   novoDepartamentoObj(nome) {
     return { id: crypto.randomUUID(), nome: nome || 'Novo departamento', diretorId: null, descricao: '' };
@@ -6688,6 +6689,7 @@ const App = {
         <td><input type="text" value="${escapeAttr(eq.nome)}" data-campo="nome"></td>
         <td><select data-campo="departamentoId">${opcoesDepartamento}</select></td>
         <td><select data-campo="liderId">${this.opcoesRecursos('— nenhum —', eq.liderId)}</select></td>
+        <td><input type="text" value="${escapeAttr(eq.descricao || '')}" data-campo="descricao" placeholder="O que faz esta equipa…" autocomplete="off"></td>
         <td data-cont="porEquipa" data-cid="${escapeAttr(eq.id)}">0</td>`;
       tr.querySelector('[data-campo="departamentoId"]').value = eq.departamentoId || '';
       tr.querySelector('[data-campo="liderId"]').value = eq.liderId || '';
@@ -6696,7 +6698,7 @@ const App = {
       });
       tbody.appendChild(tr);
     });
-    if (!equipas.length && this.state.equipas.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="4">Nenhuma equipa com estes filtros.</td></tr>';
+    if (!equipas.length && this.state.equipas.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="5">Nenhuma equipa com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
   renderTabelaDepartamentos() {

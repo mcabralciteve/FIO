@@ -56,7 +56,7 @@ const Sync = {
     // rejeita por violar "not null". Repetir "nome" aqui torna este passo autossuficiente: mesmo que
     // chegue primeiro, já tem tudo para criar a linha sozinho.
     await this.sincronizarListaSimples('equipas', antes.equipas, depois.equipas,
-      eq => ({ id: eq.id, nome: eq.nome, lider_id: eq.liderId || null, departamento_id: eq.departamentoId || null }));
+      eq => Object.assign({ id: eq.id, nome: eq.nome, lider_id: eq.liderId || null, departamento_id: eq.departamentoId || null }, this.temDescricaoEquipa ? { descricao: eq.descricao || '' } : {}));
     await this.sincronizarListaSimples('tipos_trabalho', antes.tiposTrabalho, depois.tiposTrabalho,
       tt => Object.assign({ id: tt.id, nome: tt.nome, cor: tt.cor || '#64748b', ativo: !!tt.ativo, ordem: tt.ordem || 0, cria_ausencia: !!tt.criaAusencia },
         // "comercial" só existe depois de supabase/registo_comercial.sql — sem a coluna, não se envia.
@@ -438,7 +438,9 @@ const Sync = {
       const oculto = this.temCustosPessoas && !l;
       return { id: r.id, nome: r.nome, ordem: r.ordem || 0, precoCusto: oculto ? null : paraNum(l ? l.preco_custo : r.preco_custo), custoOculto: oculto };
     }) : [];
-    const equipas = eq.data.map(r => ({ id: r.id, nome: r.nome, liderId: r.lider_id || null, departamentoId: r.departamento_id || null }));
+    // Descrição da equipa (supabase/equipa_descricao.sql); sem a coluna, não se guarda.
+    this.temDescricaoEquipa = eq.data.length === 0 || 'descricao' in eq.data[0];
+    const equipas = eq.data.map(r => ({ id: r.id, nome: r.nome, liderId: r.lider_id || null, departamentoId: r.departamento_id || null, descricao: r.descricao || '' }));
     const tiposTrabalho = tt.data.map(r => ({ id: r.id, nome: r.nome, cor: this.corSegura(r.cor, '#64748b'), ativo: !!r.ativo, ordem: r.ordem || 0, criaAusencia: !!r.cria_ausencia, comercial: !!r.comercial, notasObrigatorias: !!r.notas_obrigatorias, orcprevAtividade: r.orcprev_atividade || '' }));
     // Associação de horas comerciais ao CRM (supabase/registo_comercial.sql): sem as colunas, não se envia nada disso.
     this.temComercial = tt.data.length === 0 || 'comercial' in tt.data[0];

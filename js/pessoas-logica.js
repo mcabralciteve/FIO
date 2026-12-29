@@ -397,7 +397,7 @@ const PessoasLogica = {
     const f = filtro || {};
     const texto = this._norm(f.texto);
     return equipas.filter(eq => {
-      if (texto && !this._norm(eq.nome).includes(texto)) return false;
+      if (texto && !this._norm(eq.nome).includes(texto) && !this._norm(eq.descricao).includes(texto)) return false;
       if (f.departamentoId === '__sem' ? !!eq.departamentoId : (f.departamentoId && eq.departamentoId !== f.departamentoId)) return false;
       return true;
     });

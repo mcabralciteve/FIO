@@ -247,3 +247,9 @@ test('filtrar departamentos também procura na descrição', () => {
   assert.deepEqual(P.filtrarDepartamentos(deps, { texto: 'formacao' }).map(d => d.id), ['x']);
   assert.deepEqual(P.filtrarDepartamentos(deps, { texto: 'dtd' }).map(d => d.id), ['y']);
 });
+
+test('filtrar equipas também procura na descrição', () => {
+  const equipas = [{ id: 'x', nome: 'AAA', descricao: 'Formação interna' }, { id: 'y', nome: 'BBB', descricao: '' }, { id: 'z', nome: 'CCC' }];
+  assert.deepEqual(P.filtrarEquipas(equipas, { texto: 'formacao' }).map(e => e.id), ['x']);
+  assert.deepEqual(P.filtrarEquipas(equipas, { texto: 'ccc' }).map(e => e.id), ['z']);
+});
