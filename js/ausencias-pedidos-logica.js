@@ -215,6 +215,14 @@ const AusPedidosLogica = {
     const corpo = ['Bom dia,', '', ...(mensagem ? [mensagem, ''] : []), `Foi aprovada a seguinte alteração às ausências de ${nome(p.recursoId)}:`, '', ...linhas, '', ...(ap.length ? [`Aprovado por ${ap.join(' e ')}.`] : [])];
     return { para: ((estado.configuracoes || {}).emailRH || '').trim(), cc, assunto: `Ausência aprovada: ${nome(p.recursoId)}`, corpo: corpo.join('\n').trim() };
   },
+  // O nome do anexo e o assunto são refeitos no servidor pelas mesmas regras (supabase/functions/ausencias-rh).
+  ficheiroMapa(departamento, ano) { return `Ferias_${departamento.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '')}_${ano}.xlsx`; },
+  emailMapa(pr, estado, mensagem, hojeISO) {
+    const dep = (estado.departamentos || []).find(d => d.id === pr.departamentoId), para = ((estado.configuracoes || {}).emailRH || '').trim();
+    const ids = [dep.diretorId, ...(estado.equipas || []).filter(e => e.departamentoId === dep.id).map(e => e.liderId)].map(id => this._ativo(estado, id, hojeISO)).filter(Boolean);
+    const cc = [...new Set(ids.map(id => (estado.recursos.find(r => r.id === id).email || '').trim()).filter(Boolean))];
+    return { para, cc, assunto: `Mapa de férias ${pr.ano}: ${dep.nome}`, corpo: ['Bom dia,', '', ...(mensagem ? [mensagem, ''] : []), `Segue em anexo o mapa de férias de ${pr.ano} de ${dep.nome}, com as férias aprovadas.`].join('\n') };
+  },
   mailto(m) {
     const q = [m.cc && m.cc.length ? 'cc=' + m.cc.map(encodeURIComponent).join(',') : '', m.bcc && m.bcc.length ? 'bcc=' + m.bcc.map(encodeURIComponent).join(',') : '',
       'subject=' + encodeURIComponent(m.assunto), 'body=' + encodeURIComponent(m.corpo.replace(/\n/g, '\r\n'))].filter(Boolean).join('&');

@@ -108,3 +108,15 @@ test('e-mail para os RH, com conhecimento das chefias sem repetir', () => {
   assert.deepEqual(L.emailPedido(ped('rui', 'aprovado', { decididoPor: 'dir' }), E, bloq, '', HOJE).cc, ['dina@x.pt']);
   assert.match(L.mailto(m), /^mailto:rh%40x\.pt\?cc=tito%40x\.pt,dina%40x\.pt&subject=.*&body=.*Ol%C3%A1%20%26%20at/);
 });
+
+test('mapa anual: e-mail para os RH com o diretor e os team leaders ativos do departamento', () => {
+  const E = estado(), pr = { id: 'x', departamentoId: E.departamentos[0].id, ano: 2027 };
+  const m = L.emailMapa(pr, E, 'Nota', HOJE);
+  assert.equal(m.para, 'rh@x.pt');
+  assert.ok(m.cc.includes('dina@x.pt') && m.cc.includes('tito@x.pt'));
+  assert.equal(new Set(m.cc).size, m.cc.length);
+  assert.match(m.corpo, /^Bom dia,\n\nNota\n\nSegue em anexo o mapa de férias de 2027/);
+  E.recursos.find(r => r.id === 'tl').dataSaida = '2020-01-01';
+  assert.ok(!L.emailMapa(pr, E, '', HOJE).cc.includes('tito@x.pt'));
+  assert.equal(L.ficheiroMapa('Têxtil & Cor', 2027), 'Ferias_TextilCor_2027.xlsx');     // igual em supabase/functions/ausencias-rh
+});

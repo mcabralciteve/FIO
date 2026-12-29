@@ -202,26 +202,75 @@ const AusPedidos = {
       this.decidir(id, false, motivo);
     });
   },
-  avisoSemRH(para) { return para ? '' : '<p class="ausp-aviso">Falta o e-mail dos RH: preenche-o em Configurações → Equipa, ou escreve-o no teu programa de e-mail.</p>'; },
-  // O e-mail abre já escrito no programa de e-mail de quem aprova; só se dá como comunicado quando a pessoa confirma que o enviou.
-  abrirEmail(id) {
-    const p = this.pedidos.find(x => x.id === id);
-    if (!p) return;
-    const fazer = () => AusPedidosLogica.emailPedido(p, App.state, this.bloq(), document.getElementById('auspMsgRH')?.value.trim() || '', this.hoje());
-    const m = fazer();
-    App.abrirModal('E-mail para os recursos humanos', `
-      ${this.avisoSemRH(m.para)}
-      <dl class="ausp-email"><dt>Para</dt><dd>${escapeHtml(m.para || '—')}</dd><dt>Cc</dt><dd>${escapeHtml(m.cc.join('; ') || '—')}</dd><dt>Assunto</dt><dd>${escapeHtml(m.assunto)}</dd></dl>
+  avisoSemRH(para) { return para ? '' : '<p class="ausp-aviso">Falta o e-mail dos RH: preenche-o em Configurações → Equipa e volta a abrir este e-mail.</p>'; },
+  // Pré-visualização e envio (função do servidor "ausencias-rh"). Só sai quando a pessoa confirma. Se o envio falhar, pode abrir o
+  // mesmo e-mail no seu programa. "o": { titulo, fazer(mensagem), envio, marcar: [função, argumentos], feito, antes, depois, anexo, excel, largo }
+  janelaEmail(o) {
+    const msg = () => document.getElementById('auspMsgRH')?.value.trim() || '', m = o.fazer('');
+    App.abrirModal(o.titulo, `
+      ${o.antes || ''}${this.avisoSemRH(m.para)}
+      <dl class="ausp-email"><dt>Para</dt><dd>${escapeHtml(m.para || '—')}</dd><dt>Cc</dt><dd>${escapeHtml(m.cc.join('; ') || '—')}</dd><dt>Assunto</dt><dd>${escapeHtml(m.assunto)}</dd>${o.anexo ? `<dt>Anexo</dt><dd>${escapeHtml(o.anexo)} (modelo provisório) <button type="button" class="ausp-link" id="auspSoExcel">Descarregar</button></dd>` : ''}</dl>
       <label>Acrescentar uma mensagem <span style="font-weight:400;color:var(--cinza-500);">(opcional)</span><textarea id="auspMsgRH" rows="2" maxlength="600"></textarea></label>
       <pre class="ausp-corpo" id="auspCorpo"></pre>
-      <div class="ausp-botoes" id="auspEmailBotoes"><button type="button" class="btn btn-primary" id="auspAbrirMail">Confirmar e abrir no e-mail</button><button type="button" class="btn" id="auspMaisTarde">Mais tarde</button></div>`);
-    const ver = () => { document.getElementById('auspCorpo').textContent = fazer().corpo; };
+      ${o.depois || ''}
+      <p id="auspEnvioEstado" class="hint" role="status"></p>
+      <div class="ausp-botoes" id="auspEmailBotoes"><button type="button" class="btn btn-primary" id="auspEnviar"${m.para ? '' : ' disabled'}>Enviar aos RH</button><button type="button" class="btn" id="auspTeste">Enviar só para mim (teste)</button><button type="button" class="btn" id="auspMaisTarde">Mais tarde</button></div>`, o.largo ? { largo: true } : undefined);
+    const ver = () => { document.getElementById('auspCorpo').textContent = o.fazer(msg()).corpo; };
     ver();
     document.getElementById('auspMsgRH').addEventListener('input', ver);
     document.getElementById('auspMaisTarde').addEventListener('click', () => App.fecharModal());
-    document.getElementById('auspAbrirMail').addEventListener('click', () => {
-      window.open(AusPedidosLogica.mailto(fazer()), '_blank');
-      this.perguntarEnviado(async () => { if (await this.executar('ausencias_marcar_rh', { p_pedido: id }) !== undefined) App.toast('Comunicado aos RH.'); });
+    if (o.anexo) document.getElementById('auspSoExcel').addEventListener('click', () => this.descarregarExcel(o));
+    document.getElementById('auspEnviar').addEventListener('click', () => this.enviarEmail(o, o.fazer(msg()), false));
+    document.getElementById('auspTeste').addEventListener('click', () => this.enviarEmail(o, o.fazer(msg()), true));
+  },
+  async descarregarExcel(o) {
+    try { App.descarregarBlob(await o.excel(), o.anexo); return true; } catch (err) { console.error(err); App.toast('Erro ao gerar o Excel: ' + err.message); return false; }
+  },
+  async enviarEmail(o, m, teste) {
+    const estado = document.getElementById('auspEnvioEstado'), botoes = document.getElementById('auspEmailBotoes'), msg = document.getElementById('auspMsgRH');
+    const trancar = sim => { [...botoes.querySelectorAll('button'), msg].forEach(b => { b.disabled = sim; }); };
+    const diz = (t, mau) => { estado.textContent = t; estado.className = mau ? 'ausp-motivo' : 'hint'; };
+    trancar(true); diz('A enviar…');
+    let r, erro = '';
+    try {
+      const body = Object.assign({ para: m.para, cc: m.cc, corpoTexto: m.corpo, teste }, o.envio);
+      if (o.excel) body.excelBase64 = OrcEnvio.base64DeBuffer(await (await o.excel()).arrayBuffer());
+      const { data, error } = await supabaseClient.functions.invoke('ausencias-rh', { body });
+      r = data;
+      if (error) {
+        try { erro = (await error.context.json()).erro || ''; } catch (e) { /* sem resposta legível */ }
+        erro = erro || 'Não tive resposta da função de envio. Antes de repetires, vê na tua caixa se o e-mail chegou em cópia.';
+      }
+    } catch (err) { console.error(err); erro = err.message || 'Não consegui enviar.'; }
+    const aberta = estado.isConnected;
+    if (!erro && !teste) {
+      if (aberta) App.fecharModal();
+      if (r && r.marcado) { try { await this.reler(); } catch (e) { console.error(e); } App.toast(o.feito); }
+      else if (await this.executar(...o.marcar) !== undefined) App.toast(o.feito);     // saiu, mas ficou por marcar
+      else App.toast('O e-mail foi enviado, mas não ficou marcado como comunicado. Não o envies outra vez.');
+      return;
+    }
+    if (!aberta) { App.toast(erro || 'Teste enviado para o teu e-mail.'); return; }
+    trancar(false);
+    if (!m.para) document.getElementById('auspEnviar').disabled = true;
+    diz(erro || `Teste enviado para ${((r && r.para) || []).join(', ')}. Nada seguiu para os RH.`, !!erro);
+    if (erro && !document.getElementById('auspAbrirMail')) {
+      document.getElementById('auspMaisTarde').insertAdjacentHTML('beforebegin', '<button type="button" class="btn" id="auspAbrirMail">Abrir no meu programa de e-mail</button>');
+      document.getElementById('auspAbrirMail').addEventListener('click', async () => {
+        const final = o.fazer(msg.value.trim());
+        if (o.excel && !(await this.descarregarExcel(o))) return;
+        window.open(AusPedidosLogica.mailto(final), '_blank');
+        diz(o.excel ? 'Junta ao e-mail o Excel que acabou de ser descarregado.' : '');
+        this.perguntarEnviado(async () => { if (await this.executar(...o.marcar) !== undefined) App.toast(o.feito); });
+      });
+    }
+  },
+  abrirEmail(id) {
+    const p = this.pedidos.find(x => x.id === id);
+    if (!p) return;
+    this.janelaEmail({
+      titulo: 'E-mail para os recursos humanos', fazer: t => AusPedidosLogica.emailPedido(p, App.state, this.bloq(), t, this.hoje()),
+      envio: { tipo: 'pedido', id }, marcar: ['ausencias_marcar_rh', { p_pedido: id }], feito: 'Comunicado aos RH.'
     });
   },
   perguntarEnviado(aoConfirmar) {
@@ -294,26 +343,14 @@ const AusPedidos = {
     if (!linhas.length) { App.toast('Ainda não há férias aprovadas neste ano.'); return; }
     const pedidos = AusPedidosLogica.pedidosParaRH(pr, this.pedidos).map(p => p.id);
     const q = AusPedidosLogica.quadro(pr, this.pedidos, App.state, this.bloq(), h), faltam = q.filter(x => x.situacao !== 'aprovado');
-    const ficheiro = `Ferias_${dep.nome.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '')}_${pr.ano}.xlsx`;
-    const mail = r => (App.state.recursos.find(x => x.id === r) || {}).email;
-    const lideres = App.state.equipas.filter(e => e.departamentoId === dep.id).map(e => e.liderId);
-    const m = { para: (App.state.configuracoes.emailRH || '').trim(), cc: [...new Set([dep.diretorId, ...lideres].map(id => (mail(id) || '').trim()).filter(Boolean))],
-      assunto: `Mapa de férias ${pr.ano}: ${dep.nome}`, corpo: `Bom dia,\n\nSegue em anexo o mapa de férias de ${pr.ano} de ${dep.nome}, com as férias aprovadas.` };
-    App.abrirModal(`Submeter férias de ${pr.ano} para RH`, `
-      ${faltam.length ? `<p class="ausp-aviso"><b>${faltam.length} de ${q.length} pessoas ainda sem férias todas aprovadas:</b> ${faltam.map(x => escapeHtml(x.recurso.nome)).join(', ')}. O mapa leva só o que está aprovado.</p>` : ''}
-      ${this.avisoSemRH(m.para)}
-      <dl class="ausp-email"><dt>Para</dt><dd>${escapeHtml(m.para || '—')}</dd><dt>Cc</dt><dd>${escapeHtml(m.cc.join('; ') || '—')}</dd><dt>Anexo</dt><dd>${escapeHtml(ficheiro)} (modelo provisório)</dd></dl>
-      <div class="table-scroll" style="max-height:38vh;overflow:auto;"><table class="tabela-crud"><thead><tr><th>Colaborador</th><th>Equipa</th><th>Início</th><th>Fim</th><th>Dias úteis</th></tr></thead><tbody>${linhas.map(l => `<tr><td>${escapeHtml(l.nome)}</td><td>${escapeHtml(l.equipa)}</td><td>${this.data(l.dataInicio)}</td><td>${this.data(l.dataFim)}</td><td>${l.dias}</td></tr>`).join('')}</tbody></table></div>
-      <p class="hint">O Excel é descarregado e o e-mail abre já escrito: anexa-lhe o ficheiro antes de enviares.</p>
-      <div class="ausp-botoes" id="auspEmailBotoes"><button type="button" class="btn btn-primary" id="auspMapa">Descarregar Excel e abrir e-mail</button><button type="button" class="btn" id="auspSoExcel">Só o Excel</button></div>`, { largo: true });
-    const excel = async () => App.descarregarBlob(await XlsxEstilo.gerar(AusPedidosLogica.folhaExcel({ ano: pr.ano, departamento: dep.nome, linhas, geradoEm: h }), JSZip, 'blob'), ficheiro);
-    const comErro = f => async () => { try { await f(); } catch (err) { console.error(err); App.toast('Erro ao gerar o Excel: ' + err.message); } };
-    document.getElementById('auspSoExcel').addEventListener('click', comErro(excel));
-    document.getElementById('auspMapa').addEventListener('click', comErro(async () => {
-      await excel();
-      window.open(AusPedidosLogica.mailto(m), '_blank');
-      this.perguntarEnviado(async () => { if (await this.executar('ferias_marcar_rh', { p_processo: pr.id, p_pedidos: pedidos }) !== undefined) App.toast('Mapa submetido aos RH.'); });
-    }));
+    this.janelaEmail({
+      titulo: `Submeter férias de ${pr.ano} para RH`, largo: true, fazer: t => AusPedidosLogica.emailMapa(pr, App.state, t, h),
+      envio: { tipo: 'mapa', id: pr.id, pedidos }, marcar: ['ferias_marcar_rh', { p_processo: pr.id, p_pedidos: pedidos }], feito: 'Mapa submetido aos RH.',
+      anexo: AusPedidosLogica.ficheiroMapa(dep.nome, pr.ano),
+      excel: () => XlsxEstilo.gerar(AusPedidosLogica.folhaExcel({ ano: pr.ano, departamento: dep.nome, linhas, geradoEm: h }), JSZip, 'blob'),
+      antes: faltam.length ? `<p class="ausp-aviso"><b>${faltam.length} de ${q.length} pessoas ainda sem férias todas aprovadas:</b> ${faltam.map(x => escapeHtml(x.recurso.nome)).join(', ')}. O mapa leva só o que está aprovado.</p>` : '',
+      depois: `<div class="table-scroll" style="max-height:30vh;overflow:auto;margin-top:10px;"><table class="tabela-crud"><thead><tr><th>Colaborador</th><th>Equipa</th><th>Início</th><th>Fim</th><th>Dias úteis</th></tr></thead><tbody>${linhas.map(l => `<tr><td>${escapeHtml(l.nome)}</td><td>${escapeHtml(l.equipa)}</td><td>${this.data(l.dataInicio)}</td><td>${this.data(l.dataFim)}</td><td>${l.dias}</td></tr>`).join('')}</tbody></table></div>`
+    });
   },
 
   // ---------- Navegar e cliques ----------
