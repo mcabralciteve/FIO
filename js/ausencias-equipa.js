@@ -17,9 +17,7 @@ const AusEquipa = {
     const e = App.els, f = App.filtrosAusencias;
     const visiveis = App.escopoAusenciasPermitido().filter(r => PreenchimentoDiaLogica.contaNoDia(r, de));
     const daOrg = App.aplicarFiltroOrg(e.fAusDept, e.fAusEquipa, visiveis, f).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    e.fAusPessoa.innerHTML = '<option value="">Todos</option>' + daOrg.map(r => `<option value="${escapeAttr(r.id)}">${escapeHtml(r.nome)}</option>`).join('');
-    e.fAusPessoa.value = daOrg.some(r => r.id === f.pessoa) ? f.pessoa : '';
-    f.pessoa = e.fAusPessoa.value;
+    f.pessoa = SelecaoPessoas.filtro(e.fAusPessoa, { pessoas: daOrg, valor: f.pessoa, vazio: 'Todos' });
     const lista = daOrg.filter(r => !f.pessoa || r.id === f.pessoa).map(r => ({ r, o: App.orgDoRecurso(r) }));
     const variosDep = new Set(lista.map(x => x.o.deptId)).size > 1;
     return lista.map(({ r, o }) => ({ id: r.id, nome: r.nome, ativo: r.ativo, dataSaida: r.dataSaida, grupo: o.equipaId ? (variosDep && o.deptId ? o.deptNome + ' · ' : '') + o.equipaNome : '' }));

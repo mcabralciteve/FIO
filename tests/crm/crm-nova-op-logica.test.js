@@ -58,16 +58,6 @@ test('primeiro contacto: só existe com data; leva a origem no resumo', () => {
 
 const EQUIPAS = [{ id: 'q1', nome: 'Têxtil', departamentoId: 'd1', liderId: 'p1' }, { id: 'q2', nome: 'Digital', departamentoId: 'd2' }];
 const DEPS = [{ id: 'd1', nome: 'Laboratórios' }, { id: 'd2', nome: 'Inovação' }];
-const PESSOAS = [{ id: 'p1', nome: 'Pessoa Um', equipaId: 'q1', deptIds: ['d1'] }, { id: 'p2', nome: 'Pessoa Dois', equipaId: 'q2', deptIds: ['d2', 'd1'] }];
-const procura = f => L.filtrarPessoas(PESSOAS, f, EQUIPAS, DEPS).map(p => p.id);
-test('procurar responsável por nome, área ou departamento, sem acentos', () => {
-  assert.deepEqual(procura({}), ['p1', 'p2']);
-  assert.deepEqual(procura({ texto: 'textil pessoa' }), ['p1']);
-  assert.deepEqual(procura({ texto: 'inovacao' }), ['p2']);
-  assert.deepEqual(procura({ departamentoId: 'd1' }), ['p1', 'p2']);
-  assert.deepEqual(procura({ departamentoId: 'd1', equipaId: 'q2' }), ['p2']);
-  assert.deepEqual(procura({ texto: 'ninguém' }), []);
-});
 test('avisa quem deixa de poder alterar: nem o próprio, nem o superior, nem o administrador', () => {
   const ctx = { podeEditar: true, admin: false, meuId: 'p2', recursos: [{ id: 'p1', equipaId: 'q1' }, { id: 'p2', equipaId: 'q2' }], equipas: EQUIPAS, departamentos: DEPS, agora: Date.now() };
   assert.equal(L.perdeEdicao(null, 'p1', ctx), true);

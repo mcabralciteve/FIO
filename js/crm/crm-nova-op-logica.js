@@ -61,17 +61,6 @@ const CrmNovaOpLogica = (() => {
     },
 
     // ---------- Escolha do responsável comercial ----------
-    // pessoas: [{ id, nome, equipaId, deptIds }]. filtro: { texto (várias palavras, sem acentos: nome, área ou departamento), departamentoId, equipaId }.
-    filtrarPessoas(pessoas, filtro, equipas, departamentos) {
-      const f = filtro || {}, palavras = norm(f.texto).split(/\s+/).filter(Boolean);
-      const nome = (lista, id) => ((lista || []).find(x => x.id === id) || {}).nome || '';
-      return (pessoas || []).filter(p => {
-        if (f.departamentoId && !(p.deptIds || []).includes(f.departamentoId)) return false;
-        if (f.equipaId && p.equipaId !== f.equipaId) return false;
-        const onde = norm([p.nome, nome(equipas, p.equipaId), ...(p.deptIds || []).map(d => nome(departamentos, d))].join(' '));
-        return palavras.every(w => onde.includes(w));
-      });
-    },
     // Quem grava deixa de poder alterar a oportunidade se ela passar para esta pessoa? (numa nova, só depois dos minutos de criação)
     perdeEdicao(op, responsavelId, ctx) {
       const futura = { responsavel_id: responsavelId || null, criado_por_id: op && op.id ? op.criado_por_id : ctx.meuId, criado_em: '2000-01-01T00:00:00Z' };

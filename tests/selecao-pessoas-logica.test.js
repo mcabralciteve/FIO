@@ -57,3 +57,13 @@ test('alternar junta e retira sem mexer na lista original', () => {
   assert.deepEqual(L.alternar(a, 'x'), []);
   assert.deepEqual(a, ['x']);
 });
+
+test('começa já no departamento e na área quando toda a gente é de lá (o ecrã já filtrou), mas só se forem muitas', () => {
+  const E = { recursos: [], equipas: [{ id: 'a1', nome: 'A1', departamentoId: 'd1' }, { id: 'a2', nome: 'A2', departamentoId: 'd1' }], departamentos: [{ id: 'd1', nome: 'D1' }, { id: 'd2', nome: 'D2' }] };
+  const gente = (n, areaId, deps) => Array.from({ length: n }, (_, i) => ({ id: areaId + i, nome: 'Pessoa ' + i, areaId, areaDep: 'd1', deps }));
+  const inicio = l => { const r = L.inicio(l, E); return [r.departamentoId, r.areaId]; };
+  assert.deepEqual(inicio(gente(30, 'a1', ['d1'])), ['d1', 'a1']);
+  assert.deepEqual(inicio([...gente(20, 'a1', ['d1']), ...gente(10, 'a2', ['d1', 'd2'])]), ['d1', '']);
+  assert.deepEqual(inicio([...gente(20, 'a1', ['d1']), ...gente(10, 'a2', ['d2'])]), ['', '']);
+  assert.deepEqual(inicio(gente(5, 'a1', ['d1'])), ['', '']);
+});

@@ -24,11 +24,7 @@ const VistaEquipa = {
     const visiveis = App.state.recursos.filter(r => HorasPermissoesLogica.tudoDe(ambito, r.id) &&
       (PreenchimentoDiaLogica.contaNoDia(r, de) || PreenchimentoDiaLogica.contaNoDia(r, ate)));
     const daOrg = App.filtrarOrgRegisto(e.fCalDept, e.fCalEquipa, visiveis, f);
-    if (e.fCalPessoa) {
-      e.fCalPessoa.innerHTML = '<option value="">Todas</option>' + App.opcoesPessoasPorDepartamento(daOrg, r => r.nome, true);
-      e.fCalPessoa.value = daOrg.some(r => r.nome === f.pessoa) ? f.pessoa : '';
-    }
-    const escolhida = e.fCalPessoa ? e.fCalPessoa.value : '';
+    const escolhida = e.fCalPessoa ? SelecaoPessoas.filtro(e.fCalPessoa, { pessoas: daOrg, valor: f.pessoa, vazio: 'Todas', nomes: true }) : '';
     const pessoas = daOrg.filter(r => !escolhida || r.nome === escolhida);
     if (e.calMesLabel) e.calMesLabel.textContent = `${this.NOMES_MES[mes]} ${ano}`;
 

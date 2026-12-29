@@ -7,6 +7,9 @@
 // abre a escolha. Com "varias: true", o valor são os ids separados por vírgulas. Quem pode ser escolhido vem de FONTES e só se
 // lê ao abrir. Para abrir a escolha sem campo: SelecaoPessoas.abrir({ … }).
 //
+// Num filtro de um ecrã, em que as pessoas possíveis dependem dos outros filtros: no HTML fica só <input type="hidden" id="x"> e
+// o ecrã, ao desenhar-se, chama SelecaoPessoas.filtro(campo, { pessoas, valor, vazio: 'Todas' }).
+//
 // A guarda contra o preenchimento automático (App) corta os eventos feitos por código nos campos, menos nos escondidos: por
 // isso o aviso "change" sai do campo escondido, e não de outro.
 const SelecaoPessoas = {
@@ -16,6 +19,8 @@ const SelecaoPessoas = {
     // Só quem tem conta na app (gestores de projeto).
     conta: () => App.state.utilizadores.filter(u => u.recursoId && !App.recursoInativo(App.state.recursos.find(r => r.id === u.recursoId))).map(u => ({ id: u.recursoId, nome: u.nome || u.email })),
     crm: () => Crm.responsaveis(),
+    // Para filtros do Comercial, onde tem de dar para escolher também responsáveis antigos.
+    contas: () => Crm.todosComConta(),
     ausencias: () => App.escopoAusenciasPermitido(),
     // Quem fica com o trabalho, ou com o cargo, de quem sai ("arg" = quem sai): o valor leva "p:", para se distinguir de "manter" e "remover".
     trabalho: deId => App.candidatosTrabalho(deId).map(r => ({ id: r.id, nome: r.nome, valor: 'p:' + r.id })),
@@ -23,7 +28,7 @@ const SelecaoPessoas = {
     // Horas ("arg" = registo): os registos guardam o nome da pessoa.
     registo: id => { const r = App.state.registos.find(x => String(x.id) === String(id)); return r ? App.pessoasParaReatribuir(r).map(x => ({ id: x.id, nome: x.nome, valor: x.nome })) : []; }
   },
-  VALOR_E_NOME: ['registo'],
+  VALOR_E_NOME: ['registo', 'filtroNome'],
 
   // ---------- Campo ----------
   campo(o) {
@@ -33,6 +38,26 @@ const SelecaoPessoas = {
       `<span class="pessoas-escolhidas sp-chips">${o.varias ? this.chips(valor) : ''}</span>` +
       `<button type="button" class="sp-abrir" data-sp="${escapeAttr(JSON.stringify(cfg))}" aria-haspopup="dialog">${this.rotuloBotao(cfg, valor)}</button></span>`;
   },
+  // ---------- Filtro de um ecrã ----------
+  // o: { pessoas, valor, vazio (rótulo de "todas"; sem ele não se oferece), dica (o que se lê sem escolha), nomes (o valor é o nome) }
+  // Atualiza o campo com o que o ecrã manda e devolve o valor em vigor: '' se a pessoa já não está entre as possíveis.
+  _filtros: new WeakMap(),
+  filtro(campo, o) {
+    if (!campo.closest('.sp-campo')) {
+      const caixa = document.createElement('span');
+      caixa.className = 'sp-campo sp-filtro';
+      campo.replaceWith(caixa);
+      caixa.append(campo);
+      caixa.insertAdjacentHTML('beforeend', '<button type="button" class="sp-abrir" aria-haspopup="dialog"></button>');
+    }
+    const pessoas = o.nomes ? o.pessoas.map(r => ({ id: r.id, nome: r.nome, valor: r.nome })) : o.pessoas;
+    this._filtros.set(campo, pessoas);
+    const cfg = { fonte: o.nomes ? 'filtroNome' : 'filtro', extras: o.vazio === undefined ? [] : [['', o.vazio]], titulo: 'Escolher a pessoa', vazio: o.vazio || o.dica || 'Escolher…' };
+    campo.closest('.sp-campo').querySelector('.sp-abrir').dataset.sp = JSON.stringify(cfg);
+    this.definir(campo, pessoas.some(p => (o.nomes ? p.valor : p.id) === o.valor) ? o.valor : '');
+    return campo.value;
+  },
+
   rotuloBotao(cfg, valor) {
     const t = cfg.varias ? 'Escolher pessoas' : this.rotulo(cfg, valor);
     return `<span class="${!cfg.varias && valor === '' ? 'sp-vazio' : ''}">${escapeHtml(t)}</span>${Icones.svg('chevron-down', 14)}`;
@@ -62,7 +87,7 @@ const SelecaoPessoas = {
   mudar(campo, valor) {
     if (campo.value === valor) return;
     this.definir(campo, valor);
-    this.marcarPorGuardar(campo);
+    if (!this._filtros.has(campo)) this.marcarPorGuardar(campo);   // filtrar não é uma alteração por guardar
     campo.dispatchEvent(new Event('change', { bubbles: true }));
   },
   // O aviso "alterações por guardar" só conta eventos feitos pela pessoa; esta escolha também é dela.
@@ -86,7 +111,7 @@ const SelecaoPessoas = {
       if (tirar) { this.mudar(campo, this.ids(campo.value).filter(id => id !== tirar.dataset.spTirar).join(',')); return; }
       const cfg = JSON.parse(abrir.dataset.sp);
       this.abrir({
-        titulo: cfg.titulo, extras: cfg.extras, varias: cfg.varias, pessoas: this.FONTES[cfg.fonte](cfg.arg),
+        titulo: cfg.titulo, extras: cfg.extras, varias: cfg.varias, pessoas: this._filtros.get(campo) || this.FONTES[cfg.fonte](cfg.arg),
         escolhidos: cfg.varias ? this.ids(campo.value) : [campo.value],
         aoEscolher: v => this.mudar(campo, cfg.varias ? v.join(',') : v)
       });
@@ -101,7 +126,7 @@ const SelecaoPessoas = {
     this.fechar();
     const L = SelecaoPessoasLogica, S = App.state, eu = (App.perfilAtual() || {}).recursoId, foco = document.activeElement;
     const pessoas = L.preparar(o.pessoas, S, r => PessoasLogica.departamentosDaPessoa(r, S)).map(p => Object.assign(p, { valor: p.valor === undefined ? p.id : p.valor }));
-    const filtro = { texto: '', departamentoId: '', areaId: '' };
+    const inicio = L.inicio(pessoas, S), filtro = { texto: '', departamentoId: '', areaId: '' };
     let escolhidos = (o.escolhidos || []).slice();
     const fundo = document.createElement('div');
     fundo.className = 'modal-backdrop aberto modal-por-cima sp-janela';
@@ -123,7 +148,7 @@ const SelecaoPessoas = {
     };
     const desenhar = () => {
       const r = L.mostrar(pessoas, S, filtro);
-      let html = !o.varias && !filtro.texto && !filtro.departamentoId ? (o.extras || []).map(([v, t]) => item(`data-sp-valor="${escapeAttr(v)}"`, t, '', '', escolhidos.includes(v))).join('') : '';
+      let html = !o.varias && !filtro.texto && filtro.departamentoId === inicio.departamentoId && filtro.areaId === inicio.areaId ? (o.extras || []).map(([v, t]) => item(`data-sp-valor="${escapeAttr(v)}"`, t, '', '', escolhidos.includes(v))).join('') : '';
       if (r.tipo === 'pessoas') {
         html += r.itens.map(p => {
           const sim = escolhidos.includes(p.valor), aviso = !sim && o.etiqueta ? o.etiqueta(p) : '';
@@ -182,7 +207,8 @@ const SelecaoPessoas = {
     });
     document.body.appendChild(fundo);
     this.janela = { fundo, foco };
-    filtrar('departamentoId', '');
+    filtrar('departamentoId', inicio.departamentoId);
+    if (inicio.areaId) filtrar('areaId', inicio.areaId);
     q('[data-sp-f="texto"]').focus();
   },
   _focarLista(lista) { const b = lista.querySelector('button'); if (b) b.focus({ preventScroll: true }); },

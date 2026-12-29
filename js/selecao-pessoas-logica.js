@@ -63,6 +63,15 @@ const SelecaoPessoasLogica = {
     return { tipo: 'pessoas', itens: l.slice(0, this.MAXIMO), mais: Math.max(0, l.length - this.MAXIMO) };
   },
 
+  // Por onde se começa: se toda a gente é do mesmo departamento (um filtro do ecrã já o escolheu), a escolha abre nele; e o mesmo
+  // para a área. Com poucas pessoas não faz falta, porque se mostram logo.
+  inicio(pessoas, estado) {
+    if (pessoas.length <= this.MAXIMO) return { departamentoId: '', areaId: '' };
+    const dep = this.departamentos(pessoas, estado).find(d => d.n === pessoas.length), depId = dep ? dep.id : '';
+    const area = this.areas(pessoas, estado, depId).find(a => a.n === pessoas.length);
+    return { departamentoId: depId, areaId: area ? area.id : '' };
+  },
+
   // Junta ou retira um id da lista de escolhidos (sem alterar a original).
   alternar(ids, id) { return ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; }
 };

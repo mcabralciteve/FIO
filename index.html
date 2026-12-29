@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229zd">
+<link rel="stylesheet" href="css/style.css?v=20261229ze">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -602,7 +602,7 @@
         <div class="conta-menu para-esquerda" id="painelFiltroProjetosNS" style="min-width:220px;max-height:260px;overflow-y:auto;padding:6px 0;"></div>
       </div>
       <label class="zoom-label">Sessão <select id="nsFiltroSessao"><option value="">Todas</option></select></label>
-      <label class="zoom-label">Responsável <select id="nsFiltroResponsavel"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Responsável <input type="hidden" id="nsFiltroResponsavel"></label>
       <div class="conta-menu-wrap">
         <button type="button" id="btnFiltroEstadosNS" class="btn btn-sm">Estado: Todos</button>
         <div class="conta-menu para-esquerda" id="painelFiltroEstadosNS" style="min-width:160px;padding:6px 0;"></div>
@@ -905,7 +905,7 @@
       <div class="aloc-vistas"><button type="button" class="btn btn-sm" data-aloc-vista="pessoa">Pessoa</button><button type="button" class="btn btn-sm" data-aloc-vista="equipa">Equipa</button></div>
       <label class="zoom-label">Departamento <select id="fAlocDept"><option value="">Todos</option></select></label>
       <label class="zoom-label">Equipa <select id="fAlocEquipa"><option value="">Todas</option></select></label>
-      <label class="zoom-label">Pessoa <select id="fAlocPessoa"><option value="">Todas</option></select></label>
+      <label class="zoom-label">Pessoa <input type="hidden" id="fAlocPessoa"></label>
       <label class="zoom-label">Projeto <select id="fAlocProjeto"><option value="">Todos</option></select></label>
       <label class="zoom-label">Cliente <select id="fAlocCliente"><option value="">Todos</option></select></label>
     </div>
@@ -1020,7 +1020,7 @@
     <div id="ausFiltrosPartilhados" class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
       <label class="zoom-label">Direção <select id="fAusDept"><option value="">Todas</option></select></label>
       <label class="zoom-label">Área <select id="fAusEquipa"><option value="">Todas</option></select></label>
-      <label class="zoom-label">Colaborador <select id="fAusPessoa"><option value="">Todos</option></select></label>
+      <label class="zoom-label">Colaborador <input type="hidden" id="fAusPessoa"></label>
     </div>
 
     <div id="ausModoAprovacoes" hidden></div>
@@ -1073,7 +1073,7 @@
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <label class="zoom-label">Direção <select id="fCalAusDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Área <select id="fCalAusEquipa"><option value="">Todas</option></select></label>
-        <label class="zoom-label">Colaborador <select id="selPessoaCalFerias"></select></label>
+        <label class="zoom-label">Colaborador <input type="hidden" id="selPessoaCalFerias"></label>
         <label class="zoom-label">
           <button type="button" class="btn-icon" id="btnAnoFeriasAnterior" title="Ano anterior"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg></button>
           <b id="calFeriasAnoLabel" style="margin:0 6px;">—</b>
@@ -1307,7 +1307,7 @@
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:6px;">
         <label class="zoom-label">Departamento <select id="fDiaDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Equipa <select id="fDiaEquipa"><option value="">Todas</option></select></label>
-        <label class="zoom-label">Pessoa <select id="diaPessoa"><option value="">Seleciona…</option></select></label>
+        <label class="zoom-label">Pessoa <input type="hidden" id="diaPessoa"></label>
       </div>
       <span id="diaMsg" class="hint" style="color:var(--vermelho);display:block;margin-bottom:8px;"></span>
       <div class="cal-topbar">
@@ -1326,7 +1326,7 @@
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
         <label class="zoom-label">Departamento <select id="fCalDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Equipa <select id="fCalEquipa"><option value="">Todas</option></select></label>
-        <label class="zoom-label">Pessoa <select id="fCalPessoa"><option value="">Todas</option></select></label>
+        <label class="zoom-label">Pessoa <input type="hidden" id="fCalPessoa"></label>
       </div>
       <div class="cal-topbar">
         <button type="button" id="btnCalMesAnt" class="ib" data-icone="chevron-left" data-tip="Mês anterior" aria-label="Mês anterior"></button>
@@ -1346,7 +1346,7 @@
       <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
         <label class="zoom-label">Departamento <select id="fRegDept"><option value="">Todos</option></select></label>
         <label class="zoom-label">Equipa <select id="fRegEquipa"><option value="">Todas</option></select></label>
-        <label class="zoom-label">Pessoa <select id="fRegPessoa"><option value="">Todas</option></select></label>
+        <label class="zoom-label">Pessoa <input type="hidden" id="fRegPessoa"></label>
         <label class="zoom-label">Tipo <select id="fRegTipo"><option value="">Todos</option></select></label>
         <label class="zoom-label">Projeto <select id="fRegProjeto"><option value="">Todos</option></select></label>
         <label class="zoom-label">Ligação à tarefa <select id="fRegLigacao"><option value="">Todos os registos</option><option value="auditoria">Sem tarefa atual (auditoria)</option></select></label>
@@ -1408,7 +1408,7 @@
     <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
       <label class="zoom-label">Direção <select id="anDept"><option value="">Todas</option></select></label>
       <label class="zoom-label">Área <select id="anEquipa"><option value="">Todas</option></select></label>
-      <label class="zoom-label">Pessoa <select id="anPessoa"><option value="">Todas</option></select></label>
+      <label class="zoom-label">Pessoa <input type="hidden" id="anPessoa"></label>
       <label class="zoom-label">Tipo <select id="anTipo"><option value="">Todos</option></select></label>
       <label class="zoom-label">Cliente <select id="anCliente"><option value="">Todos</option></select></label>
       <label class="zoom-label">Oportunidade <select id="anOportunidade"><option value="">Todas</option></select></label>
@@ -1716,13 +1716,8 @@
           </section>
           <section data-reserva-cartao="pessoas" aria-label="Pessoas" hidden>
             <span class="rotulo-campo reserva-rotulo">Outras pessoas que vão <span class="nota">(seguem em conhecimento no email)</span></span>
-            <div class="reserva-filtros">
-              <label>Departamento <select id="reservaPessoaDep"></select></label>
-              <label>Área <select id="reservaPessoaArea"></select></label>
-              <label>Procurar <input type="search" id="reservaPessoaProcura" autocomplete="off" placeholder="Nome do colega"></label>
-            </div>
-            <div id="reservaPessoasLista" class="crm-escolha-lista reserva-lista" role="group" aria-label="Colegas"></div>
-            <div id="reservaPessoasEscolhidas" class="pessoas-escolhidas"></div>
+            <div id="reservaPessoasEscolhidas" class="pessoas-escolhidas sp-chips"></div>
+            <button type="button" class="btn reserva-escolher" id="btnReservaEscolherPessoas" aria-haspopup="dialog">Escolher colegas</button>
             <div class="row-2">
               <label><span class="rotulo-campo"><span class="obrig">*</span> Nº de pessoas que vão na viatura <span class="nota" id="reservaNumPessoasHint">(só tu)</span></span>
                 <input type="number" id="reservaNumPessoas" min="1" max="9" step="1" value="1" required>
@@ -1830,7 +1825,7 @@
 <script src="js/portfolio-gantt.js?v=20261101a"></script>
 <script src="js/reserva-viatura.js?v=20261130a"></script>
 <script src="js/reserva-clientes.js?v=20261229a"></script>
-<script src="js/reserva-pessoas.js?v=20261229a"></script>
+<script src="js/reserva-pessoas.js?v=20261229ze"></script>
 <script src="js/reserva-cartoes-logica.js?v=20261229b"></script>
 <script src="js/reserva-envio.js?v=20261229a"></script>
 <script src="js/reserva-cartoes.js?v=20261229b"></script>
@@ -1843,9 +1838,9 @@
 <script src="js/tempo-real-logica.js?v=20261229q"></script>
 <script src="js/tempo-real.js?v=20261221a"></script>
 <script src="js/arrastar-cartoes.js?v=20261221a"></script>
-<script src="js/crm/crm-nova-op-logica.js?v=20261228b"></script>
+<script src="js/crm/crm-nova-op-logica.js?v=20261229ze"></script>
 <script src="js/crm/crm-propostas-logica.js?v=20261228b"></script>
-<script src="js/crm/crm.js?v=20261229za"></script>
+<script src="js/crm/crm.js?v=20261229ze"></script>
 <script src="js/crm/crm-catalogos-logica.js?v=20261228b"></script>
 <script src="js/crm/crm-catalogos.js?v=20261228b"></script>
 <script src="js/crm/crm-lead-logica.js?v=20261222cf"></script>
@@ -1868,8 +1863,8 @@
 <script src="js/orcamento-cartoes-logica.js?v=20261229j"></script>
 <script src="js/orcamento-cartoes.js?v=20261229j"></script>
 <script src="js/pessoas-logica.js?v=20261229l"></script>
-<script src="js/selecao-pessoas-logica.js?v=20261229zd"></script>
-<script src="js/selecao-pessoas.js?v=20261229zd"></script>
+<script src="js/selecao-pessoas-logica.js?v=20261229ze"></script>
+<script src="js/selecao-pessoas.js?v=20261229ze"></script>
 <script src="js/horas-permissoes-logica.js?v=20261229a"></script>
 <script src="js/acessos-logica.js?v=20261223a"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
@@ -1890,7 +1885,7 @@
 <script src="js/forecast-comercial-logica.js?v=20261222d"></script>
 <script src="js/forecast-comercial.js?v=20261223vv"></script>
 <script src="js/preenchimento-dia-logica.js?v=20261229u"></script>
-<script src="js/vista-equipa.js?v=20261229u"></script>
+<script src="js/vista-equipa.js?v=20261229ze"></script>
 <script src="js/registo-tipos-logica.js?v=20261229t"></script>
 <script src="js/registo-comercial.js?v=20261229k"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
@@ -1901,14 +1896,14 @@
 <script src="js/ausencias-config-logica.js?v=20261229za"></script>
 <script src="js/ausencias-config.js?v=20261229za"></script>
 <script src="js/ausencias-equipa-logica.js?v=20261229v"></script>
-<script src="js/ausencias-equipa.js?v=20261229za"></script>
+<script src="js/ausencias-equipa.js?v=20261229ze"></script>
 <script src="js/ausencias-pedidos-logica.js?v=20261229r"></script>
 <script src="js/ausencias-pedidos.js?v=20261229za"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
 <script src="js/orcprev-estado.js?v=20261229h"></script>
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
 <script src="js/alocacoes-logica.js?v=20261229z"></script>
-<script src="js/alocacoes.js?v=20261229z"></script>
+<script src="js/alocacoes.js?v=20261229ze"></script>
 <script src="js/capacidade-comercial.js?v=20261222a"></script>
 <script src="js/capacidade-excel.js?v=20261106a"></script>
 <script src="js/crm/reunioes.js?v=20261229za"></script>
@@ -1917,6 +1912,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229zd"></script>
+<script src="js/app.js?v=20261229ze"></script>
 </body>
 </html>

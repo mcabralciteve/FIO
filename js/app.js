@@ -1185,15 +1185,6 @@ const App = {
     if (selDept) selDept.closest('.zoom-label').style.display = selDept.options.length > 2 ? '' : 'none';   // "Todos" + um
     return passam;
   },
-  // <option>s de pessoas agrupadas por departamento (<optgroup>), depois por nome. Com noRegisto (vistas do
-  // Registo do Dia), se forem todas do mesmo departamento os grupos são as equipas.
-  opcoesPessoasPorDepartamento(recursos, valorDe, noRegisto) {
-    const grupos = new Map(), orgs = recursos.map(r => ({ r, o: noRegisto ? this.orgParaRegisto(r) : this.orgDoRecurso(r) }));
-    const chave = noRegisto && new Set(orgs.map(({ o }) => o.deptId)).size === 1 ? 'equipaNome' : 'deptNome';
-    orgs.forEach(({ r, o }) => (grupos.get(o[chave]) || grupos.set(o[chave], []).get(o[chave])).push(r));
-    return [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([dept, lista]) =>
-      `<optgroup label="${escapeAttr(dept)}">${lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(r => `<option value="${escapeAttr(valorDe(r))}">${escapeHtml(r.nome)}</option>`).join('')}</optgroup>`).join('');
-  },
   reagirMudancaFiltroOrg(anterior, nova) {
     if (nova.dept !== anterior.dept) { nova.equipa = ''; nova.pessoa = ''; }
     else if (nova.equipa !== anterior.equipa) nova.pessoa = '';
@@ -7029,10 +7020,7 @@ const App = {
     // equipa), aqui só para NAVEGAR dentro do que já se pode ver, nunca para o alargar.
     const recursosOrg = this.aplicarFiltroOrg(e.fAusDept, e.fAusEquipa, escopo, this.filtrosAusencias);
     const valorPessoa = this.filtrosAusencias.pessoa;
-    const pessoasOrdenadas = [...recursosOrg].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    e.fAusPessoa.innerHTML = '<option value="">Todos</option>' + pessoasOrdenadas.map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
-    e.fAusPessoa.value = recursosOrg.some(r => r.id === valorPessoa) ? valorPessoa : '';
-    this.filtrosAusencias.pessoa = e.fAusPessoa.value;
+    this.filtrosAusencias.pessoa = SelecaoPessoas.filtro(e.fAusPessoa, { pessoas: recursosOrg, valor: valorPessoa, vazio: 'Todos' });
     const idsPermitidos = new Set((this.filtrosAusencias.pessoa ? recursosOrg.filter(r => r.id === this.filtrosAusencias.pessoa) : recursosOrg).map(r => r.id));
     const visiveis = this.state.ausencias.filter(a => idsPermitidos.has(a.recursoId));
     const ROTULOS_ESTADO = { pendente: 'Pendente', aprovada: 'Aprovada', rejeitada: 'Rejeitada' };
@@ -7348,8 +7336,7 @@ const App = {
     if (e.selPessoaCalFerias) {
       const valorAtual = this.calFeriasRecursoId;
       const lista = [...recursosOrg].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-      e.selPessoaCalFerias.innerHTML = lista.map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
-      e.selPessoaCalFerias.value = lista.some(r => r.id === valorAtual) ? valorAtual : (lista[0] ? lista[0].id : '');
+      SelecaoPessoas.filtro(e.selPessoaCalFerias, { pessoas: lista, valor: lista.some(r => r.id === valorAtual) ? valorAtual : (lista[0] ? lista[0].id : '') });
       if (e.selPessoaCalFerias.value !== this.calFeriasRecursoId) { this.calFeriasRecursoId = e.selPessoaCalFerias.value || null; this.recarregarSelecaoFerias(); this.decisoesFerias.clear(); }
       const lblPessoa = e.selPessoaCalFerias.closest('label');
       if (lblPessoa) lblPessoa.style.display = varios ? '' : 'none';
@@ -8063,9 +8050,7 @@ const App = {
     const daOrg = this.filtrarOrgRegisto(e.fRegDept, e.fRegEquipa, permitidos, f);
     f.dept = e.fRegDept.value; f.equipa = e.fRegEquipa.value;
     e.fRegEquipa.closest('.zoom-label').style.display = permitidos.length > 1 ? '' : 'none';
-    e.fRegPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(daOrg, r => r.nome, true);
-    e.fRegPessoa.value = f.pessoa || '';
-    if (e.fRegPessoa.selectedIndex < 0) { f.pessoa = ''; e.fRegPessoa.value = ''; }
+    f.pessoa = SelecaoPessoas.filtro(e.fRegPessoa, { pessoas: daOrg, valor: f.pessoa, vazio: 'Todas', nomes: true });
     // Só os tipos e os projetos com registos que posso ver; com um tipo escolhido, só os projetos dele.
     const porId = new Map(), tipos = new Map();
     this.registosCalendarioPermitidos().forEach(r => {
@@ -8841,16 +8826,15 @@ const App = {
     const recursosOrg = this.filtrarOrgRegisto(e.fDiaDept, e.fDiaEquipa, recursosPermitidos, somenteEuProprio ? {} : this.filtrosDia);
     if (e.fDiaEquipa) e.fDiaEquipa.closest('.zoom-label').style.display = somenteEuProprio ? 'none' : '';
     const nomesPermitidos = new Set(recursosOrg.map(r => r.nome));
-    e.diaPessoa.innerHTML = '<option value="">Seleciona…</option>' + this.opcoesPessoasPorDepartamento(recursosOrg, r => r.nome, true);
     // Ao contrário de renderProjetoSelect (que É o seu próprio change-handler, daí a necessidade de
     // uma "semente única" — ver _filtroGestorGanttSemeado), aqui o change do <select> tem um
     // handler à parte (ver wireEvents) que já escreve em this.diaRegistoPessoa ANTES de chamar este
     // render — por isso este é sempre a fonte de verdade, nunca se lê e.diaPessoa.value de volta
-    // (que aliás já foi apagado pela troca de innerHTML acima).
+    // (o módulo de seleção mostra o que aqui se lhe diz).
     if (!nomesPermitidos.has(this.diaRegistoPessoa)) {
       this.diaRegistoPessoa = (somenteEuProprio && recursosPermitidos[0]) ? recursosPermitidos[0].nome : '';
     }
-    e.diaPessoa.value = this.diaRegistoPessoa;
+    SelecaoPessoas.filtro(e.diaPessoa, { pessoas: recursosOrg, valor: this.diaRegistoPessoa, dica: 'Seleciona…', nomes: true });
     e.diaPessoa.disabled = somenteEuProprio;
     if (e.diaMsg) e.diaMsg.textContent = (somenteEuProprio && !recursosPermitidos.length) ? 'A tua conta ainda não está associada a um consultor — contacta o administrador.' : '';
 
@@ -10782,9 +10766,7 @@ const App = {
     e.nsFiltroSessao.value = f.pontoSituacao;
     if (e.nsFiltroSessao.value !== f.pontoSituacao) { f.pontoSituacao = ''; e.nsFiltroSessao.value = ''; }
 
-    const responsaveisOrdenados = [...this.state.recursos].sort((a, b) => a.nome.localeCompare(b.nome));
-    e.nsFiltroResponsavel.innerHTML = '<option value="">Todos</option>' + responsaveisOrdenados.map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
-    e.nsFiltroResponsavel.value = f.responsavel;
+    SelecaoPessoas.filtro(e.nsFiltroResponsavel, { pessoas: this.state.recursos, valor: f.responsavel, vazio: 'Todos' });
     e.nsFiltroCriadoDe.value = f.criadoDe;
     e.nsFiltroCriadoAte.value = f.criadoAte;
 
@@ -11323,8 +11305,7 @@ const App = {
     e.anPeriodo.value = f.preset; e.anDe.value = f.de; e.anAte.value = f.ate; e.anAgrupar.value = f.agrupar; e.anGran.value = f.gran;
     const rec = this.aplicarFiltroOrg(e.anDept, e.anEquipa, this.analiseRecursosEscopo(), f);
     f.dept = e.anDept.value; f.equipa = e.anEquipa.value;
-    e.anPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(rec, r => r.nome);
-    e.anPessoa.value = rec.some(r => r.nome === f.pessoa) ? f.pessoa : ''; f.pessoa = e.anPessoa.value;
+    f.pessoa = SelecaoPessoas.filtro(e.anPessoa, { pessoas: rec, valor: f.pessoa, vazio: 'Todas', nomes: true });
     // Opções de Tipo/Projeto: tudo o que existe nos registos deste âmbito (independente do período).
     const baseAn = this.itensAnalise({ de: '0000-01-01', ate: '9999-12-31', comFiltros: false });
     const base = baseAn.rotulos;
@@ -11698,7 +11679,7 @@ const App = {
   // "A ver: Tipo: Atividade comercial › Cliente: X" — os filtros ativos, cada um com  para o tirar.
   renderMigalhasAnalise() {
     const e = this.els, f = this.filtrosAnalise;
-    const nome = sel => (sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '');
+    const nome = sel => (sel === e.anPessoa ? f.pessoa : sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '');
     const chips = [['dept', 'Direção', e.anDept], ['equipa', 'Área', e.anEquipa], ['pessoa', 'Pessoa', e.anPessoa], ['tipo', 'Tipo', e.anTipo],
       ['cliente', 'Cliente', e.anCliente], ['oportunidade', 'Oportunidade', e.anOportunidade], ['projeto', 'Projeto', e.anProjeto]]
       .filter(([k]) => f[k]).map(([k, rot, sel]) => `<button type="button" class="an-chip" data-an-limpar="${k}" title="Tirar este filtro">${rot}: <b>${escapeHtml(nome(sel))}</b> ${Icones.svg('x', 14)}</button>`);
@@ -11918,7 +11899,7 @@ const App = {
         <label>Área <select id="expEquipa"><option value="">Todas</option></select></label>
       </div>
       <div class="row-2">
-        <label>Pessoa <select id="expPessoa"><option value="">Todas</option></select></label>
+        <label>Pessoa <input type="hidden" id="expPessoa"></label>
         <label>Tipo <select id="expTipo"><option value="">Todos</option></select></label>
       </div>
       <label>Projeto <select id="expProjeto"><option value="">Todos</option></select></label>
@@ -11951,9 +11932,7 @@ const App = {
     const renderSelects = () => {
       const rec = this.aplicarFiltroOrg(elDept, elEquipa, this.analiseRecursosEscopo(), filtros);
       filtros.dept = elDept.value; filtros.equipa = elEquipa.value;
-      elPessoa.innerHTML = '<option value="">Todas</option>' + this.opcoesPessoasPorDepartamento(rec, r => r.nome);
-      elPessoa.value = rec.some(r => r.nome === filtros.pessoa) ? filtros.pessoa : '';
-      filtros.pessoa = elPessoa.value;
+      filtros.pessoa = SelecaoPessoas.filtro(elPessoa, { pessoas: rec, valor: filtros.pessoa, vazio: 'Todas', nomes: true });
       // Opções de Tipo/Projeto: tudo o que existe no âmbito do papel, sempre — independente dos
       // outros filtros já escolhidos aqui (mesmo critério do ecrã de Análise).
       const base = this.itensAnalise({ de: '0000-01-01', ate: '9999-12-31', comFiltros: false, filtros }).rotulos;

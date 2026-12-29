@@ -42,20 +42,3 @@ test('junta os nomes em português', () => {
   assert.strictEqual(P.juntar(['A']), 'A');
   assert.strictEqual(P.juntar(['A', 'B', 'C']), 'A, B e C');
 });
-
-test('filtros: só departamentos e áreas com alguém, e as áreas são as do departamento escolhido', () => {
-  const deps = [{ id: 'd2', nome: 'Dep B' }, { id: 'd1', nome: 'Dep A' }, { id: 'd3', nome: 'Vazio' }];
-  const equipas = [{ id: 'e2', nome: 'Área 2', departamentoId: 'd1' }, { id: 'e1', nome: 'Área 1', departamentoId: 'd1' }, { id: 'e3', nome: 'Área 3', departamentoId: 'd2' }, { id: 'e4', nome: 'Sem gente', departamentoId: 'd1' }];
-  const pessoas = [{ id: 'a', equipaId: 'e1', deptIds: ['d1'] }, { id: 'b', equipaId: 'e2', deptIds: ['d1'] }, { id: 'c', equipaId: 'e3', deptIds: ['d2'] }];
-  const nomes = dep => { const o = P.opcoesFiltro(pessoas, equipas, deps, dep); return [o.departamentos, o.areas].map(l => l.map(x => x.nome)); };
-  assert.deepStrictEqual(nomes(''), [['Dep A', 'Dep B'], ['Área 1', 'Área 2', 'Área 3']]);
-  assert.deepStrictEqual(nomes('d1'), [['Dep A', 'Dep B'], ['Área 1', 'Área 2']]);
-});
-
-test('a lista de colegas não abre com toda a gente: precisa de um filtro ou de duas letras', () => {
-  const nada = { departamentoId: '', equipaId: '' };
-  assert.strictEqual(P.podeListar(nada, ''), false);
-  assert.strictEqual(P.podeListar(nada, ' a '), false);
-  assert.strictEqual(P.podeListar(nada, 'an'), true);
-  assert.strictEqual(P.podeListar({ departamentoId: 'd1', equipaId: '' }, ''), true);
-});

@@ -15,7 +15,7 @@ const Alocacoes = {
     const e = App.els, f = App.filtrosAlocacoes, projetos = App.projetosAlocacaoPermitidos();
     const daOrg = App.aplicarFiltroOrg(e.fAlocDept, e.fAlocEquipa, App.recursosAtivos(App.recursosPermitidosRegisto()), f);
     const preencher = (el, todos, opcoes, valor, valido) => { el.innerHTML = `<option value="">${todos}</option>` + opcoes; el.value = valido ? valor : ''; };
-    preencher(e.fAlocPessoa, 'Todas', App.opcoesPessoasPorDepartamento(daOrg, r => r.id), f.pessoa, daOrg.some(r => r.id === f.pessoa));
+    SelecaoPessoas.filtro(e.fAlocPessoa, { pessoas: daOrg, valor: f.pessoa, vazio: 'Todas' });
     preencher(e.fAlocProjeto, 'Todos', projetos.slice().sort((a, b) => App.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(App.rotuloProjetoCompleto(p))}</option>`).join(''), f.projeto, projetos.some(p => p.id === f.projeto));
     const clientes = [...new Set(projetos.map(p => p.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
     preencher(e.fAlocCliente, 'Todos', clientes.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join(''), f.cliente, clientes.includes(f.cliente));

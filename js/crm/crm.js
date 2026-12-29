@@ -251,7 +251,6 @@ const Crm = {
     return (vazio !== undefined ? `<option value="">${escapeHtml(vazio)}</option>` : '') +
       lista.map(x => `<option value="${escapeAttr(x.id)}"${x.id === valor ? ' selected' : ''}>${escapeHtml(rotulo(x))}</option>`).join('');
   },
-  optResponsaveis(valor, vazio, todos) { return this.opcoes(todos ? this.todosComConta() : this.responsaveis(valor), valor, r => r.nome, vazio); },
   contasOrdenadas() { return this.d.contas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')); },
   tiposAtivos() { return this.d.tipos.filter(t => t.ativo !== false).sort(CrmLogica._porOrdem); },
   euro(v) { return CrmLogica.euro(v); },
@@ -864,8 +863,6 @@ const Crm = {
     // cabeçalho e a coluna do título ficam fixos. A conta só carrega a lista completa quando se abre (são centenas).
     const prev = this.temPrevisao !== false;
     const equipas = App.state.equipas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    const respBase = this.responsaveis();
-    const optResp = id => this.opcoes(!id || respBase.some(r => r.id === id) ? respBase : respBase.concat([{ id, nome: this.recursoNome(id) }]), id, r => r.nome, '—');
     const optArea = id => '<option value="">Por atribuir</option>' + equipas.map(e => `<option value="${escapeAttr(e.id)}"${e.id === id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('');
     const etapasPorTipo = new Map();
     const optEtapa = op => {
@@ -895,7 +892,7 @@ const Crm = {
         ${prev ? `<td><input type="month" data-op-ed="inicio_previsto" data-id="${id}" value="${escapeAttr(op.inicio_previsto ? String(op.inicio_previsto).slice(0, 7) : '')}" title="${escapeAttr(dicaIni)}" style="width:130px;"></td>
         <td><input type="number" min="1" max="120" step="1" data-op-ed="duracao_meses" data-id="${id}" value="${op.duracao_meses || ''}" placeholder="${def.duracao}" title="Meses. Em branco: ${def.duracao} (por defeito do tipo)" style="width:70px;text-align:right;"></td>
         <td><select data-op-ed="equipa_id" data-id="${id}" style="min-width:110px;">${optArea(op.equipa_id)}</select></td>` : ''}
-        <td><select data-op-ed="responsavel_id" data-id="${id}" style="min-width:140px;">${optResp(op.responsavel_id)}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: `data-op-ed="responsavel_id" data-id="${id}"`, fonte: 'crm', valor: op.responsavel_id, vazio: '—', titulo: 'Escolher o responsável', estilo: 'width:170px;' })}</td>
         <td><button type="button" class="btn btn-sm" data-crm-acao="abrir-op" data-id="${id}" title="Abrir a ficha completa (${this.ehCandidatura(op) ? 'candidatura, interações, follow-ups' : 'propostas, interações, follow-ups, plano de faturação'})">Abrir</button></td></tr>`;
     }).map((linha, i) => this.podeAlterarOp(ops[i]) ? linha : linha.replace(/ data-op-ed=/g, ' disabled data-op-ed=')).join('');
     let thTitulo = this.th('ops', 'titulo', 'Título');
@@ -926,7 +923,7 @@ const Crm = {
     else if (campo === 'equipa_id' || campo === 'responsavel_id') patch[campo] = v || null;
     else return;
     const erroLimpar = CrmNovaOpLogica.erroAoLimpar(op, Object.assign({}, op, patch));
-    if (erroLimpar) { App.toast(erroLimpar); c.value = op[campo] || ''; return; }
+    if (erroLimpar) { App.toast(erroLimpar); if (campo === 'responsavel_id') SelecaoPessoas.definir(c, op[campo] || ''); else c.value = op[campo] || ''; return; }
     c.disabled = true;
     try {
       const gravada = await this.gravar('oportunidades', Object.assign({}, op, patch));
@@ -3068,7 +3065,7 @@ const Crm = {
     });
     el.innerHTML = `<div class="filters crm-barra">
         <label class="zoom-label">Estado <select data-crm-filtro="contas.estado"><option value="">Todos</option>${Object.entries(this.ESTADOS_CONTA).map(([k, v]) => `<option value="${k}"${f.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label class="zoom-label">Responsável <select data-crm-filtro="contas.resp">${this.optResponsaveis(f.resp, 'Todos', true)}</select></label>
+        <label class="zoom-label">Responsável ${SelecaoPessoas.campo({ attrs: 'data-crm-filtro="contas.resp"', fonte: 'contas', valor: f.resp, vazio: 'Todos', titulo: 'Escolher o responsável' })}</label>
         <label class="zoom-label">Pesquisar <input type="text" data-crm-filtro="contas.texto" value="${escapeAttr(f.texto)}" placeholder="Nome, Nº GIAF, NIF ou mercado…"></label>
         <span class="crm-barra-fim"><span class="hint">${lista.length} de ${this.d.contas.length} contas</span>
           ${nDup ? `<button type="button" class="ib ib-txt" data-crm-acao="duplicados" data-tip="Contas com o mesmo NIF ou nome" aria-label="Duplicados: ${nDup}">${Icones.svg('alert-triangle')}<span>${nDup}</span></button>` : ''}

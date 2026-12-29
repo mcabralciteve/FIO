@@ -218,9 +218,6 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--cinz
 #formReservaViatura .crm-cartoes{min-height:440px;}
 .reserva-rotulo{margin-bottom:6px;font-size:12px;}
 .orc-tipos.reserva-tipos{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px;}
-.reserva-filtros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
-.reserva-filtros input,.reserva-filtros select{width:100%;min-width:0;}
-.reserva-lista{max-height:210px;margin-bottom:12px;}
 .reserva-resumo{border:1px solid var(--cinza-200);border-radius:var(--radius);margin-bottom:12px;font-size:13px;}
 .reserva-resumo>div{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 14px;border-bottom:1px solid var(--cinza-200);overflow-wrap:anywhere;}
 .reserva-resumo>div:last-child{border-bottom:0;}
@@ -229,7 +226,6 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--cinz
 .reserva-resumo-titulo,.reserva-resumo small{color:var(--cinza-500);}
 @media (max-width:760px){
   .orc-tipos.reserva-tipos{grid-template-columns:repeat(2,minmax(0,1fr));}
-  .reserva-filtros{grid-template-columns:minmax(0,1fr);gap:0;}
   .reserva-resumo>div{grid-template-columns:minmax(0,1fr) auto;}
   .reserva-resumo-titulo{grid-column:1/-1;}
 }
@@ -2768,3 +2764,10 @@ p.aloc-aviso{margin:4px 0 8px;font-size:13px;color:var(--vermelho);}
 .sp-janela{z-index:80;}
 .sp-janela .crm-escolha-lista{margin-top:10px;min-height:120px;}
 .sp-rodape{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;}
+.reserva-escolher{margin-bottom:14px;}
+/* Filtro de pessoa num ecrã: com o tamanho e o aspeto das caixas ao lado. */
+.zoom-label .sp-campo{width:170px;}
+.zoom-label .sp-abrir{font-weight:400;padding:5px 9px;}
+.pagina .filters .zoom-label .sp-abrir{height:36px;font-size:14px;}
+.zoom-label .sp-vazio,.sp-filtro .sp-vazio{color:inherit;}
+.crm-ed-gravado~.sp-abrir{border-color:var(--verde);}
