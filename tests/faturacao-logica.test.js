@@ -61,3 +61,23 @@ test('avisos: só as faturas por emitir previstas para o mês em que estamos', (
   assert.deepEqual(F.porEmitirNoMes(faturas, '2026-12-29').map(x => x.id), ['inicio', 'fim']);
   assert.deepEqual(F.porEmitirNoMes(undefined, '2026-12-29'), []);
 });
+
+test('atrasadas: só por emitir com data passada, separadas sem perder a ordem', () => {
+  const hoje = '2026-12-29';
+  assert.equal(F.diasAtraso({ dataPrevista: '2026-12-28' }, hoje), 1);
+  assert.equal(F.diasAtraso({ dataPrevista: '2026-11-29' }, hoje), 30);
+  assert.equal(F.diasAtraso({ dataPrevista: hoje }, hoje), 0);
+  assert.equal(F.diasAtraso({ dataPrevista: '2026-12-01', emitida: true }, hoje), 0);
+  assert.equal(F.diasAtraso({ dataPrevista: '' }, hoje), 0);
+  const l = [['a', '2027-01-05'], ['b', '2026-12-10'], ['c', '2026-12-30'], ['d', '2026-10-01']].map(([id, dataPrevista]) => ({ fatura: { id, dataPrevista } }));
+  const s = F.separarAtrasadas(l, hoje);
+  assert.deepEqual(s.atrasadas.map(x => x.fatura.id), ['b', 'd']);
+  assert.deepEqual(s.restantes.map(x => x.fatura.id), ['a', 'c']);
+});
+
+test('oportunidades de um projeto: só as ligadas a ele', () => {
+  const ops = [{ id: 1, projeto_id: 'p1' }, { id: 2, projeto_id: null }, { id: 3, projeto_id: 'p2' }];
+  assert.deepEqual(F.oportunidadesDoProjeto(ops, 'p1').map(o => o.id), [1]);
+  assert.deepEqual(F.oportunidadesDoProjeto(ops, undefined), []);
+  assert.deepEqual(F.oportunidadesDoProjeto(null, 'p1'), []);
+});

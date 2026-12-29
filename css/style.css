@@ -826,6 +826,17 @@ body.menu-recolhido .grupo-recolher .gi{transform:rotate(180deg);}
 .tabela-crud thead th[data-sort].ord-asc::after{content:' \25B2';font-size:9px;}
 .tabela-crud thead th[data-sort].ord-desc::after{content:' \25BC';font-size:9px;}
 .linha-sobre-faturado td{background:#fef2f2;}
+/* Faturação: grupo das atrasadas no topo e atalhos de cada linha */
+.fat-grupo td{background:var(--surface-2);font-weight:600;font-size:12.5px;color:var(--cinza-700);}
+.fat-grupo.atraso td{color:#be123c;}
+:root[data-tema="escuro"] .fat-grupo.atraso td{color:#fda4af;}
+.fat-projeto{display:flex;align-items:center;gap:4px;min-width:330px;}
+.colunas-ajustadas .fat-projeto{min-width:0;}
+.tabela-crud .fat-projeto select{flex:1 1 0;min-width:0;}
+.fat-atalhos{display:inline-flex;flex-shrink:0;}
+.fat-atalhos .btn-icon{width:28px;height:28px;}
+.fat-atraso{display:block;margin:2px 0 0 5px;font-size:11px;font-weight:600;color:#be123c;white-space:nowrap;}
+:root[data-tema="escuro"] .fat-atraso{color:#fda4af;}
 .rec-horas:disabled{background:var(--cinza-100);color:var(--cinza-300);}
 .disp-tag{font-size:11px;font-weight:600;white-space:nowrap;cursor:help;}
 .disp-tag.disp-ok{color:var(--verde);}

@@ -55,12 +55,25 @@ const FaturacaoLogica = {
     if (!this.DE_PROJETO.every(k => this.casa(p, k, f[k], ctx))) return false;
     if (f.estado === 'porEmitir' && fatura.emitida) return false;
     if (f.estado === 'emitidas' && !fatura.emitida) return false;
-    if (f.estado === 'emAtraso' && (fatura.emitida || !fatura.dataPrevista || fatura.dataPrevista >= hojeISO)) return false;
+    if (f.estado === 'emAtraso' && !this.emAtraso(fatura, hojeISO)) return false;
     if (f.de && fatura.dataPrevista < f.de) return false;
     if (f.ate && fatura.dataPrevista > f.ate) return false;
     if (f.numRegisto && !String(fatura.numeroRegisto || '').toLowerCase().includes(f.numRegisto)) return false;
     return true;
   },
+
+  // Em atraso: por emitir e com a data prevista já passada (a de hoje ainda não conta).
+  emAtraso(fatura, hojeISO) { return !fatura.emitida && !!fatura.dataPrevista && fatura.dataPrevista < hojeISO; },
+  diasAtraso(fatura, hojeISO) {
+    return this.emAtraso(fatura, hojeISO) ? Math.round((Date.parse(hojeISO) - Date.parse(fatura.dataPrevista)) / 86400000) : 0;
+  },
+  // Separa as linhas { projeto, fatura } em atraso das restantes, sem mexer na ordem em que vêm.
+  separarAtrasadas(linhas, hojeISO) {
+    const atrasadas = [], restantes = [];
+    linhas.forEach(l => (this.emAtraso(l.fatura, hojeISO) ? atrasadas : restantes).push(l));
+    return { atrasadas, restantes };
+  },
+  oportunidadesDoProjeto(oportunidades, projetoId) { return (oportunidades || []).filter(o => projetoId && o.projeto_id === projetoId); },
 
   // Avisos (menu, sino e cartão do Início): só as faturas por emitir previstas para o mês em que estamos.
   porEmitirNoMes(faturas, hojeISO) {

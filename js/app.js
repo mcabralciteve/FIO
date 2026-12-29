@@ -557,6 +557,7 @@ const App = {
       this.sessaoAtiva = false;
       TempoReal.parar();
       Crm.limpar();
+      FaturacaoUI.limpar();
       Reunioes.limpar();
       Licencas.limpar();
       Interesses.limpar();
@@ -9666,6 +9667,7 @@ const App = {
       .map(p => ({ valor: p.id, nome: this.rotuloProjetoCompleto(p) })), f.projeto);
     e.fFatEstado.value = f.estado;
     this.renderTabelaFaturas();
+    if (this.abaAtiva === 'faturacao') FaturacaoUI.lerOportunidades();
   },
   aplicarFiltrosFaturacao() {
     const e = this.els;
@@ -9750,16 +9752,22 @@ const App = {
     }
     // Projetos para onde se pode mover uma fatura: os que esta pessoa pode editar (os mesmos de que vê as faturas).
     const destinosProjeto = Object.values(this.state.projetos).filter(x => x.tipoProjeto !== 'id' && this.possoEditarProjetoBase(x.id)).sort((a, b) => this.compararProjetos(a, b));
-    filtradas.forEach(({ projeto: p, fatura: fat }) => {
+    // As atrasadas primeiro, num grupo próprio; no plano de um só projeto mantém-se a sequência das faturas.
+    const hojeISO = DateUtil.todayISO(), soUmProjeto = !!(this.filtrosFaturacao || {}).projeto;
+    const { atrasadas, restantes } = soUmProjeto ? { atrasadas: [], restantes: filtradas } : FaturacaoLogica.separarAtrasadas(filtradas, hojeISO);
+    const totalAtraso = atrasadas.reduce((s, l) => s + this.valorFatura(l.fatura, l.projeto), 0);
+    atrasadas.concat(restantes).forEach(({ projeto: p, fatura: fat }, i) => {
+      if (i === 0 && atrasadas.length) e.corpoTabelaFaturas.appendChild(FaturacaoUI.linhaGrupo(`Em atraso: ${atrasadas.length} fatura${atrasadas.length === 1 ? '' : 's'} por emitir · ${totalAtraso.toLocaleString('pt-PT', { maximumFractionDigits: 0 })} €`, 'atraso'));
+      if (atrasadas.length && i === atrasadas.length) e.corpoTabelaFaturas.appendChild(FaturacaoUI.linhaGrupo('Restantes faturas'));
       const valor = this.valorFatura(fat, p);
       const sobreFaturado = this.projetoSobreFaturado(p);
       const tr = document.createElement('tr');
       tr.className = sobreFaturado ? 'linha-sobre-faturado' : '';
       tr.dataset.faturaId = fat.id;
       tr.innerHTML = `
-        <td><select data-mover-projeto class="sel-projeto-fatura" title="Projeto a que esta fatura pertence — escolhe outro para a mover">${destinosProjeto.map(d => `<option value="${escapeAttr(d.id)}"${d.id === p.id ? ' selected' : ''}>${escapeHtml(this.rotuloProjetoCompleto(d))}</option>`).join('')}</select></td>
+        <td><div class="fat-projeto">${FaturacaoUI.htmlAtalhos(p, soUmProjeto)}<select data-mover-projeto class="sel-projeto-fatura" title="Projeto a que esta fatura pertence — escolhe outro para a mover">${destinosProjeto.map(d => `<option value="${escapeAttr(d.id)}"${d.id === p.id ? ' selected' : ''}>${escapeHtml(this.rotuloProjetoCompleto(d))}</option>`).join('')}</select></div></td>
         <td><input type="text" value="${escapeAttr(fat.descricao || '')}" data-campo="descricao" placeholder="O que se fatura" title="${escapeAttr(fat.descricao || '')}" style="width:220px"></td>
-        <td><input type="date" value="${fat.dataPrevista}" data-campo="dataPrevista"></td>
+        <td><input type="date" value="${fat.dataPrevista}" data-campo="dataPrevista">${FaturacaoUI.htmlEtiqueta(fat, hojeISO)}</td>
         <td>
           <select data-campo="tipo">
             <option value="percentagem" ${fat.tipo === 'percentagem' ? 'selected' : ''}>%</option>
