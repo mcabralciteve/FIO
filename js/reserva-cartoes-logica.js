@@ -5,6 +5,24 @@ const ReservaCartoesLogica = {
   MAX_PESSOAS: 9,
   // Cartão a seguir (dir 1) ou antes (dir -1); '' se não houver.
   vizinho(id, dir) { return this.CARTOES[this.CARTOES.indexOf(id) + dir] || ''; },
+  HORA_INICIO: '09:00',
+  DURACAO_H: 4,
+  // Datas e horas por defeito. Ao escolher a data de início (mudou = 'data'): começa às 09:00 e acaba no mesmo dia, 4 horas depois.
+  // Ao mudar a hora de início (mudou = 'hora'), o fim acompanha. O que a pessoa escreveu não se altera, salvo um fim anterior ao início.
+  // d: { dataInicio, horaInicio, dataFim, horaFim }; auto: os valores que a app tinha posto. Devolve { valores, auto }.
+  preencherDatas(d, auto, mudou) {
+    const v = { dataInicio: d.dataInicio, horaInicio: d.horaInicio, dataFim: d.dataFim, horaFim: d.horaFim }, novo = Object.assign({}, auto);
+    const livre = k => !d[k] || d[k] === (auto || {})[k];
+    if (!v.dataInicio) return { valores: v, auto: novo };
+    if (mudou === 'data' && livre('horaInicio')) v.horaInicio = novo.horaInicio = this.HORA_INICIO;
+    if (!v.horaInicio) return { valores: v, auto: novo };
+    const [a, m, dia] = v.dataInicio.split('-').map(Number), [h, min] = v.horaInicio.split(':').map(Number);
+    const fim = new Date(Date.UTC(a, m - 1, dia, h + this.DURACAO_H, min)).toISOString();   // UTC só para somar: não há fusos aqui
+    const horaLivre = livre('horaFim');
+    if (horaLivre) v.horaFim = novo.horaFim = fim.slice(11, 16);
+    if (livre('dataFim') || v.dataFim < v.dataInicio) v.dataFim = novo.dataFim = horaLivre ? fim.slice(0, 10) : v.dataInicio;
+    return { valores: v, auto: novo };
+  },
   // O que falta (ou está mal): [{ cartao, texto }], pela ordem dos cartões. Vazio = pode enviar-se.
   // d: os campos como estão no formulário (texto). projetoOutro: escolheu-se "Outro projeto" e o nome escreve-se em nomeProjeto.
   faltas(d) {

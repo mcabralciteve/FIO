@@ -3,6 +3,7 @@
 const ReservaCartoes = {
   atual: 'motivo',
   visitados: new Set(),
+  datasAuto: {},  // as datas e horas que a app preencheu (ver ReservaCartoesLogica.preencherDatas)
   falha: null,   // o último envio falhou: { registar: o pedido tal como estava, se não se sabe se o email saiu }
   el(id) { return document.getElementById(id); },
   valor(id) { const c = this.el(id); return c ? c.value.trim() : ''; },
@@ -22,6 +23,8 @@ const ReservaCartoes = {
         this.atualizar();
       }
     });
+    this.el('reservaDataInicio').addEventListener('change', () => this.preencherDatas('data'));
+    this.el('reservaHoraInicio').addEventListener('change', () => this.preencherDatas('hora'));
     ['input', 'change'].forEach(t => raiz.addEventListener(t, () => this.atualizar()));
     this.el('btnReservaAnterior').addEventListener('click', () => this.ir(ReservaCartoesLogica.vizinho(this.atual, -1)));
     this.el('btnReservaSeguinte').addEventListener('click', () => this.ir(ReservaCartoesLogica.vizinho(this.atual, 1)));
@@ -32,10 +35,17 @@ const ReservaCartoes = {
   // Só se pode registar sem voltar a enviar enquanto o pedido for exatamente o que se tentou enviar.
   retrato() { return JSON.stringify([this.dados(), this.valor('reservaGestor'), ReservaPessoas.escolhidas]); },
   falhou(semResposta) { this.falha = { registar: semResposta ? this.retrato() : '' }; },
+  preencherDatas(mudou) {
+    const r = ReservaCartoesLogica.preencherDatas(this.dados(), this.datasAuto, mudou), v = r.valores;
+    this.datasAuto = r.auto;
+    [['reservaHoraInicio', v.horaInicio], ['reservaDataFim', v.dataFim], ['reservaHoraFim', v.horaFim]]
+      .forEach(([id, valor]) => { const c = this.el(id); if (c.value !== valor) c.value = valor; });
+  },
   // Pedido novo: volta ao primeiro cartão.
   reiniciar() {
     this.atual = 'motivo';
     this.falha = null;
+    this.datasAuto = {};
     this.visitados.clear();
     this.atualizar();
   },
@@ -44,6 +54,7 @@ const ReservaCartoes = {
     ReservaCartoesLogica.CARTOES.forEach(c => this.visitados.add(c));
     this.atual = 'conferir';
     this.falha = null;
+    this.datasAuto = {};
     this.atualizar();
   },
   ir(id) {

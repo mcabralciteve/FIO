@@ -41,3 +41,24 @@ test('a distância é um número inteiro e as pessoas vão de 1 a 9', () => {
   assert.deepEqual(textos({ distanciaKm: '0' }), []);
   ['', '0', '10', '1.5'].forEach(n => assert.deepEqual(textos({ numPessoas: n }), ['pessoas: Nº de pessoas (de 1 a 9)']));
 });
+
+test('datas por defeito: 09:00, o mesmo dia e 4 horas depois', () => {
+  const vazio = { dataInicio: '2027-01-12', horaInicio: '', dataFim: '', horaFim: '' };
+  const r = L.preencherDatas(vazio, {}, 'data');
+  assert.deepEqual(r.valores, { dataInicio: '2027-01-12', horaInicio: '09:00', dataFim: '2027-01-12', horaFim: '13:00' });
+  // o que a app pôs acompanha as mudanças do início
+  assert.deepEqual(L.preencherDatas({ ...r.valores, dataInicio: '2027-01-20' }, r.auto, 'data').valores, { dataInicio: '2027-01-20', horaInicio: '09:00', dataFim: '2027-01-20', horaFim: '13:00' });
+  assert.equal(L.preencherDatas({ ...r.valores, horaInicio: '14:30' }, r.auto, 'hora').valores.horaFim, '18:30');
+  const noite = L.preencherDatas({ ...r.valores, horaInicio: '22:00' }, r.auto, 'hora').valores;
+  assert.deepEqual([noite.dataFim, noite.horaFim], ['2027-01-13', '02:00']);
+});
+
+test('datas por defeito: o que a pessoa escreveu fica, salvo um fim anterior ao início', () => {
+  const auto = { horaInicio: '09:00', dataFim: '2027-01-12', horaFim: '13:00' };
+  const d = { dataInicio: '2027-01-14', horaInicio: '08:00', dataFim: '2027-01-15', horaFim: '18:00' };
+  assert.deepEqual(L.preencherDatas(d, auto, 'data').valores, d);
+  assert.deepEqual(L.preencherDatas({ ...d, dataInicio: '2027-01-20' }, auto, 'data').valores, { ...d, dataInicio: '2027-01-20', dataFim: '2027-01-20' });
+  const semData = { dataInicio: '', horaInicio: '10:00', dataFim: '', horaFim: '' };
+  assert.deepEqual(L.preencherDatas(semData, {}, 'hora').valores, semData);
+  assert.equal(L.preencherDatas({ ...d, horaInicio: '' }, auto, 'hora').valores.horaInicio, '');
+});
