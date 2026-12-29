@@ -327,7 +327,7 @@ const Crm = {
       const fora = ev.target === fundo && premidoNoFundo;
       premidoNoFundo = false;
       if (!fora && !ev.target.closest('[data-por-cima-fechar]')) return;
-      if (sujo && !confirm('Tens alterações por guardar nesta janela. Fechar mesmo e perder o que escreveste?')) return;
+      if ((sujo || fundo.dataset.sujo) && !confirm('Tens alterações por guardar nesta janela. Fechar mesmo e perder o que escreveste?')) return;
       this.fecharPorCima();
     });
     document.body.appendChild(fundo);
@@ -1950,47 +1950,13 @@ const Crm = {
     }));
   },
   escolherResponsavelPorCima(op, escolhido, aoEscolher) {
-    const S = App.state, recurso = new Map(S.recursos.map(r => [r.id, r])), ctx = this.ctxDono();
-    // Só quem hoje pode editar o Comercial, mesmo que o responsável atual já não possa.
-    const pessoas = this.responsaveis().map(p => { const r = recurso.get(p.id) || {}; return { id: p.id, nome: p.nome, equipaId: r.equipaId || '', deptIds: PessoasLogica.departamentosDaPessoa(r, S) }; });
-    // Nos filtros só entram departamentos e áreas com alguém para escolher.
-    const nome = (lista, id) => (lista.find(x => x.id === id) || {}).nome || '';
-    const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt'), deps = S.departamentos || [];
-    const depsCom = deps.filter(d => pessoas.some(p => p.deptIds.includes(d.id))).sort(porNome);
-    const areasDe = dep => S.equipas.filter(e => pessoas.some(p => p.equipaId === e.id) && (!dep || e.departamentoId === dep)).sort(porNome);
-    const raiz = this.abrirPorCima('Escolher o responsável comercial', `<div class="crm-escolha">
-        <label>Procurar <input type="search" id="respTexto" placeholder="Nome, área ou departamento" autocomplete="off"></label>
-        <div class="row-2">
-          <label>Departamento <select id="respDep">${this.opcoes(depsCom, '', d => d.nome, 'Todos')}</select></label>
-          <label>Área <select id="respArea">${this.opcoes(areasDe(''), '', e => e.nome, 'Todas')}</select></label>
-        </div>
-        <div id="respLista" class="crm-escolha-lista"></div>
-        <p class="hint">Só aparecem pessoas ativas que podem editar o Comercial.</p></div>`);
-    const q = s => raiz.querySelector(s);
-    // Procurar não é uma alteração por guardar: fechar a janela não pode perguntar por isso.
-    ['input', 'change'].forEach(t => q('.crm-escolha').addEventListener(t, ev => ev.stopPropagation()));
-    const linha = (id, titulo, sub) => `<button type="button" class="crm-escolha-item${id === escolhido ? ' ativo' : ''}" data-resp="${escapeAttr(id)}"${id === escolhido ? ' aria-current="true"' : ''}>
-        <span><b>${escapeHtml(titulo)}</b>${id && id === ctx.meuId ? ' <span class="nota">(eu)</span>' : ''}${sub ? `<br><small>${escapeHtml(sub)}</small>` : ''}</span>
-        ${id !== escolhido && CrmNovaOpLogica.perdeEdicao(op, id, ctx) ? `<small class="crm-escolha-aviso">${op ? 'deixas de poder alterar' : `só alteras durante ${CrmLogica.MINUTOS_DE_CRIACAO} min`}</small>` : ''}</button>`;
-    const desenhar = () => {
-      const lista = CrmNovaOpLogica.filtrarPessoas(pessoas, { texto: q('#respTexto').value, departamentoId: q('#respDep').value, equipaId: q('#respArea').value }, S.equipas, deps);
-      q('#respLista').innerHTML = (lista.map(p => linha(p.id, p.nome, [nome(S.equipas, p.equipaId), p.deptIds.map(d => nome(deps, d)).filter(Boolean).join(', ')].filter(Boolean).join(' · '))).join('') || this.vazioHtml('Ninguém com esta pesquisa.'));
-    };
-    q('#respTexto').addEventListener('input', desenhar);
-    q('#respArea').addEventListener('change', desenhar);
-    q('#respDep').addEventListener('change', () => {
-      const area = q('#respArea').value, areas = areasDe(q('#respDep').value);
-      q('#respArea').innerHTML = this.opcoes(areas, areas.some(e => e.id === area) ? area : '', e => e.nome, 'Todas');
-      desenhar();
+    const ctx = this.ctxDono();
+    SelecaoPessoas.abrir({
+      titulo: 'Escolher o responsável comercial', nota: 'Só aparecem pessoas ativas que podem editar o Comercial.',
+      pessoas: this.responsaveis(),   // só quem hoje pode editar o Comercial, mesmo que o responsável atual já não possa
+      escolhidos: [escolhido], aoEscolher,
+      etiqueta: p => (CrmNovaOpLogica.perdeEdicao(op, p.id, ctx) ? (op ? 'deixas de poder alterar' : `só alteras durante ${CrmLogica.MINUTOS_DE_CRIACAO} min`) : '')
     });
-    q('#respLista').addEventListener('click', ev => {
-      const b = ev.target.closest('[data-resp]');
-      if (!b) return;
-      this.fecharPorCima();
-      aoEscolher(b.dataset.resp);
-    });
-    desenhar();
-    q('#respTexto').focus();
   },
   async guardarOportunidadeDoForm(op, m, pre) {
     const msg = m.querySelector('#opMsg');
@@ -2692,7 +2658,7 @@ const Crm = {
   htmlFormTarefa(t) {
     return `<label><span class="rotulo-campo"><span class="obrig">*</span> O que fazer</span><input type="text" data-f="descricao" value="${escapeAttr(t.descricao || '')}" placeholder="Ex.: Enviar proposta revista"></label>
       <div class="row-2">
-        <label>Responsável <select data-f="responsavel_id">${this.optResponsaveis(t.responsavel_id, 'Sem responsável')}</select></label>
+        <label>Responsável ${SelecaoPessoas.campo({ attrs: 'data-f="responsavel_id"', fonte: 'crm', valor: t.responsavel_id, vazio: 'Sem responsável', titulo: 'Escolher o responsável' })}</label>
         <label>Data limite <input type="date" data-f="data_limite" value="${escapeAttr(t.data_limite || '')}"></label>
       </div>
       ${t.id ? `<label class="zoom-label" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" data-f="concluida"${t.concluida ? ' checked' : ''}> Concluída</label>` : ''}`;
@@ -3144,7 +3110,7 @@ const Crm = {
       </div>
       <div class="row-2">
         <label>Estado <select id="ctEstado">${Object.entries(this.ESTADOS_CONTA).map(([k, v]) => `<option value="${k}"${c.estado === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Responsável <select id="ctResp">${this.optResponsaveis(c.responsavel_id, 'Sem responsável')}</select></label>
+        <label>Responsável ${SelecaoPessoas.campo({ attrs: 'id="ctResp"', fonte: 'crm', valor: c.responsavel_id, vazio: 'Sem responsável', titulo: 'Escolher o responsável' })}</label>
       </div>
       <div class="row-2">
         <label>Morada <input type="text" id="ctMorada" value="${escapeAttr(c.morada || '')}"></label>

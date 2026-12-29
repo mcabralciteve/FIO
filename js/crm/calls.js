@@ -285,7 +285,7 @@ const Calls = {
       <div class="row-3">
         <label>Âmbito <select data-cf="ambito"${dis}>${opt(L.AMBITOS, c.ambito)}</select></label>
         <label>Região elegível <select data-cf="regiao"${dis}><option value="">Sem restrição</option>${L.REGIOES.map(r => `<option${r === c.regiao ? ' selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select></label>
-        <label>Responsável <select data-cf="responsavel_id"${dis}><option value="">—</option>${Interesses.pessoas(c.responsavel_id).map(p => `<option value="${escapeAttr(p.id)}"${p.id === c.responsavel_id ? ' selected' : ''}>${escapeHtml(p.nome)}</option>`).join('')}</select></label>
+        <label>Responsável ${SelecaoPessoas.campo({ attrs: 'data-cf="responsavel_id"', fonte: 'conta', valor: c.responsavel_id, vazio: '—', titulo: 'Escolher o responsável', parado: so })}</label>
       </div>
       <div class="row-3">
         <label>Abre <input type="date" data-cf="data_abertura" value="${escapeAttr(c.data_abertura || '')}"${dis}></label>

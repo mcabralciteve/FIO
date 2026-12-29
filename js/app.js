@@ -1538,13 +1538,12 @@ const App = {
   criarProjeto(opts) {
     opts = opts || {};
     if (!this.souAdmin()) return;
-    const opcoesGestor = this.opcoesGestorProjeto('Sem gestor atribuído', null);
     const html = `
       <label>Nome do projeto
         <input type="text" id="novoProjNome" placeholder="Nome do projeto">
       </label>
       <label>Gestor de Projeto
-        <select id="novoProjGestor">${opcoesGestor}</select>
+        ${SelecaoPessoas.campo({ attrs: 'id="novoProjGestor"', fonte: 'conta', vazio: 'Sem gestor atribuído', titulo: 'Escolher o gestor de projeto' })}
       </label>
       <label><span class="rotulo-campo"><span class="obrig">*</span> Tipo de projeto</span>
         <select id="novoProjTipo"><option value="">Escolhe o tipo…</option><option value="servicos">Serviços</option><option value="id">I&amp;D</option></select>
@@ -1599,7 +1598,7 @@ const App = {
     const selTipoProj = this.els.modalCorpo.querySelector('#novoProjTipo');
     selTipoProj.value = RegistoTiposLogica.tipoValido(opts.tipoProjeto);
     if (opts.nome) inpNome.value = opts.nome;
-    if (opts.gestorRecursoId && [...selGestor.options].some(o => o.value === opts.gestorRecursoId)) selGestor.value = opts.gestorRecursoId;
+    if (opts.gestorRecursoId && SelecaoPessoas.FONTES.conta().some(g => g.id === opts.gestorRecursoId)) SelecaoPessoas.definir(selGestor, opts.gestorRecursoId);
     inpRef.value = opts.refGiaf || CrmLogica.prefixoRefGiaf(DateUtil.todayISO());   // o ano vem posto; falta o número do GIAF
     inpRef.addEventListener('focus', () => { if (CrmLogica.refSoComAno(inpRef.value)) setTimeout(() => { const n = inpRef.value.length; inpRef.setSelectionRange(n, n); }, 0); });
     inpNome.focus();
@@ -2007,7 +2006,7 @@ const App = {
       <label class="zoom-label" style="padding:5px 0;"><input type="radio" name="recFim" value="ocorrencias"> Após <input type="number" id="recNumOcorrencias" min="1" step="1" value="10" style="width:64px;" disabled> ocorrências</label>
       <label class="zoom-label" style="padding:5px 0;"><input type="radio" name="recFim" value="data"> Numa data <input type="date" id="recDataFim" disabled></label>
       <p style="margin:14px 0 4px;font-weight:600;font-size:12.5px;color:var(--cinza-700);">Atribuir consultores a cada ocorrência <span class="hint">(opcional — dá para ajustar depois em cada uma)</span></p>
-      ${this.state.recursos.length ? this.recursosAtivos().map(r => `<label class="zoom-label" style="padding:3px 0;"><input type="checkbox" class="rec-recorrente-recurso" value="${escapeAttr(r.id)}"> ${escapeHtml(r.nome)}</label>`).join('') : '<p class="hint">Sem consultores definidos.</p>'}
+      ${this.state.recursos.length ? SelecaoPessoas.campo({ attrs: 'id="recPessoas"', fonte: 'ativas', varias: true, titulo: 'Atribuir consultores' }) : '<p class="hint">Sem consultores definidos.</p>'}
       <label style="margin-top:8px;"><span class="rotulo-campo">Horas previstas por ocorrência, para cada consultor escolhido <span class="nota">(obrigatório se escolheres algum consultor)</span></span>
         <input type="number" id="recHoras" min="0.25" step="0.25" placeholder="ex.: 2">
       </label>
@@ -2031,7 +2030,7 @@ const App = {
       const intervaloDias = parseInt(m.querySelector('#recIntervalo').value, 10);
       const fimTipo = m.querySelector('input[name="recFim"]:checked').value;
       const fimValor = fimTipo === 'ocorrencias' ? numOcorrencias.value : (fimTipo === 'data' ? dataFim.value : null);
-      const recursoIds = [...m.querySelectorAll('.rec-recorrente-recurso:checked')].map(cb => cb.value);
+      const campoPessoas = m.querySelector('#recPessoas'), recursoIds = campoPessoas ? SelecaoPessoas.ids(campoPessoas.value) : [];
       const msg = m.querySelector('#recMsg');
       const horasPorConsultor = parseFloat(m.querySelector('#recHoras').value);
       if (recursoIds.length && !(horasPorConsultor > 0)) { msg.style.color = 'var(--vermelho)'; msg.textContent = 'Indica as horas previstas por ocorrência para os consultores escolhidos.'; return; }
@@ -2330,7 +2329,7 @@ const App = {
     const html = `
       <p class="pagina-sub" style="margin-top:0;">Vai associar um consultor a ${ids.length} tarefa(s) selecionada(s).</p>
       <label><span class="rotulo-campo"><span class="obrig">*</span> Consultor</span>
-        <select id="loteRecursoId"><option value="">Seleciona…</option>${this.recursosAtivos().map(r => `<option value="${escapeAttr(r.id)}">${escapeHtml(r.nome)}</option>`).join('')}</select>
+        ${SelecaoPessoas.campo({ attrs: 'id="loteRecursoId"', fonte: 'ativas', vazio: 'Seleciona…', titulo: 'Escolher o consultor' })}
       </label>
       <label><span class="rotulo-campo"><span class="obrig">*</span> Horas totais previstas, por tarefa <span class="nota">(obrigatório — o mesmo número em cada uma das tarefas selecionadas)</span></span>
         <input type="number" id="loteHoras" min="0.25" step="0.25" placeholder="ex.: 8">
@@ -2893,42 +2892,22 @@ const App = {
   // a pessoa do que é FUTURO (listas de escolha, capacidade, lembretes, acesso); o histórico fica.
   recursoInativo(r) { return PessoasLogica.estaInativo(r, DateUtil.todayISO()); },
   recursosAtivos(lista) { return (lista || this.state.recursos).filter(r => !this.recursoInativo(r)); },
-  // <option>s de pessoas para atribuir (líder, diretor…): só as ativas — mais a atualmente escolhida,
-  // mesmo inativa, para o <select> não a "perder" nem mostrar outra por engano.
-  opcoesRecursos(vazio, valorAtual) {
-    const lista = this.state.recursos.filter(r => !this.recursoInativo(r) || r.id === valorAtual);
-    return (vazio ? `<option value="">${escapeHtml(vazio)}</option>` : '') +
-      lista.map(r => `<option value="${escapeAttr(r.id)}">${escapeHtml(r.nome)}${this.recursoInativo(r) ? ' (inativa)' : ''}</option>`).join('');
-  },
-  // Igual, para o Gestor de Projeto (só quem tem conta — "utilizadores").
-  opcoesGestorProjeto(vazio, valorAtual) {
-    const inativo = u => this.recursoInativo(this.state.recursos.find(r => r.id === u.recursoId));
-    const lista = this.state.utilizadores.filter(u => !inativo(u) || u.recursoId === valorAtual);
-    return `<option value="">${escapeHtml(vazio)}</option>` +
-      lista.map(u => `<option value="${escapeAttr(u.recursoId || '')}">${escapeHtml(u.nome || u.email)}${inativo(u) ? ' (inativa)' : ''}</option>`).join('');
-  },
-  // Escolha dos gestores de um projeto (só o Administrador): marca-se quem gere; o primeiro marcado,
-  // pela ordem da lista abaixo, fica como principal. Todos têm os mesmos poderes sobre o projeto.
+  // Escolha dos gestores de um projeto (só o Administrador): escolhe-se quem gere; o primeiro
+  // fica como principal. Todos têm os mesmos poderes sobre o projeto.
   abrirModalGestoresProjeto(projetoId) {
     const p = this.state.projetos[projetoId];
     if (!p || !this.souAdmin()) return;
     const atuais = this.gestoresDoProjeto(p);
-    const inativo = u => this.recursoInativo(this.state.recursos.find(r => r.id === u.recursoId));
-    const pessoas = this.state.utilizadores
-      .filter(u => u.recursoId && (!inativo(u) || atuais.includes(u.recursoId)))
-      .sort((a, b) => (a.nome || a.email || '').localeCompare(b.nome || b.email || '', 'pt'));
     const semSql = typeof Sync !== 'undefined' && Sync.temGestorIds === false;
     const html = `
       <p class="hint" style="margin:0 0 8px;">${escapeHtml(this.rotuloProjetoCompleto(p))}</p>
       ${semSql ? '<p class="hint" style="color:var(--vermelho);margin:0 0 8px;">Para ter mais do que um gestor, corre primeiro supabase/projeto_gestores.sql no Supabase. Até lá só o primeiro marcado fica guardado.</p>' : ''}
-      <div style="display:flex;flex-direction:column;max-height:50vh;overflow:auto;border:1px solid var(--cinza-300);border-radius:8px;padding:4px;">
-        ${pessoas.map(u => `<label class="multi-op" style="flex-direction:row;justify-content:flex-start;"><input type="checkbox" data-gestor="${escapeAttr(u.recursoId)}" ${atuais.includes(u.recursoId) ? 'checked' : ''}> ${escapeHtml(u.nome || u.email)}${inativo(u) ? ' (inativa)' : ''}</label>`).join('')}
-      </div>
-      <p class="hint" style="margin:8px 0 0;">Todos os gestores marcados têm os mesmos poderes sobre o projeto. Desmarca todos para ficar sem gestor.</p>
+      ${SelecaoPessoas.campo({ attrs: 'id="projGestores"', fonte: 'conta', valor: atuais.join(','), varias: true, titulo: 'Escolher os gestores do projeto' })}
+      <p class="hint" style="margin:8px 0 0;">Todos os gestores escolhidos têm os mesmos poderes sobre o projeto. Retira todos para ficar sem gestor.</p>
       <div class="barra-guardar"><button class="btn btn-primary" id="btnGuardarGestores" data-guardar>Guardar</button></div>`;
     this.abrirModal('Gestores do projeto', html);
     this.els.modalCorpo.querySelector('#btnGuardarGestores').addEventListener('click', () => {
-      const marcados = new Set([...this.els.modalCorpo.querySelectorAll('input[data-gestor]:checked')].map(cb => cb.dataset.gestor));
+      const marcados = new Set(SelecaoPessoas.ids(this.els.modalCorpo.querySelector('#projGestores').value));
       // Mantém a ordem atual (o principal continua a ser o mesmo) e acrescenta os novos no fim.
       const lista = [...atuais.filter(id => marcados.has(id)), ...[...marcados].filter(id => !atuais.includes(id))];
       PessoasLogica.definirGestores(p, lista);
@@ -2992,21 +2971,15 @@ const App = {
       horasRegistadas: (p, t, rid) => this.horasJaRegistadasTarefa(p, t, rid)
     }, DateUtil.todayISO());
   },
-  // <optgroup>s de pessoas candidatas a um cargo (ativas, sem saída marcada, com conta); a equipa de quem sai primeiro.
-  opcoesCandidatosCargo(deId) {
+  // Pessoas candidatas a um cargo de quem sai (ativas, sem saída marcada, com conta).
+  candidatosCargo(deId) {
     const hoje = DateUtil.todayISO();
-    const de = this.state.recursos.find(r => r.id === deId) || {};
-    const grupos = new Map();
-    this.state.recursos.filter(r => !PessoasLogica.candidatoACargo(this.state, r.id, deId, hoje))
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(r => {
-        const eq = this.state.equipas.find(x => x.id === r.equipaId);
-        const chave = eq ? eq.nome : 'Sem equipa';
-        if (!grupos.has(chave)) grupos.set(chave, { primeiro: !!eq && eq.id === de.equipaId, itens: [] });
-        grupos.get(chave).itens.push(r);
-      });
-    const html = [...grupos.entries()].sort((a, b) => (b[1].primeiro - a[1].primeiro) || a[0].localeCompare(b[0], 'pt'))
-      .map(([nome, g]) => `<optgroup label="${escapeAttr(nome)}">${g.itens.map(r => `<option value="p:${escapeAttr(r.id)}">${escapeHtml(r.nome)}</option>`).join('')}</optgroup>`).join('');
-    return { html, total: [...grupos.values()].reduce((n, g) => n + g.itens.length, 0) };
+    return this.state.recursos.filter(r => !PessoasLogica.candidatoACargo(this.state, r.id, deId, hoje));
+  },
+  // E quem pode ficar com o trabalho por fazer: pessoas ativas e sem saída marcada.
+  candidatosTrabalho(deId) {
+    const hoje = DateUtil.todayISO();
+    return this.state.recursos.filter(r => r.id !== deId && PessoasLogica.estado(r, hoje) === 'ativo');
   },
   // Regista no histórico (tabela pessoas_substituicoes) e avisa se a tabela ainda não existir.
   async registarCargosNoHistorico(linhas) {
@@ -3019,18 +2992,18 @@ const App = {
     if (!this.podeDecidirGestorDe(de)) { this.toast('Só o Administrador ou o superior desta pessoa (Team Leader/Diretor) indica o novo Gestor de Projeto.'); return; }
     const projetos = Object.values(this.state.projetos).filter(p => this.ehGestorDoProjeto(p, deId));
     if (!projetos.length) { this.toast(`${de.nome} não é Gestor de nenhum projeto.`); return; }
-    const cand = this.opcoesCandidatosCargo(deId);
-    if (!cand.total) { this.toast('Não há outras pessoas ativas, com conta na plataforma, para ficar com os projetos.'); return; }
+    const manter = [['manter', `Manter com ${de.nome}`]];
+    if (!this.candidatosCargo(deId).length) { this.toast('Não há outras pessoas ativas, com conta na plataforma, para ficar com os projetos.'); return; }
     const linhas = projetos.map(p => `
       <tr data-projeto="${escapeAttr(p.id)}">
         <td>${escapeHtml(this.rotuloProjetoCompleto(p))}${p.ativo === false ? ' <span class="badge-suspenso">Suspenso</span>' : ''}</td>
-        <td><select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option>${cand.html}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-escolha', fonte: 'cargo', arg: deId, valor: 'manter', extras: manter, titulo: 'Quem fica' })}</td>
       </tr>`).join('');
     this.abrirModal(`Novo Gestor — projetos de ${de.nome}`, `
       <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(de.nome)}</b> — ${escapeHtml(PessoasLogica.rotuloEstado(de, DateUtil.todayISO()))}. Quem fica Gestor passa a poder editar o projeto, as tarefas, os next steps e a faturação, como tinha ${escapeHtml(de.nome)}. Só aparecem pessoas ativas com conta na plataforma.</p>
       <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0;">
         <label style="margin:0;flex:1;min-width:200px;"><span class="rotulo-campo">Passar todos para</span>
-          <select id="gestorTodos"><option value="">Escolhe a pessoa…</option>${cand.html}</select></label>
+          ${SelecaoPessoas.campo({ attrs: 'id="gestorTodos"', fonte: 'cargo', arg: deId, vazio: 'Escolhe a pessoa…', titulo: 'Quem fica com os projetos' })}</label>
         <button class="btn btn-sm" id="btnGestorTodos">Aplicar a todos os projetos</button>
       </div>
       <div class="table-scroll" style="max-height:44vh;overflow:auto;">
@@ -3047,14 +3020,14 @@ const App = {
     corpo.querySelector('#btnGestorTodos').addEventListener('click', () => {
       const v = corpo.querySelector('#gestorTodos').value;
       if (!v) return erro('Escolhe primeiro a pessoa que fica Gestor.');
-      corpo.querySelectorAll('select[data-escolha]').forEach(s => { s.value = v; });
+      corpo.querySelectorAll('[data-escolha]').forEach(s => SelecaoPessoas.definir(s, v));
       msg.textContent = '';
     });
     corpo.querySelector('#btnGestorCancelar').addEventListener('click', () => { this.fecharModal(); if (aoConcluir) aoConcluir(); });
     corpo.querySelector('#btnGestorAplicar').addEventListener('click', async () => {
       const escolhas = {};
       corpo.querySelectorAll('tr[data-projeto]').forEach(tr => {
-        const v = tr.querySelector('select[data-escolha]').value;
+        const v = tr.querySelector('[data-escolha]').value;
         if (v !== 'manter') escolhas[tr.dataset.projeto] = v.slice(2);
       });
       const plano = PessoasLogica.planearNovosGestores(this.state, deId, escolhas, { hojeISO: DateUtil.todayISO() });
@@ -3078,9 +3051,9 @@ const App = {
     const equipas = this.state.equipas.filter(e => e.liderId === deId);
     const departamentos = this.state.departamentos.filter(d => d.diretorId === deId);
     if (!equipas.length && !departamentos.length) { this.toast(`${de.nome} não lidera nenhuma equipa nem dirige nenhum departamento.`); return; }
-    const cand = this.opcoesCandidatosCargo(deId);
-    if (!cand.total) { this.toast('Não há outras pessoas ativas, com conta na plataforma, para ficar com a função.'); return; }
-    const sel = `<select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option>${cand.html}</select>`;
+    const manter = [['manter', `Manter com ${de.nome}`]];
+    if (!this.candidatosCargo(deId).length) { this.toast('Não há outras pessoas ativas, com conta na plataforma, para ficar com a função.'); return; }
+    const sel = SelecaoPessoas.campo({ attrs: 'data-escolha', fonte: 'cargo', arg: deId, valor: 'manter', extras: manter, titulo: 'Quem fica com a função' });
     this.abrirModal(`Nova liderança — ${de.nome}`, `
       <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(de.nome)}</b> — ${escapeHtml(PessoasLogica.rotuloEstado(de, DateUtil.todayISO()))}. Quem fica com a função herda os privilégios dela: gestão de horas, alocações, capacidade, férias e viaturas da equipa (Team Leader) ou do departamento (Diretor). Só aparecem pessoas ativas com conta.</p>
       <table class="tabela-crud" style="width:100%;"><thead><tr><th>Função de liderança</th><th>Quem fica</th></tr></thead><tbody>
@@ -3098,8 +3071,8 @@ const App = {
     corpo.querySelector('#btnLidCancelar').addEventListener('click', () => { this.fecharModal(); if (aoConcluir) aoConcluir(); });
     corpo.querySelector('#btnLidAplicar').addEventListener('click', async () => {
       const escolhas = { equipas: {}, departamentos: {} };
-      corpo.querySelectorAll('tr[data-equipa]').forEach(tr => { const v = tr.querySelector('select').value; if (v !== 'manter') escolhas.equipas[tr.dataset.equipa] = v.slice(2); });
-      corpo.querySelectorAll('tr[data-departamento]').forEach(tr => { const v = tr.querySelector('select').value; if (v !== 'manter') escolhas.departamentos[tr.dataset.departamento] = v.slice(2); });
+      corpo.querySelectorAll('tr[data-equipa]').forEach(tr => { const v = tr.querySelector('[data-escolha]').value; if (v !== 'manter') escolhas.equipas[tr.dataset.equipa] = v.slice(2); });
+      corpo.querySelectorAll('tr[data-departamento]').forEach(tr => { const v = tr.querySelector('[data-escolha]').value; if (v !== 'manter') escolhas.departamentos[tr.dataset.departamento] = v.slice(2); });
       const plano = PessoasLogica.planearNovaLideranca(this.state, deId, escolhas, { hojeISO: DateUtil.todayISO() });
       if (plano.erros.length) return erro(plano.erros.join(' '));
       const n = plano.equipas.length + plano.departamentos.length;
@@ -3150,36 +3123,26 @@ const App = {
     const tarefas = pend.tarefas.filter(t => t.projetoId === projetoId);
     const nextSteps = pend.nextSteps.filter(n => n.projetoId === projetoId);
     if (!tarefas.length && !nextSteps.length) { this.toast(`${de.nome} não tem trabalho por fazer neste projeto.`); return; }
-    // Candidatos: só pessoas ativas e sem saída marcada; a equipa da pessoa que sai vem primeiro.
-    const candidatos = this.state.recursos.filter(r => r.id !== deId && PessoasLogica.estado(r, hoje) === 'ativo');
-    const grupos = new Map();
-    candidatos.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).forEach(r => {
-      const eq = this.state.equipas.find(x => x.id === r.equipaId);
-      const chave = eq ? eq.nome : 'Sem equipa';
-      if (!grupos.has(chave)) grupos.set(chave, { primeiro: !!eq && eq.id === de.equipaId, itens: [] });
-      grupos.get(chave).itens.push(r);
-    });
-    const opcoesPessoas = [...grupos.entries()].sort((a, b) => (b[1].primeiro - a[1].primeiro) || a[0].localeCompare(b[0], 'pt'))
-      .map(([nome, g]) => `<optgroup label="${escapeAttr(nome)}">${g.itens.map(r => `<option value="p:${escapeAttr(r.id)}">${escapeHtml(r.nome)}</option>`).join('')}</optgroup>`).join('');
-    if (!candidatos.length) { this.toast('Não há outras pessoas ativas para ficar com o trabalho.'); return; }
+    const manter = [['manter', `Manter com ${de.nome}`]];
+    if (!this.candidatosTrabalho(deId).length) { this.toast('Não há outras pessoas ativas para ficar com o trabalho.'); return; }
     const linhaTarefa = t => `
       <tr data-tarefa="${escapeAttr(t.tarefaId)}">
         <td>${escapeHtml(t.tarefaNome)}</td>
         <td style="white-space:nowrap;">${escapeHtml(DateUtil.formatShort(DateUtil.parseISO(t.inicio)))} → ${escapeHtml(DateUtil.formatShort(DateUtil.parseISO(t.fim)))}</td>
         <td style="text-align:right;white-space:nowrap;">${t.restantes} h <span class="hint">de ${t.previstas} (feitas: ${t.registadas})</span></td>
-        <td><select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option>${t.semHoras ? '' : '<option value="remover">Deixar por atribuir</option>'}${opcoesPessoas}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-escolha', fonte: 'trabalho', arg: deId, valor: 'manter', extras: t.semHoras ? manter : [...manter, ['remover', 'Deixar por atribuir']], titulo: 'Quem fica' })}</td>
       </tr>`;
     const linhaNext = n => `
       <tr data-nextstep="${escapeAttr(n.ppId)}">
         <td colspan="3">${escapeHtml(n.descricao || '(sem descrição)')}${n.dataPrevista ? ` <span class="hint">até ${escapeHtml(DateUtil.formatShort(DateUtil.parseISO(n.dataPrevista)))}</span>` : ''}</td>
-        <td><select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option>${opcoesPessoas}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-escolha', fonte: 'trabalho', arg: deId, valor: 'manter', extras: manter, titulo: 'Quem fica' })}</td>
       </tr>`;
     const html = `
       <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(de.nome)}</b> — ${escapeHtml(PessoasLogica.rotuloEstado(de, hoje))} · projeto <b>${escapeHtml(this.rotuloProjetoCompleto(p))}</b></p>
       <p class="hint" style="margin-top:0;">Só passam as horas <b>por fazer</b>; as já registadas ficam com ${escapeHtml(de.nome)}. Se ele/ela já registou horas numa tarefa, continua associado(a) a ela (histórico); se não, sai da tarefa. Tarefas concluídas não se alteram.${tarefas.some(t => t.semHoras) ? ' Nas linhas com 0 h, quem escolheres entra na tarefa com 0 h: se ela continua, define depois as horas no Gantt.' : ''}</p>
       <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0;">
         <label style="margin:0;flex:1;min-width:200px;"><span class="rotulo-campo">Passar tudo para</span>
-          <select id="substTodos"><option value="">Escolhe a pessoa…</option>${opcoesPessoas}</select></label>
+          ${SelecaoPessoas.campo({ attrs: 'id="substTodos"', fonte: 'trabalho', arg: deId, vazio: 'Escolhe a pessoa…', titulo: 'Quem fica com o trabalho' })}</label>
         <button class="btn btn-sm" id="btnSubstTodos">Aplicar a todas as linhas</button>
       </div>
       <div class="table-scroll" style="max-height:44vh;overflow:auto;">
@@ -3200,14 +3163,14 @@ const App = {
     corpo.querySelector('#btnSubstTodos').addEventListener('click', () => {
       const v = corpo.querySelector('#substTodos').value;
       if (!v) return erro('Escolhe primeiro a pessoa que fica com o trabalho.');
-      corpo.querySelectorAll('select[data-escolha]').forEach(s => { s.value = v; });
+      corpo.querySelectorAll('[data-escolha]').forEach(s => SelecaoPessoas.definir(s, v));
       msg.textContent = '';
     });
     corpo.querySelector('#btnSubstCancelar').addEventListener('click', () => { this.fecharModal(); if (aoConcluir) aoConcluir(); });
     corpo.querySelector('#btnSubstAplicar').addEventListener('click', async () => {
       const escolhas = { tarefas: {}, nextSteps: {} };
       const ler = (tr, destino, id) => {
-        const v = tr.querySelector('select[data-escolha]').value;
+        const v = tr.querySelector('[data-escolha]').value;
         destino[id] = v === 'manter' ? { acao: 'manter' } : v === 'remover' ? { acao: 'remover' } : { acao: 'passar', paraId: v.slice(2) };
       };
       corpo.querySelectorAll('tr[data-tarefa]').forEach(tr => ler(tr, escolhas.tarefas, tr.dataset.tarefa));
@@ -6285,7 +6248,6 @@ const App = {
     const tbody = this.els.corpoTabelaProjetos;
     tbody.innerHTML = '';
     const admin = this.souAdmin();
-    // (as opções do Gestor de cada linha, com a pessoa atual mesmo se inativa, vêm de opcoesGestorProjeto)
     // Opções dos filtros (preservam o valor atual ao repopular).
     const e = this.els;
     const valorFiltroGestor = e.fProjGestor.value;
@@ -6756,11 +6718,10 @@ const App = {
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(eq.nome)}" data-campo="nome"></td>
         <td><select data-campo="departamentoId">${opcoesDepartamento}</select></td>
-        <td><select data-campo="liderId">${this.opcoesRecursos('— nenhum —', eq.liderId)}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-campo="liderId"', fonte: 'ativas', valor: eq.liderId, vazio: '— nenhum —', titulo: 'Escolher o líder da equipa ' + eq.nome })}</td>
         <td><input type="text" value="${escapeAttr(eq.descricao || '')}" data-campo="descricao" placeholder="O que faz esta equipa…" autocomplete="off"></td>
         <td data-cont="porEquipa" data-cid="${escapeAttr(eq.id)}">0</td>`;
       tr.querySelector('[data-campo="departamentoId"]').value = eq.departamentoId || '';
-      tr.querySelector('[data-campo="liderId"]').value = eq.liderId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarEquipa(eq.id, inp.dataset.campo, e.target.value));
       });
@@ -6780,11 +6741,10 @@ const App = {
       if (this.selOrg.departamentos === d.id) tr.classList.add('linha-selecionada');
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(d.nome)}" data-campo="nome"></td>
-        <td><select data-campo="diretorId">${this.opcoesRecursos('— nenhum —', d.diretorId)}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-campo="diretorId"', fonte: 'ativas', valor: d.diretorId, vazio: '— nenhum —', titulo: 'Escolher o diretor de ' + d.nome })}</td>
         <td><input type="text" value="${escapeAttr(d.descricao || '')}" data-campo="descricao" placeholder="Para que serve este departamento…" autocomplete="off"></td>
         <td data-cont="equipasPorDep" data-cid="${escapeAttr(d.id)}">0</td>
         <td data-cont="pessoasPorDep" data-cid="${escapeAttr(d.id)}">0</td>`;
-      tr.querySelector('[data-campo="diretorId"]').value = d.diretorId || '';
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarDepartamento(d.id, inp.dataset.campo, e.target.value));
       });
@@ -7064,7 +7024,6 @@ const App = {
     // Qualquer pessoa vê e gere as suas próprias ausências; Team Leader/Diretor vê e gere também as
     // da sua própria equipa/departamento (recursosDaMinhaLideranca) — ver escopoAusenciasPermitido.
     const escopo = this.escopoAusenciasPermitido();
-    const opcoesRecursos = escopo.map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
     const nomeRecursoDe = (a) => (this.state.recursos.find(r => r.id === a.recursoId) || {}).nome || '';
     // Direção → Área → Colaborador — a mesma hierarquia de Alocações/Registo do Dia (vista de
     // equipa), aqui só para NAVEGAR dentro do que já se pode ver, nunca para o alargar.
@@ -7106,7 +7065,7 @@ const App = {
       tr.dataset.ausenciaId = a.id; // usado por App.irParaAusencia (vindo do Dashboard) para realçar a linha
       if (a.estado === 'pendente') tr.classList.add('linha-pendente');
       tr.innerHTML = `
-        <td><select data-campo="recursoId" ${podeReatribuir ? '' : 'disabled'}>${opcoesRecursos}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-campo="recursoId"', fonte: 'ausencias', valor: a.recursoId, parado: !podeReatribuir })}</td>
         <td>
           <select data-campo="tipo" ${podeGerir ? '' : 'disabled'}>
             ${[...new Set([...AusConfig.disponiveis().map(t => t.nome), a.tipo])].map(op => `<option ${a.tipo === op ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('')}
@@ -7120,7 +7079,6 @@ const App = {
           ${podeDecidir ? `<button class="btn btn-sm" data-acao="aprovar" title="Aprovar">${Icones.svg('check', 14)} Aprovar</button> <button class="btn btn-sm" data-acao="rejeitar" title="Rejeitar" style="color:var(--vermelho)">${Icones.svg('x', 14)} Rejeitar</button>` : ''}
           ${podeGerir ? `<button class="btn-icon" data-acao="eliminar" title="${souORequerente ? 'Cancelar' : 'Eliminar'}">${Icones.svg('trash', 14)}</button>` : ''}
         </td>`;
-      tr.querySelector('[data-campo="recursoId"]').value = a.recursoId;
       if (podeGerir) {
         tr.querySelectorAll('[data-campo]').forEach(inp => {
           inp.addEventListener('change', () => this.atualizarAusencia(a.id, inp.dataset.campo, inp.value));
@@ -8582,7 +8540,7 @@ const App = {
       return b.id - a.id;
     });
   },
-  // Pessoas para quem se pode passar este registo (mais a atual, para o <select> não a "perder"). Horas
+  // Pessoas para quem se pode passar este registo (mais a atual). Horas
   // sem projeto só para pessoas de quem se vê tudo.
   pessoasParaReatribuir(r) {
     if (this.souAdmin()) return this.state.recursos;
@@ -8655,15 +8613,13 @@ const App = {
       // (projetosRegistoDaPessoa/tarefasDoProjetoParaPessoaRegisto), só que por linha já existente.
       // Cliente nunca se edita à parte — segue sempre o Projeto escolhido (ver atualizarCampoRegisto).
       const admin = this.souAdmin();
-      const pessoasPermitidas = this.pessoasParaReatribuir(r);
-      const opcoesPessoa = pessoasPermitidas.map(rec => `<option value="${escapeAttr(rec.nome)}">${escapeHtml(rec.nome)}</option>`).join('');
       // O Tipo de trabalho não se edita aqui (só no popover do Registo do Dia, ou por troca
       // completa apagar+recriar) — para um tipo sem projeto (Ausência, Formação, etc.), as células
       // de Projeto/Tarefa nem fazem sentido, por isso ficam estáticas em vez do <select> em cascata.
       const semProjeto = !tipo.requerProjeto;
       tr.innerHTML = `
         <td><input type="date" value="${r.data}" data-campo="data" style="min-width:120px"></td>
-        <td><select data-campo="pessoa" style="min-width:95px">${opcoesPessoa}</select></td>
+        <td>${SelecaoPessoas.campo({ attrs: 'data-campo="pessoa"', fonte: 'registo', arg: r.id, valor: r.pessoa, titulo: 'De quem são estas horas', estilo: 'min-width:95px' })}</td>
         <td>${tipoHtml}</td>
         <td>${semProjeto ? '<span style="color:var(--cinza-500)">—</span>' : '<select data-campo="projetoIdInterno" style="min-width:200px"></select>'}</td>
         <td class="cel-cliente">${escapeHtml(r.cliente) || '<span style="color:var(--cinza-500)">—</span>'}</td>
@@ -8672,7 +8628,6 @@ const App = {
         <td><input type="text" value="${escapeAttr(r.notas)}" data-campo="notas" style="min-width:110px"></td>
         <td><span style="color:var(--cinza-500);font-size:11px">${escapeHtml(r.origem)}</span></td>
         <td class="col-acoes"><button class="btn-icon" data-editar-registo="${r.id}" title="Editar este registo (todos os campos, como no Registo do Dia)">${Icones.svg('pencil', 14)}</button><button class="btn-icon" data-eliminar="${r.id}" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
-      tr.querySelector('[data-campo="pessoa"]').value = r.pessoa;
       tr.querySelector('[data-campo="data"]').addEventListener('change', (ev) => this.atualizarCampoRegisto(r.id, 'data', ev.target.value));
       tr.querySelector('[data-campo="horas"]').addEventListener('change', (ev) => this.atualizarCampoRegisto(r.id, 'horas', ev.target.value));
       tr.querySelector('[data-campo="notas"]').addEventListener('change', (ev) => this.atualizarCampoRegisto(r.id, 'notas', ev.target.value));
@@ -9073,9 +9028,8 @@ const App = {
       .reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
     const horasDefeito = registoExistente ? (parseFloat(registoExistente.horas) || 1) : Math.min(1, Math.max(0.25, this.CAPACIDADE_DIA_REGISTO - outrasHorasDoDia));
 
-    const pessoasModal = !mudarPessoa ? [] : this.pessoasParaReatribuir(registoExistente).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const html = `
-      ${mudarPessoa ? `<label>Pessoa <select id="blocoPessoa">${pessoasModal.map(r => `<option value="${escapeAttr(r.nome)}" ${r.nome === pessoa ? 'selected' : ''}>${escapeHtml(r.nome)}</option>`).join('')}</select></label>` : ''}
+      ${mudarPessoa ? `<label>Pessoa ${SelecaoPessoas.campo({ attrs: 'id="blocoPessoa"', fonte: 'registo', arg: registoExistente.id, valor: pessoa, titulo: 'De quem são estas horas' })}</label>` : ''}
       <div class="row-2">
         <label><span id="blocoDataLabelTxt">Data</span> <input type="date" id="blocoData" value="${dataAlvo}"></label>
         <label id="blocoDataFimWrap" style="display:none;">Data fim <input type="date" id="blocoDataFim" value="${dataAlvo}"></label>

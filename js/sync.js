@@ -385,7 +385,7 @@ const Sync = {
     const [eq, dep, rec, fer, aus, reg, proj, tar, tr, fat, ps, pp, rv, cfg, tt, he, co, car, am, pf, rc, cc, rch, aped, fpro] = await Promise.all([
       supabaseClient.from('equipas').select('*'),
       supabaseClient.from('departamentos').select('*'),
-      supabaseClient.from('recursos').select('*'),
+      this.lerTudo('recursos', ['nome']),   // por páginas: acima de 1000 pessoas o Supabase deixava as restantes de fora sem avisar
       supabaseClient.from('feriados').select('*'),
       this.lerTudo('ausencias'),
       this.lerTudo('registos'),

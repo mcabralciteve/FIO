@@ -366,9 +366,8 @@ const Reunioes = {
     const idsComerciais = [...new Set([op && op.responsavel_id, conta && conta.responsavel_id].filter(Boolean))];
     const comercial = idsComerciais.map(id => App.state.recursos.find(x => x.id === id))
       .filter(x => x && x.ativo !== false && !equipa.some(e => e.id === x.id) && livre('recurso', x.id, x.nome));
-    const idsEquipa = new Set([...equipa, ...comercial].map(x => x.id));
     const contactos = r.conta_id && Crm.carregado ? (Crm.d.contactos || []).filter(c => c.conta_id === r.conta_id && livre('contacto', c.id, c.nome)) : [];
-    const colegas = App.recursosAtivos().filter(x => !idsEquipa.has(x.id) && livre('recurso', x.id, x.nome)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    const colegas = App.recursosAtivos().filter(x => livre('recurso', x.id, x.nome));
     return { equipa, comercial, contactos, colegas };
   },
   secParticipantes() {
@@ -383,13 +382,13 @@ const Reunioes = {
       const c = this.candidatos();
       const og = (titulo, itens, f) => itens.length ? `<optgroup label="${escapeAttr(titulo)}">${itens.map(f).join('')}</optgroup>` : '';
       adicionar = `<div class="reu-add">
-        <select id="reuPartSel"><option value="">Adicionar pessoa que a app já conhece…</option>
+        ${c.colegas.length ? '<button type="button" class="btn btn-sm" data-reu-acao="add-colegas">+ Colegas</button>' : ''}
+        ${c.equipa.length || c.comercial.length || c.contactos.length ? `<select id="reuPartSel"><option value="">Adicionar da equipa ou do cliente…</option>
           ${og('Equipa do projeto', c.equipa, x => `<option value="recurso:${escapeAttr(x.id)}">${escapeHtml(x.nome)}</option>`)}
           ${og('Responsável comercial (oportunidade/conta)', c.comercial, x => `<option value="recurso:${escapeAttr(x.id)}">${escapeHtml(x.nome)}</option>`)}
           ${og(`Contactos do cliente${r.cliente ? ' — ' + r.cliente : ''}`, c.contactos, x => `<option value="contacto:${escapeAttr(x.id)}">${escapeHtml(x.nome)}${x.cargo ? ' (' + escapeHtml(x.cargo) + ')' : ''}</option>`)}
-          ${og('Colegas', c.colegas, x => `<option value="recurso:${escapeAttr(x.id)}">${escapeHtml(x.nome)}</option>`)}
         </select>
-        <button type="button" class="btn btn-sm" data-reu-acao="add-participante">Adicionar</button>
+        <button type="button" class="btn btn-sm" data-reu-acao="add-participante">Adicionar</button>` : ''}
         ${c.equipa.length ? `<button type="button" class="btn btn-sm" data-reu-acao="add-equipa" title="Acrescenta o gestor e os consultores do projeto">+ Toda a equipa do projeto (${c.equipa.length})</button>` : ''}
       </div>
       <div class="reu-add">
@@ -426,7 +425,6 @@ const Reunioes = {
   secPontos() {
     const r = this.atual, ed = this.podeEditarAtual(), d = ed ? '' : ' disabled';
     const meuId = (App.perfilAtual() || {}).recursoId;
-    const nomes = [...new Set([...r.participantes.map(p => p.nome), ...App.recursosAtivos().map(x => x.nome)])];
     const proj = r.projeto_id ? App.state.projetos[r.projeto_id] : null;
     const linhas = r.pontos.map((p, i) => {
       // Quem só pode ler a reunião mas é o responsável da ação pode, mesmo assim, marcá-la como feita (grava só essa ação).
@@ -441,9 +439,15 @@ const Reunioes = {
         ${ed ? `<button type="button" class="btn-icon" data-reu-acao="rem-ponto" data-i="${i}" title="Remover">${Icones.svg('x', 14)}</button>` : '<span></span>'}</div>${p.tipo === 'acao' ? this.linhaAssociacao(p, i, ed, proj) : ''}</div>`;
     }).join('');
     return `${linhas || '<p class="hint">Sem decisões nem ações registadas.</p>'}
-      <datalist id="reuNomes">${nomes.map(n => `<option value="${escapeAttr(n)}">`).join('')}</datalist>
+      <datalist id="reuNomes">${this.nomesResponsavel('')}</datalist>
       ${ed ? `<div class="reu-add"><button type="button" class="btn btn-sm" data-reu-acao="add-ponto" data-tipo="decisao">+ Decisão</button><button type="button" class="btn btn-sm" data-reu-acao="add-ponto" data-tipo="acao">+ Ação</button></div>` : ''}
       <p class="hint" style="margin:8px 0 0">Uma ação entregue a um colega aparece nas tarefas dele (Início), no sino e no resumo diário por email até ser marcada como feita.</p>`;
+  },
+  // Sugestões para o responsável de uma ação: quem está na reunião e, a partir de 2 letras, até 20 colegas com esse nome.
+  nomesResponsavel(texto) {
+    const S = SelecaoPessoasLogica, t = S.norm(texto);
+    const colegas = t.length < S.MIN_LETRAS ? [] : App.recursosAtivos().map(x => x.nome).filter(n => S.norm(n).includes(t)).slice(0, S.MAXIMO);
+    return [...new Set([...this.atual.participantes.map(p => p.nome), ...colegas])].map(n => `<option value="${escapeAttr(n)}">`).join('');
   },
   // Etiqueta ao lado da linha de uma ação: diz se o responsável é um colega da app (recebe a ação e os lembretes) ou não.
   etiquetaResponsavel(p) {
@@ -648,6 +652,7 @@ const Reunioes = {
       if (!item) return;
       const k = t.dataset.k;
       item[k] = t.type === 'checkbox' ? t.checked : (t.type === 'date' ? (t.value || null) : t.value);
+      if (!mudou && k === 'responsavel') { const d = document.getElementById('reuNomes'); if (d) d.innerHTML = this.nomesResponsavel(t.value); }
       if (mudou && t.dataset.reuLista === 'pontos') {
         const i = Number(t.dataset.i);
         if (k === 'responsavel') {
@@ -778,6 +783,17 @@ const Reunioes = {
         this.adicionarConhecido(tipo, id);
         return this.renderSecao('reuSecPart', this.secParticipantes);
       }
+      case 'add-colegas':
+        SelecaoPessoas.abrir({
+          titulo: 'Juntar colegas à reunião', varias: true, pessoas: this.candidatos().colegas,
+          aoEscolher: ids => {
+            if (this.atual !== r || !ids.length) return;
+            ids.forEach(id => this.adicionarConhecido('recurso', id));
+            this.renderSecao('reuSecPart', this.secParticipantes);
+            this.atualizarBarra();
+          }
+        });
+        return;
       case 'add-equipa': {
         const proj = r.projeto_id ? App.state.projetos[r.projeto_id] : null;
         if (proj) App.consultoresDoProjeto(proj).forEach(x => this.adicionarConhecido('recurso', x.id));

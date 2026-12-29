@@ -108,16 +108,6 @@ const Interesses = {
   nomePessoa(id) { const r = App.state.recursos.find(x => x.id === id); return r ? r.nome : '—'; },
   data(iso) { return iso ? DateUtil.formatShort(DateUtil.parseISO(iso)) : '—'; },
   sel(mapa, valor) { return Object.entries(mapa).map(([k, v]) => `<option value="${escapeAttr(k)}"${k === (valor || '') ? ' selected' : ''}>${escapeHtml(v)}</option>`).join(''); },
-  // Responsável: qualquer pessoa ativa com conta na app (mantém a já escolhida, mesmo que tenha saído).
-  pessoas(manter) {
-    const hoje = this.hoje();
-    const ativo = r => r && r.ativo !== false && !(r.dataSaida && r.dataSaida < hoje);
-    return App.state.utilizadores.filter(u => u.recursoId)
-      .map(u => ({ id: u.recursoId, nome: u.nome || u.email, r: App.state.recursos.find(x => x.id === u.recursoId) }))
-      .filter(p => ativo(p.r) || p.id === manter)
-      .filter((p, k, a) => a.findIndex(x => x.id === p.id) === k)
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-  },
   htmlRever(i, hoje) {
     const s = this.L().situacao(i, hoje);
     if (s === 'a_rever') return `<span class="crm-atrasada">${Icones.svg('alert-triangle', 14)} ${this.data(i.rever_em)}</span>`;
@@ -192,7 +182,7 @@ const Interesses = {
       <div class="row-3">
         <label>Data <input type="date" data-if="data_registo" value="${escapeAttr(i.data_registo || this.hoje())}"${dis}></label>
         <label>Área do CITEVE <select data-if="equipa_id"${dis}><option value="">—</option>${equipas.map(e => `<option value="${escapeAttr(e.id)}"${e.id === i.equipa_id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></label>
-        <label>Responsável <select data-if="responsavel_id"${dis}><option value="">—</option>${this.pessoas(i.responsavel_id).map(p => `<option value="${escapeAttr(p.id)}"${p.id === i.responsavel_id ? ' selected' : ''}>${escapeHtml(p.nome)}</option>`).join('')}</select></label>
+        <label>Responsável ${SelecaoPessoas.campo({ attrs: 'data-if="responsavel_id"', fonte: 'conta', valor: i.responsavel_id, vazio: '—', titulo: 'Escolher o responsável', parado: so })}</label>
       </div>
       <div class="row-3">
         <label>Rever em <input type="date" data-if="rever_em" value="${escapeAttr(i.rever_em || '')}"${dis}>

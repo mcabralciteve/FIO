@@ -362,13 +362,6 @@ const Licencas = {
     App.abrirModal(titulo, '', { largo: true, alteracoes: () => this.sujo() });
     this.renderForm();
   },
-  opcoesPessoas(l) {
-    const ativos = App.recursosAtivos().slice();
-    const atual = l.responsavel_id ? App.state.recursos.find(r => r.id === l.responsavel_id) : null;
-    if (atual && !ativos.some(r => r.id === atual.id)) ativos.push(atual); // pessoa entretanto inativa: mantém-se visível
-    ativos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    return `<option value="">— sem responsável —</option>${ativos.map(r => `<option value="${escapeAttr(r.id)}"${l.responsavel_id === r.id ? ' selected' : ''}>${escapeHtml(r.nome)}${App.recursoInativo(r) ? ' (inativo)' : ''}</option>`).join('')}`;
-  },
   opcoesDepartamentos(l) {
     const deps = this.departamentosEditaveis().slice();
     const atual = l.departamento_id ? App.state.departamentos.find(d => d.id === l.departamento_id) : null;
@@ -404,7 +397,7 @@ const Licencas = {
         <label>N.º de licenças / lugares <input type="number" min="0" step="1" data-lic-f="n_licencas" value="${v(l.n_licencas)}"></label>
       </div>
       <div class="row-2">
-        <label>Responsável (a quem pertence) <select data-lic-f="responsavel_id">${this.opcoesPessoas(l)}</select></label>
+        <label>Responsável (a quem pertence) ${SelecaoPessoas.campo({ attrs: 'data-lic-f="responsavel_id"', fonte: 'ativas', valor: l.responsavel_id, vazio: '— sem responsável —', titulo: 'Escolher o responsável' })}</label>
         <label><span class="rotulo-campo"><span class="obrig">*</span> Departamento</span><select data-lic-f="departamento_id">${this.opcoesDepartamentos(l)}</select></label>
       </div>
       <div class="row-2">

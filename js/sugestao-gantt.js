@@ -201,7 +201,7 @@ const SugestaoGantt = {
       pessoas = soma ? `<span class="hint">Σ ${soma} h nas subtarefas</span>` : '';
     } else {
       pessoas = t.atribuicoes.map((a, i) => `<div class="sg-atr">
-          <select data-k="p:${d}:${i}" data-id="${d}" data-i="${i}" data-c="pessoa" aria-label="Pessoa">${App.opcoesRecursos('— sem pessoa —', a.recursoId).replace(`value="${escapeAttr(a.recursoId)}"`, `value="${escapeAttr(a.recursoId)}" selected`)}</select>
+          ${SelecaoPessoas.campo({ attrs: `data-k="p:${d}:${i}" data-id="${d}" data-i="${i}" data-c="pessoa"`, fonte: 'ativas', valor: a.recursoId, vazio: '— sem pessoa —' })}
           <input type="number" min="0" step="0.5" data-k="h:${d}:${i}" data-id="${d}" data-i="${i}" data-c="horas" value="${a.horas || ''}" aria-label="Horas"> h
           <button type="button" class="btn btn-sm" data-id="${d}" data-i="${i}" data-a="tirar" title="Retirar" aria-label="Retirar pessoa">×</button></div>`).join('')
         + `<button type="button" class="sg-link" data-id="${d}" data-a="juntar">+ pessoa</button>`;
