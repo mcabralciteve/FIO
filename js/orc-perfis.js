@@ -20,7 +20,10 @@ const OrcPerfis = {
     }
     return this.lista;
   },
-  limpar() { this.lista = []; this.carregado = false; this.indisponivel = null; this.sel = null; },
+  // Para os outros separadores de Pessoas (filtro e ficha): carrega uma vez; se falhar, só o separador dos perfis volta a tentar.
+  _pedido: null,
+  garantir() { return this.carregado ? Promise.resolve(this.lista) : (this._pedido = this._pedido || this.carregar()); },
+  limpar() { this._pedido = null; this.lista = []; this.carregado = false; this.indisponivel = null; this.sel = null; },
   // No formato de OrcLogica.aplicarPerfil; null se não for um perfil desta lista.
   paraLinha(id) {
     const p = this.lista.find(x => x.id === id);
@@ -32,7 +35,7 @@ const OrcPerfis = {
   async abrir() {
     if (!App.souAdmin()) return;
     this.ligar();
-    if (!this.carregado) { this.painel().querySelector('#corpoTabelaPerfis').innerHTML = '<tr><td colspan="6" class="hint">A carregar…</td></tr>'; }
+    if (!this.carregado) { this.painel().querySelector('#corpoTabelaPerfis').innerHTML = '<tr><td colspan="7" class="hint">A carregar…</td></tr>'; }
     await this.carregar();
     this.render();
   },
@@ -51,6 +54,7 @@ const OrcPerfis = {
       const p = this.lista.find(x => x.id === this.sel);
       if (b.dataset.perfilAcao === 'novo') this.criar();
       else if (p && b.dataset.perfilAcao === 'editar') this.focar(p.id);
+      else if (p && b.dataset.perfilAcao === 'pessoas') { App.filtroOrg.pessoas = { perfilId: p.id }; App.abaOrg = 'pessoas'; App.renderTabelaRecursosCentral(); }
       else if (p && b.dataset.perfilAcao === 'ativo') this.alterar(p.id, 'ativo', !p.ativo);
     });
     raiz.addEventListener('change', ev => {
@@ -68,6 +72,8 @@ const OrcPerfis = {
     raiz.querySelector('#perfilSel').innerHTML = p ? `Selecionado: <b>${escapeHtml(OrcPerfisLogica.rotulo(p))}</b>` : '<span class="hint">Clica numa linha para a selecionar e usar as ações.</span>';
     raiz.querySelector('[data-perfil-acao="novo"]').disabled = !this.carregado;
     raiz.querySelector('[data-perfil-acao="editar"]').disabled = !p;
+    const ps = raiz.querySelector('[data-perfil-acao="pessoas"]');
+    ps.disabled = !p; ps.hidden = Sync.temPerfilPessoa !== true;
     const at = raiz.querySelector('[data-perfil-acao="ativo"]');
     at.disabled = !p; at.textContent = p && !p.ativo ? 'Reativar' : 'Desativar';
     document.getElementById('perfisN').textContent = this.lista.filter(x => x.ativo).length;
@@ -80,9 +86,11 @@ const OrcPerfis = {
       <td><input type="text" data-perfil-campo="senioridade" value="${escapeAttr(p.senioridade)}" placeholder="—" aria-label="Senioridade"></td>
       <td>${p.custoOculto ? '—' : num(p, 'precoCusto')}</td><td>${num(p, 'precoVenda')}</td>
       <td>${OrcLogica.pct(L.margemPct(p))}</td>
+      <td data-cont="porPerfil" data-cid="${escapeAttr(p.id)}">0</td>
       <td><input type="checkbox" data-perfil-campo="ativo"${p.ativo ? ' checked' : ''} aria-label="Ativo"></td></tr>`).join('')
-      || `<tr><td colspan="6" class="hint">${escapeHtml(this.indisponivel || 'Ainda não há perfis. Cria o primeiro em «+ Perfil».')}</td></tr>`;
+      || `<tr><td colspan="7" class="hint">${escapeHtml(this.indisponivel || 'Ainda não há perfis. Cria o primeiro em «+ Perfil».')}</td></tr>`;
     this.atualizarBarra();
+    App.atualizarOrganizacao();   // nº de pessoas de cada perfil
   },
   // As gravações vão uma de cada vez, pela ordem em que se escreveu.
   _fila: Promise.resolve(),

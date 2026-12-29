@@ -666,6 +666,7 @@
       <label>Departamento <select data-pes-f="departamentoId"></select></label>
       <label>Equipa <select data-pes-f="equipaId"></select></label>
       <label>Cargo <select data-pes-f="cargoId"></select></label>
+      <label hidden>Perfil <select data-pes-f="perfilId"></select></label>
       <label>Acesso <select data-pes-f="acesso"><option value="">Todos</option><option value="admin">Administrador</option><option value="utilizador">Utilizador</option><option value="sem-conta">Sem conta</option></select></label>
       <label>Estado <select data-pes-f="estado"><option value="">Todos</option><option value="na-empresa">Ativas ou a sair</option><option value="ativo">Ativas</option><option value="a-sair">A sair</option><option value="inativo">Inativas</option></select></label>
       <button type="button" class="btn btn-sm" data-pes-limpar="pessoas">Limpar filtros</button>
@@ -758,12 +759,13 @@
       <span class="pes-barra-sep"></span>
       <span class="pes-sel" id="perfilSel"></span>
       <button type="button" class="btn btn-sm btn-primary" data-perfil-acao="editar" title="Editar o nome do perfil selecionado">✏ Editar</button>
+      <button type="button" class="btn btn-sm" data-perfil-acao="pessoas" title="Ver as pessoas com este perfil">👥 Ver pessoas</button>
       <button type="button" class="btn btn-sm" data-perfil-acao="ativo" title="Um perfil desativado deixa de se poder escolher; os orçamentos que já o usam não mudam">Desativar</button>
     </div>
-    <p class="pagina-sub">Perfis para orçamentar sem escolher uma pessoa. Cada um tem um <b>custo</b> e uma <b>venda</b> de referência (€/h), que ficam copiados na linha do orçamento e aí se podem ajustar. Mudar um valor aqui não altera os orçamentos já feitos. Um perfil não se apaga: desativa-se.</p>
+    <p class="pagina-sub"><b>Quanto custa e por quanto se vende uma hora de cada tipo de trabalho</b> (ex.: Consultor Sénior). Serve para orçamentar sem escolher uma pessoa; o cargo de cada um na organização é outra coisa e está em «Cargos». Cada perfil tem um <b>custo</b> e uma <b>venda</b> de referência (€/h), que ficam copiados na linha do orçamento e aí se podem ajustar. Na ficha da pessoa pode escolher-se o seu perfil: preenche o custo e a venda de quem ainda não os tem. Mudar um valor aqui não altera os orçamentos já feitos nem os valores das pessoas. Um perfil não se apaga: desativa-se.</p>
     <div class="table-scroll" style="max-width:860px;">
       <table class="tabela-crud" id="tabelaPerfis">
-        <thead><tr><th>Perfil</th><th>Senioridade</th><th>Custo de referência (€/h)</th><th>Venda de referência (€/h)</th><th>Margem</th><th>Ativo</th></tr></thead>
+        <thead><tr><th>Perfil</th><th>Senioridade</th><th>Custo de referência (€/h)</th><th>Venda de referência (€/h)</th><th>Margem</th><th>Pessoas</th><th>Ativo</th></tr></thead>
         <tbody id="corpoTabelaPerfis"></tbody>
       </table>
     </div>
@@ -778,7 +780,7 @@
       <button type="button" class="btn btn-sm" data-pes-acao="cargos:pessoas" title="Ver as pessoas com este cargo">👥 Ver pessoas</button>
       <button type="button" class="btn btn-sm btn-danger" data-pes-acao="cargos:eliminar" title="Eliminar o cargo (as pessoas ficam sem cargo)">🗑 Eliminar</button>
     </div>
-    <p class="pagina-sub">Lista de cargos da organização. Cada pessoa tem um cargo desta lista (escolhe-se na ficha da pessoa). O <b>preço de custo de base</b> (€/h) é só o ponto de partida: quando se dá o cargo a uma pessoa que ainda não tem custo, é-lhe sugerido; o custo de cada pessoa continua a ser o dela.</p>
+    <p class="pagina-sub"><b>O que cada pessoa é na organização</b> (ex.: Diretor de departamento). Escolhe-se na ficha da pessoa e serve para a identificar e filtrar. O cargo não tem valores nem dá acessos: o custo e a venda de referência estão em «Perfis de orçamento», e o que cada um pode fazer em «Acessos por módulo».</p>
     <div class="pes-filtros" data-pes-filtros="cargos">
       <input type="search" class="pes-pesquisa" data-pes-f="texto" placeholder="Pesquisar cargo…" aria-label="Pesquisar cargos">
       <button type="button" class="btn btn-sm" data-pes-limpar="cargos">Limpar filtros</button>
@@ -788,7 +790,6 @@
       <table class="tabela-crud" id="tabelaCargos">
         <thead><tr>
           <th data-col="nome">Cargo<span class="col-resizer"></span></th>
-          <th data-col="precoCusto">Custo de base (€/h)<span class="col-resizer"></span></th>
           <th data-col="nPessoas">Pessoas<span class="col-resizer"></span></th>
         </tr></thead>
         <tbody id="corpoTabelaCargos"></tbody>
@@ -797,7 +798,7 @@
     </div>
 
     <div class="crm-aba-painel" data-pes-painel="acessos" hidden>
-    <p class="pagina-sub"><b>Acessos por módulo.</b> O nível de cada pessoa em cada módulo. <b>Por omissão segue o cargo</b> (Administrador, diretor, líder, gestor de projeto) e as marcas da ficha; escolhe na célula para dar mais ou menos. <b>O âmbito não se escolhe:</b> segue sempre a organização (cada pessoa só vê a sua equipa, o seu departamento ou os seus projetos). <b>Horas:</b> Editar regista e vê conforme a responsabilidade; Só ver apenas consulta. <b>Projetos</b> (Gantt, Portefólio, Faturação, Acompanhamento): Só ver deixa os projetos e as faturas só de leitura; Sem acesso esconde o módulo. <b>Equipa:</b> Só ver (ou Editar, que é igual) mostra a capacidade e as alocações das equipas que a pessoa lidera, dirige ou gere; Sem acesso esconde o grupo Equipa por inteiro (as ausências pessoais estão no grupo Horas, para todos). <b>Viaturas:</b> Editar dá o pedido e o histórico. <b>Financeiro</b> (Acompanhamento e Previsão): por omissão só diretores de departamento (veem a organização toda) e líderes de área (veem o departamento da sua área); quem tem só o Comercial não entra; Gerir dá sempre a empresa toda (Só ver e Editar são iguais). <b>Observatório I&amp;D</b> (Interesses e Calls): ninguém o tem por cargo, só o Administrador e quem recebe acesso (Só ver consulta, Editar regista e altera, Gerir também configura os temas). <b>Gerir</b> em qualquer módulo permite configurá-lo (Configurações).</p>
+    <p class="pagina-sub"><b>Acessos por módulo.</b> O nível de cada pessoa em cada módulo. <b>Por omissão segue a função de liderança</b> (Administrador, diretor, líder, gestor de projeto), não o cargo da ficha, e as marcas da ficha; escolhe na célula para dar mais ou menos. <b>O âmbito não se escolhe:</b> segue sempre a organização (cada pessoa só vê a sua equipa, o seu departamento ou os seus projetos). <b>Horas:</b> Editar regista e vê conforme a responsabilidade; Só ver apenas consulta. <b>Projetos</b> (Gantt, Portefólio, Faturação, Acompanhamento): Só ver deixa os projetos e as faturas só de leitura; Sem acesso esconde o módulo. <b>Equipa:</b> Só ver (ou Editar, que é igual) mostra a capacidade e as alocações das equipas que a pessoa lidera, dirige ou gere; Sem acesso esconde o grupo Equipa por inteiro (as ausências pessoais estão no grupo Horas, para todos). <b>Viaturas:</b> Editar dá o pedido e o histórico. <b>Financeiro</b> (Acompanhamento e Previsão): por omissão só diretores de departamento (veem a organização toda) e líderes de área (veem o departamento da sua área); quem tem só o Comercial não entra; Gerir dá sempre a empresa toda (Só ver e Editar são iguais). <b>Observatório I&amp;D</b> (Interesses e Calls): ninguém o tem pela função de liderança, só o Administrador e quem recebe acesso (Só ver consulta, Editar regista e altera, Gerir também configura os temas). <b>Gerir</b> em qualquer módulo permite configurá-lo (Configurações).</p>
     <div class="ac-legenda">
       <span class="ac-nivel ac-n-gerir">Gerir</span> edita e configura
       <span class="ac-nivel ac-n-editar">Editar</span> trabalha no módulo
@@ -1772,7 +1773,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/crm/reunioes-logica.js?v=20261223nx"></script>
 <script src="js/crm/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261229k"></script>
+<script src="js/sync.js?v=20261229l"></script>
 <script src="js/estado-local-logica.js?v=20261222a"></script>
 <script src="js/gantt.js?v=20261218a"></script>
 <script src="js/capacidade.js?v=20261222cf"></script>
@@ -1807,12 +1808,12 @@
 <script src="js/orcamento-word.js?v=20261011b"></script>
 <script src="js/orcamento-envio.js?v=20261222cf"></script>
 <script src="js/pasta-local.js?v=20261123a"></script>
-<script src="js/orc-perfis-logica.js?v=20261229i"></script>
-<script src="js/orc-perfis.js?v=20261229i"></script>
+<script src="js/orc-perfis-logica.js?v=20261229l"></script>
+<script src="js/orc-perfis.js?v=20261229l"></script>
 <script src="js/orcamentos.js?v=20261229j"></script>
 <script src="js/orcamento-cartoes-logica.js?v=20261229j"></script>
 <script src="js/orcamento-cartoes.js?v=20261229j"></script>
-<script src="js/pessoas-logica.js?v=20261229a"></script>
+<script src="js/pessoas-logica.js?v=20261229l"></script>
 <script src="js/horas-permissoes-logica.js?v=20261229a"></script>
 <script src="js/acessos-logica.js?v=20261223a"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
@@ -1848,6 +1849,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261229k"></script>
+<script src="js/app.js?v=20261229l"></script>
 </body>
 </html>

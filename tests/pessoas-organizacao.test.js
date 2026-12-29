@@ -174,19 +174,12 @@ test('eliminar um cargo deixa as pessoas sem cargo e diz quantas', () => {
   assert.deepEqual(s.recursos.map(r => [r.cargoId, r.papel]), [[null, ''], [null, ''], ['k2', 'Gestor'], [null, 'Texto antigo']]);
 });
 
-test('preço de custo de base do cargo: sugere-se só a quem ainda não tem custo', () => {
-  const s = comCargos();
-  s.cargos[0].precoCusto = 16;
-  s.cargos[1].precoCusto = null;
-  assert.equal(P.precoBaseDoCargo(s, 'k1'), 16);
-  assert.equal(P.precoBaseDoCargo(s, 'k2'), null);
-  assert.equal(P.precoBaseDoCargo(s, ''), null);
-  assert.equal(P.custoSugerido(s, { precoCusto: 0 }, 'k1'), 16);
-  assert.equal(P.custoSugerido(s, { precoCusto: '' }, 'k1'), 16);
-  assert.equal(P.custoSugerido(s, { precoCusto: 23 }, 'k1'), null);   // já tem custo: não se mexe
-  assert.equal(P.custoSugerido(s, { precoCusto: 0 }, 'k2'), null);    // cargo sem preço de base
-  s.cargos[1].precoCusto = 0;
-  assert.equal(P.precoBaseDoCargo(s, 'k2'), 0);
+test('perfil de orçamento: filtro e contagem de pessoas (só quem ainda está na empresa)', () => {
+  const s = { equipas: [], departamentos: [], recursos: [{ id: 'a', nome: 'A', perfilOrcamentoId: 'p1' }, { id: 'b', nome: 'B', perfilOrcamentoId: 'p1', ativo: false }, { id: 'c', nome: 'C' }] };
+  const ids = f => P.filtrarPessoas(s, s.recursos, f, '2026-12-29').map(r => r.id);
+  assert.deepEqual(ids({ perfilId: 'p1' }), ['a', 'b']);
+  assert.deepEqual(ids({ perfilId: '__sem' }), ['c']);
+  assert.deepEqual(P.contagensOrganizacao(s, '2026-12-29').porPerfil, { p1: 1 });
 });
 
 test('cargo da pessoa: o da lista ou, se ainda não tem, o texto que tinha; pesquisa de cargos', () => {

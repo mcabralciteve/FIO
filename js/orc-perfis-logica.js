@@ -47,6 +47,17 @@ const OrcPerfisLogica = {
     else return { erro: 'Campo desconhecido.' };
     return { perfil: p };
   },
+  // Uma pessoa com este perfil: os valores de referência só preenchem o que ela ainda não tem (0 ou vazio), nunca o que já
+  // tem. Devolve { precoCusto, precoVenda }, cada um com o valor a pôr ou null. Sem acesso ao custo do perfil, não o sugere.
+  sugerirPessoa(p, pessoa) {
+    const d = this.diferencas(p, pessoa), x = pessoa || {};
+    return { precoCusto: this.n(x.precoCusto) > 0 ? null : d.precoCusto, precoVenda: this.n(x.precoVenda) > 0 ? null : d.precoVenda };
+  },
+  // Os valores de referência diferentes dos da pessoa (null = igual, por preencher no perfil ou sem acesso).
+  diferencas(p, pessoa) {
+    const x = pessoa || {}, dif = (ref, seu) => (ref > 0 && ref !== this.n(seu) ? ref : null);
+    return { precoCusto: p && !p.custoOculto ? dif(p.precoCusto, x.precoCusto) : null, precoVenda: p ? dif(p.precoVenda, x.precoVenda) : null };
+  },
   linhaPerfil(p) { return { id: p.id, nome: p.nome, senioridade: p.senioridade, preco_venda: p.precoVenda, ordem: p.ordem, ativo: p.ativo }; },
   linhaCusto(p) { return { perfil_id: p.id, preco_custo: p.precoCusto }; }
 };

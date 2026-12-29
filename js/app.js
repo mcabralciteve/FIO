@@ -2727,6 +2727,7 @@ const App = {
     const comCargos = typeof Sync !== 'undefined' && Sync.temCargos === true;
     const cargoAtualId = comCargos ? (r.cargoId || ((this.state.cargos.find(c => PessoasLogica._norm(c.nome) === PessoasLogica._norm(r.papel)) || {}).id) || '') : '';
     const opcoesCargos = '<option value="">Sem cargo</option>' + [...this.state.cargos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.nome)}</option>`).join('');
+    const comPerfil = Sync.temPerfilPessoa === true && this.souAdmin();   // supabase/pessoa_perfil_orcamento.sql
     const cargoSoTexto = comCargos && r.papel && !cargoAtualId ? r.papel : '';
     const opcoesDepartamentos = '<option value="">Escolhe o departamento</option>' + [...this.state.departamentos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(d => `<option value="${escapeAttr(d.id)}">${escapeHtml(d.nome)}</option>`).join('') + (this.state.equipas.some(eq => !eq.departamentoId) ? '<option value="__sem">Sem departamento</option>' : '');
     // Nível no CRM (só o Administrador o muda). Quem é diretor ou líder tem sempre acesso: escolhe-se só entre ver e editar.
@@ -2746,11 +2747,12 @@ const App = {
       </div>
       <p class="hint" style="margin:0;" id="pessoaEquipaDica"></p>
       <p class="hint" style="margin:0;" id="pessoaDiretorDe" hidden></p>
+      ${comPerfil ? '<label>Perfil de orçamento <select id="pessoaPerfil" disabled><option value="">A carregar…</option></select></label>' : ''}
       <div class="row-2">
         <label>Preço custo (€/h) <input type="number" id="pessoaCusto" min="0" step="0.5" value="${r.precoCusto}"></label>
         <label>Preço venda (€/h) <input type="number" id="pessoaVenda" min="0" step="0.5" value="${r.precoVenda}"></label>
       </div>
-      <p class="hint" style="margin:0;" id="pessoaCustoBase" hidden></p>
+      <p class="hint" style="margin:0;" id="pessoaRefPerfil" hidden></p>
       <p class="hint" style="margin:0;">Margem bruta: <b id="pessoaMargem"></b></p>
       ${perfil ? `<label>Acesso à plataforma
         <select id="pessoaAcesso"><option value="user" ${perfil.papel === 'user' ? 'selected' : ''}>Utilizador</option><option value="admin" ${perfil.papel === 'admin' ? 'selected' : ''}>Administrador</option></select>
@@ -2803,23 +2805,31 @@ const App = {
     inpCusto.addEventListener('input', margem);
     inpVenda.addEventListener('input', margem);
     margem();
-    // Preço de custo de base do cargo: preenche-se sozinho só se a pessoa ainda não tem custo; se já tem outro, fica a sugestão.
-    const notaBase = q('#pessoaCustoBase');
-    const mostrarBase = () => {
-      const base = selCargo ? PessoasLogica.precoBaseDoCargo(this.state, selCargo.value) : null;
-      const custo = parseFloat(inpCusto.value) || 0;
-      if (base === null || custo === base) { notaBase.hidden = true; notaBase.innerHTML = ''; return; }
-      notaBase.hidden = false;
-      notaBase.innerHTML = `Custo de base deste cargo: <b>${base} €/h</b> <button type="button" class="btn btn-sm" id="btnUsarCustoBase">Usar</button>`;
-      q('#btnUsarCustoBase').addEventListener('click', () => { inpCusto.value = base; margem(); mostrarBase(); });
+    // Perfil de orçamento: preenche o custo e a venda só de quem ainda não os tem; se já tem outros, fica a referência ao lado.
+    const selPerfil = q('#pessoaPerfil'), notaRef = q('#pessoaRefPerfil');
+    const valores = () => ({ precoCusto: inpCusto.value, precoVenda: inpVenda.value });
+    const usar = v => { if (v.precoCusto !== null) inpCusto.value = v.precoCusto; if (v.precoVenda !== null) inpVenda.value = v.precoVenda; margem(); mostrarRef(); };
+    const perfilOrc = () => OrcPerfis.lista.find(p => p.id === selPerfil.value) || null;
+    const mostrarRef = () => {
+      const d = OrcPerfisLogica.diferencas(perfilOrc(), valores());
+      const partes = [d.precoCusto !== null ? `custo <b>${d.precoCusto} €/h</b>` : '', d.precoVenda !== null ? `venda <b>${d.precoVenda} €/h</b>` : ''].filter(Boolean);
+      notaRef.hidden = !partes.length;
+      notaRef.innerHTML = partes.length ? `Referência deste perfil: ${partes.join(' e ')} <button type="button" class="btn btn-sm">Usar</button>` : '';
+      if (partes.length) notaRef.querySelector('button').addEventListener('click', () => usar(d));
     };
-    if (selCargo) {
-      selCargo.addEventListener('change', () => {
-        const sug = PessoasLogica.custoSugerido(this.state, { precoCusto: parseFloat(inpCusto.value) || 0 }, selCargo.value);
-        if (sug !== null) { inpCusto.value = sug; margem(); }
-        mostrarBase();
+    if (selPerfil) {
+      OrcPerfis.garantir().then(() => {
+        // Se a lista não carregou, o campo fica parado e o perfil da pessoa não se altera ao guardar.
+        if (!OrcPerfis.carregado) { selPerfil.innerHTML = '<option value="">Não consegui carregar os perfis</option>'; return; }
+        selPerfil.innerHTML = '<option value="">Sem perfil</option>' + OrcPerfisLogica.escolhiveis(OrcPerfis.lista, r.perfilOrcamentoId)
+          .map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(OrcPerfisLogica.rotulo(p))}${p.ativo ? '' : ' (desativado)'}</option>`).join('');
+        selPerfil.value = OrcPerfis.lista.some(p => p.id === r.perfilOrcamentoId) ? r.perfilOrcamentoId : '';
+        selPerfil.disabled = false;
+        mostrarRef();
       });
-      if (!novo) mostrarBase();
+      selPerfil.addEventListener('change', () => usar(OrcPerfisLogica.sugerirPessoa(perfilOrc(), valores())));
+      inpCusto.addEventListener('change', mostrarRef);
+      inpVenda.addEventListener('change', mostrarRef);
     }
     inpNome.focus();
     q('#btnPessoaCancelar').addEventListener('click', () => this.fecharModal());
@@ -2840,6 +2850,7 @@ const App = {
         if (selCargo.value) PessoasLogica.atribuirCargo(this.state, r, selCargo.value);
         else if (r.cargoId || cargoAtualId) PessoasLogica.atribuirCargo(this.state, r, '');
       } else r.papel = q('#pessoaPapel').value.trim();
+      if (selPerfil && !selPerfil.disabled) r.perfilOrcamentoId = selPerfil.value || null;
       r.equipaId = equipaId;
       // Com equipa, o departamento é o dela; sem equipa, o que se escolheu ("Sem departamento" = nenhum).
       const depDaEquipa = deptDaEquipa(equipaId);
@@ -3056,11 +3067,11 @@ const App = {
     const departamentos = this.state.departamentos.filter(d => d.diretorId === deId);
     if (!equipas.length && !departamentos.length) { this.toast(`${de.nome} não lidera nenhuma equipa nem dirige nenhum departamento.`); return; }
     const cand = this.opcoesCandidatosCargo(deId);
-    if (!cand.total) { this.toast('Não há outras pessoas ativas, com conta na plataforma, para ficar com o cargo.'); return; }
+    if (!cand.total) { this.toast('Não há outras pessoas ativas, com conta na plataforma, para ficar com a função.'); return; }
     const sel = `<select data-escolha><option value="manter">Manter com ${escapeHtml(de.nome)}</option>${cand.html}</select>`;
     this.abrirModal(`Nova liderança — ${de.nome}`, `
-      <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(de.nome)}</b> — ${escapeHtml(PessoasLogica.rotuloEstado(de, DateUtil.todayISO()))}. Quem fica com o cargo herda os privilégios dele: gestão de horas, alocações, capacidade, férias e viaturas da equipa (Team Leader) ou do departamento (Diretor). Só aparecem pessoas ativas com conta.</p>
-      <table class="tabela-crud" style="width:100%;"><thead><tr><th>Cargo</th><th>Quem fica</th></tr></thead><tbody>
+      <p class="pagina-sub" style="margin-top:0;"><b>${escapeHtml(de.nome)}</b> — ${escapeHtml(PessoasLogica.rotuloEstado(de, DateUtil.todayISO()))}. Quem fica com a função herda os privilégios dela: gestão de horas, alocações, capacidade, férias e viaturas da equipa (Team Leader) ou do departamento (Diretor). Só aparecem pessoas ativas com conta.</p>
+      <table class="tabela-crud" style="width:100%;"><thead><tr><th>Função de liderança</th><th>Quem fica</th></tr></thead><tbody>
         ${equipas.map(e => `<tr data-equipa="${escapeAttr(e.id)}"><td>Líder da equipa <b>${escapeHtml(e.nome)}</b></td><td>${sel}</td></tr>`).join('')}
         ${departamentos.map(d => `<tr data-departamento="${escapeAttr(d.id)}"><td>Diretor do departamento <b>${escapeHtml(d.nome)}</b></td><td>${sel}</td></tr>`).join('')}
       </tbody></table>
@@ -3080,14 +3091,14 @@ const App = {
       const plano = PessoasLogica.planearNovaLideranca(this.state, deId, escolhas, { hojeISO: DateUtil.todayISO() });
       if (plano.erros.length) return erro(plano.erros.join(' '));
       const n = plano.equipas.length + plano.departamentos.length;
-      if (!n) return erro('Escolhe quem fica em pelo menos um cargo.');
-      if (!confirm(`${n} cargo(s) de liderança mudam de pessoa. Confirmas?`)) return;
+      if (!n) return erro('Escolhe quem fica em pelo menos uma função.');
+      if (!confirm(`${n} função(ões) de liderança mudam de pessoa. Confirmas?`)) return;
       const registo = PessoasLogica.aplicarNovaLideranca(this.state, plano, deId, this.perfilAtual()?.recursoId);
       this.persist();
       this.fecharModal();
       this.renderTudo();
       const aviso = await this.registarCargosNoHistorico(registo);
-      this.toast(`Feito: ${n} cargo(s) de liderança com nova pessoa.${aviso}`);
+      this.toast(`Feito: ${n} função(ões) de liderança com nova pessoa.${aviso}`);
       if (aoConcluir) aoConcluir();
     });
   },
@@ -6523,6 +6534,7 @@ const App = {
       if (!e || (f.departamentoId && e.departamentoId !== f.departamentoId)) delete f.equipaId;
     }
     if (f.cargoId && f.cargoId !== '__sem' && !this.state.cargos.some(c => c.id === f.cargoId)) delete f.cargoId;
+    if (f.perfilId && f.perfilId !== '__sem' && OrcPerfis.carregado && !OrcPerfis.lista.some(p => p.id === f.perfilId)) delete f.perfilId;
     if (g.departamentoId && g.departamentoId !== '__sem' && !deps.some(d => d.id === g.departamentoId)) delete g.departamentoId;
     const a = this.filtroOrg.acessos;
     if (a.departamentoId && !deps.some(d => d.id === a.departamentoId)) delete a.departamentoId;
@@ -6546,7 +6558,8 @@ const App = {
       pessoas: {
         departamentoId: opcoes(deps, 'Todos'),
         equipaId: opcoes(equipasDoFiltro.concat([['__sem', '— sem equipa —']]), 'Todas'),
-        cargoId: opcoes([...this.state.cargos].sort(porNome).map(c => [c.id, c.nome]).concat([['__sem', '— sem cargo —']]), 'Todos')
+        cargoId: opcoes([...this.state.cargos].sort(porNome).map(c => [c.id, c.nome]).concat([['__sem', '— sem cargo —']]), 'Todos'),
+        perfilId: opcoes(OrcPerfis.lista.map(p => [p.id, OrcPerfisLogica.rotulo(p)]).concat([['__sem', '— sem perfil —']]), 'Todos')
       },
       equipas: { departamentoId: opcoes(deps.concat([['__sem', '— sem departamento —']]), 'Todos') },
       departamentos: {},
@@ -6585,6 +6598,9 @@ const App = {
     const comPerfis = this.souAdmin();
     if (!comPerfis && this.abaOrg === 'perfis') this.abaOrg = 'pessoas';
     raiz.querySelectorAll('[data-pes-aba="perfis"]').forEach(b => { b.hidden = !comPerfis; });
+    const filtraPerfil = comPerfis && Sync.temPerfilPessoa === true;
+    if (filtraPerfil && !OrcPerfis.carregado && !OrcPerfis._pedido) OrcPerfis.garantir().then(() => this.atualizarOrganizacao());
+    raiz.querySelectorAll('[data-pes-f="perfilId"]').forEach(el => { el.parentElement.hidden = !filtraPerfil || !OrcPerfis.carregado; });
     raiz.querySelectorAll('[data-pes-aba="cargos"]').forEach(b => { b.hidden = !comCargos; });
     raiz.querySelectorAll('[data-pes-f="cargoId"]').forEach(el => { if (el.parentElement) el.parentElement.hidden = !comCargos; });
     raiz.querySelectorAll('[data-pes-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.pesAba === this.abaOrg));
@@ -6734,8 +6750,8 @@ const App = {
     this.atualizarOrganizacao();
   },
 
-  // Cargos (lista central; cada pessoa aponta para um). O preço de custo de base é só um ponto de partida: sugere-se ao dar o
-  // cargo a uma pessoa que ainda não tem custo; o custo de cada pessoa continua a ser o dela.
+  // Cargos (lista central; cada pessoa aponta para um): só dizem o que a pessoa é na organização. Os valores de referência estão
+  // nos perfis de orçamento; o custo antigo por cargo continua guardado na base, sem se mostrar nem usar.
   renderTabelaCargos() {
     const tbody = this.els.corpoTabelaCargos;
     if (!tbody) return;
@@ -6746,17 +6762,15 @@ const App = {
       const tr = document.createElement('tr');
       tr.dataset.id = c.id;
       if (this.selOrg.cargos === c.id) tr.classList.add('linha-selecionada');
-      const base = c.precoCusto === null || c.precoCusto === undefined ? '' : c.precoCusto;
       tr.innerHTML = `
         <td><input type="text" value="${escapeAttr(c.nome)}" data-campo="nome"></td>
-        <td><input type="number" min="0" step="0.5" value="${escapeAttr(base)}" data-campo="precoCusto" placeholder="—" style="width:110px;"></td>
         <td data-cont="porCargo" data-cid="${escapeAttr(c.id)}">0</td>`;
       tr.querySelectorAll('[data-campo]').forEach(inp => {
         inp.addEventListener('change', (e) => this.atualizarCargo(c.id, inp.dataset.campo, e.target.value));
       });
       tbody.appendChild(tr);
     });
-    if (!cargos.length && this.state.cargos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="3">Nenhum cargo com estes filtros.</td></tr>';
+    if (!cargos.length && this.state.cargos.length) tbody.innerHTML = '<tr class="pes-vazio"><td colspan="2">Nenhum cargo com estes filtros.</td></tr>';
     this.atualizarOrganizacao();
   },
   adicionarCargo() {
@@ -6775,10 +6789,6 @@ const App = {
     if (campo === 'nome') {
       const erro = PessoasLogica.renomearCargo(this.state, id, valor);
       if (erro) { this.toast(erro); this.renderTabelaCargos(); return; }
-    } else if (campo === 'precoCusto') {
-      const n = valor === '' ? null : Number(valor);
-      if (n !== null && !(n >= 0)) { this.toast('O preço de custo tem de ser um número igual ou superior a zero.'); this.renderTabelaCargos(); return; }
-      c.precoCusto = n;
     }
     this.persist();
     this.renderTabelaRecursosCentral();

@@ -64,3 +64,13 @@ test('horas do projeto: o nome do perfil acompanha a linha sem pessoa e chega ao
   const d = S.linhasDoOrcamento({ areas: [{ linhas: [{ seccao: 'consultoria', descricao: 'A', dados: { horas: 8, perfil_nome: 'Gestor' } }] }] });
   assert.equal(d[0].perfil, 'Gestor');
 });
+
+test('perfil na ficha da pessoa: só preenche o que falta; o resto fica como referência; custo sem acesso não se sugere', () => {
+  const p = { precoCusto: 30, precoVenda: 60, custoOculto: false };
+  assert.deepEqual(P.sugerirPessoa(p, { precoCusto: 0, precoVenda: '' }), { precoCusto: 30, precoVenda: 60 });
+  assert.deepEqual(P.sugerirPessoa(p, { precoCusto: '25', precoVenda: 0 }), { precoCusto: null, precoVenda: 60 });
+  assert.deepEqual(P.diferencas(p, { precoCusto: '25', precoVenda: '60' }), { precoCusto: 30, precoVenda: null });
+  assert.deepEqual(P.sugerirPessoa(Object.assign({}, p, { precoCusto: 0, custoOculto: true }), {}), { precoCusto: null, precoVenda: 60 });
+  assert.deepEqual(P.sugerirPessoa({ precoCusto: 0, precoVenda: 0 }, { precoCusto: 0 }), { precoCusto: null, precoVenda: null });
+  assert.deepEqual(P.sugerirPessoa(null, {}), { precoCusto: null, precoVenda: null });
+});

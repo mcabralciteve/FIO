@@ -39,7 +39,8 @@ const Sync = {
         id: r.id, nome: r.nome, email: r.email || '', papel: r.papel, equipa_id: r.equipaId || null,
         preco_venda: r.precoVenda, piloto_lembretes: !!r.pilotoLembretes
       }, this.temCustosPessoas ? {} : { preco_custo: r.precoCusto }, this.temCargos ? { cargo_id: r.cargoId || null } : {},
-      this.temDepartamentoPessoa ? { departamento_id: r.departamentoId || null } : {}));
+      this.temDepartamentoPessoa ? { departamento_id: r.departamentoId || null } : {},
+      this.temPerfilPessoa ? { perfil_orcamento_id: r.perfilOrcamentoId || null } : {}));
     await this.gravarCustos(antes, depois);
     // "departamentos.diretor_id" referencia recursos.id — só pode ser gravado DEPOIS de "recursos"
     // existir, por isso "departamentos" vai só a seguir a "recursos" (nunca antes de "equipas", já
@@ -427,6 +428,8 @@ const Sync = {
     this.temCargos = !car.error && (rec.data.length === 0 || 'cargo_id' in rec.data[0]);
     // Departamento próprio da pessoa (supabase/pessoa_departamento.sql); sem a coluna, só vale o da equipa.
     this.temDepartamentoPessoa = rec.data.length === 0 || 'departamento_id' in rec.data[0];
+    // Perfil de orçamento da pessoa (supabase/pessoa_perfil_orcamento.sql); sem a coluna, não se mostra nem se guarda.
+    this.temPerfilPessoa = rec.data.length > 0 && 'perfil_orcamento_id' in rec.data[0];
     if (car.error) console.warn('cargos ainda não existe no Supabase — corre supabase/cargos.sql. A app continua, com o cargo em texto livre.', car.error);
     // Sem a tabela nova (SQL por correr) lê-se o custo das colunas antigas; com ela, uma pessoa/cargo sem linha visível tem o custo oculto.
     this.temCustosPessoas = !rc.error && !cc.error;
@@ -454,7 +457,7 @@ const Sync = {
       const l = this.temCustosPessoas ? custoDaPessoa[r.id] : null;
       const custoOculto = this.temCustosPessoas && !l;
       return {
-      id: r.id, nome: r.nome, email: r.email || '', papel: r.papel, equipaId: r.equipa_id, cargoId: r.cargo_id || null, departamentoId: r.departamento_id || null,
+      id: r.id, nome: r.nome, email: r.email || '', papel: r.papel, equipaId: r.equipa_id, cargoId: r.cargo_id || null, departamentoId: r.departamento_id || null, perfilOrcamentoId: r.perfil_orcamento_id || null,
       precoCusto: custoOculto ? 0 : (Number(l ? l.preco_custo : r.preco_custo) || 0), custoOculto, precoVenda: Number(r.preco_venda) || 0,
       authUserId: r.auth_user_id, acesso: r.acesso, lembretesEmail: r.lembretes_email !== false, resumoSecoes: r.resumo_secoes || {},
       pilotoLembretes: !!r.piloto_lembretes,

@@ -287,7 +287,7 @@ test('CRM "Só ver": vale para cargo e atribuído, nunca para o Administrador; q
     utilizadores: [], departamentos: [], equipas: [{ id: 'e', liderId: 'lid' }]
   };
   assert.deepEqual(e.recursos.map(r => P.nivelCrm(r, e)), ['editar', 'ver', 'ver', 'editar', null]);
-  assert.deepEqual(e.recursos.map(r => P.rotuloAcessoCrm(r, e)), ['Editar (Administrador)', 'Só ver (por cargo)', 'Só ver (atribuído)', 'Editar (atribuído)', 'Sem acesso']);
+  assert.deepEqual(e.recursos.map(r => P.rotuloAcessoCrm(r, e)), ['Editar (Administrador)', 'Só ver (por função de liderança)', 'Só ver (atribuído)', 'Editar (atribuído)', 'Sem acesso']);
   assert.deepEqual(P.responsaveisCrm(e, HOJE).map(r => r.nome), ['Admin', 'Edita']);
   // uma escolha já gravada não desaparece da lista
   assert.deepEqual(P.responsaveisCrm(e, HOJE, 'ver').map(r => r.nome), ['Admin', 'Edita', 'Vê']);

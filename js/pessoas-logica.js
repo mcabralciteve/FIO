@@ -201,10 +201,10 @@ const PessoasLogica = {
   // e TER CONTA na plataforma (os privilégios exercem-se pelo login ligado à pessoa).
   candidatoACargo(estado, paraId, deId, hojeISO) {
     const para = (estado.recursos || []).find(r => r.id === paraId);
-    if (!para) return 'Escolhe a pessoa que fica com o cargo.';
+    if (!para) return 'Escolhe a pessoa que fica com a função de liderança.';
     if (paraId === deId) return 'A pessoa que fica não pode ser a mesma que sai.';
     if (this.estado(para, hojeISO || '9999-12-31') !== 'ativo') return `${para.nome} também sai da empresa — escolhe outra pessoa.`;
-    if (!(estado.utilizadores || []).some(u => u.recursoId === paraId)) return `${para.nome} ainda não tem conta na plataforma — só quem tem conta pode ter este cargo.`;
+    if (!(estado.utilizadores || []).some(u => u.recursoId === paraId)) return `${para.nome} ainda não tem conta na plataforma — só quem tem conta pode ter esta função.`;
     return '';
   },
   // escolhas: { [projetoId]: novoGestorId } — só projetos de que "deId" é gestor. Não altera nada.
@@ -319,7 +319,7 @@ const PessoasLogica = {
     return via !== 'admin' && r.crmSoVer ? 'ver' : 'editar';
   },
   rotuloAcessoCrm(r, estado) {
-    const via = { admin: 'Administrador', cargo: 'por cargo', atribuido: 'atribuído' }[this.acessoCrm(r, estado)];
+    const via = { admin: 'Administrador', cargo: 'por função de liderança', atribuido: 'atribuído' }[this.acessoCrm(r, estado)];
     return via ? `${this.nivelCrm(r, estado) === 'ver' ? 'Só ver' : 'Editar'} (${via})` : 'Sem acesso';
   },
   // Quem pode ser responsável por uma oportunidade/conta/tarefa: pessoas com conta, ativas e que podem editar o CRM.
@@ -352,20 +352,21 @@ const PessoasLogica = {
   // das equipas do departamento.
   contagensOrganizacao(estado, hojeISO) {
     const ativas = (estado.recursos || []).filter(r => !this.estaInativo(r, hojeISO));
-    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {};
+    const porEquipa = {}, equipasPorDep = {}, pessoasPorDep = {}, porCargo = {}, porPerfil = {};
     ativas.forEach(r => {
       if (r.equipaId) porEquipa[r.equipaId] = (porEquipa[r.equipaId] || 0) + 1;
       this.departamentosDaPessoa(r, estado).forEach(d => { pessoasPorDep[d] = (pessoasPorDep[d] || 0) + 1; });   // pela equipa, pelo departamento dado ou por ser Diretor
       if (r.cargoId) porCargo[r.cargoId] = (porCargo[r.cargoId] || 0) + 1;
+      if (r.perfilOrcamentoId) porPerfil[r.perfilOrcamentoId] = (porPerfil[r.perfilOrcamentoId] || 0) + 1;
     });
     (estado.equipas || []).forEach(eq => {
       if (!eq.departamentoId) return;
       equipasPorDep[eq.departamentoId] = (equipasPorDep[eq.departamentoId] || 0) + 1;
     });
-    return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, cargos: (estado.cargos || []).length, porEquipa, equipasPorDep, pessoasPorDep, porCargo };
+    return { pessoas: ativas.length, equipas: (estado.equipas || []).length, departamentos: (estado.departamentos || []).length, cargos: (estado.cargos || []).length, porEquipa, equipasPorDep, pessoasPorDep, porCargo, porPerfil };
   },
   // Filtros das listas (Configurações → Pessoas). Todos opcionais e combinados com "e"; valor vazio = sem filtro.
-  // Pessoas: texto (nome ou email, sem acentos nem maiúsculas), departamentoId, equipaId ('__sem' = sem equipa), cargo,
+  // Pessoas: texto (nome ou email, sem acentos nem maiúsculas), departamentoId, equipaId ('__sem' = sem equipa), cargo, perfilId ('__sem' = sem perfil),
   // acesso ('admin' | 'utilizador' | 'sem-conta'), crm ('editar' | 'ver' | 'sem'), estado ('na-empresa' = ativa ou a sair |
   // 'ativo' | 'a-sair' | 'inativo'). Quem já saiu aparece se o filtro de estado o permitir (sem filtro, aparece).
   _norm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); },
@@ -379,6 +380,7 @@ const PessoasLogica = {
       if (f.equipaId === '__sem' ? !!r.equipaId : (f.equipaId && r.equipaId !== f.equipaId)) return false;
       if (f.cargoId === '__sem' ? !!r.cargoId : (f.cargoId && r.cargoId !== f.cargoId)) return false;
       if (cargo && this._norm(r.papel) !== cargo) return false;
+      if (f.perfilId === '__sem' ? !!r.perfilOrcamentoId : (f.perfilId && r.perfilOrcamentoId !== f.perfilId)) return false;
       if (f.acesso) {
         const perfil = (estado.utilizadores || []).find(u => u.recursoId === r.id);
         const acesso = perfil ? (perfil.papel === 'admin' ? 'admin' : 'utilizador') : 'sem-conta';
@@ -441,17 +443,6 @@ const PessoasLogica = {
     const c = cargoId ? (estado.cargos || []).find(x => x.id === cargoId) : null;
     recurso.cargoId = c ? c.id : null;
     if (c) recurso.papel = c.nome; else if (!cargoId) recurso.papel = '';
-  },
-  // Preço de custo de base do cargo (€/h) ou null se não tiver.
-  precoBaseDoCargo(estado, cargoId) {
-    const c = cargoId ? (estado.cargos || []).find(x => x.id === cargoId) : null;
-    return c && c.precoCusto !== null && c.precoCusto !== undefined && c.precoCusto !== '' && Number(c.precoCusto) >= 0 ? Number(c.precoCusto) : null;
-  },
-  // Ao dar um cargo a uma pessoa: o custo de base só é sugerido para quem ainda não tem custo (0 ou vazio). Quem já tem
-  // um custo seu mantém-no — o custo é de cada pessoa; o do cargo é só o ponto de partida. Devolve o valor a sugerir ou null.
-  custoSugerido(estado, recurso, cargoId) {
-    const base = this.precoBaseDoCargo(estado, cargoId);
-    return base !== null && !(Number(recurso && recurso.precoCusto) > 0) ? base : null;
   },
   // Elimina o cargo; as pessoas ficam sem cargo. Devolve quantas pessoas ficaram sem cargo.
   removerCargo(estado, id) {
