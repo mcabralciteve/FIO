@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229z">
+<link rel="stylesheet" href="css/style.css?v=20261229za">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -150,7 +150,6 @@
     <button class="tab-btn" data-tab="alocacoes" id="tabBtnAlocacoes">Alocações</button>
     <button class="tab-btn" data-tab="capacidade" id="tabBtnCapacidade">Capacidade</button>
     <button class="tab-btn" data-tab="recursosPortefolio" id="tabBtnRecursosPort" title="Horas, custo e proveito por pessoa ou equipa, em vários projetos">Recursos</button>
-    <button class="tab-btn" data-tab="feriados" id="tabBtnFeriados">Feriados</button>
   </div>
   <div class="tabs-grupo" data-grupo="horas">
     <button class="tab-btn" data-tab="dia">Dia</button>
@@ -175,6 +174,7 @@
     <button class="tab-btn" data-tab="crmFunil" id="tabBtnCrmFunil">Comercial</button>
     <button class="tab-btn" data-tab="obsConfig" id="tabBtnObsConfig">Observatório I&amp;D</button>
     <button class="tab-btn" data-tab="cfgHoras">Horas</button>
+    <button class="tab-btn" data-tab="cfgAusencias">Ausências</button>
     <button class="tab-btn" data-tab="cfgEquipa">Equipa</button>
     <button class="tab-btn" data-tab="cfgViaturas">Viaturas</button>
     <button class="tab-btn" data-tab="cfgBackup" id="tabBtnCfgBackup" style="font-weight:700;color:var(--azul-esc);" title="Cópias de segurança dos dados, da estrutura, das contas e do código"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Cópias de segurança <span id="cfgBackupPonto" aria-hidden="true"></span></button>
@@ -1003,26 +1003,6 @@
   </div>
 </section>
 
-<!-- ===================== TAB: FERIADOS ===================== -->
-<section class="tab-panel" id="tab-feriados">
-  <div class="pagina">
-    <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Feriados</h2><p class="pagina-sub">Datas não úteis para toda a equipa (feriados nacionais/empresa) — ficheiro central.</p></div>
-      <button id="btnAddFeriado" class="btn btn-primary btn-sm">+ Feriado</button>
-    </div>
-    <div class="table-scroll">
-      <table class="tabela-crud" id="tabelaFeriados">
-        <thead><tr>
-          <th data-col="data" data-sort="data">Data<span class="col-resizer"></span></th>
-          <th data-col="descricao" data-sort="descricao">Descrição<span class="col-resizer"></span></th>
-          <th></th>
-        </tr></thead>
-        <tbody id="corpoTabelaFeriados"></tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
 <!-- ===================== TAB: AUSÊNCIAS ===================== -->
 <section class="tab-panel" id="tab-ausencias">
   <div class="pagina">
@@ -1078,7 +1058,7 @@
         <button type="button" class="btn btn-sm" data-aeq-meses="3">3 meses</button>
         <label class="aeq-so"><input type="checkbox" id="ausEquipaSo"> Só quem tem ausências</label>
       </div>
-      <div class="aeq-legenda"><span><i class="k-ferias"></i>Férias</span><span><i class="k-baixa"></i>Baixa</span><span><i class="k-formacao"></i>Formação</span><span><i class="k-outro"></i>Outro</span><span><i class="k-ferias pend"></i>Por aprovar</span><span><i class="p"></i>Fim de semana ou feriado</span></div>
+      <div class="aeq-legenda"><span id="ausEquipaTipos"></span><span><i class="k-ferias pend"></i>Por aprovar</span><span><i class="p"></i>Fim de semana ou feriado</span></div>
       <div class="ve-area" id="ausEquipaArea">
         <div class="aeq-mapa" id="ausEquipaMapa"></div>
         <aside class="ve-detalhe" id="ausEquipaDetalhe" aria-live="polite" hidden></aside>
@@ -1099,17 +1079,12 @@
           <b id="calFeriasAnoLabel" style="margin:0 6px;">—</b>
           <button type="button" class="btn-icon" id="btnAnoFeriasSeguinte" title="Ano seguinte"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></button>
         </label>
-        <label class="zoom-label">Tipo <select id="fCalAusTipo"><option value="">Todos</option><option>Férias</option><option>Baixa</option><option>Formação</option><option>Outro</option></select></label>
+        <label class="zoom-label">Tipo <select id="fCalAusTipo"><option value="">Todos</option></select></label>
         <label class="zoom-label">Estado <select id="fCalAusEstado"><option value="">Aprovadas e em aprovação</option><option value="aprovada">Aprovadas</option><option value="pendente">Em aprovação</option><option value="rejeitada">Rejeitadas</option></select></label>
       </div>
       <div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <span class="zoom-label" style="margin:0;">Marcar como</span>
-        <span id="calAusTipos" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="chip-projeto ativo" data-cal-aus-tipo="Férias"><span class="legend-swatch t-ferias"></span> Férias</button>
-          <button type="button" class="chip-projeto" data-cal-aus-tipo="Baixa"><span class="legend-swatch t-baixa"></span> Baixa</button>
-          <button type="button" class="chip-projeto" data-cal-aus-tipo="Formação"><span class="legend-swatch t-formacao"></span> Formação</button>
-          <button type="button" class="chip-projeto" data-cal-aus-tipo="Outro"><span class="legend-swatch t-outro"></span> Outro</button>
-        </span>
+        <span id="calAusTipos" style="display:inline-flex;gap:6px;flex-wrap:wrap;"></span>
         <span class="legend-row" style="margin:0 0 0 8px;">
           <span><span class="legend-swatch" style="background:var(--cinza-100);"></span> Livre</span>
           <span><span class="legend-swatch" style="background:repeating-linear-gradient(135deg,var(--cinza-300),var(--cinza-300) 3px,var(--cinza-100) 3px,var(--cinza-100) 6px);"></span> Fim de semana / feriado</span>
@@ -1214,20 +1189,32 @@
   </div>
 </section>
 
-<section class="tab-panel" id="tab-cfgEquipa">
+<section class="tab-panel" id="tab-cfgAusencias">
   <div class="pagina">
-    <div class="pagina-head"><div class="pagina-titulo"><h2>Equipa</h2><p class="pagina-sub">Ausências, cores de ocupação e correção das alocações sem horas.</p></div></div>
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Ausências</h2><p class="pagina-sub">Feriados, tipos de ausência e e-mail dos Recursos Humanos.</p></div></div>
     <div class="crm-abas" role="tablist" style="border-bottom:1px solid var(--contorno);margin-bottom:14px;">
-      <button type="button" class="crm-aba-btn ativo" role="tab" data-cfg-sub-btn="ausencias">Ausências</button>
-      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="ocupacao">Cores de ocupação</button>
-      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="alocacoes" title="Só o Administrador (mexe em todos os projetos)">Alocações sem horas</button>
+      <button type="button" class="crm-aba-btn ativo" role="tab" data-cfg-sub-btn="feriados">Feriados</button>
+      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="tipos">Tipos de ausência</button>
+      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="rh">E-mail dos RH</button>
     </div>
-    <div data-cfg-sub="ausencias">
+    <div data-cfg-sub="feriados" class="aus-cfg">
+      <p class="pagina-sub" style="margin-top:0;">Dias não úteis para toda a gente: não se marcam ausências nem se esperam horas nesses dias.</p>
+      <div id="cfgFeriados"></div>
+      <form id="formFeriado" class="aus-cfg-novo"><label>Data <input type="date" name="data"></label><label>Descrição <input type="text" name="descricao" maxlength="80"></label><button type="submit" class="btn">+ Feriado</button></form>
+    </div>
+    <div data-cfg-sub="tipos" class="aus-cfg" hidden>
+      <p class="pagina-sub" style="margin-top:0;">A mesma lista serve o calendário, a Vista de Equipa e o Registo do Dia. Todos passam pela aprovação e seguem para os RH.</p>
+      <div id="cfgTiposAusDia" class="aus-cfg-aviso" hidden></div>
+      <div id="cfgTiposAus"></div>
+      <form id="formTipoAus" class="aus-cfg-novo"><label>Nome <input type="text" name="nome" maxlength="60"></label><label>Cor <input type="color" name="cor" value="#0f766e" style="width:56px;padding:2px;"></label><button type="submit" class="btn">+ Tipo</button></form>
+      <p class="hint">Um tipo em uso não muda de nome nem se elimina, para as ausências antigas ficarem como estão. Desliga-se em "Disponível" e cria-se outro.</p>
+    </div>
+    <div data-cfg-sub="rh" hidden>
     <div class="card" style="max-width:480px;">
      <div>
-      <h3>Ausências</h3>
-      <p class="pagina-sub" style="margin-top:0;">Email de RH notificado (a par do Team Leader/Diretor da pessoa) quando uma ausência é aprovada e no mapa anual de férias.</p>
-      <label>Email de RH <input type="email" id="defEmailRH"></label>
+      <h3 style="margin-top:0;">E-mail dos RH</h3>
+      <p class="pagina-sub" style="margin-top:0;">Recebe os avisos de ausências aprovadas e o mapa anual de férias.</p>
+      <label>E-mail dos RH <input type="email" id="defEmailRH"></label>
      </div>
       <div class="barra-guardar">
         <span class="calc-line barra-msg" data-def-msg></span>
@@ -1235,7 +1222,17 @@
       </div>
     </div>
     </div>
-    <div data-cfg-sub="ocupacao" hidden>
+  </div>
+</section>
+
+<section class="tab-panel" id="tab-cfgEquipa">
+  <div class="pagina">
+    <div class="pagina-head"><div class="pagina-titulo"><h2>Equipa</h2><p class="pagina-sub">Cores de ocupação e correção das alocações sem horas.</p></div></div>
+    <div class="crm-abas" role="tablist" style="border-bottom:1px solid var(--contorno);margin-bottom:14px;">
+      <button type="button" class="crm-aba-btn ativo" role="tab" data-cfg-sub-btn="ocupacao">Cores de ocupação</button>
+      <button type="button" class="crm-aba-btn" role="tab" data-cfg-sub-btn="alocacoes" title="Só o Administrador (mexe em todos os projetos)">Alocações sem horas</button>
+    </div>
+    <div data-cfg-sub="ocupacao">
     <div class="card" style="max-width:480px;">
       <h3 style="margin-top:0;">Cores de Ocupação/Alocação</h3>
       <p class="pagina-sub" style="margin-top:0;">Limiares (% da capacidade diária de 8h) que definem as cores usadas em Capacidade, Alocações e nos avisos de sobreposição no Gantt. Abaixo do 1º limiar = com folga (azul); entre o 1º e o 2º = confortável (verde); entre o 2º e o 3º = perto do limite (amarelo); acima do 3º = sobre-alocado (vermelho) — exatamente no 3º (ex.: 100%) ainda é perto do limite.</p>
@@ -1883,7 +1880,7 @@
 <script src="js/progresso-logica.js?v=20261108a"></script>
 <script src="js/xlsx-estilo.js?v=20261217a"></script>
 <script src="js/previsao-logica.js?v=20261229m"></script>
-<script src="js/previsao.js?v=20261229t"></script>
+<script src="js/previsao.js?v=20261229za"></script>
 <script src="js/faturacao-logica.js?v=20261229b"></script>
 <script src="js/faturacao.js?v=20261229a"></script>
 <script src="js/comparar-logica.js?v=20261223d"></script>
@@ -1898,11 +1895,13 @@
 <script src="js/navegacao.js?v=20261112a"></script>
 <script src="js/intervalo-horas.js?v=20261120a"></script>
 <script src="js/registo-repeticao-logica.js?v=20261229k"></script>
-<script src="js/ausencias-calendario.js?v=20261229q"></script>
+<script src="js/ausencias-calendario.js?v=20261229za"></script>
+<script src="js/ausencias-config-logica.js?v=20261229za"></script>
+<script src="js/ausencias-config.js?v=20261229za"></script>
 <script src="js/ausencias-equipa-logica.js?v=20261229v"></script>
-<script src="js/ausencias-equipa.js?v=20261229v"></script>
+<script src="js/ausencias-equipa.js?v=20261229za"></script>
 <script src="js/ausencias-pedidos-logica.js?v=20261229r"></script>
-<script src="js/ausencias-pedidos.js?v=20261229r"></script>
+<script src="js/ausencias-pedidos.js?v=20261229za"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
 <script src="js/orcprev-estado.js?v=20261229h"></script>
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
@@ -1916,6 +1915,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261229q"></script>
-<script src="js/app.js?v=20261229z"></script>
+<script src="js/app.js?v=20261229za"></script>
 </body>
 </html>

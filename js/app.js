@@ -268,7 +268,6 @@ const App = {
       corpoTabelaEquipas: document.getElementById('corpoTabelaEquipas'),
       corpoTabelaDepartamentos: document.getElementById('corpoTabelaDepartamentos'),
       corpoTabelaCargos: document.getElementById('corpoTabelaCargos'),
-      corpoTabelaFeriados: document.getElementById('corpoTabelaFeriados'),
       corpoTabelaAusencias: document.getElementById('corpoTabelaAusencias'),
       btnEquipasCap: document.getElementById('btnEquipasCap'),
       painelEquipasCap: document.getElementById('painelEquipasCap'),
@@ -389,7 +388,6 @@ const App = {
       tabBtnAlocacoes: document.getElementById('tabBtnAlocacoes'),
       tabBtnCapacidade: document.getElementById('tabBtnCapacidade'),
       tabBtnRecursosPort: document.getElementById('tabBtnRecursosPort'),
-      tabBtnFeriados: document.getElementById('tabBtnFeriados'),
       tabBtnAusencias: document.getElementById('tabBtnAusencias'),
       fAusDept: document.getElementById('fAusDept'),
       fAusEquipa: document.getElementById('fAusEquipa'),
@@ -413,7 +411,6 @@ const App = {
       btnSubmeterFerias: document.getElementById('btnSubmeterFerias'),
       resumoDecisoesFerias: document.getElementById('resumoDecisoesFerias'),
       btnSubmeterDecisoesFerias: document.getElementById('btnSubmeterDecisoesFerias'),
-      btnAddFeriado: document.getElementById('btnAddFeriado'),
       btnAddAusencia: document.getElementById('btnAddAusencia'),
       defEmail1: document.getElementById('defEmail1'),
       defEmail2: document.getElementById('defEmail2'),
@@ -3872,36 +3869,6 @@ const App = {
     this.renderRegistoDia();
   },
 
-  // ---------- Feriados ----------
-  // Datas não úteis para toda a gente (feriados nacionais/empresa) — só o Administrador edita; um
-  // Team Leader/Diretor só as vê (contexto para as ausências da sua equipa), nunca as altera.
-  adicionarFeriado() {
-    if (!this.souAdmin()) return;
-    this.state.feriados.push(this.novoFeriadoObj(DateUtil.todayISO(), 'Novo feriado'));
-    this.persist();
-    this.renderTabelaFeriados();
-    this.renderTabelaTarefas();
-    this.renderCapacidade();
-  },
-  eliminarFeriado(id) {
-    if (!this.souAdmin()) return;
-    this.state.feriados = this.state.feriados.filter(f => f.id !== id);
-    this.persist();
-    this.renderTabelaFeriados();
-    this.renderTabelaTarefas();
-    this.renderCapacidade();
-  },
-  atualizarFeriado(id, campo, valor) {
-    if (!this.souAdmin()) return;
-    const f = this.state.feriados.find(x => x.id === id);
-    if (!f) return;
-    if (campo === 'data' && !this.anoDataPlausivel(valor)) return;
-    f[campo] = valor;
-    this.persist();
-    this.renderTabelaTarefas();
-    this.renderCapacidade();
-  },
-
   // ---------- Ausências ----------
   // Administrador gere ausências de qualquer consultor; Team Leader/Diretor gere as da sua própria
   // equipa/departamento (recursosDaMinhaLideranca — o mesmo âmbito já usado no Registo de Horas e
@@ -4072,7 +4039,7 @@ const App = {
     this.toast('Ausência rejeitada.');
   },
   // Endereços a notificar sobre uma ausência: o Team Leader da equipa da pessoa, o Diretor do
-  // departamento dessa equipa, e o email de RH configurado em Configurações → Equipa — cada um
+  // departamento dessa equipa, e o email de RH configurado em Configurações → Ausências — cada um
   // só entra se existir e tiver email preenchido (nunca bloqueia o fluxo por faltar algum).
   destinatariosAusencia(ausencia) {
     return this.destinatariosParaRecurso(ausencia.recursoId);
@@ -5023,7 +4990,7 @@ const App = {
     if (this.abaOrg === 'acessos') this.renderTabelaAcessos();
     this.renderTabelaEquipas();
     this.renderTabelaTiposTrabalho();
-    this.renderTabelaFeriados();
+    AusConfig.render();
     this.renderFormReservaViatura();
     this.renderTabelaReservasViatura();
     this.renderDefinicoes();
@@ -5065,7 +5032,7 @@ const App = {
     // "Faturação" fica só para Gestor de Projeto — um Team Leader puro (sem ser também gestor de
     // nenhum projeto) não gere dinheiro de projeto nenhum só por liderar pessoas.
     if (e.grupoBtnEquipa) e.grupoBtnEquipa.style.display = equipaOk ? '' : 'none';
-    if (!equipaOk && ['alocacoes', 'capacidade', 'recursosPortefolio', 'feriados'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!equipaOk && ['alocacoes', 'capacidade', 'recursosPortefolio'].includes(this.abaAtiva)) this.irParaAba('dashboard');
     // "Comercial" (CRM): só Administradores, Diretores e Team Leaders — o mesmo critério das regras da
     // base de dados (ver crm_tem_acesso em schema.sql), que é quem realmente protege os dados.
     const verCrm = Crm.podeVer();
@@ -5077,12 +5044,9 @@ const App = {
     if (!verObs && (this.abaAtiva === 'obsInteresses' || this.abaAtiva === 'obsCalls')) this.irParaAba('dashboard');
     if (e.tabBtnAlocacoes) e.tabBtnAlocacoes.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
     if (e.tabBtnCapacidade) e.tabBtnCapacidade.style.display = ((admin || gestorDeAlgo || liderDeAlgo) && equipaOk) ? '' : 'none';
-    // "Feriados" (nacionais/empresa, ficheiro central) é só do Administrador ver e editar — não tem
-    // nada de pessoal para mostrar a mais ninguém. "Ausências" (separador irmão) abre a toda a
-    // gente: cada um gere as suas próprias (sujeitas a aprovação — ver
+    // "Ausências" abre a toda a gente: cada um gere as suas próprias (sujeitas a aprovação — ver
     // App.adicionarAusencia/aprovarAusencia), Team Leader/Diretor gere também as da sua equipa/
     // departamento.
-    if (e.tabBtnFeriados) e.tabBtnFeriados.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
     // "Análise" de horas: só Administradores e Team Leaders/Diretores (cada um vê o seu âmbito).
     if (e.tabBtnAnalise) e.tabBtnAnalise.style.display = this.podeVerAnalise() ? '' : 'none';
     if (!this.podeVerAnalise() && this.abaAtiva === 'analise') this.irParaAba('dashboard');
@@ -5100,7 +5064,6 @@ const App = {
     // Forecast comercial: separador do Comercial — quem tem acesso ao Comercial (a base de dados já só deixa ler o CRM a essas pessoas).
     if (e.tabBtnForecast) e.tabBtnForecast.style.display = ForecastComercial.podeVer() ? '' : 'none';
     if (!ForecastComercial.podeVer() && this.abaAtiva === 'forecast') this.irParaAba('dashboard');
-    if (e.btnAddFeriado) e.btnAddFeriado.style.display = (admin || this.podeConfigurarModulo('equipa')) ? '' : 'none';
     // "Vista de Equipa" (calendário de ausências por dia, colorido por pessoa) só para quem lidera/
     // dirige alguma coisa, ou Admin — para os outros não há aqui equipa nenhuma para ver.
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.style.display = (admin || liderDeAlgo) ? '' : 'none';
@@ -5114,7 +5077,7 @@ const App = {
     if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';   // Faturação = parte de Projetos
     // Configurações por módulo: cada separador só aparece a quem tem «Gerir» nesse módulo (Pessoas e Cópias de segurança: só o Administrador).
     const cfgOk = m => this.podeConfigurarModulo(m);
-    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgAusencias: AusConfig.podeVer(), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
     const subAlocacoes = document.querySelector('#tab-cfgEquipa [data-cfg-sub-btn="alocacoes"]');
     if (subAlocacoes) subAlocacoes.hidden = !admin;   // corrige alocações em todos os projetos: só o Administrador
     Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
@@ -5135,7 +5098,7 @@ const App = {
       const btn = document.getElementById(id);
       if (btn) btn.style.display = admin ? '' : 'none';
     });
-    if (cfgTabs[this.abaAtiva] === false || (this.abaAtiva === 'feriados' && !cfgOk('equipa'))) this.irParaAba('dashboard');
+    if (cfgTabs[this.abaAtiva] === false) this.irParaAba('dashboard');
     // "gestorDeAlgo" já inclui souAdmin() (ver souGestorDeAlgumProjeto) — não precisa de "!admin"
     // à parte em nenhuma destas condições.
     if ((!equipaOk || (!gestorDeAlgo && !liderDeAlgo)) && (this.abaAtiva === 'capacidade' || this.abaAtiva === 'alocacoes')) this.irParaAba('dashboard');
@@ -6990,16 +6953,18 @@ const App = {
     const tipos = [...this.state.tiposTrabalho].sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
     tipos.forEach(tt => {
       const tr = document.createElement('tr');
+      // Um tipo de ausência em uso não muda de nome nem se elimina (ver Configurações → Ausências).
+      const preso = tt.criaAusencia && (AusConfigLogica.ehPadrao(tt.nome) || AusConfig.emUso(tt)) ? 'disabled title="Tipo de ausência em uso ou de origem: gere-se em Configurações → Ausências."' : '';
       tr.innerHTML = `
-        <td><input type="text" value="${escapeAttr(tt.nome)}" data-campo="nome"></td>
+        <td><input type="text" value="${escapeAttr(tt.nome)}" data-campo="nome" ${preso}></td>
         <td><input type="color" value="${escapeAttr(tt.cor || '#64748b')}" data-campo="cor" style="width:44px;padding:2px;"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.ativo ? 'checked' : ''} data-campo="ativo"></td>
-        <td style="text-align:center;"><input type="checkbox" ${tt.criaAusencia ? 'checked' : ''} data-campo="criaAusencia" title="No Registo do Dia, este tipo pode ser registado por DIAS (período início/fim; cria uma Ausência, a mesma coisa que Feriados &amp; Ausências, que a Capacidade já usa) ou só por HORAS de um dia (fica um registo normal, sem projeto)."></td>
+        <td style="text-align:center;"><input type="checkbox" ${tt.criaAusencia ? 'checked' : ''} data-campo="criaAusencia" ${preso ? 'disabled' : ''} title="No Registo do Dia, este tipo pode ser registado por DIAS (período início/fim; cria uma Ausência, a mesma do Calendário de Ausências, que a Capacidade já usa) ou só por HORAS de um dia (fica um registo normal, sem projeto)."></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.comercial ? 'checked' : ''} data-campo="comercial" ${Sync.temComercial === false ? 'disabled' : ''} title="${Sync.temComercial === false ? 'Corre primeiro supabase/registo_comercial.sql no Supabase.' : 'No registo de horas, este tipo oferece a associação a um cliente e a uma oportunidade do CRM.'}"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.candidatura ? 'checked' : ''} data-campo="candidatura" ${Sync.temCandidatura === false ? 'disabled' : ''} title="${Sync.temCandidatura === false ? 'Corre primeiro supabase/horas_candidaturas.sql no Supabase.' : 'No registo de horas, este tipo exige escolher uma candidatura (oportunidade de I&amp;D em curso). Tira a marca Comercial.'}"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.notasObrigatorias ? 'checked' : ''} data-campo="notasObrigatorias" ${Sync.temNotasObrig === false ? 'disabled' : ''} title="${Sync.temNotasObrig === false ? 'Corre primeiro supabase/tipos_notas_obrigatorias.sql no Supabase.' : 'No registo de horas, este tipo só se grava com o campo Notas preenchido (para se saber em que foi gasto o tempo).'}"></td>
         <td><select data-campo="orcprevAtividade" ${Sync.temOrcprevTipos === false ? 'disabled' : ''} title="${Sync.temOrcprevTipos === false ? 'Corre primeiro supabase/orcprev_integracao.sql no Supabase.' : 'Atividade do orcprev para onde vão as horas deste tipo. Em branco = não são enviadas ao orcprev.'}"><option value="">— não enviar —</option>${OrcprevLogica.ATIVIDADES.map(([cod, nome]) => `<option value="${cod}" ${tt.orcprevAtividade === cod ? 'selected' : ''}>${escapeHtml(nome)}</option>`).join('')}</select></td>
-        <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
+        <td class="col-acoes"><button class="btn-icon" ${preso || 'title="Eliminar"'}>${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="orcprevAtividade"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'orcprevAtividade', e.target.value));
       tr.querySelector('[data-campo="comercial"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'comercial', e.target.checked));
       tr.querySelector('[data-campo="candidatura"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'candidatura', e.target.checked));
@@ -7078,25 +7043,7 @@ const App = {
     btn.innerHTML = escapeHtml('Equipas: ' + (!nomes.length ? 'todas' : nomes.length <= 2 ? nomes.join(', ') : nomes.length + ' selecionadas')) + ' ' + Icones.svg('chevron-down', 14);
   },
 
-  // ---------- Tab: Feriados & Ausências ----------
-  renderTabelaFeriados() {
-    const tbody = this.els.corpoTabelaFeriados;
-    tbody.innerHTML = '';
-    const admin = this.souAdmin();
-    const feriados = this.aplicarOrdenacaoTabela('tabelaFeriados', this.state.feriados, (f, campo) => campo === 'descricao' ? (f.descricao || '').toLowerCase() : f.data);
-    feriados.forEach(f => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><input type="date" value="${f.data}" data-campo="data" ${admin ? '' : 'disabled'}></td>
-        <td><input type="text" value="${escapeAttr(f.descricao)}" data-campo="descricao" style="min-width:200px" ${admin ? '' : 'disabled'}></td>
-        <td class="col-acoes">${admin ? '<button class="btn-icon" title="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}</td>`;
-      tr.querySelectorAll('input[data-campo]').forEach(inp => {
-        inp.addEventListener('change', () => this.atualizarFeriado(f.id, inp.dataset.campo, inp.value));
-      });
-      if (admin) tr.querySelector('button').addEventListener('click', () => this.eliminarFeriado(f.id));
-      tbody.appendChild(tr);
-    });
-  },
+  // ---------- Ausências: Lista ----------
   // Partilhado pela Lista e pela Vista de Equipa (ver aplicarModoAusencias) — os três <select>s são
   // os mesmos nos dois modos, só muda o que se faz com o resultado.
   aplicarFiltrosAusencias() {
@@ -7162,7 +7109,7 @@ const App = {
         <td><select data-campo="recursoId" ${podeReatribuir ? '' : 'disabled'}>${opcoesRecursos}</select></td>
         <td>
           <select data-campo="tipo" ${podeGerir ? '' : 'disabled'}>
-            ${['Férias', 'Baixa', 'Formação', 'Outro'].map(op => `<option ${a.tipo === op ? 'selected' : ''}>${op}</option>`).join('')}
+            ${[...new Set([...AusConfig.disponiveis().map(t => t.nome), a.tipo])].map(op => `<option ${a.tipo === op ? 'selected' : ''}>${escapeHtml(op)}</option>`).join('')}
           </select>
         </td>
         <td><input type="date" value="${a.dataInicio}" data-campo="dataInicio" ${podeGerir ? '' : 'disabled'}></td>
@@ -7228,12 +7175,12 @@ const App = {
 
   // ---------- Calendário de Ausências ----------
   // (Os nomes "Ferias" ficaram de quando este calendário só marcava férias.) Vê-se o ano inteiro de UMA pessoa; escolhe-se o
-  // tipo (Férias/Baixa/Formação/Outro) e clica-se nos dias — fins de semana e feriados vêm bloqueados. Um clique nunca grava:
+  // tipo (os de Configurações → Ausências) e clica-se nos dias — fins de semana e feriados vêm bloqueados. Um clique nunca grava:
   // só "Submeter alterações" envia a diferença face ao que estava gravado (regras em js/ausencias-calendario.js). O resumo por
   // cima mostra os dias aprovados e em aprovação dessa pessoa — o mesmo para ela, para o seu Team Leader/Diretor e para o Admin.
   garantirCalendarioFerias() {
     if (!this.calFeriasAno) this.calFeriasAno = new Date().getFullYear();
-    if (!AusenciasCal.TIPOS.includes(this.calAusTipo)) this.calAusTipo = 'Férias';
+    if (!AusConfig.disponiveis().some(t => t.nome === this.calAusTipo)) this.calAusTipo = 'Férias';
     if (!this.filtrosCalAus) this.filtrosCalAus = { dept: '', equipa: '' };
     if (!this.filtroVerAus) this.filtroVerAus = { tipo: '', estado: '' };   // o que mostrar: tipo e estado de aprovação
     if (this.calFeriasRecursoId === null) {
@@ -7316,7 +7263,7 @@ const App = {
     this.renderCalendarioFerias();
   },
   escolherTipoCalAus(tipo) {
-    if (!AusenciasCal.TIPOS.includes(tipo)) return;
+    if (!AusConfig.disponiveis().some(t => t.nome === tipo)) return;
     this.calAusTipo = tipo;
     this.renderCalendarioFerias();
   },
@@ -7337,11 +7284,11 @@ const App = {
     if (!f.tipo && !f.estado) return null;
     const pendente = this.registoPendenteNoDia(iso, recursoId);
     if (pendente && this.podeDecidirAusencia(pendente)) {
-      return !this.decisoesFerias.has(pendente.id) && !AusenciasCal.passaFiltro(pendente.tipo, 'pendente', f) ? { tipo: pendente.tipo, estado: 'pendente' } : null;
+      return !this.decisoesFerias.has(pendente.id) && !AusenciasCal.passaFiltro(pendente.tipo, 'pendente', f, AusConfig.tipos()) ? { tipo: pendente.tipo, estado: 'pendente' } : null;
     }
     const g = gravado.get(iso);
     if (!g || g.tipo !== this.calFeriasSelecao.get(iso) || this.motivoDiaBloqueadoFerias(iso)) return null;
-    return AusenciasCal.passaFiltro(g.tipo, g.estado, f) ? null : { tipo: g.tipo, estado: g.estado };
+    return AusenciasCal.passaFiltro(g.tipo, g.estado, f, AusConfig.tipos()) ? null : { tipo: g.tipo, estado: g.estado };
   },
   // Um dia que já tem um pedido pendente, visto por quem o pode decidir (nunca a própria pessoa — ver podeDecidirAusencia),
   // entra num ciclo de decisão em vez de marcar/desmarcar: cada clique passa o registo INTEIRO (um pedido é sempre um
@@ -7382,7 +7329,7 @@ const App = {
         const pendente = this.registoPendenteNoDia(iso, recursoId);
         const emDecisao = pendente && this.podeDecidirAusencia(pendente);
         const classes = ['dia-ferias'];
-        let titulo;
+        let titulo, estilo = '';
         const escondido = this.diaForaDoFiltro(iso, recursoId, gravado);
         if (escondido) {
           classes.push('fora-filtro');
@@ -7398,7 +7345,8 @@ const App = {
           else if (tipo) {
             const g = gravado.get(iso);
             const igual = g && g.tipo === tipo;
-            classes.push('t-' + AusenciasCal.classe(tipo));
+            const m = AusConfig.marca(tipo);
+            classes.push(m.cls); estilo = m.estilo;
             if (igual && g.estado === 'pendente') classes.push('por-aprovar');
             if (!igual) classes.push('por-submeter');
             titulo = `${tipo} — ${igual ? (g.estado === 'pendente' ? 'em aprovação' : 'aprovada') : 'por submeter'} — clica para desmarcar`;
@@ -7414,7 +7362,7 @@ const App = {
           }
         }
         if (iso === hojeISO) classes.push('hoje');
-        html += `<div class="${classes.join(' ')}" data-dia-ferias="${iso}" title="${escapeAttr(titulo)}">${cursor.getDate()}</div>`;
+        html += `<div class="${classes.join(' ')}" style="${estilo}" data-dia-ferias="${iso}" title="${escapeAttr(titulo)}">${cursor.getDate()}</div>`;
       }
       cursor = DateUtil.addDays(cursor, 1);
     }
@@ -7449,8 +7397,13 @@ const App = {
       if (lblPessoa) lblPessoa.style.display = varios ? '' : 'none';
     }
     if (e.calFeriasAnoLabel) e.calFeriasAnoLabel.textContent = this.calFeriasAno;
-    document.querySelectorAll('#calAusTipos [data-cal-aus-tipo]').forEach(b => b.classList.toggle('ativo', b.dataset.calAusTipo === this.calAusTipo));
-    if (e.fCalAusTipo) e.fCalAusTipo.value = this.filtroVerAus.tipo;
+    document.getElementById('calAusTipos').innerHTML = AusConfig.disponiveis().map(t => `<button type="button" class="chip-projeto${t.nome === this.calAusTipo ? ' ativo' : ''}" data-cal-aus-tipo="${escapeAttr(t.nome)}">${AusConfig.amostra(t.nome)} ${escapeHtml(t.nome)}</button>`).join('');
+    if (e.fCalAusTipo) {
+      const tipos = AusConfig.tipos();
+      if (!tipos.some(t => t.nome === this.filtroVerAus.tipo)) this.filtroVerAus.tipo = '';
+      e.fCalAusTipo.innerHTML = '<option value="">Todos</option>' + tipos.map(t => `<option value="${escapeAttr(t.nome)}">${escapeHtml(t.nome)}</option>`).join('');
+      e.fCalAusTipo.value = this.filtroVerAus.tipo;
+    }
     if (e.fCalAusEstado) e.fCalAusEstado.value = this.filtroVerAus.estado;
     const recurso = this.state.recursos.find(r => r.id === this.calFeriasRecursoId);
     if (!recurso) {
@@ -7468,7 +7421,7 @@ const App = {
     this._calBase = baseNova;
     this._calRetirar = this.diasARetirar(recurso.id);
     const rejeitadas = this.filtroVerAus.estado === 'rejeitada'
-      ? AusenciasCal.mapaRejeitadas(ausencias.filter(a => AusenciasCal.passaFiltro(a.tipo, a.estado, this.filtroVerAus))) : null;
+      ? AusenciasCal.mapaRejeitadas(ausencias.filter(a => AusenciasCal.passaFiltro(a.tipo, a.estado, this.filtroVerAus, AusConfig.tipos()))) : null;
     let html = '';
     for (let mes = 0; mes < 12; mes++) html += this.construirMesFerias(this.calFeriasAno, mes, recurso.id, hojeISO, gravado, rejeitadas);
     e.calendarioFerias.innerHTML = html;
@@ -7500,7 +7453,7 @@ const App = {
   // aprovados e em aprovação, o mesmo para as outras ausências, e a lista dos períodos.
   htmlResumoCalAus(recurso, ausencias) {
     const ano = this.calFeriasAno, f = this.filtroVerAus, filtrado = !!(f.tipo || f.estado);
-    const r = AusenciasCal.resumo(ausencias, ano, iso => !!this.motivoDiaBloqueadoFerias(iso), f);
+    const r = AusenciasCal.resumo(ausencias, ano, iso => !!this.motivoDiaBloqueadoFerias(iso), f, AusConfig.tipos());
     const dias = n => `${n} dia${n === 1 ? '' : 's'}`;
     const aprovados = l => `<span><b>${l.aprovados}</b> aprovado${l.aprovados === 1 ? '' : 's'}</span>`;
     const pendentes = l => `<span class="${l.pendentes ? 'cal-aus-pend' : 'hint'}"><b>${l.pendentes}</b> em aprovação</span>`;
@@ -7508,7 +7461,7 @@ const App = {
       : f.estado === 'rejeitada' ? `<span><b>${l.rejeitados}</b> rejeitado${l.rejeitados === 1 ? '' : 's'}</span>`
         : `${aprovados(l)}${pendentes(l)}<span class="hint">total ${dias(l.aprovados + l.pendentes)}</span>`;
     const cartoes = r.linhas.map(l => `<div class="cal-aus-cartao">
-        <span class="cal-aus-cartao-tit"><span class="legend-swatch t-${AusenciasCal.classe(l.categoria)}"></span> ${escapeHtml(l.categoria)}</span>
+        <span class="cal-aus-cartao-tit">${AusConfig.amostra(l.categoria)} ${escapeHtml(l.categoria)}</span>
         ${contagens(l)}
       </div>`).join('');
     const semOutras = !filtrado && r.linhas.length === 1 ? `<span class="hint" style="align-self:center;">Sem outras ausências em ${ano}.</span>` : '';
@@ -8887,7 +8840,7 @@ const App = {
   // nova (.dia-mes-barra), porque aqui cada dia tem de ficar clicável para adicionar/editar.
   CAPACIDADE_DIA_REGISTO: 8,
   // Motivo por que não se pode registar horas neste dia para este recurso — fim de semana, feriado,
-  // ou uma ausência (férias, baixa, etc., já geridas em Feriados & Ausências) que o cubra — ou ''
+  // ou uma ausência (férias, baixa, etc., já geridas em Ausências) que o cubra — ou ''
   // se o dia estiver livre. Usado tanto para desenhar a grelha (esconde o "+ Adicionar") como para
   // validar, ao gravar, que a data escolhida/movida no popover não cai nesses dias.
   diaBloqueadoRegisto(iso, recurso) {
@@ -9448,9 +9401,8 @@ const App = {
     if (!ausencia) return;
     if (!this.possoGerirAusencia(ausencia)) return;
 
-    const tiposAusencia = this.state.tiposTrabalho.filter(tt => tt.criaAusencia);
-    const nomesTipos = tiposAusencia.map(tt => tt.nome);
-    if (!nomesTipos.includes(ausencia.tipo)) nomesTipos.push(ausencia.tipo); // preserva um tipo antigo/manual (ex.: vindo do separador Feriados & Ausências)
+    const nomesTipos = AusConfig.disponiveis().map(t => t.nome);
+    if (!nomesTipos.includes(ausencia.tipo)) nomesTipos.push(ausencia.tipo); // preserva um tipo antigo ou desligado
     const ROTULOS_ESTADO = { pendente: 'Pendente de aprovação', aprovada: 'Aprovada', rejeitada: 'Rejeitada' };
 
     const html = `
@@ -12342,7 +12294,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmOrcamentos: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmOrcamentos: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', ausencias: 'horas', dia: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgAusencias: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12365,7 +12317,8 @@ const App = {
     this.refazerAbaSuja(nome); // o que mudou enquanto este separador estava escondido (ver renderTudo)
     if (nome === 'dashboard') this.renderDashboard();
     if (nome === 'cfgBackup') this.verEstadoBackup();
-    if (nome === 'cfgHoras' || nome === 'cfgEquipa') this.subAbaCfg(nome);
+    if (nome === 'cfgAusencias') AusConfig.render();
+    if (nome === 'cfgHoras' || nome === 'cfgEquipa' || nome === 'cfgAusencias') this.subAbaCfg(nome);
     if (nome === 'gantt' && this._ganttSegmentoPendente) { this._ganttSegmentoPendente = false; this.renderProjetoSelect(); }
     if (nome === 'gantt') this.renderGanttAtual();
     if (nome === 'dia') { this.renderRegistoDia(); this.renderTabelaRegistos(); this.centrarHojeCalendario(); }
@@ -12654,7 +12607,7 @@ const App = {
       }
     });
   },
-  // Definições dos módulos, repartidas por Configurações → Horas (lembretes), Equipa (email de RH, limiares de ocupação) e Viaturas
+  // Definições dos módulos, repartidas por Configurações → Horas (lembretes), Ausências (email de RH), Equipa (limiares de ocupação) e Viaturas
   // (emails de reserva): cada uma só para quem tem «Gerir» nesse módulo.
   renderDefinicoes() {
     const e = this.els;
@@ -13671,13 +13624,13 @@ const App = {
     document.getElementById('btnAddEquipa').addEventListener('click', () => this.adicionarEquipa());
     document.getElementById('btnAddCargo').addEventListener('click', () => this.adicionarCargo());
     this.ligarOrganizacao();   // abas Pessoas/Equipas/Departamentos e ações sobre a linha selecionada
-    document.getElementById('btnAddFeriado').addEventListener('click', () => this.adicionarFeriado());
     document.getElementById('btnAddAusencia').addEventListener('click', () => this.adicionarAusencia());
     AusPedidos.ligar();
     if (e.btnModoAusLista) e.btnModoAusLista.addEventListener('click', () => this.alternarModoAusencias('lista'));
     if (e.btnModoAusEquipa) e.btnModoAusEquipa.addEventListener('click', () => this.alternarModoAusencias('equipa'));
     if (e.btnModoAusCalendario) e.btnModoAusCalendario.addEventListener('click', () => this.alternarModoAusencias('calendario'));
     AusEquipa.ligar();
+    AusConfig.ligar();
     if (e.selPessoaCalFerias) e.selPessoaCalFerias.addEventListener('change', () => this.selecionarPessoaCalFerias(e.selPessoaCalFerias.value));
     if (e.fCalAusDept) e.fCalAusDept.addEventListener('change', () => this.mudarFiltroCalAus());
     if (e.fCalAusEquipa) e.fCalAusEquipa.addEventListener('change', () => this.mudarFiltroCalAus());
@@ -14024,9 +13977,7 @@ const App = {
     this.ligarOrdenacaoTabela('tabelaRecursosCentral', { campo: 'nome', dir: 'asc' }, () => this.renderTabelaRecursosCentral());
     this.tornarColunasRedimensionaveis('tabelaEquipas', 'colunasEquipas');
     this.ligarOrdenacaoTabela('tabelaEquipas', { campo: 'nome', dir: 'asc' }, () => this.renderTabelaEquipas());
-    this.tornarColunasRedimensionaveis('tabelaFeriados', 'colunasFeriados');
     this.ligarOrdenacaoTabela('tabelaReservasViatura', { campo: 'criado', dir: 'desc' }, () => this.renderTabelaReservasViatura());
-    this.ligarOrdenacaoTabela('tabelaFeriados', { campo: 'data', dir: 'asc' }, () => this.renderTabelaFeriados());
     this.tornarColunasRedimensionaveis('tabelaAusencias', 'colunasAusencias');
     // Por omissão ordena por Estado (pendentes primeiro — são as que precisam de ação); clicar
     // noutro cabeçalho ordena por essa coluna normalmente, como em qualquer outra tabela.

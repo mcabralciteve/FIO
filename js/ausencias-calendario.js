@@ -8,19 +8,18 @@
 //    os dias que ficaram sem registo. Um período já aprovado em que ninguém tocou fica como está (não volta a aprovação);
 //  - fins de semana e feriados ("bloqueados") não se marcam nem contam, mas também não partem um período ao meio.
 const AusenciasCal = {
-  // Os tipos que se podem marcar no calendário. Os registos podem ter outros nomes (vêm dos tipos de trabalho que criam
-  // ausência, ex.: "Baixa Médica", "Ausência justificada"): mantêm o nome e caem numa destas categorias para a cor e o resumo.
+  // Os tipos de origem. Os que a app usa são os configurados (AusConfigLogica.tipos), que se passam em "lista"; sem lista valem
+  // estes. Um registo com um nome que já não existe mantém o nome e cai num deles para a cor e o resumo.
   TIPOS: ['Férias', 'Baixa', 'Formação', 'Outro'],
   _n(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); },
-  categoria(tipo) {
+  categoria(tipo, lista) {
+    if (lista) return (typeof AusConfigLogica !== 'undefined' ? AusConfigLogica : require('./ausencias-config-logica.js')).tipoDe(tipo, lista).nome;
     const t = this._n(tipo);
     if (t.includes('feria')) return 'Férias';
     if (t.includes('baixa')) return 'Baixa';
     if (t.includes('forma')) return 'Formação';
     return 'Outro';
   },
-  // Sufixo de classe CSS da categoria (ver .dia-ferias.t-… em css/style.css).
-  classe(tipo) { return { 'Férias': 'ferias', 'Baixa': 'baixa', 'Formação': 'formacao', 'Outro': 'outro' }[this.categoria(tipo)]; },
 
   // ---------- datas (ISO "AAAA-MM-DD", em UTC para não haver saltos de hora de verão) ----------
   _data(iso) { const [a, m, d] = String(iso).split('-').map(Number); return new Date(Date.UTC(a, m - 1, d)); },
@@ -51,12 +50,12 @@ const AusenciasCal = {
   },
 
   // ---------- Filtro "o que mostrar" (tipo e estado de aprovação) ----------
-  // filtro: { tipo: '' | uma de TIPOS, estado: '' | 'aprovada' | 'pendente' | 'rejeitada' }. Sem estado escolhido, as rejeitadas
+  // filtro: { tipo: '' | o nome de um tipo, estado: '' | 'aprovada' | 'pendente' | 'rejeitada' }. Sem estado escolhido, as rejeitadas
   // ficam de fora (como sempre no calendário).
   estadoDe(estado) { return estado === 'pendente' || estado === 'rejeitada' ? estado : 'aprovada'; },
-  passaFiltro(tipo, estado, filtro) {
+  passaFiltro(tipo, estado, filtro, lista) {
     const f = filtro || {}, e = this.estadoDe(estado);
-    return (!f.tipo || this.categoria(tipo) === f.tipo) && (f.estado ? e === f.estado : e !== 'rejeitada');
+    return (!f.tipo || this.categoria(tipo, lista) === f.tipo) && (f.estado ? e === f.estado : e !== 'rejeitada');
   },
   // Dias dos pedidos rejeitados, só para os mostrar quando se filtra por eles: dia → { tipo, motivo }.
   mapaRejeitadas(ausencias) {
@@ -120,18 +119,19 @@ const AusenciasCal = {
   // Devolve { linhas: [{ categoria, aprovados, pendentes }] (pela ordem de TIPOS; Férias aparece sempre), periodos: [...] }.
   // Com filtro (ver passaFiltro): só conta o que passa; com um tipo escolhido sai só essa categoria; a filtrar por rejeitadas
   // cada linha traz também "rejeitados".
-  resumo(ausencias, ano, bloqueado, filtro) {
+  resumo(ausencias, ano, bloqueado, filtro, lista) {
+    const nomes = lista ? lista.map(t => t.nome) : this.TIPOS;
     const f = filtro || {}, rejeitadas = f.estado === 'rejeitada';
     const prefixo = String(ano) + '-';
     const conta = {};
-    this.TIPOS.forEach(t => { conta[t] = Object.assign({ categoria: t, aprovados: 0, pendentes: 0 }, rejeitadas ? { rejeitados: 0 } : {}); });
+    nomes.forEach(t => { conta[t] = Object.assign({ categoria: t, aprovados: 0, pendentes: 0 }, rejeitadas ? { rejeitados: 0 } : {}); });
     (rejeitadas ? this.mapaRejeitadas(ausencias) : this.mapaDias(ausencias)).forEach((v, d) => {
-      if (!d.startsWith(prefixo) || bloqueado(d) || !this.passaFiltro(v.tipo, rejeitadas ? 'rejeitada' : v.estado, f)) return;
-      const c = conta[this.categoria(v.tipo)];
+      if (!d.startsWith(prefixo) || bloqueado(d) || !this.passaFiltro(v.tipo, rejeitadas ? 'rejeitada' : v.estado, f, lista)) return;
+      const c = conta[this.categoria(v.tipo, lista)];
       if (rejeitadas) c.rejeitados++; else if (v.estado === 'pendente') c.pendentes++; else c.aprovados++;
     });
-    const linhas = this.TIPOS.map(t => conta[t]).filter(c => f.tipo ? c.categoria === f.tipo : (c.categoria === 'Férias' || c.aprovados || c.pendentes || c.rejeitados));
-    const periodos = (ausencias || []).filter(a => a && this.passaFiltro(a.tipo || 'Outro', a.estado, f))
+    const linhas = nomes.map(t => conta[t]).filter(c => f.tipo ? c.categoria === f.tipo : (c.categoria === 'Férias' || c.aprovados || c.pendentes || c.rejeitados));
+    const periodos = (ausencias || []).filter(a => a && this.passaFiltro(a.tipo || 'Outro', a.estado, f, lista))
       .filter(a => String(a.dataInicio).slice(0, 4) === String(ano) || String(a.dataFim).slice(0, 4) === String(ano))
       .sort((a, b) => String(a.dataInicio).localeCompare(String(b.dataInicio)))
       .map(a => ({ tipo: a.tipo || 'Outro', dataInicio: a.dataInicio, dataFim: a.dataFim, estado: a.estado }));

@@ -39,6 +39,9 @@ const AusEquipa = {
       : `${this.MESES[this.mes].slice(0, 3)}${fim.getFullYear() !== this.ano ? ' ' + this.ano : ''} a ${this.MESES[fim.getMonth()].slice(0, 3).toLowerCase()} ${fim.getFullYear()}`;
     document.querySelectorAll('[data-aeq-meses]').forEach(b => { const s = Number(b.dataset.aeqMeses) === this.meses; b.classList.toggle('btn-primary', s); b.setAttribute('aria-pressed', s); });
     document.getElementById('ausEquipaSo').checked = this.soComAusencias;
+    // Legenda: os tipos disponíveis e os que aparecem neste período.
+    const L = AusConfig.tipos(), usados = new Set(barras.map(b => AusConfigLogica.tipoDe(b.tipo, L).nome));
+    document.getElementById('ausEquipaTipos').innerHTML = L.filter(t => t.ativo || usados.has(t.nome)).map(t => { const c = AusConfig.marca(t.nome); return `<span><i class="${c.cls}" style="${c.estilo}"></i>${escapeHtml(t.nome)}</span>`; }).join('');
     document.getElementById('ausEquipaNota').hidden = !mensal || m.linhas.length < 2;
 
     // Em 3 meses só se desenham as colunas com fundo próprio (bloqueadas e hoje): com muitas pessoas seriam milhares de células.
@@ -77,10 +80,10 @@ const AusEquipa = {
     this.renderDetalhe(bloq, aRetirar);
   },
   htmlBarra(b, mensal, sai) {
-    const s = !!this.sel && this.sel.barra === b.id;
+    const s = !!this.sel && this.sel.barra === b.id, m = AusConfig.marca(b.tipo);
     const texto = !mensal ? '' : b.tam > 4 ? `${b.tipo} · ${b.dias} d` : b.tam > 2 ? b.tipo : '';
     const rotulo = `${b.pessoa.nome}: ${b.tipo}, ${this.periodo(b)}, ${this.dias(b.dias)}${b.pendente ? ', por aprovar' : ''}${sai ? ', com pedido para retirar' : ''}`;
-    return `<button type="button" class="aeq-b k-${AusenciasCal.classe(b.tipo)}${b.pendente ? ' pend' : ''}${sai ? ' sai' : ''}${b.vemDeAntes ? ' esq' : ''}${b.continua ? ' drt' : ''}" style="grid-column:${b.col + 2}/span ${b.tam};grid-row:${b.faixa + 1}" data-aeq-barra="${escapeAttr(b.id)}" aria-pressed="${s}" aria-label="${escapeAttr(rotulo)}" title="${escapeAttr(rotulo)}">${escapeHtml(texto)}</button>`;
+    return `<button type="button" class="aeq-b ${m.cls}${b.pendente ? ' pend' : ''}${sai ? ' sai' : ''}${b.vemDeAntes ? ' esq' : ''}${b.continua ? ' drt' : ''}" style="${m.estilo}grid-column:${b.col + 2}/span ${b.tam};grid-row:${b.faixa + 1}" data-aeq-barra="${escapeAttr(b.id)}" aria-pressed="${s}" aria-label="${escapeAttr(rotulo)}" title="${escapeAttr(rotulo)}">${escapeHtml(texto)}</button>`;
   },
   renderDetalhe(bloq, aRetirar) {
     const el = document.getElementById('ausEquipaDetalhe');

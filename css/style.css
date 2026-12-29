@@ -1292,10 +1292,8 @@ td.occ-total,tr.cap-total th{background:var(--cinza-100);color:var(--cinza-900);
 .dia-ferias.selecionado{background:var(--accent-strong);color:#fff;font-weight:700;}
 /* Calendário de Ausências: uma cor por tipo (as mesmas nos botões "Marcar como" e nos cartões do resumo). */
 .dia-ferias.t-ferias,.legend-swatch.t-ferias{background:var(--azul);}
-.dia-ferias.t-baixa,.legend-swatch.t-baixa{background:#7c3aed;}
-.dia-ferias.t-formacao,.legend-swatch.t-formacao{background:#c2410c;}
-.dia-ferias.t-outro,.legend-swatch.t-outro{background:#64748b;}
-.dia-ferias.t-ferias,.dia-ferias.t-baixa,.dia-ferias.t-formacao,.dia-ferias.t-outro{color:#fff;font-weight:700;}
+.dia-ferias.t-cor,.legend-swatch.t-cor{background:var(--k);}
+.dia-ferias.t-ferias,.dia-ferias.t-cor{color:var(--kt,#fff);font-weight:700;}
 /* Em aprovação: contorno tracejado claro por dentro. Por submeter (marcado ou desmarcado agora): ponto no canto. */
 .dia-ferias.por-aprovar{outline:2px dashed #fde68a;outline-offset:-3px;}
 .dia-ferias.por-submeter{position:relative;}
@@ -2637,9 +2635,6 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 
 /* ---------- Ausências: Vista de Equipa (js/ausencias-equipa.js) ---------- */
 .k-ferias{--k:var(--azul);}
-.k-baixa{--k:#7c3aed;}
-.k-formacao{--k:#c2410c;}
-.k-outro{--k:#64748b;}
 :root[data-tema="escuro"] .k-ferias{--k:#2f77b5;}
 .aeq-topo{flex-wrap:wrap;}
 #ausEquipaArea > *{min-width:0;}
@@ -2666,7 +2661,7 @@ select.ac-sel:hover{border-color:var(--cinza-300,#cbd5e1);}
 .aeq-cab .aeq-c small{display:block;font-size:11px;font-weight:500;color:var(--cinza-500);}
 .aeq-cab .aeq-c.h{color:var(--info);}
 .aeq-b,.aeq-tot button.aeq-c{scroll-margin:0 12px 0 calc(var(--nome) + 12px);}
-.aeq-b{z-index:1;align-self:center;min-width:0;height:26px;margin:0 2px;padding:0 7px;border:0;border-radius:6px;background:var(--k);color:#fff;font:inherit;font-size:12px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
+.aeq-b{z-index:1;align-self:center;min-width:0;height:26px;margin:0 2px;padding:0 7px;border:0;border-radius:6px;background:var(--k);color:var(--kt,#fff);font:inherit;font-size:12px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
 .aeq-b.pend{padding:0 5px;border:2px dashed var(--k);background:color-mix(in srgb,var(--k) 16%,var(--branco));color:var(--cinza-900);}
 .aeq-b.sai{outline:2px dashed var(--vermelho);outline-offset:-2px;}
 .aeq-b.esq{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0;}
@@ -2738,3 +2733,18 @@ p.aloc-aviso{margin:4px 0 8px;font-size:13px;color:var(--vermelho);}
   .aloc-dia{min-height:0;border-left:none;}
   .aloc-semana{display:inline;}
 }
+#ausEquipaTipos{display:contents;}
+
+/* ---------- Configurações → Ausências (js/ausencias-config.js) ---------- */
+.aus-cfg{max-width:860px;}
+.aus-cfg-anos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.aus-cfg-falta{margin-left:auto;}
+.aus-cfg-aviso:not([hidden]){display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-bottom:12px;padding:12px 14px;border:1px solid var(--cinza-200);border-left:4px solid #f59e0b;border-radius:var(--radius);background:var(--branco);}
+.aus-cfg-prop{display:flex;flex-direction:row;align-items:center;gap:10px;margin:0;padding:8px 0;border-top:1px solid var(--cinza-200);font-weight:400;cursor:pointer;}
+.aus-cfg-prop input{width:auto;margin:0;}
+.aus-cfg-prop b{min-width:120px;}
+.aus-cfg-prop small{margin-left:auto;color:var(--cinza-500);text-align:right;}
+.aus-cfg-acoes{display:flex;gap:8px;margin-top:12px;}
+.aus-cfg-novo{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0;}
+.aus-cfg-novo label{margin:0;}
+.aus-cfg-selo{font-size:12px;color:var(--cinza-500);white-space:nowrap;}

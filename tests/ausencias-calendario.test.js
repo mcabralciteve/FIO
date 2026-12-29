@@ -15,7 +15,6 @@ test('categoria: os nomes dos tipos de trabalho caem numa das quatro categorias'
   assert.equal(C.categoria('Formação'), 'Formação');
   assert.equal(C.categoria('Ausência justificada'), 'Outro');
   assert.equal(C.categoria(''), 'Outro');
-  assert.equal(C.classe('Baixa Médica'), 'baixa');
 });
 
 test('seleção inicial: todos os dias dos registos não rejeitados, com o tipo de cada um', () => {

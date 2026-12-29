@@ -615,7 +615,7 @@ const Previsao = {
     if (destino === 'conclusao') { App.abrirModalConclusao(id); return; }   // abre por cima da Previsão, que se redesenha ao gravar
     if (destino !== 'fatura' && destino !== 'pessoa' && destino !== 'feriados') return;
     App.empurrarRetorno({ rotulo: 'Previsão', aba: 'previsao' });
-    if (destino === 'feriados') { App.irParaAba('feriados'); return; }
+    if (destino === 'feriados') { AusConfig.abrirFeriados(this.anoEscolhido(DateUtil.todayISO())); return; }
     if (destino === 'fatura') {
       // Sem os filtros de datas ou de registo que lá estivessem, para a fatura do aviso não ficar escondida.
       ['fFatDe', 'fFatAte', 'fFatNumRegisto'].forEach(k => { App.els[k].value = ''; });

@@ -95,7 +95,7 @@ const AusPedidos = {
   selo(p) { const r = AusPedidosLogica.rotulo(p, App.state, this.processos, this.hoje()); return `<span class="ausp-selo ${r.tom}">${escapeHtml(r.texto)}</span>`; },
   htmlLinhas(linhas) {
     const b = this.bloq();
-    return `<ul class="ausp-linhas">${AusPedidosLogica.liquidas(linhas, b).map(l => `<li>${l.acao === 'retirar' ? '<b class="ausp-retirar">Retirar</b> ' : ''}<span class="legend-swatch t-${AusenciasCal.classe(l.tipo)}"></span> ${escapeHtml(l.tipo)}: ${this.periodo(l)} <span class="hint">(${this.dias(AusPedidosLogica.diasUteis(l, b))})</span></li>`).join('')}</ul>`;
+    return `<ul class="ausp-linhas">${AusPedidosLogica.liquidas(linhas, b).map(l => `<li>${l.acao === 'retirar' ? '<b class="ausp-retirar">Retirar</b> ' : ''}${AusConfig.amostra(l.tipo)} ${escapeHtml(l.tipo)}: ${this.periodo(l)} <span class="hint">(${this.dias(AusPedidosLogica.diasUteis(l, b))})</span></li>`).join('')}</ul>`;
   },
   htmlPassos(p) {
     const T = { feito: 'feito', agora: 'à espera', recusado: 'recusou', saltado: 'não se aplica', '': '' };
@@ -202,7 +202,7 @@ const AusPedidos = {
       this.decidir(id, false, motivo);
     });
   },
-  avisoSemRH(para) { return para ? '' : '<p class="ausp-aviso">Falta o e-mail dos RH: preenche-o em Configurações → Equipa e volta a abrir este e-mail.</p>'; },
+  avisoSemRH(para) { return para ? '' : '<p class="ausp-aviso">Falta o e-mail dos RH: preenche-o em Configurações → Ausências e volta a abrir este e-mail.</p>'; },
   // Pré-visualização e envio (função do servidor "ausencias-rh"). Só sai quando a pessoa confirma. Se o envio falhar, pode abrir o
   // mesmo e-mail no seu programa. "o": { titulo, fazer(mensagem), envio, marcar: [função, argumentos], feito, antes, depois, anexo, excel, largo }
   janelaEmail(o) {
