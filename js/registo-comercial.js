@@ -10,6 +10,36 @@ const RegistoComercial = {
   OUTRO: '__outro__',      // cliente que não existe na lista
   OUTRA: '__outra__',      // oportunidade que não existe na lista
 
+  // Que associação ao CRM pede um tipo de trabalho: 'candidatura' (obrigatória), 'comercial' (opcional) ou ''.
+  associacaoDoTipo(tipo) {
+    if (!tipo || tipo.criaAusencia || tipo.requerProjeto) return '';
+    return tipo.candidatura ? 'candidatura' : (tipo.comercial ? 'comercial' : '');
+  },
+
+  // ---------- Candidaturas (oportunidades de I&D) ----------
+  // Para quem tem acesso ao CRM: as oportunidades de I&D em curso. ehID(op) diz se é de I&D.
+  candidaturasDoCrm(oportunidades, contas, etapaPorId, ehID) {
+    const nome = new Map((contas || []).map(c => [c.id, c.nome]));
+    return (oportunidades || [])
+      .filter(o => ehID(o) && ((etapaPorId && etapaPorId.get(o.etapa_id)) || {}).categoria === 'aberta')
+      .map(o => ({ id: o.id, conta_id: o.conta_id || null, titulo: o.titulo || '', cliente: nome.get(o.conta_id) || '', referencia: o.referencia_candidatura || '' }));
+  },
+  // Lista a mostrar: ordenada por título e, ao editar um registo cuja candidatura já não está em curso (ou é de outra
+  // área), com essa também, para a ligação não se perder ao gravar.
+  candidaturasParaEscolher(lista, reg) {
+    const r = reg || {}, out = (lista || []).slice();
+    if (r.crmOportunidadeId && !out.some(o => o.id === r.crmOportunidadeId)) {
+      out.push({ id: r.crmOportunidadeId, conta_id: r.crmContaId || null, titulo: r.oportunidadeTexto || 'Candidatura do registo', cliente: r.cliente || '', referencia: '' });
+    }
+    return out.sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), 'pt'));
+  },
+  rotuloCandidatura(o) { return [o.titulo, o.cliente, o.referencia].filter(Boolean).join(' · '); },
+  // O que se grava no registo, ou null se não houver candidatura escolhida (é obrigatória).
+  resolverCandidatura(id, lista) {
+    const o = (lista || []).find(x => x.id === id);
+    return o ? { crmContaId: o.conta_id || null, crmOportunidadeId: o.id, cliente: o.cliente || '', oportunidadeTexto: o.titulo || '' } : null;
+  },
+
   contasOrdenadas(contas) {
     return (contas || []).slice().sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt'));
   },

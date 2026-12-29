@@ -1131,6 +1131,7 @@
           <th>Ativo</th>
           <th title="Em vez de pedir horas/projeto, o Registo do Dia passa a pedir um período (início/fim) e cria uma Ausência">Cria Ausência</th>
           <th title="No registo de horas, este tipo passa a oferecer a associação a um cliente e a uma oportunidade do CRM">Comercial</th>
+          <th title="No registo de horas, este tipo exige escolher uma candidatura (oportunidade de I&amp;D em curso)">Candidatura I&amp;D</th>
           <th title="No registo de horas, este tipo só se grava com o campo Notas preenchido (para se saber em que foi gasto o tempo)">Notas obrigatórias</th>
           <th title="Atividade do orcprev que corresponde a este tipo, para enviar as horas ao orcprev (Registo do Dia → orcprev). Em branco = estas horas não são enviadas.">Atividade no orcprev</th>
           <th></th>
@@ -1391,8 +1392,9 @@
       <div class="card" data-grafico="barras"><h3 id="anTituloBarras" style="margin-top:0;">Horas por equipa</h3><div id="anBarras"></div></div>
       <div class="card an-span2" data-grafico="evolucao"><h3 style="margin-top:0;">Evolução</h3><div id="anEvolucao"></div><div id="anLegenda" class="an-legenda"></div></div>
       <div class="card" data-grafico="tipo"><h3 style="margin-top:0;">Horas por tipo de atividade</h3><div id="anTipoDonut"></div></div>
-      <div class="card" data-grafico="clientes"><h3 style="margin-top:0;">Horas por cliente <span class="hint">(projeto + atividade comercial)</span></h3><div id="anClientes"></div></div>
+      <div class="card" data-grafico="clientes"><h3 style="margin-top:0;">Horas por cliente <span class="hint">(projeto, comercial e candidaturas)</span></h3><div id="anClientes"></div></div>
       <div class="card" data-grafico="oportunidades"><h3 style="margin-top:0;">Horas por oportunidade <span class="hint">(atividade comercial)</span></h3><div id="anOportunidades"></div></div>
+      <div class="card" data-grafico="candidaturas"><h3 style="margin-top:0;">Horas por candidatura <span class="hint">(I&amp;D)</span></h3><div id="anCandidaturas"></div></div>
       <div class="card" data-grafico="tarefas"><h3 style="margin-top:0;">Horas por tarefa <span class="hint">(de um só projeto)</span></h3><div id="anTarefas"></div></div>
       <div class="card" data-grafico="pv"><h3 style="margin-top:0;">Horas em projeto vs. horas nas demais atividades, por pessoa</h3><div id="anPessoasPV"></div></div>
       <div class="card" data-grafico="preenchimento"><h3 style="margin-top:0;">Preenchimento do registo, por pessoa</h3><div id="anPreench"></div></div>
@@ -1770,7 +1772,7 @@
 <script src="js/comentarios-logica.js?v=20261101a"></script>
 <script src="js/crm/reunioes-logica.js?v=20261223nx"></script>
 <script src="js/crm/reunioes-ata.js?v=20261111a"></script>
-<script src="js/sync.js?v=20261229a"></script>
+<script src="js/sync.js?v=20261229k"></script>
 <script src="js/estado-local-logica.js?v=20261222a"></script>
 <script src="js/gantt.js?v=20261218a"></script>
 <script src="js/capacidade.js?v=20261222cf"></script>
@@ -1780,7 +1782,7 @@
 <script src="js/reserva-pessoas.js?v=20261218mg"></script>
 <script src="js/reserva-historico.js?v=20261207a"></script>
 <script src="js/backup.js?v=20261218a"></script>
-<script src="js/analise-horas.js?v=20261211b"></script>
+<script src="js/analise-horas.js?v=20261229k"></script>
 <script src="js/analise-financeira.js?v=20261216j"></script>
 <script src="js/crm/crm-logica.js?v=20261228d"></script>
 <script src="js/crm/crm-so-ver.js?v=20261228e"></script>
@@ -1789,7 +1791,7 @@
 <script src="js/arrastar-cartoes.js?v=20261221a"></script>
 <script src="js/crm/crm-nova-op-logica.js?v=20261228b"></script>
 <script src="js/crm/crm-propostas-logica.js?v=20261228b"></script>
-<script src="js/crm/crm.js?v=20261229i"></script>
+<script src="js/crm/crm.js?v=20261229k"></script>
 <script src="js/crm/crm-catalogos-logica.js?v=20261228b"></script>
 <script src="js/crm/crm-catalogos.js?v=20261228b"></script>
 <script src="js/crm/crm-lead-logica.js?v=20261222cf"></script>
@@ -1829,11 +1831,11 @@
 <script src="js/comparar.js?v=20261223d"></script>
 <script src="js/forecast-comercial-logica.js?v=20261222d"></script>
 <script src="js/forecast-comercial.js?v=20261223vv"></script>
-<script src="js/registo-comercial.js?v=20261204a"></script>
+<script src="js/registo-comercial.js?v=20261229k"></script>
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
 <script src="js/intervalo-horas.js?v=20261120a"></script>
-<script src="js/registo-repeticao-logica.js?v=20261229h"></script>
+<script src="js/registo-repeticao-logica.js?v=20261229k"></script>
 <script src="js/ausencias-calendario.js?v=20261216a"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
 <script src="js/orcprev-estado.js?v=20261229h"></script>
@@ -1846,6 +1848,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261229i"></script>
+<script src="js/app.js?v=20261229k"></script>
 </body>
 </html>

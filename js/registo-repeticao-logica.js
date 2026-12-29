@@ -106,13 +106,15 @@ const RegistoRepeticao = {
     return m;
   },
   // Map data → horas dos registos que correspondem (mesma tarefa, ou mesmo tipo sem projeto).
-  existentesDoMesmoTrabalho(registos, { pessoa, tarefaId, tipoTrabalhoId }) {
+  // Com oportunidadeId (horas em candidaturas), só contam as da mesma: duas candidaturas no mesmo dia são trabalhos diferentes.
+  existentesDoMesmoTrabalho(registos, { pessoa, tarefaId, tipoTrabalhoId, oportunidadeId }) {
     const m = new Map();
     (registos || []).forEach(r => {
       if (r.pessoa !== pessoa || !r.data) return;
       const igual = tarefaId
         ? r.tarefaId === tarefaId
-        : (!r.tarefaId && !r.projetoIdInterno && (r.tipoTrabalhoId || null) === (tipoTrabalhoId || null));
+        : (!r.tarefaId && !r.projetoIdInterno && (r.tipoTrabalhoId || null) === (tipoTrabalhoId || null) &&
+          (!oportunidadeId || r.crmOportunidadeId === oportunidadeId));
       if (igual) m.set(r.data, Math.round(((m.get(r.data) || 0) + (Number(r.horas) || 0)) * 100) / 100);
     });
     return m;

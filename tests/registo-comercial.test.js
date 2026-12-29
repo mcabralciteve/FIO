@@ -73,3 +73,31 @@ test('sem acesso ao CRM: usa a lista da área e não perde a ligação de um reg
   // área sem nada (ou resposta vazia)
   assert.deepEqual(R.dasOpcoes(null, null).contas, []);
 });
+
+test('associacaoDoTipo: candidatura, comercial ou nenhuma', () => {
+  const L = require('../js/registo-comercial.js');
+  assert.equal(L.associacaoDoTipo({ candidatura: true, comercial: true }), 'candidatura');
+  assert.equal(L.associacaoDoTipo({ comercial: true }), 'comercial');
+  assert.equal(L.associacaoDoTipo({ candidatura: true, criaAusencia: true }), '');
+  assert.equal(L.associacaoDoTipo({ candidatura: true, requerProjeto: true }), '');
+  assert.equal(L.associacaoDoTipo(null), '');
+});
+test('candidaturas: só I&D em curso, e a do registo editado nunca se perde', () => {
+  const L = require('../js/registo-comercial.js');
+  const etapas = new Map([['a', { categoria: 'aberta' }], ['g', { categoria: 'ganha' }]]);
+  const ops = [
+    { id: '1', titulo: 'Zeta', tipo_id: 'id', etapa_id: 'a', conta_id: 'c1', referencia_candidatura: 'CAND-2026-001' },
+    { id: '2', titulo: 'Fechada', tipo_id: 'id', etapa_id: 'g', conta_id: 'c1' },
+    { id: '3', titulo: 'Serviço', tipo_id: 's', etapa_id: 'a', conta_id: 'c1' },
+    { id: '4', titulo: 'Alfa', tipo_id: 'id', etapa_id: 'a', conta_id: null }
+  ];
+  const lista = L.candidaturasDoCrm(ops, [{ id: 'c1', nome: 'Cliente X' }], etapas, o => o.tipo_id === 'id');
+  assert.deepEqual(L.candidaturasParaEscolher(lista).map(o => o.id), ['4', '1']);
+  assert.equal(L.rotuloCandidatura(lista[0]), 'Zeta · Cliente X · CAND-2026-001');
+  const reg = { crmOportunidadeId: '2', crmContaId: 'c1', cliente: 'Cliente X', oportunidadeTexto: 'Fechada' };
+  const comA = L.candidaturasParaEscolher(lista, reg);
+  assert.deepEqual(L.resolverCandidatura('2', comA), reg);
+  assert.deepEqual(L.resolverCandidatura('4', comA), { crmContaId: null, crmOportunidadeId: '4', cliente: '', oportunidadeTexto: 'Alfa' });
+  assert.equal(L.resolverCandidatura('', comA), null);
+  assert.equal(L.resolverCandidatura('1', null), null);
+});

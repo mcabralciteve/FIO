@@ -60,9 +60,10 @@ const AnaliseHoras = {
       horas,
       pessoas: new Set(itens.map(i => i.pessoa)).size,
       projetos: new Set(itens.filter(i => i.emProjeto).map(i => i.projeto)).size,
-      clientes: new Set(itens.filter(i => (i.emProjeto || i.comercial) && i.clienteKey).map(i => i.clienteKey)).size,
+      clientes: new Set(itens.filter(i => (i.emProjeto || i.comercial || i.candidatura) && i.clienteKey).map(i => i.clienteKey)).size,
       oportunidades: new Set(itens.filter(i => this.ehComercial(i) && i.oportunidadeKey).map(i => i.oportunidadeKey)).size,
       horasComercial: itens.filter(i => this.ehComercial(i)).reduce((s, i) => s + i.horas, 0),
+      horasCandidatura: itens.filter(i => this.ehCandidatura(i)).reduce((s, i) => s + i.horas, 0),
       horasProjeto,
       pctProjeto: horas ? horasProjeto / horas : 0,
     };
@@ -131,6 +132,8 @@ const AnaliseHoras = {
   },
   // Horas comerciais = tipo comercial e sem projeto (um registo em projeto conta sempre como projeto).
   ehComercial(i) { return !!i.comercial && !i.emProjeto; },
+  // Horas em candidaturas de I&D (sem projeto): contam à parte das comerciais.
+  ehCandidatura(i) { return !!i.candidatura && !i.emProjeto; },
 
   // Agrupa itens por uma chave: [{chave, rotulo, horas, projeto, comercial, pessoas}] por horas (empate: rótulo). "max" linhas; o resto
   // só se conta em "restantes". `rotuloFn(item)` dá o texto da primeira linha vista de cada chave.
@@ -138,9 +141,9 @@ const AnaliseHoras = {
     const m = new Map();
     itens.forEach(i => {
       const k = chaveFn(i);
-      const o = m.get(k) || { chave: k, rotulo: rotuloFn(i, k), horas: 0, projeto: 0, comercial: 0, _pessoas: new Set() };
+      const o = m.get(k) || { chave: k, rotulo: rotuloFn(i, k), horas: 0, projeto: 0, comercial: 0, candidatura: 0, _pessoas: new Set() };
       o.horas += i.horas;
-      if (this.ehComercial(i)) o.comercial += i.horas; else o.projeto += i.horas;
+      if (this.ehComercial(i)) o.comercial += i.horas; else if (this.ehCandidatura(i)) o.candidatura += i.horas; else o.projeto += i.horas;
       o._pessoas.add(i.pessoa);
       m.set(k, o);
     });
@@ -152,15 +155,17 @@ const AnaliseHoras = {
   // Horas por cliente: as de projeto e as de atividade comercial juntas (cada linha diz quanto é de cada). As horas sem cliente
   // (comerciais que não o indicam, ou projetos sem cliente) juntam-se numa linha própria, que também é um sinal a corrigir.
   porCliente(itens, max) {
-    return this._agrupar(itens.filter(i => i.emProjeto || i.comercial), i => i.clienteKey || '',
+    return this._agrupar(itens.filter(i => i.emProjeto || i.comercial || i.candidatura), i => i.clienteKey || '',
       (i, k) => k ? (i.clienteNome || k) : this.SEM_CLIENTE, max);
   },
   // Horas por oportunidade (só atividade comercial). O rótulo leva o cliente quando se sabe.
-  porOportunidade(itens, max) {
-    const r = this._agrupar(itens.filter(i => this.ehComercial(i)), i => i.oportunidadeKey || '',
-      (i, k) => k ? (i.oportunidade || 'Oportunidade do registo') : this.SEM_OPORTUNIDADE, max);
+  porOportunidade(itens, max) { return this._porOp(itens.filter(i => this.ehComercial(i)), max, this.SEM_OPORTUNIDADE); },
+  // O mesmo, para as horas em candidaturas.
+  porCandidatura(itens, max) { return this._porOp(itens.filter(i => this.ehCandidatura(i)), max, 'Sem candidatura indicada'); },
+  _porOp(itens, max, sem) {
+    const r = this._agrupar(itens, i => i.oportunidadeKey || '', (i, k) => k ? (i.oportunidade || 'Oportunidade do registo') : sem, max);
     const cliente = new Map();
-    itens.filter(i => this.ehComercial(i) && i.oportunidadeKey && i.clienteNome && !cliente.has(i.oportunidadeKey)).forEach(i => cliente.set(i.oportunidadeKey, i.clienteNome));
+    itens.filter(i => i.oportunidadeKey && i.clienteNome && !cliente.has(i.oportunidadeKey)).forEach(i => cliente.set(i.oportunidadeKey, i.clienteNome));
     r.linhas.forEach(l => { l.cliente = cliente.get(l.chave) || ''; });
     return r;
   },

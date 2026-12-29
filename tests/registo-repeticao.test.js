@@ -80,3 +80,10 @@ test('repartir: a soma dá sempre o total e não cria dias a zero', () => {
   assert.deepEqual(L.repartir(0.5, dias), [{ data: '2026-12-03', horas: 0.5 }]);
   assert.deepEqual(L.repartir(4, []), []);
 });
+
+test('existentesDoMesmoTrabalho: duas candidaturas no mesmo dia são trabalhos diferentes', () => {
+  const L = require('../js/registo-repeticao-logica.js');
+  const regs = [{ pessoa: 'A', data: '2026-12-14', horas: 3, tipoTrabalhoId: 'c', crmOportunidadeId: 'o1' }];
+  const conta = oportunidadeId => L.existentesDoMesmoTrabalho(regs, { pessoa: 'A', tarefaId: null, tipoTrabalhoId: 'c', oportunidadeId }).size;
+  assert.deepEqual([conta('o1'), conta('o2'), conta(null)], [1, 0, 1]);
+});

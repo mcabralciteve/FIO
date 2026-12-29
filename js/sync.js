@@ -61,6 +61,8 @@ const Sync = {
       tt => Object.assign({ id: tt.id, nome: tt.nome, cor: tt.cor || '#64748b', ativo: !!tt.ativo, ordem: tt.ordem || 0, cria_ausencia: !!tt.criaAusencia },
         // "comercial" só existe depois de supabase/registo_comercial.sql — sem a coluna, não se envia.
         this.temComercial ? { comercial: !!tt.comercial } : {},
+        // "candidatura" só existe depois de supabase/horas_candidaturas.sql — sem a coluna, não se envia.
+        this.temCandidatura ? { candidatura: !!tt.candidatura } : {},
         // "notas_obrigatorias" só existe depois de supabase/tipos_notas_obrigatorias.sql — sem a coluna, não se envia.
         this.temNotasObrig ? { notas_obrigatorias: !!tt.notasObrigatorias } : {},
         // "orcprev_atividade" só existe depois de supabase/orcprev_integracao.sql — sem a coluna, não se envia.
@@ -441,9 +443,10 @@ const Sync = {
     // Descrição da equipa (supabase/equipa_descricao.sql); sem a coluna, não se guarda.
     this.temDescricaoEquipa = eq.data.length === 0 || 'descricao' in eq.data[0];
     const equipas = eq.data.map(r => ({ id: r.id, nome: r.nome, liderId: r.lider_id || null, departamentoId: r.departamento_id || null, descricao: r.descricao || '' }));
-    const tiposTrabalho = tt.data.map(r => ({ id: r.id, nome: r.nome, cor: this.corSegura(r.cor, '#64748b'), ativo: !!r.ativo, ordem: r.ordem || 0, criaAusencia: !!r.cria_ausencia, comercial: !!r.comercial, notasObrigatorias: !!r.notas_obrigatorias, orcprevAtividade: r.orcprev_atividade || '' }));
+    const tiposTrabalho = tt.data.map(r => ({ id: r.id, nome: r.nome, cor: this.corSegura(r.cor, '#64748b'), ativo: !!r.ativo, ordem: r.ordem || 0, criaAusencia: !!r.cria_ausencia, comercial: !!r.comercial, candidatura: !!r.candidatura, notasObrigatorias: !!r.notas_obrigatorias, orcprevAtividade: r.orcprev_atividade || '' }));
     // Associação de horas comerciais ao CRM (supabase/registo_comercial.sql): sem as colunas, não se envia nada disso.
     this.temComercial = tt.data.length === 0 || 'comercial' in tt.data[0];
+    this.temCandidatura = tt.data.length === 0 || 'candidatura' in tt.data[0];
     this.temNotasObrig = tt.data.length === 0 || 'notas_obrigatorias' in tt.data[0];
     // Integração de horas com o orcprev (supabase/orcprev_integracao.sql): sem as colunas, não se envia nada disso.
     this.temOrcprevTipos = tt.data.length === 0 || 'orcprev_atividade' in tt.data[0];

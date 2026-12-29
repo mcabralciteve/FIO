@@ -3005,7 +3005,7 @@ const Crm = {
       </div>
       <div class="crm-inline"></div>
       <div data-ativ-lista></div>
-      ${doContacto ? '' : '<h4 class="crm-h">Horas comerciais</h4><div data-ativ-horas></div>'}`;
+      ${doContacto ? '' : `<h4 class="crm-h">${opId ? (this.ehCandidatura(this.idx.op.get(opId)) ? 'Horas na candidatura' : 'Horas comerciais') : 'Horas comerciais e em candidaturas'}</h4><div data-ativ-horas></div>`}`;
     if (!doContacto) this.secHorasComerciais(raiz.querySelector('[data-ativ-horas]'), opId ? { opId } : { contaId });
     const slot = raiz.querySelector('.crm-inline');
     const refrescar = () => { slot.innerHTML = ''; this._listaAtividade(raiz, ctx); this._refrescarTopo(ctx); this.renderAtual(); };
@@ -3258,14 +3258,14 @@ const Crm = {
         </dl>
       ` });
   },
-  // Horas registadas em atividades comerciais associadas a esta oportunidade (ou a esta conta, incluindo as só com o cliente).
+  // Horas registadas em atividades comerciais ou candidaturas associadas a esta oportunidade (ou a esta conta, incluindo as só com o cliente).
   secHorasComerciais(raiz, ctx) {
     if (!raiz) return;
     const r = RegistoComercial.horasAssociadas(App.state.registos, { oportunidadeId: ctx.opId, contaId: ctx.opId ? null : ctx.contaId });
     const fmt = h => (Math.round(h * 10) / 10).toLocaleString('pt-PT');
     raiz.innerHTML = r.horas
       ? `<p style="margin:0;"><b>${fmt(r.horas)} h</b> registadas por ${r.pessoas.length} pessoa(s): ${r.pessoas.map(p => `${escapeHtml(p.pessoa)} (${fmt(p.horas)} h)`).join(', ')}.</p>`
-      : this.vazioHtml('Ainda sem horas comerciais registadas' + (ctx.opId ? ' nesta oportunidade.' : ' neste cliente.'));
+      : this.vazioHtml('Ainda sem horas registadas ' + (ctx.opId ? (this.ehCandidatura(this.idx.op.get(ctx.opId)) ? 'nesta candidatura.' : 'nesta oportunidade.') : 'neste cliente.'));
   },
   secOportunidadesDaConta(raiz, contaId) {
     const ops = this.d.oportunidades.filter(o => o.conta_id === contaId);

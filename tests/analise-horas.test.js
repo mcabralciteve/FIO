@@ -183,3 +183,18 @@ test('acumulado semanal: previsto reparte pelos dias úteis; real pára na seman
   const fds = A.acumuladoSemanal({ registos: [], tarefas: [{ inicio: '2026-09-26', fim: '2026-09-28', horas: 8 }], hojeISO: '2026-09-30' });
   assert.deepEqual(fds.previsto.map(x => Math.round(x * 100) / 100), [0, 8]);
 });
+
+test('candidaturas contam à parte das horas comerciais', () => {
+  const L = require('../js/analise-horas.js');
+  const itens = [
+    { horas: 3, pessoa: 'A', candidatura: true, oportunidadeKey: 'o1', oportunidade: 'Cand', clienteKey: 'x', clienteNome: 'X' },
+    { horas: 2, pessoa: 'B', comercial: true, oportunidadeKey: 'o2', oportunidade: 'Venda', clienteKey: 'x', clienteNome: 'X' },
+    { horas: 1, pessoa: 'B', candidatura: true, oportunidadeKey: '', clienteKey: '' }
+  ];
+  const k = L.kpis(itens);
+  assert.equal(k.horasCandidatura, 4); assert.equal(k.horasComercial, 2);
+  assert.deepEqual(L.porCandidatura(itens).linhas.map(l => [l.rotulo, l.horas, l.cliente]), [['Cand', 3, 'X'], ['Sem candidatura indicada', 1, '']]);
+  assert.deepEqual(L.porOportunidade(itens).linhas.map(l => l.rotulo), ['Venda']);
+  const x = L.porCliente(itens).linhas[0];
+  assert.deepEqual([x.horas, x.projeto, x.comercial, x.candidatura], [5, 0, 2, 3]);
+});

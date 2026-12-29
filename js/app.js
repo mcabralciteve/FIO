@@ -328,7 +328,7 @@ const App = {
       anAgrupar: document.getElementById('anAgrupar'), anGran: document.getElementById('anGran'), anDept: document.getElementById('anDept'), anEquipa: document.getElementById('anEquipa'),
       anPessoa: document.getElementById('anPessoa'), anTipo: document.getElementById('anTipo'), anProjeto: document.getElementById('anProjeto'),
       anCliente: document.getElementById('anCliente'), anOportunidade: document.getElementById('anOportunidade'), anMigalhas: document.getElementById('anMigalhas'),
-      anOportunidades: document.getElementById('anOportunidades'), anTarefas: document.getElementById('anTarefas'),
+      anOportunidades: document.getElementById('anOportunidades'), anCandidaturas: document.getElementById('anCandidaturas'), anTarefas: document.getElementById('anTarefas'),
       anBarras: document.getElementById('anBarras'), anEvolucao: document.getElementById('anEvolucao'), anLegenda: document.getElementById('anLegenda'),
       anTipoDonut: document.getElementById('anTipoDonut'), anPessoasPV: document.getElementById('anPessoasPV'), anClientes: document.getElementById('anClientes'),
       anPreench: document.getElementById('anPreench'), anPrevReal: document.getElementById('anPrevReal'), anCalor: document.getElementById('anCalor'),
@@ -782,7 +782,7 @@ const App = {
       if (a.motivoRejeicao === undefined) a.motivoRejeicao = '';
     });
     if (!this.state.tiposTrabalho) this.state.tiposTrabalho = [];
-    this.state.tiposTrabalho.forEach(tt => { if (tt.criaAusencia === undefined) tt.criaAusencia = false; if (tt.comercial === undefined) tt.comercial = false; if (tt.notasObrigatorias === undefined) tt.notasObrigatorias = false; if (tt.orcprevAtividade === undefined) tt.orcprevAtividade = ''; });
+    this.state.tiposTrabalho.forEach(tt => { if (tt.criaAusencia === undefined) tt.criaAusencia = false; if (tt.comercial === undefined) tt.comercial = false; if (tt.candidatura === undefined) tt.candidatura = false; if (tt.notasObrigatorias === undefined) tt.notasObrigatorias = false; if (tt.orcprevAtividade === undefined) tt.orcprevAtividade = ''; });
     if (!this.state.utilizadores) this.state.utilizadores = [];
     if (!this.state.reservasViatura) this.state.reservasViatura = [];
     if (!this.state.historicoEquipas) this.state.historicoEquipas = [];
@@ -3810,7 +3810,7 @@ const App = {
     return [this.TIPO_TRABALHO_PROJETO, ...this.state.tiposTrabalho.filter(tt => tt.ativo).sort((a, b) => (a.ordem || 0) - (b.ordem || 0))];
   },
   novoTipoTrabalhoObj(nome) {
-    return { id: crypto.randomUUID(), nome: nome || 'Novo tipo', cor: '#64748b', ativo: true, criaAusencia: false, comercial: false, notasObrigatorias: false, orcprevAtividade: '', ordem: this.state.tiposTrabalho.length };
+    return { id: crypto.randomUUID(), nome: nome || 'Novo tipo', cor: '#64748b', ativo: true, criaAusencia: false, comercial: false, candidatura: false, notasObrigatorias: false, orcprevAtividade: '', ordem: this.state.tiposTrabalho.length };
   },
   adicionarTipoTrabalho() {
     this.state.tiposTrabalho.push(this.novoTipoTrabalhoObj('Novo tipo'));
@@ -3831,7 +3831,10 @@ const App = {
   atualizarTipoTrabalho(id, campo, valor) {
     const tt = this.state.tiposTrabalho.find(x => x.id === id);
     if (!tt) return;
-    tt[campo] = (campo === 'ativo' || campo === 'criaAusencia' || campo === 'comercial' || campo === 'notasObrigatorias') ? !!valor : valor;
+    tt[campo] = ['ativo', 'criaAusencia', 'comercial', 'candidatura', 'notasObrigatorias'].includes(campo) ? !!valor : valor;
+    // Um tipo é comercial, de candidatura ou cria ausência: nunca duas destas ao mesmo tempo com a de candidatura.
+    if (tt[campo] === true && campo === 'candidatura') { tt.comercial = false; tt.criaAusencia = false; }
+    else if (tt[campo] === true && (campo === 'comercial' || campo === 'criaAusencia')) tt.candidatura = false;
     this.persist();
     this.renderTabelaTiposTrabalho();
     this.renderRegistoDia();
@@ -4260,6 +4263,34 @@ const App = {
     return {
       ler: () => estado === 'lista' ? RC.resolver(sel, dados().contas, dados().oportunidades) : RC.resolverTexto(sel.clienteTxt, sel.opTxt, ini)
     };
+  },
+
+  // Horas em candidaturas: escolha obrigatória de uma oportunidade de I&D em curso. Quem tem acesso ao Comercial vê todas; os
+  // outros, as da sua área (registo_candidaturas_opcoes, supabase/horas_candidaturas.sql). ler() devolve o que se grava, ou
+  // null se nada estiver escolhido.
+  montarCandidatura(raiz, inicial) {
+    const RC = RegistoComercial, ini = inicial || {}, comCrm = Crm.podeVer();
+    let lista = null, escolhida = ini.crmOportunidadeId || '';
+    const mostrar = corpo => { raiz.innerHTML = `<div class="rc-bloco">${corpo}</div>`; };
+    const desenhar = dados => {
+      lista = RC.candidaturasParaEscolher(dados, ini);
+      mostrar(`<label><span class="rotulo-campo"><span class="obrig">*</span> Candidatura</span><select data-rc="candidatura"><option value="">Seleciona…</option>${
+        lista.map(o => `<option value="${escapeAttr(o.id)}" ${o.id === escolhida ? 'selected' : ''}>${escapeHtml(RC.rotuloCandidatura(o))}</option>`).join('')}</select></label>
+        <p class="hint" style="margin:0;">${comCrm ? 'Oportunidades de I&amp;D em curso.' : `${lista.length ? 'Candidaturas em curso da tua área.' : 'A tua área não tem candidaturas em curso.'} Se faltar alguma, fala com o teu team leader.`}</p>`);
+      raiz.querySelector('select').addEventListener('change', ev => { escolhida = ev.target.value; });
+    };
+    mostrar('<p class="hint" style="margin:0;">A carregar as candidaturas…</p>');
+    const carregar = async () => {
+      if (!comCrm) {
+        const { data, error } = await supabaseClient.rpc('registo_candidaturas_opcoes');
+        if (error) throw error;
+        return data;
+      }
+      if (!Crm.carregado) await Crm.carregar();
+      return RC.candidaturasDoCrm(Crm.d.oportunidades, Crm.d.contas, Crm.idx.etapa, o => Crm.ehCandidatura(o));
+    };
+    carregar().then(desenhar).catch(err => { console.error(err); mostrar('<p class="hint" style="margin:0;color:var(--vermelho);">Não consegui ler a lista de candidaturas. Fecha esta janela e tenta outra vez.</p>'); });
+    return { ler: () => RC.resolverCandidatura(escolhida, lista) };
   },
 
   novoRegistoObj(dados) {
@@ -6874,11 +6905,13 @@ const App = {
         <td style="text-align:center;"><input type="checkbox" ${tt.ativo ? 'checked' : ''} data-campo="ativo"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.criaAusencia ? 'checked' : ''} data-campo="criaAusencia" title="No Registo do Dia, este tipo pode ser registado por DIAS (período início/fim; cria uma Ausência, a mesma coisa que Feriados &amp; Ausências, que a Capacidade já usa) ou só por HORAS de um dia (fica um registo normal, sem projeto)."></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.comercial ? 'checked' : ''} data-campo="comercial" ${Sync.temComercial === false ? 'disabled' : ''} title="${Sync.temComercial === false ? 'Corre primeiro supabase/registo_comercial.sql no Supabase.' : 'No registo de horas, este tipo oferece a associação a um cliente e a uma oportunidade do CRM.'}"></td>
+        <td style="text-align:center;"><input type="checkbox" ${tt.candidatura ? 'checked' : ''} data-campo="candidatura" ${Sync.temCandidatura === false ? 'disabled' : ''} title="${Sync.temCandidatura === false ? 'Corre primeiro supabase/horas_candidaturas.sql no Supabase.' : 'No registo de horas, este tipo exige escolher uma candidatura (oportunidade de I&amp;D em curso). Tira a marca Comercial.'}"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.notasObrigatorias ? 'checked' : ''} data-campo="notasObrigatorias" ${Sync.temNotasObrig === false ? 'disabled' : ''} title="${Sync.temNotasObrig === false ? 'Corre primeiro supabase/tipos_notas_obrigatorias.sql no Supabase.' : 'No registo de horas, este tipo só se grava com o campo Notas preenchido (para se saber em que foi gasto o tempo).'}"></td>
         <td><select data-campo="orcprevAtividade" ${Sync.temOrcprevTipos === false ? 'disabled' : ''} title="${Sync.temOrcprevTipos === false ? 'Corre primeiro supabase/orcprev_integracao.sql no Supabase.' : 'Atividade do orcprev para onde vão as horas deste tipo. Em branco = não são enviadas ao orcprev.'}"><option value="">— não enviar —</option>${OrcprevLogica.ATIVIDADES.map(([cod, nome]) => `<option value="${cod}" ${tt.orcprevAtividade === cod ? 'selected' : ''}>${escapeHtml(nome)}</option>`).join('')}</select></td>
         <td class="col-acoes"><button class="btn-icon" title="Eliminar">${Icones.svg('trash', 14)}</button></td>`;
       tr.querySelector('[data-campo="orcprevAtividade"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'orcprevAtividade', e.target.value));
       tr.querySelector('[data-campo="comercial"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'comercial', e.target.checked));
+      tr.querySelector('[data-campo="candidatura"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'candidatura', e.target.checked));
       tr.querySelector('[data-campo="notasObrigatorias"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'notasObrigatorias', e.target.checked));
       tr.querySelector('[data-campo="nome"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'nome', e.target.value));
       tr.querySelector('[data-campo="cor"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'cor', e.target.value));
@@ -8488,7 +8521,7 @@ const App = {
     } else {
       if (this.faltamNotas(tipo, notas)) { erro(this.AVISO_NOTAS_OBRIGATORIAS, 'notas'); return; }
       if (tipo.criaAusencia && !this.escopoAusenciasPermitido().some(r => r.id === recurso.id)) { erro('Não podes marcar ausências para esta pessoa.'); return; }
-      rotuloTrabalho = tipo.nome;
+      rotuloTrabalho = tipo.candidatura && rc ? `${tipo.nome} — ${rc.oportunidadeTexto}` : tipo.nome;
       dadosComuns = {
         pessoa, tipoTrabalhoId: tipo.id, projetoIdInterno: '', projetoNome: '', projetoId: null, cliente: rc ? rc.cliente : '',
         crmContaId: rc ? rc.crmContaId : null, crmOportunidadeId: rc ? rc.crmOportunidadeId : null, oportunidadeTexto: rc ? rc.oportunidadeTexto : '',
@@ -8498,7 +8531,7 @@ const App = {
     const plano = RegistoRepeticao.planear({
       de, ate, horas,
       bloqueio: (iso) => this.diaBloqueadoRegisto(iso, recurso),
-      existentes: RegistoRepeticao.existentesDoMesmoTrabalho(this.state.registos, { pessoa, tarefaId, tipoTrabalhoId: tipo.id }),
+      existentes: RegistoRepeticao.existentesDoMesmoTrabalho(this.state.registos, { pessoa, tarefaId, tipoTrabalhoId: tipo.id, oportunidadeId: tipo.candidatura && rc ? rc.crmOportunidadeId : null }),
       horasDia: RegistoRepeticao.horasPorDia(this.registosCalendarioPermitidos(), pessoa)
     });
     if (plano.erro) { erro(plano.erro); return; }
@@ -8727,7 +8760,7 @@ const App = {
         <td>${tipoHtml}</td>
         <td>${semProjeto ? '<span style="color:var(--cinza-500)">—</span>' : '<select data-campo="projetoIdInterno" style="min-width:200px"></select>'}</td>
         <td class="cel-cliente">${escapeHtml(r.cliente) || '<span style="color:var(--cinza-500)">—</span>'}</td>
-        <td>${semProjeto ? (r.oportunidadeTexto ? `<span title="Oportunidade associada (atividade comercial)">${escapeHtml(r.oportunidadeTexto)}</span>` : '<span style="color:var(--cinza-500)">—</span>') : '<select data-campo="tarefaNome" style="min-width:160px"></select>'}</td>
+        <td>${semProjeto ? (r.oportunidadeTexto ? `<span title="Oportunidade ou candidatura associada">${escapeHtml(r.oportunidadeTexto)}</span>` : '<span style="color:var(--cinza-500)">—</span>') : '<select data-campo="tarefaNome" style="min-width:160px"></select>'}</td>
         <td><input type="number" min="0.1" step="0.1" value="${parseFloat(r.horas) || 0}" data-campo="horas" style="width:60px"${r.horaInicio ? ` title="${escapeAttr(IntervaloHoras.rotulo(r.horaInicio, r.horaFim))}"` : ''}>${r.horaInicio ? `<div class="hint" style="font-size:10.5px;white-space:nowrap;">${escapeHtml(IntervaloHoras.rotulo(r.horaInicio, r.horaFim))}</div>` : ''}</td>
         <td><input type="text" value="${escapeAttr(r.notas)}" data-campo="notas" style="min-width:160px"></td>
         <td><span style="color:var(--cinza-500);font-size:11px">${escapeHtml(r.origem)}</span></td>
@@ -9114,7 +9147,7 @@ const App = {
         const largura = denom > 0 ? (horas / denom * 100) : 0;
         // Só junta "Projeto — " ao título quando há mesmo um projeto (senão repete o nome do tipo
         // duas vezes seguidas, já que sem projeto o rótulo do bloco É o nome do tipo).
-        const titulo = `${r.projetoNome ? r.projetoNome + ' — ' : ''}${tipo.nome}${r.projetoNome ? ' · ' + r.projetoNome : ''}${this.nomeTarefaRegisto(r) ? ' · ' + this.nomeTarefaRegisto(r) : ''} · ${horas}h${r.notas ? ' · ' + r.notas : ''}`;
+        const titulo = `${r.projetoNome ? r.projetoNome + ' — ' : ''}${tipo.nome}${r.projetoNome ? ' · ' + r.projetoNome : ''}${this.nomeTarefaRegisto(r) ? ' · ' + this.nomeTarefaRegisto(r) : ''}${!r.projetoNome && r.oportunidadeTexto ? ' · ' + r.oportunidadeTexto : ''} · ${horas}h${r.notas ? ' · ' + r.notas : ''}`;
         return `<div class="dia-bloco-mini" style="width:${largura}%;background:${escapeAttr(tipo.cor)}" data-editar-bloco="${r.id}" title="${escapeAttr(titulo)}"></div>`;
       }).join('');
       const ausenciaDoDia = this.ausenciaNoDia(iso, recurso);
@@ -9257,6 +9290,7 @@ const App = {
         <label>Tarefa <select id="blocoTarefa"><option value="">Seleciona…</option></select></label>
       </div>
       <div id="blocoComercialWrap" style="display:none;"></div>
+      <div id="blocoCandidaturaWrap" style="display:none;"></div>
       <div id="blocoIntervaloWrap" style="display:none;">
         <div class="row-2">
           <label>Das <input type="time" id="blocoHoraInicio" value="${escapeAttr(registoExistente ? registoExistente.horaInicio || '' : '')}"></label>
@@ -9283,7 +9317,8 @@ const App = {
     const selTipo = m.querySelector('#blocoTipo');
     const wrapProjeto = m.querySelector('#blocoProjetoWrap');
     const wrapComercial = m.querySelector('#blocoComercialWrap');
-    let rcModal = null;
+    const wrapCandidatura = m.querySelector('#blocoCandidaturaWrap');
+    let rcModal = null, candModal = null;
     const wrapHoras = m.querySelector('#blocoHorasWrap');
     const selProjeto = m.querySelector('#blocoProjeto');
     const selTarefa = m.querySelector('#blocoTarefa');
@@ -9365,7 +9400,9 @@ const App = {
       m.querySelector('#blocoHorasRotulo').textContent = lote ? 'Total de horas da tarefa' : (repete ? 'Horas por dia' : 'Horas');
       wrapProjeto.style.display = tipo.requerProjeto ? '' : 'none';
       if (tipo.requerProjeto) preencherProjetos();
-      const comercial = !!tipo.comercial && !tipo.criaAusencia;
+      const associacao = RegistoComercial.associacaoDoTipo(tipo), comercial = associacao === 'comercial';
+      wrapCandidatura.style.display = associacao === 'candidatura' ? '' : 'none';
+      if (associacao === 'candidatura' && !candModal) candModal = this.montarCandidatura(wrapCandidatura, registoExistente || {});
       wrapComercial.style.display = comercial ? '' : 'none';
       if (comercial && !rcModal) rcModal = this.montarAssociacaoComercial(wrapComercial, registoExistente || {});
       const lblNotas = m.querySelector('#blocoNotasRotulo');
@@ -9435,6 +9472,10 @@ const App = {
       const notas = m.querySelector('#blocoNotas').value.trim();
       if (this.faltamNotas(tipo, notas)) { this.toast(this.AVISO_NOTAS_OBRIGATORIAS); m.querySelector('#blocoNotas').focus(); return; }
 
+      // Associação ao CRM: candidatura (obrigatória) ou cliente/oportunidade (opcional); noutros tipos, null.
+      const associacao = RegistoComercial.associacaoDoTipo(tipo);
+      const rcEscolhido = associacao === 'candidatura' ? candModal && candModal.ler() : (associacao === 'comercial' && rcModal ? rcModal.ler() : null);
+      if (associacao === 'candidatura' && !rcEscolhido) { this.toast('Escolhe a candidatura.'); return; }
       if (!registoExistente && tipo.requerProjeto && chkLote && chkLote.checked) {
         if (!this.anoDataPlausivel(inpDataFim.value)) { this.toast('Indica uma data de fim válida.'); return; }
         const projetoIdInterno = selProjeto.value, tarefaId = selTarefa.value;
@@ -9448,10 +9489,9 @@ const App = {
       if (!registoExistente && !(tipo.criaAusencia && modoDias()) && chkRepete && chkRepete.checked) {
         const dataFimRep = inpDataFim.value;
         if (!this.anoDataPlausivel(dataFimRep)) { this.toast('Indica uma data de fim válida.'); return; }
-        const rcRep = tipo.comercial && !tipo.criaAusencia && rcModal ? rcModal.ler() : null;
         this.iniciarRepeticaoRegisto({
           pessoa, horas: parseFloat(inpHoras.value), de: data, ate: dataFimRep, notas, tipo,
-          projetoIdInterno: selProjeto.value, tarefaId: selTarefa.value, rc: rcRep,
+          projetoIdInterno: selProjeto.value, tarefaId: selTarefa.value, rc: rcEscolhido,
           erro: (msg, campo) => { this.toast(msg); if (campo === 'notas') m.querySelector('#blocoNotas').focus(); },
           aoConfirmar: (n, soma) => this.toast(`${n} registo(s) criado(s) (${soma.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}h no total).`),
           aoCancelar: () => this.abrirModalBlocoDia(null, null, data)
@@ -9505,8 +9545,8 @@ const App = {
       const tarefaNome = tarefaReal ? tarefaReal.nome : '';
       if (tarefaReal && tarefaReal.progresso >= 100 && !confirm(`A tarefa "${tarefaReal.nome}" já está marcada como concluída (100%). Registar horas nela na mesma?`)) return;
 
-      // Atividade comercial: cliente/oportunidade escolhidos (ou escritos); noutros tipos, a associação limpa-se.
-      const rc = tipo.comercial && !tipo.criaAusencia && rcModal ? rcModal.ler() : { crmContaId: null, crmOportunidadeId: null, cliente: '', oportunidadeTexto: '' };
+      // Noutros tipos, a associação limpa-se.
+      const rc = rcEscolhido || { crmContaId: null, crmOportunidadeId: null, cliente: '', oportunidadeTexto: '' };
       if (registoExistente) {
         this.gravarLinhaRegisto(registoExistente.id, {
           ...(mudarPessoa ? { pessoa } : {}),
@@ -11301,7 +11341,7 @@ const App = {
   exportarRegistosCsv() {
     const filtrados = this.registosFiltradosOrdenados();
     if (!filtrados.length) { this.toast('Sem registos para exportar — revê os filtros.'); return; }
-    const linhas = [['Data', 'Pessoa', 'Tipo de Trabalho', 'Projeto', 'Cliente', 'Tarefa', 'Horas', 'Notas', 'Origem', 'Ligação à tarefa', 'Texto guardado no registo', 'Oportunidade (comercial)']];
+    const linhas = [['Data', 'Pessoa', 'Tipo de Trabalho', 'Projeto', 'Cliente', 'Tarefa', 'Horas', 'Notas', 'Origem', 'Ligação à tarefa', 'Texto guardado no registo', 'Oportunidade ou candidatura']];
     filtrados.forEach(r => {
       const a = this.auditarLigacaoRegisto(r);
       linhas.push([
@@ -11394,8 +11434,8 @@ const App = {
   },
   // Cliente/oportunidade de um item: horas internas não têm cliente (não é falta de preenchimento); horas comerciais sem oportunidade
   // indicada, sim — ficam numa linha própria para se ver quanto tempo ainda não diz a quê se dedicou.
-  chaveClienteAnalise(i) { return i.clienteKey || ((i.emProjeto || i.comercial) ? '__sem__' : '__interno__'); },
-  chaveOportunidadeAnalise(i) { return i.oportunidadeKey || (AnaliseHoras.ehComercial(i) ? '__sem__' : '__fora__'); },
+  chaveClienteAnalise(i) { return i.clienteKey || ((i.emProjeto || i.comercial || i.candidatura) ? '__sem__' : '__interno__'); },
+  chaveOportunidadeAnalise(i) { return i.oportunidadeKey || (AnaliseHoras.ehComercial(i) || AnaliseHoras.ehCandidatura(i) ? '__sem__' : '__fora__'); },
   podeVerAnalise() { return this.souAdmin() || (this.souLiderDeAlgumaEquipa() && this.meuNivelModulo('horas') !== 'nao'); },
   analiseRecursosEscopo() { return this.souAdmin() ? this.state.recursos : (ids => this.state.recursos.filter(r => ids.has(r.id)))(this.ambitoHoras().liderados); },
   // Registos do período (dentro do que o papel deixa ver), já com departamento/equipa/tipo/projeto
@@ -11429,14 +11469,14 @@ const App = {
       const clienteProj = projReal ? (projReal.cliente || '') : (r.cliente || '');
       const projetoRotulo = emProjeto ? this.montarRotuloProjeto(clienteProj, nomeProj, idInt) : 'Sem projeto';
       // Cliente: o do projeto ou, nas horas comerciais (sem projeto), o que o registo indica. Oportunidade: só nas horas comerciais.
-      const comercial = !!tipo.comercial;
-      const clienteNome = emProjeto ? clienteProj : (comercial ? (r.cliente || '') : '');
-      const opComercial = comercial && !emProjeto;
+      const associacao = RegistoComercial.associacaoDoTipo(tipo), comercial = associacao === 'comercial', candidatura = associacao === 'candidatura';
+      const clienteNome = emProjeto ? clienteProj : (associacao ? (r.cliente || '') : '');
+      const comOp = !!associacao && !emProjeto;
       const i = {
         registo: r, data: r.data, horas: parseFloat(r.horas) || 0, pessoa: r.pessoa,
-        comercial, clienteNome, clienteKey: AnaliseHoras.chaveCliente(clienteNome),
-        oportunidade: opComercial ? (r.oportunidadeTexto || '') : '',
-        oportunidadeKey: opComercial ? (r.crmOportunidadeId || (r.oportunidadeTexto ? 't:' + AnaliseHoras.chaveCliente(r.oportunidadeTexto) : '')) : '',
+        comercial, candidatura, clienteNome, clienteKey: AnaliseHoras.chaveCliente(clienteNome),
+        oportunidade: comOp ? (r.oportunidadeTexto || '') : '',
+        oportunidadeKey: comOp ? (r.crmOportunidadeId || (r.oportunidadeTexto ? 't:' + AnaliseHoras.chaveCliente(r.oportunidadeTexto) : '')) : '',
         tarefa: emProjeto ? (r.tarefaNome || '') : '',
         equipaId: org.equipaId, equipa: org.equipaNome, deptId: org.deptId, dept: org.deptNome,
         projetoKey: emProjeto ? (projReal ? projReal.id : (r.projetoId || r.projetoIdInterno)) : '', projeto: projetoRotulo, emProjeto, cliente: emProjeto ? clienteProj : '',
@@ -11460,7 +11500,7 @@ const App = {
       const kc = this.chaveClienteAnalise(i);
       if (!rotulos.cliente.has(kc)) rotulos.cliente.set(kc, kc === '__sem__' ? AnaliseHoras.SEM_CLIENTE : kc === '__interno__' ? 'Sem cliente (trabalho interno)' : i.clienteNome);
       const ko = this.chaveOportunidadeAnalise(i);
-      if (!rotulos.oportunidade.has(ko)) rotulos.oportunidade.set(ko, ko === '__sem__' ? AnaliseHoras.SEM_OPORTUNIDADE : ko === '__fora__' ? 'Fora da atividade comercial' : (i.oportunidade || 'Oportunidade do registo'));
+      if (!rotulos.oportunidade.has(ko)) rotulos.oportunidade.set(ko, ko === '__sem__' ? AnaliseHoras.SEM_OPORTUNIDADE : ko === '__fora__' ? 'Sem ligação a oportunidades' : (i.oportunidade || 'Oportunidade do registo'));
     });
     return { itens, rotulos };
   },
@@ -11491,7 +11531,7 @@ const App = {
     e.anCliente.innerHTML = '<option value="">Todos</option>' + ordenar(new Map([...base.cliente].filter(([k]) => !especial(k)))).map(([k, n]) => `<option value="${escapeAttr(k)}">${escapeHtml(n)}</option>`).join('');
     e.anCliente.value = base.cliente.has(f.cliente) && !especial(f.cliente) ? f.cliente : ''; f.cliente = e.anCliente.value;
     const opsOpcoes = new Map();
-    baseAn.itens.filter(i => AnaliseHoras.ehComercial(i) && i.oportunidadeKey && (!f.cliente || this.chaveClienteAnalise(i) === f.cliente))
+    baseAn.itens.filter(i => i.oportunidadeKey && (!f.cliente || this.chaveClienteAnalise(i) === f.cliente))
       .forEach(i => { if (!opsOpcoes.has(i.oportunidadeKey)) opsOpcoes.set(i.oportunidadeKey, (i.oportunidade || 'Oportunidade do registo') + (i.clienteNome ? ' — ' + i.clienteNome : '')); });
     e.anOportunidade.innerHTML = '<option value="">Todas</option>' + ordenar(opsOpcoes).map(([k, n]) => `<option value="${escapeAttr(k)}">${escapeHtml(n)}</option>`).join('');
     e.anOportunidade.value = opsOpcoes.has(f.oportunidade) ? f.oportunidade : ''; f.oportunidade = e.anOportunidade.value;
@@ -11512,7 +11552,8 @@ const App = {
     const kpi = (valor, texto) => `<div class="an-kpi"><b>${valor}</b><span>${texto}</span></div>`;
     e.anKpis.innerHTML = kpi(this.formatarHorasAnalise(k.horas), 'Horas registadas') + kpi(k.pessoas, 'Pessoas') + kpi(k.projetos, 'Projetos') +
       kpi(Math.round(k.pctProjeto * 100) + '%', 'Horas em projeto') +
-      (k.horasComercial > 0 ? kpi(this.formatarHorasAnalise(k.horasComercial), 'Horas comerciais') + kpi(k.clientes, 'Clientes') + kpi(k.oportunidades, 'Oportunidades') : '');
+      (k.horasComercial > 0 ? kpi(this.formatarHorasAnalise(k.horasComercial), 'Horas comerciais') + kpi(k.clientes, 'Clientes') + kpi(k.oportunidades, 'Oportunidades') : '') +
+      (k.horasCandidatura > 0 ? kpi(this.formatarHorasAnalise(k.horasCandidatura), 'Horas em candidaturas') : '');
     if (!itens.length) {
       const vazio = '<p class="hint">Sem registos neste período/filtro.</p>';
       e.anBarras.innerHTML = vazio; e.anEvolucao.innerHTML = ''; e.anLegenda.innerHTML = ''; e.anTabela.innerHTML = ''; e.anRegistosTabela.innerHTML = ''; e.anRegistos.hidden = true;
@@ -11600,6 +11641,9 @@ const App = {
     const mostraOp = !this.analiseGraficoOculto('oportunidades') && AnaliseHoras.temComerciais(itens);
     this.mostrarCartaoAnalise('oportunidades', mostraOp);
     if (mostraOp) e.anOportunidades.innerHTML = this.htmlLinhasDesdobro(AnaliseHoras.porOportunidade(itens, 10), 'an-oportunidade', 'Sem horas comerciais neste período/filtro.');
+    const mostraCand = !this.analiseGraficoOculto('candidaturas') && k.horasCandidatura > 0;
+    this.mostrarCartaoAnalise('candidaturas', mostraCand);
+    if (mostraCand) e.anCandidaturas.innerHTML = this.htmlLinhasDesdobro(AnaliseHoras.porCandidatura(itens, 10), 'an-oportunidade', '');
     const mostraTar = !this.analiseGraficoOculto('tarefas') && k.projetos === 1;
     this.mostrarCartaoAnalise('tarefas', mostraTar);
     if (mostraTar) e.anTarefas.innerHTML = this.htmlLinhasDesdobro(AnaliseHoras.porTarefa(itens, 12), null, 'Sem horas em projeto neste período/filtro.');
@@ -11621,8 +11665,9 @@ const App = {
     { key: 'evolucao', label: 'Evolução no tempo' },
     { key: 'tipo', label: 'Horas por tipo de atividade' },
     { key: 'pv', label: 'Horas em projeto vs. horas nas demais atividades, por pessoa' },
-    { key: 'clientes', label: 'Horas por cliente (projeto + atividade comercial)' },
+    { key: 'clientes', label: 'Horas por cliente (projeto + atividade comercial + candidaturas)' },
     { key: 'oportunidades', label: 'Horas por oportunidade (aparece quando há atividade comercial)' },
+    { key: 'candidaturas', label: 'Horas por candidatura de I&D (aparece quando há horas em candidaturas)' },
     { key: 'tarefas', label: 'Horas por tarefa (aparece ao escolher um só projeto)' },
     { key: 'preenchimento', label: 'Preenchimento do registo, por pessoa' },
     { key: 'previstoReal', label: 'Real vs. previsto (e vendido), por projeto' },
@@ -11668,7 +11713,7 @@ const App = {
   },
   limparGraficosAnalise(texto) {
     const e = this.els;
-    [e.anTipoDonut, e.anPessoasPV, e.anClientes, e.anOportunidades, e.anTarefas, e.anPreench, e.anPrevReal, e.anCalor, e.anDiaSemana, e.anAcumulado].forEach(el => { if (el) el.innerHTML = texto || ''; });
+    [e.anTipoDonut, e.anPessoasPV, e.anClientes, e.anOportunidades, e.anCandidaturas, e.anTarefas, e.anPreench, e.anPrevReal, e.anCalor, e.anDiaSemana, e.anAcumulado].forEach(el => { if (el) el.innerHTML = texto || ''; });
   },
   // Horas esperadas de uma pessoa num período: 8h por dia útil, sem fins de semana, feriados nem ausências.
   horasEsperadasPeriodo(recursoId, deISO, ateISO) {
@@ -11793,7 +11838,7 @@ const App = {
 
 
   // Os cartões "contextuais" (oportunidades, tarefas) começam escondidos e só se mostram quando há com que os preencher.
-  CARTOES_CONTEXTUAIS_ANALISE: ['oportunidades', 'tarefas'],
+  CARTOES_CONTEXTUAIS_ANALISE: ['oportunidades', 'candidaturas', 'tarefas'],
   mostrarCartaoAnalise(chave, mostrar) {
     const c = document.querySelector(`#anGraficos [data-grafico="${chave}"]`);
     if (c) c.hidden = !mostrar;
@@ -11804,18 +11849,19 @@ const App = {
     if (!r.linhas.length) return `<p class="hint">${escapeHtml(vazio)}</p>`;
     const P = AnaliseHoras.PALETA, horas = h => this.formatarHorasAnalise(h);
     const topo = r.linhas[0].horas || 1;
-    const temP = r.linhas.some(l => l.projeto > 0), temC = r.linhas.some(l => l.comercial > 0);
+    const temP = r.linhas.some(l => l.projeto > 0), temC = r.linhas.some(l => l.comercial > 0), temI = r.linhas.some(l => l.candidatura > 0);
+    const varios = [temP, temC, temI].filter(Boolean).length > 1;
     const linhas = r.linhas.map(l => {
       const filtravel = !!(atrib && l.chave);
-      const parte = [l.projeto ? `${horas(l.projeto)} em projeto` : '', l.comercial ? `${horas(l.comercial)} em atividade comercial` : ''].filter(Boolean).join(', ');
-      const dica = `${l.rotulo}${l.cliente ? ' (' + l.cliente + ')' : ''} — ${horas(l.horas)}${temP && temC && parte ? ' (' + parte + ')' : ''} · ${l.pessoas} pessoa(s)${filtravel ? '. Clica para filtrar.' : ''}`;
+      const parte = [l.projeto ? `${horas(l.projeto)} em projeto` : '', l.comercial ? `${horas(l.comercial)} em atividade comercial` : '', l.candidatura ? `${horas(l.candidatura)} em candidaturas` : ''].filter(Boolean).join(', ');
+      const dica = `${l.rotulo}${l.cliente ? ' (' + l.cliente + ')' : ''} — ${horas(l.horas)}${varios && parte ? ' (' + parte + ')' : ''} · ${l.pessoas} pessoa(s)${filtravel ? '. Clica para filtrar.' : ''}`;
       return `<div class="an-linha${filtravel ? '' : ' an-linha-fixa'}"${filtravel ? ` role="button" tabindex="0" data-${atrib}="${escapeAttr(l.chave)}"` : ''} title="${escapeAttr(dica)}">
         <span class="an-rot">${escapeHtml(l.rotulo)}${l.cliente ? `<small class="an-rot-sub">${escapeHtml(l.cliente)}</small>` : ''}</span>
-        <span class="an-barra"><span class="an-pv" style="width:${Math.max(2, l.horas / topo * 100)}%">${l.projeto ? `<i style="flex:${l.projeto};background:${P[0]}"></i>` : ''}${l.comercial ? `<i style="flex:${l.comercial};background:${P[1]}"></i>` : ''}</span></span>
+        <span class="an-barra"><span class="an-pv" style="width:${Math.max(2, l.horas / topo * 100)}%">${l.projeto ? `<i style="flex:${l.projeto};background:${P[0]}"></i>` : ''}${l.comercial ? `<i style="flex:${l.comercial};background:${P[1]}"></i>` : ''}${l.candidatura ? `<i style="flex:${l.candidatura};background:${P[2]}"></i>` : ''}</span></span>
         <span class="an-val">${horas(l.horas)} · ${Math.round(l.horas / (r.total || 1) * 100)}%</span>
       </div>`;
     }).join('');
-    const leg = temP && temC ? `<div class="an-legenda"><span><i style="background:${P[0]}"></i>Em projeto</span><span><i style="background:${P[1]}"></i>Atividade comercial</span></div>` : '';
+    const leg = varios ? `<div class="an-legenda">${[[temP, P[0], 'Em projeto'], [temC, P[1], 'Atividade comercial'], [temI, P[2], 'Candidaturas']].filter(x => x[0]).map(([, cor, n]) => `<span><i style="background:${cor}"></i>${n}</span>`).join('')}</div>` : '';
     return linhas + leg + (r.restantes ? `<p class="hint" style="margin:6px 6px 0;">+ ${r.restantes} com menos horas: escolhe um filtro para os ver.</p>` : '');
   },
   // Registos que compõem os números (com as notas: é aí que se vê em que foi gasto o tempo). Abre sozinho quando há filtros de
@@ -13862,7 +13908,7 @@ const App = {
         e.painelAnaliseGraficos.addEventListener('click', (ev) => ev.stopPropagation());
         document.addEventListener('click', () => e.painelAnaliseGraficos.classList.remove('aberto'));
       }
-      [e.anTipoDonut, e.anPessoasPV, e.anClientes, e.anOportunidades].forEach(el => { el.addEventListener('click', ev => this.filtrarPainelExtra(ev)); el.addEventListener('keydown', ev => this.filtrarPainelExtra(ev)); });
+      [e.anTipoDonut, e.anPessoasPV, e.anClientes, e.anOportunidades, e.anCandidaturas].forEach(el => { el.addEventListener('click', ev => this.filtrarPainelExtra(ev)); el.addEventListener('keydown', ev => this.filtrarPainelExtra(ev)); });
       e.anRegistos.addEventListener('toggle', () => { if (e.anRegistos.open) delete e.anRegistos.dataset.fechadoPeloUtilizador; else e.anRegistos.dataset.fechadoPeloUtilizador = '1'; });
       e.anMigalhas.addEventListener('click', ev => { const b = ev.target.closest('[data-an-limpar]'); if (b) this.tirarFiltroAnalise(b.dataset.anLimpar); });
       e.anBarras.addEventListener('click', aoEscolherBarra);
