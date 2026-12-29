@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261228f">
+<link rel="stylesheet" href="css/style.css?v=20261229h">
 <script>
   // Aplica o tema guardado antes da primeira pintura da página, para não haver um "flash" do
   // tema claro antes do resto da app carregar.
@@ -154,7 +154,6 @@
   </div>
   <div class="tabs-grupo" data-grupo="horas">
     <button class="tab-btn" data-tab="dia">Dia</button>
-    <button class="tab-btn" data-tab="registo">Registo</button>
     <button class="tab-btn" data-tab="ausencias" id="tabBtnAusencias">Ausências</button>
     <button class="tab-btn" data-tab="analise" id="tabBtnAnalise">Análise</button>
     <button class="tab-btn" data-tab="orcprevEstado" title="O que já foi carregado no orcprev">ORCPREV</button>
@@ -1260,6 +1259,7 @@
     <div class="filters" style="display:flex;gap:8px;margin-bottom:12px;">
       <button type="button" class="chip-projeto" id="btnModoDiaPessoal">Vista Individual</button>
       <button type="button" class="chip-projeto" id="btnModoDiaEquipa">Vista de equipa</button>
+      <button type="button" class="chip-projeto" id="btnModoDiaLista">Listagem</button>
     </div>
 
     <div id="diaModoPessoal">
@@ -1294,6 +1294,41 @@
         <strong id="calMesLabel"></strong>
       </div>
       <div id="calendarioRegistos" class="calendario-registos"></div>
+    </div>
+
+    <div id="diaModoLista" hidden>
+      <p class="pagina-sub">Todos os registos que podes ver, em tabela, com filtros e exportação. Edita diretamente nas células, ou abre o registo completo no lápis.</p>
+      <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
+        <label class="zoom-label">Pessoa <select id="fRegPessoa"><option value="">Todas</option></select></label>
+        <label class="zoom-label">Projeto <select id="fRegProjeto"><option value="">Todos</option></select></label>
+        <label class="zoom-label">Ligação à tarefa <select id="fRegLigacao"><option value="">Todos os registos</option><option value="auditoria">Sem tarefa atual (auditoria)</option></select></label>
+        <label class="zoom-label">De <input type="date" id="fRegDe"></label>
+        <label class="zoom-label">Até <input type="date" id="fRegAte"></label>
+        <label class="zoom-label">Pesquisar <input type="text" id="fRegTexto" placeholder="tarefa, notas…"></label>
+        <button type="button" id="btnLimparFiltrosRegisto" class="ib" data-icone="filter-off" data-tip="Limpar filtros" aria-label="Limpar filtros"></button>
+        <button type="button" id="btnExportRegistosCsv" class="ib" data-icone="file-spreadsheet" data-tip="Exportar os registos filtrados para CSV (abre no Excel)" aria-label="Exportar para CSV"></button>
+      </div>
+      <div class="legend-row" id="statsRegisto"></div>
+      <div class="table-scroll">
+        <table class="tabela-crud" id="tabelaRegistos">
+          <thead>
+            <tr>
+              <th data-sort="data">Data</th>
+              <th data-sort="pessoa">Pessoa</th>
+              <th data-sort="tipo">Tipo</th>
+              <th data-sort="projeto">Projeto</th>
+              <th data-sort="cliente">Cliente</th>
+              <th data-sort="tarefaNome">Tarefa</th>
+              <th data-sort="horas">Horas</th>
+              <th data-sort="notas">Notas</th>
+              <th data-sort="origem">Origem</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="corpoTabelaRegistos"></tbody>
+        </table>
+      </div>
+      <div class="paginacao" id="paginacaoRegistos"></div>
     </div>
   </div>
 </section>
@@ -1351,105 +1386,6 @@
     <h3 style="margin-top:20px;">Detalhe</h3>
     <div class="table-scroll" style="max-height:45vh;"><table class="tabela-crud" id="anTabela"></table></div>
     <details id="anRegistos" class="an-registos"><summary id="anRegistosTitulo">Registos</summary><div class="table-scroll" style="max-height:50vh;"><table class="tabela-crud" id="anRegistosTabela"></table></div></details>
-  </div>
-</section>
-
-<!-- ===================== TAB: REGISTO DE HORAS ===================== -->
-<section class="tab-panel" id="tab-registo">
-  <div class="pagina">
-    <div class="pagina-head">
-      <div class="pagina-titulo"><h2>Registar Horas</h2><p class="pagina-sub">Regista aqui as horas diárias por projeto/tarefa, ou noutras atividades que não são de projeto (escolhe o tipo de trabalho) — fica guardado de imediato e é logo visível para toda a equipa, sem precisares de enviar nem reimportar nada.</p></div>
-    </div>
-
-    <div class="card" style="max-width:640px;">
-      <form id="formRegisto">
-        <div class="row-2">
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Pessoa</span>
-            <select id="regPessoa" required><option value="">Seleciona…</option></select>
-          </label>
-          <label id="regDataWrap"><span class="rotulo-campo"><span class="obrig">*</span> Data</span>
-            <input type="date" id="regData" required>
-          </label>
-        </div>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Tipo de trabalho</span>
-          <select id="regTipo"></select>
-        </label>
-        <div class="row-2" id="regProjetoWrap">
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Projeto</span>
-            <select id="regProjeto"><option value="">Seleciona…</option></select>
-          </label>
-          <label><span class="rotulo-campo"><span class="obrig">*</span> Tarefa</span>
-            <select id="regTarefa"><option value="">Seleciona…</option></select>
-          </label>
-        </div>
-        <div id="regComercialWrap" style="display:none;"></div>
-        <label id="regModoLoteWrap" style="flex-direction:row;align-items:center;gap:8px;display:none;">
-          <input type="checkbox" id="regModoLote"> Registar o total de horas da tarefa, a repartir automaticamente pelos dias úteis disponíveis da pessoa (em vez de dia a dia) — para consultores sem acesso à app, por exemplo.
-        </label>
-        <label id="regModoRepeteWrap" style="flex-direction:row;align-items:center;gap:8px;">
-          <input type="checkbox" id="regModoRepete"> <span>Repetir em vários dias — as mesmas horas em cada dia útil do período (as horas indicadas abaixo são <b>por dia</b>). Vês e ajustas cada dia antes de gravar, e depois podes editar cada registo à parte.</span>
-        </label>
-        <div class="row-2" id="regLotePeriodoWrap" style="display:none;">
-          <label>De <input type="date" id="regLoteDe"></label>
-          <label>Até <input type="date" id="regLoteAte"></label>
-        </div>
-        <div id="regAtalhosWrap" style="display:none;gap:8px;margin:-4px 0 8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="regAtalhoSemana">Até ao fim da semana</button>
-          <button type="button" class="btn btn-sm" id="regAtalhoMes">Até ao fim do mês</button>
-        </div>
-        <div id="regIntervaloWrap" style="display:none;">
-          <div class="row-2">
-            <label>Das <input type="time" id="regHoraInicio"></label>
-            <label>Às <input type="time" id="regHoraFim"></label>
-          </div>
-          <p class="hint" id="regIntervaloHint" style="margin:2px 0 8px;"></p>
-        </div>
-        <label><span class="rotulo-campo"><span class="obrig">*</span> Horas <span class="nota" id="regHorasHint"></span></span>
-          <input type="number" id="regHoras" min="0.25" step="0.25" placeholder="ex.: 2.5" required>
-        </label>
-        <label><span>Notas <span id="regNotasRotulo" style="font-weight:400;color:var(--cinza-500);">(opcional)</span></span>
-          <textarea id="regNotas" rows="2"></textarea>
-        </label>
-        <div class="barra-guardar sem-estado">
-          <span id="regMsg" class="calc-line barra-msg"></span>
-          <button type="submit" class="btn btn-primary" id="btnSubmeterRegisto" data-guardar>Registar Horas</button>
-        </div>
-        <p class="hint" style="margin-top:10px;"><span style="color:var(--vermelho);">*</span> campo obrigatório</p>
-      </form>
-    </div>
-
-    <h2 style="margin-top:24px;">Registos</h2>
-    <div class="filters" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
-      <label class="zoom-label">Pessoa <select id="fRegPessoa"><option value="">Todas</option></select></label>
-      <label class="zoom-label">Projeto <select id="fRegProjeto"><option value="">Todos</option></select></label>
-      <label class="zoom-label">Ligação à tarefa <select id="fRegLigacao"><option value="">Todos os registos</option><option value="auditoria">Sem tarefa atual (auditoria)</option></select></label>
-      <label class="zoom-label">De <input type="date" id="fRegDe"></label>
-      <label class="zoom-label">Até <input type="date" id="fRegAte"></label>
-      <label class="zoom-label">Pesquisar <input type="text" id="fRegTexto" placeholder="tarefa, notas…"></label>
-      <button type="button" id="btnLimparFiltrosRegisto" class="ib" data-icone="filter-off" data-tip="Limpar filtros" aria-label="Limpar filtros"></button>
-      <button type="button" id="btnExportRegistosCsv" class="ib" data-icone="file-spreadsheet" data-tip="Exportar os registos filtrados para CSV (abre no Excel)" aria-label="Exportar para CSV"></button>
-    </div>
-    <div class="legend-row" id="statsRegisto"></div>
-    <div class="table-scroll">
-      <table class="tabela-crud" id="tabelaRegistos">
-        <thead>
-          <tr>
-            <th data-sort="data">Data</th>
-            <th data-sort="pessoa">Pessoa</th>
-            <th data-sort="tipo">Tipo</th>
-            <th data-sort="projeto">Projeto</th>
-            <th data-sort="cliente">Cliente</th>
-            <th data-sort="tarefaNome">Tarefa</th>
-            <th data-sort="horas">Horas</th>
-            <th data-sort="notas">Notas</th>
-            <th data-sort="origem">Origem</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="corpoTabelaRegistos"></tbody>
-      </table>
-    </div>
-    <div class="paginacao" id="paginacaoRegistos"></div>
   </div>
 </section>
 
@@ -1855,6 +1791,7 @@
 <script src="js/orcamento-cartoes-logica.js?v=20261228a"></script>
 <script src="js/orcamento-cartoes.js?v=20261228a"></script>
 <script src="js/pessoas-logica.js?v=20261229a"></script>
+<script src="js/horas-permissoes-logica.js?v=20261229a"></script>
 <script src="js/acessos-logica.js?v=20261223a"></script>
 <script src="js/icones.js?v=20261218mg2"></script>
 <script src="js/agendamento-logica.js?v=20261101a"></script>
@@ -1876,10 +1813,10 @@
 <script src="js/dashboard-ordem.js?v=20261218mg"></script>
 <script src="js/navegacao.js?v=20261112a"></script>
 <script src="js/intervalo-horas.js?v=20261120a"></script>
-<script src="js/registo-repeticao-logica.js?v=20261222a"></script>
+<script src="js/registo-repeticao-logica.js?v=20261229h"></script>
 <script src="js/ausencias-calendario.js?v=20261216a"></script>
 <script src="js/orcprev-logica.js?v=20261222cf"></script>
-<script src="js/orcprev-estado.js?v=20261218mg"></script>
+<script src="js/orcprev-estado.js?v=20261229h"></script>
 <script src="js/horas-reais-logica.js?v=20261104a"></script>
 <script src="js/capacidade-comercial.js?v=20261222a"></script>
 <script src="js/capacidade-excel.js?v=20261106a"></script>
@@ -1889,6 +1826,6 @@
 <script src="js/pesquisa-logica.js?v=20261218mg"></script>
 <script src="js/pesquisa.js?v=20261222a"></script>
 <script src="js/menu-lateral.js?v=20261222ob"></script>
-<script src="js/app.js?v=20261229a"></script>
+<script src="js/app.js?v=20261229h"></script>
 </body>
 </html>

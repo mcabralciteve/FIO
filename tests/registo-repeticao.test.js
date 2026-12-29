@@ -72,3 +72,11 @@ test('existentes do mesmo trabalho: por tarefa, ou por tipo quando não há proj
   assert.deepEqual([...R.existentesDoMesmoTrabalho(regs, { pessoa: 'Ana', tarefaId: null, tipoTrabalhoId: 'x' })], [['2026-12-22', 1]]);
   assert.equal(R.horasPorDia(regs, 'Ana').get('2026-12-21'), 3);
 });
+
+test('repartir: a soma dá sempre o total e não cria dias a zero', () => {
+  const L = require('../js/registo-repeticao-logica.js');
+  const dias = ['2026-12-01', '2026-12-02', '2026-12-03'];
+  assert.deepEqual(L.repartir(10, dias).map(l => l.horas), [3.25, 3.25, 3.5]);
+  assert.deepEqual(L.repartir(0.5, dias), [{ data: '2026-12-03', horas: 0.5 }]);
+  assert.deepEqual(L.repartir(4, []), []);
+});

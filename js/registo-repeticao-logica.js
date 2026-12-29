@@ -88,6 +88,14 @@ const RegistoRepeticao = {
     return Math.round(this.selecionadas(linhas).reduce((s, l) => s + l.horas, 0) * 100) / 100;
   },
 
+  // Reparte um total de horas pelos dias indicados, em passos de 0,25 h; a diferença de arredondamento fica no
+  // último dia, para a soma dar exatamente o total. Dias que ficariam a zero não entram.
+  repartir(total, dias) {
+    if (!(total > 0) || !(dias || []).length) return [];
+    const base = Math.floor((total / dias.length) / 0.25) * 0.25;
+    return dias.map((data, i) => ({ data, horas: i < dias.length - 1 ? base : Math.round((total - base * i) * 100) / 100 })).filter(l => l.horas > 0);
+  },
+
   // Map data → soma de horas dos registos de uma pessoa (para avisar de dias já cheios).
   horasPorDia(registos, pessoa) {
     const m = new Map();

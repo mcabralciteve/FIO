@@ -210,6 +210,8 @@ const App = {
       diaModoEquipa: document.getElementById('diaModoEquipa'),
       btnModoDiaPessoal: document.getElementById('btnModoDiaPessoal'),
       btnModoDiaEquipa: document.getElementById('btnModoDiaEquipa'),
+      diaModoLista: document.getElementById('diaModoLista'),
+      btnModoDiaLista: document.getElementById('btnModoDiaLista'),
       selProjeto: document.getElementById('selProjeto'),
       projIdInterno: document.getElementById('projIdInterno'),
       projTipoRef: document.getElementById('projTipoRef'),
@@ -354,33 +356,6 @@ const App = {
       btnDesfazer: document.getElementById('btnDesfazer'),
       btnRefazer: document.getElementById('btnRefazer'),
       btnAlternarTema: document.getElementById('btnAlternarTema'),
-      formRegisto: document.getElementById('formRegisto'),
-      regPessoa: document.getElementById('regPessoa'),
-      regDataWrap: document.getElementById('regDataWrap'),
-      regData: document.getElementById('regData'),
-      regProjeto: document.getElementById('regProjeto'),
-      regTipo: document.getElementById('regTipo'),
-      regProjetoWrap: document.getElementById('regProjetoWrap'),
-      regComercialWrap: document.getElementById('regComercialWrap'),
-      regTarefa: document.getElementById('regTarefa'),
-      regModoLoteWrap: document.getElementById('regModoLoteWrap'),
-      regModoLote: document.getElementById('regModoLote'),
-      regLotePeriodoWrap: document.getElementById('regLotePeriodoWrap'),
-      regLoteDe: document.getElementById('regLoteDe'),
-      regLoteAte: document.getElementById('regLoteAte'),
-      regModoRepete: document.getElementById('regModoRepete'),
-      regAtalhosWrap: document.getElementById('regAtalhosWrap'),
-      regAtalhoSemana: document.getElementById('regAtalhoSemana'),
-      regAtalhoMes: document.getElementById('regAtalhoMes'),
-      regHorasHint: document.getElementById('regHorasHint'),
-      regHoras: document.getElementById('regHoras'),
-      regIntervaloWrap: document.getElementById('regIntervaloWrap'),
-      regHoraInicio: document.getElementById('regHoraInicio'),
-      regHoraFim: document.getElementById('regHoraFim'),
-      regIntervaloHint: document.getElementById('regIntervaloHint'),
-      regNotas: document.getElementById('regNotas'),
-      regMsg: document.getElementById('regMsg'),
-      btnSubmeterRegisto: document.getElementById('btnSubmeterRegisto'),
       fRegPessoa: document.getElementById('fRegPessoa'),
       fRegProjeto: document.getElementById('fRegProjeto'),
       fRegDe: document.getElementById('fRegDe'),
@@ -1278,6 +1253,7 @@ const App = {
   // App.horasJaRegistadasTarefa). Devolve null se não corresponder a nenhum projeto carregado.
   projetoDoRegisto(r) {
     if (r.projetoId && this.state.projetos[r.projetoId]) return this.state.projetos[r.projetoId];
+    if (!r.projetoIdInterno) return null; // sem projeto (não é o de um projeto sem ID interno)
     return Object.values(this.state.projetos).find(p => p.idInterno === r.projetoIdInterno) || null;
   },
   // Este registo pertence a este projeto? Por "projetoId" (uuid, registos recentes) sempre que
@@ -1322,20 +1298,13 @@ const App = {
     });
     return [...porTarefa.values()];
   },
-  // Quem pode editar/reatribuir ou apagar um registo já existente (tabela de Registos): o
-  // Administrador (qualquer registo), ou o Gestor do projeto a que ESSE registo pertence — nunca
-  // um Gestor de outro projeto, nem um Consultor comum (mesmo em registos seus). Um registo órfão
-  // (projeto entretanto eliminado, ou nunca resolvido) só o Administrador consegue tocar.
+  // Quem pode corrigir ou apagar um registo já existente: quem o pode ver (ver HorasPermissoesLogica),
+  // se puder registar horas. Um registo órfão (projeto entretanto eliminado) só o Administrador.
   possoEditarRegisto(r) {
     if (this.souAdmin()) return true;
     if (!this.podeRegistarHoras()) return false;
-    // Registo sem projeto (Ausência justificada, Formação, etc. — ver Registo do Dia): quem podia
-    // tê-lo criado para esta pessoa também o pode editar/apagar depois, sem precisar do
-    // Administrador — ao contrário de um registo de projeto órfão (projeto entretanto eliminado,
-    // "!r.projetoIdInterno" é falso nesse caso), que continua só para o Administrador.
-    if (!r.projetoIdInterno) return this.recursosPermitidosRegisto().some(rec => rec.nome === r.pessoa);
-    const p = this.projetoDoRegisto(r);
-    return !!p && this.souGestorDe(p.id);
+    if ((r.projetoId || r.projetoIdInterno) && !this.projetoDoRegisto(r)) return false;
+    return this.possoVerRegisto(r);
   },
   meusProjetosEnvolvidos() {
     return Object.values(this.state.projetos).filter(p => this.estouEnvolvidoEm(p.id));
@@ -4217,7 +4186,6 @@ const App = {
   },
 
   // ---------- Registo de Horas ----------
-  ULTIMA_PESSOA_KEY: 'gp_ultima_pessoa',
   // ---------- Registo de horas comercial: associar a cliente e oportunidade do CRM ----------
   // Para os tipos de trabalho marcados como "comerciais" (Tipos de Trabalho → Comercial). Mostra a lista de clientes e, ao
   // escolher um, as suas oportunidades em curso; "Outro/Outra…" deixa escrever à mão quando não existe. Quem tem acesso ao CRM
@@ -4330,12 +4298,12 @@ const App = {
   },
   submeterRegisto(dados) {
     if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return null; }
+    if (!this.possoRegistarPara(dados.pessoa, dados.projetoId)) { this.toast('Não tens permissão para registar horas nesta pessoa/projeto.'); return null; }
     const registo = this.novoRegistoObj(Object.assign({ origem: 'app' }, dados));
     // "push" muda o conteúdo mas não a referência do array — o índice de indiceRegistosPorTarefa
     // não notaria sozinho que há um registo novo (só deteta troca de array, ver esse método).
     this.state.registos.push(registo);
     this.invalidarIndiceRegistos();
-    try { localStorage.setItem(this.ULTIMA_PESSOA_KEY, dados.pessoa); } catch (e) { /* ignora */ }
     this.persist();
     this.renderTabelaRegistos();
     this.renderTabelaTarefas();
@@ -4345,15 +4313,15 @@ const App = {
     this.renderRegistoDia();
     return registo;
   },
-  // Mesmo que submeterRegisto, mas para vários de uma vez (ver prepararPreviaLoteRegisto) — um só
+  // Mesmo que submeterRegisto, mas para vários de uma vez (ver iniciarLoteRegisto) — um só
   // persist()/render no fim, em vez de um por linha: evita N sincronizações separadas com o
   // Supabase para o que é, na prática, uma única ação do utilizador.
   submeterRegistosLote(listaDados) {
     if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return []; }
+    if (listaDados.length && !this.possoRegistarPara(listaDados[0].pessoa, listaDados[0].projetoId)) { this.toast('Não tens permissão para registar horas nesta pessoa/projeto.'); return []; }
     const registos = listaDados.map(dados => this.novoRegistoObj(Object.assign({ origem: 'app' }, dados)));
     registos.forEach(r => this.state.registos.push(r));
     this.invalidarIndiceRegistos();
-    if (listaDados.length) { try { localStorage.setItem(this.ULTIMA_PESSOA_KEY, listaDados[0].pessoa); } catch (e) { /* ignora */ } }
     this.persist();
     this.renderTabelaRegistos();
     this.renderTabelaTarefas();
@@ -4942,11 +4910,11 @@ const App = {
   //  - REFEITAS_AO_ABRIR: o irParaAba já as desenha de qualquer maneira — basta não as desenhar enquanto o separador está escondido;
   //  - ABAS_SUJAS: o irParaAba não as desenha, por isso ficam marcadas e refazem-se na abertura (refazerAbaSuja).
   // O que é barato, ou que alimenta caixas de escolha usadas noutros sítios, continua a refazer-se sempre.
-  REFEITAS_AO_ABRIR: { dashboard: ['renderDashboard'], gantt: ['renderGanttAtual'], dia: ['renderRegistoDia'], alocacoes: ['renderCalendarioAlocacoes'], cfgBackup: ['verEstadoBackup'] },
+  REFEITAS_AO_ABRIR: { dashboard: ['renderDashboard'], gantt: ['renderGanttAtual'], dia: ['renderRegistoDia', 'renderTabelaRegistos'], alocacoes: ['renderCalendarioAlocacoes'], cfgBackup: ['verEstadoBackup'] },
   ABAS_SUJAS: {
     gantt: ['renderTabelaTarefas'], projetos: ['renderTabelaProjetos'], portefolio: ['renderPortefolio'], cfgHoras: ['renderQuadroOrcprev'],
     ausencias: ['renderTabelaAusencias', 'renderCalendarioEquipaAusencias', 'renderCalendarioFerias'],
-    capacidade: ['renderFiltroEquipaCap', 'renderCapacidade'], registo: ['renderTabelaRegistos'], faturacao: ['renderFaturacao'],
+    capacidade: ['renderFiltroEquipaCap', 'renderCapacidade'], faturacao: ['renderFaturacao'],
     acompanhamento: ['renderAcompanhamento']
   },
   _abasSujas: new Set(),
@@ -4971,7 +4939,6 @@ const App = {
     this.renderTabelaEquipas();
     this.renderTabelaTiposTrabalho();
     this.renderTabelaFeriados();
-    this.renderFormRegisto();
     this.renderFormReservaViatura();
     this.renderTabelaReservasViatura();
     this.renderDefinicoes();
@@ -5002,9 +4969,8 @@ const App = {
     const planeamentoOk = this.meuNivelModulo('planeamento') !== 'nao', gPlan = document.querySelector('.grupo-btn[data-grupo="planeamento"]');
     if (gPlan) gPlan.style.display = planeamentoOk ? '' : 'none';
     if (!planeamentoOk && ['gantt', 'projetos', 'portefolio', 'acompanhamento'].includes(this.abaAtiva)) this.irParaAba('dashboard');
-    if (!horasOk && ['dia', 'registo', 'analise', 'orcprevEstado'].includes(this.abaAtiva)) this.irParaAba('dashboard');
+    if (!horasOk && ['dia', 'analise', 'orcprevEstado'].includes(this.abaAtiva)) this.irParaAba('dashboard');
     if (!viaturasOk && ['viaturas', 'viaturasHistorico'].includes(this.abaAtiva)) this.irParaAba('dashboard');
-    ['tab-dia', 'tab-registo'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('horas-so-ver', !this.podeRegistarHoras()); });
     const secFat = document.getElementById('tab-faturacao');
     if (secFat) secFat.classList.toggle('fin-so-ver', !this.podeEditarFaturas());
     // O grupo "Equipa" segue o nível do módulo Equipa (Acessos por módulo): «Sem acesso» esconde-o por inteiro.
@@ -5685,6 +5651,8 @@ const App = {
     this.aplicarOrdemDashboard();
     const btnRegisto = document.getElementById('btnDashRegistoRapido');
     if (btnRegisto) btnRegisto.addEventListener('click', () => {
+      const eu = this.state.recursos.find(r => r.id === this.perfilAtual()?.recursoId);
+      if (eu) this.abrirVistaIndividual(eu);
       this.irParaGrupo('horas');
       this.irParaAba('dia');
       this.irParaHojeDiaRegisto();
@@ -5754,15 +5722,20 @@ const App = {
   // Vai a um dia concreto do Registo do Dia, já com a pessoa certa escolhida — recursoId, não nome,
   // porque quem chama (Dashboard) só tem o id à mão. Sem iso (caso "equipaDiasIncompletos", que só
   // sabe que HÁ dias em falta, não qual): abre no mês atual e centra em "hoje", tal como o botão
-  // "Registar horas de hoje". Note-se que, tal como já acontecia em renderRegistoDia, um Team Leader
-  // que não seja também Gestor/Admin não consegue escolher aqui outra pessoa que não ele próprio
-  // (dropdown bloqueado) — nesse caso o pedido de pessoa é ignorado, sem erro.
+  // "Registar horas de hoje".
+  // Mostra a Vista Individual desta pessoa (sem mudar a vista preferida) e sem um filtro de equipa que a esconda.
+  abrirVistaIndividual(recurso) {
+    this.diaRegistoPessoa = recurso.nome;
+    if (this.filtroEquipaDia && this.filtroEquipaDia !== recurso.equipaId) this.filtroEquipaDia = '';
+    this.modoRegistoDia = 'pessoal';
+    this.aplicarModoRegistoDia();
+  },
   irParaRegistoDoDia(iso, recursoId) {
     const recurso = this.state.recursos.find(r => r.id === recursoId);
     if (!recurso) return;
     const dataAlvo = iso ? DateUtil.parseISO(iso) : new Date();
     this.mesRegistoDiaAtual = { ano: dataAlvo.getFullYear(), mes: dataAlvo.getMonth() };
-    this.diaRegistoPessoa = recurso.nome;
+    this.abrirVistaIndividual(recurso);
     this.irParaAba('dia');
     if (iso) this.realcarDiaCalendario(iso); else this.centrarHojeCalendario();
   },
@@ -8167,181 +8140,52 @@ const App = {
   },
 
   // ---------- Tab: Registo de Horas ----------
-  // Recursos que o utilizador autenticado pode escolher como "Pessoa": Admin vê todos; um team
-  // leader vê toda a sua equipa (ver souLiderDe); um Gestor de Projeto vê os recursos já
-  // atribuídos a alguma tarefa nos projetos que gere; qualquer um destes soma-se sempre ao próprio
-  // (recurso ligado ao seu login). Um Consultor simples (nem admin, nem líder, nem gestor de nada)
-  // só se vê a si próprio — nunca em nome de outra pessoa. IMPORTANTE: isto só decide QUEM aparece
-  // nos seletores de Pessoa — QUAIS registos dessa pessoa se veem/editam depois é decidido à parte
-  // (ver possoVerRegisto, que aplica o recorte por projeto a um Gestor sem liderança de equipa; um
-  // team leader continua sem esse recorte, vê a equipa em qualquer projeto).
-  recursosPermitidosRegisto() {
-    if (this.souAdmin()) return this.state.recursos;
-    const meuRecursoId = this.perfilAtual()?.recursoId;
-    const idsPermitidos = new Set(meuRecursoId ? [meuRecursoId] : []);
-    this.recursosDaMinhaLideranca().forEach(r => idsPermitidos.add(r.id));
-    if (this.souGestorDeAlgumProjeto()) {
-      Object.values(this.state.projetos).forEach(p => {
-        if (!this.souGestorDe(p.id)) return;
-        p.tarefas.forEach(t => (t.recursoIds || []).forEach(rid => idsPermitidos.add(rid)));
-      });
-    }
-    return this.state.recursos.filter(r => idsPermitidos.has(r.id));
+  // Quem vê e regista horas de quem: as regras estão em js/horas-permissoes-logica.js (testadas).
+  // O âmbito percorre os projetos todos: em listas, calcula-se uma vez (ver filtroVerRegisto).
+  ambitoHoras() {
+    return HorasPermissoesLogica.ambito(this.state, { meuRecursoId: this.perfilAtual()?.recursoId, admin: this.souAdmin() }, PessoasLogica);
   },
-  // Posso ver ESTE registo concreto (separadores Registo/Dia/Calendário)? Admin vê tudo. Depois,
-  // dois canais que se somam: (1) sou team leader da equipa desta pessoa — vejo-a por inteiro,
-  // qualquer projeto (ver recursosDaMinhaLideranca); (2) a pessoa está no meu leque de
-  // recursosPermitidosRegisto (self, ou tenho-a numa tarefa de um projeto que giro) — mas aqui só
-  // vejo os registos SEM projeto (Ausências/Tipos de Trabalho) ou os de um projeto em que eu
-  // próprio estou envolvido (projetosRegistoPermitidos) — nunca os de projetos alheios.
-  possoVerRegisto(r) {
-    if (this.souAdmin()) return true;
-    const recurso = this.state.recursos.find(x => x.nome === r.pessoa);
-    if (recurso && this.souLiderDe(recurso.equipaId)) return true;
-    if (!this.recursosPermitidosRegisto().some(rec => rec.nome === r.pessoa)) return false;
-    if (!r.projetoIdInterno) return true;
-    return this.projetosRegistoPermitidos().some(p => p.idInterno === r.projetoIdInterno);
+  // Pessoas que se podem escolher no Registo do Dia (e nas Alocações). QUAIS horas dessa pessoa se
+  // veem é decidido à parte (possoVerRegisto): um gestor só vê as dos projetos que gere.
+  recursosPermitidosRegisto() { return HorasPermissoesLogica.pessoas(this.ambitoHoras(), this.state.recursos); },
+  // Todas as horas desta pessoa, incluindo as que não são de projeto (férias, formação…)?
+  vejoTudoDaPessoa(recurso) { return !!recurso && HorasPermissoesLogica.tudoDe(this.ambitoHoras(), recurso.id); },
+  // Função (registo) => posso vê-lo?, com o âmbito já calculado — para filtrar listas grandes.
+  filtroVerRegisto() {
+    const ambito = this.ambitoHoras();
+    if (ambito.admin) return () => true;
+    const idPorNome = new Map(this.state.recursos.map(r => [r.nome, r.id]));
+    return r => HorasPermissoesLogica.podeVer(ambito, idPorNome.get(r.pessoa), (this.projetoDoRegisto(r) || {}).id);
   },
-  // Projetos em que o utilizador pode registar horas: Admin todos; Gestor só os que gere;
-  // Consultor só os em que está envolvido.
-  // Um projeto suspenso/fechado nunca aparece aqui, nem para o Administrador — deixa mesmo de se
-  // poder registar horas nele, o próprio ponto de o suspender (ver possoEditarProjeto).
-  projetosRegistoPermitidos() {
-    const comId = Object.values(this.state.projetos).filter(p => p.idInterno && p.ativo !== false);
-    if (this.souAdmin()) return comId;
-    return comId.filter(p => this.estouEnvolvidoEm(p.id));
+  possoVerRegisto(r) { return this.filtroVerRegisto()(r); },
+  // projetoId vazio = horas sem projeto.
+  possoRegistarPara(nomePessoa, projetoId) {
+    const recurso = this.state.recursos.find(r => r.nome === nomePessoa);
+    return this.souAdmin() || (!!recurso && HorasPermissoesLogica.podeRegistar(this.ambitoHoras(), recurso.id, projetoId));
   },
-  renderFormRegisto() {
-    const e = this.els;
-    if (!e.regPessoa) return;
-    const recursosPermitidos = this.recursosPermitidosRegisto();
-    const somenteEuProprio = !this.souAdmin() && !this.souGestorDeAlgumProjeto();
-    const valorAtualPessoa = e.regPessoa.value;
-    e.regPessoa.innerHTML = '<option value="">Seleciona…</option>' + recursosPermitidos.filter(r => this.souAdmin() || !this.recursoInativo(r))
-      .map(r => `<option value="${escapeAttr(r.nome)}">${escapeHtml(r.nome)}${this.recursoInativo(r) ? ' (inativa)' : ''}</option>`).join('');
-    let ultimaPessoa = '';
-    try { ultimaPessoa = localStorage.getItem(this.ULTIMA_PESSOA_KEY) || ''; } catch (err) { /* ignora */ }
-    e.regPessoa.value = valorAtualPessoa || (somenteEuProprio && recursosPermitidos[0] ? recursosPermitidos[0].nome : ultimaPessoa);
-    e.regPessoa.disabled = somenteEuProprio;
-    if (e.regMsg) {
-      if (!recursosPermitidos.length) {
-        e.regMsg.textContent = somenteEuProprio ? 'A tua conta ainda não está associada a um consultor — contacta o administrador.' : '';
-        e.regMsg.style.color = 'var(--vermelho)';
-      } else if (e.regMsg.textContent.includes('associada a um consultor')) {
-        e.regMsg.textContent = '';
-      }
-    }
-    if (e.formRegisto) e.formRegisto.querySelectorAll('input,select,textarea,button').forEach(c => { if (c !== e.regPessoa) c.disabled = !recursosPermitidos.length; });
-
-    // Tipo de trabalho: "Projeto" (por omissão) ou qualquer outro tipo ativo que não exija projeto.
-    // Os tipos "cria ausência" também aparecem, mas aqui só por HORAS de um dia (um período de
-    // vários dias pede-se no Registo do Dia, que cria a Ausência com aprovação).
-    const tiposForm = this.tiposTrabalhoAtivos();
-    const tipoAtual = e.regTipo.value;
-    e.regTipo.innerHTML = tiposForm.map(tt => `<option value="${escapeAttr(tt.id || '')}">${escapeHtml(tt.nome)}${tt.criaAusencia ? ' (só horas)' : ''}</option>`).join('');
-    e.regTipo.value = tiposForm.some(tt => String(tt.id || '') === tipoAtual) ? tipoAtual : '';
-    this.aplicarTipoRegisto();
-
-    this.renderProjetosRegisto();
-
-    if (!e.regData.value) e.regData.value = DateUtil.todayISO();
-
-    const projetosComId = this.projetosRegistoPermitidos();
-    const filtrosProjetos = '<option value="">Todos</option>' + projetosComId.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.idInterno)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
-    const valorFiltroProjeto = e.fRegProjeto.value;
-    e.fRegProjeto.innerHTML = filtrosProjetos;
-    e.fRegProjeto.value = valorFiltroProjeto;
-    const filtrosPessoas = '<option value="">Todas</option>' + recursosPermitidos.map(r => `<option value="${escapeAttr(r.nome)}">${escapeHtml(r.nome)}</option>`).join('');
-    // "|| this.filtrosRegisto.pessoa": ao primeiro render depois de entrar, o <select> ainda não
-    // tem nada escolhido — cai no valor por omissão de aplicarFiltrosPorDefeito() (a própria
-    // pessoa). Depois disso, qualquer mudança do utilizador já fica em filtrosRegisto.pessoa (ver
-    // aplicarFiltrosRegisto), por isso nunca volta a reimpor o valor por omissão por cima.
-    const valorFiltroPessoa = e.fRegPessoa.value || this.filtrosRegisto.pessoa;
-    e.fRegPessoa.innerHTML = filtrosPessoas;
-    e.fRegPessoa.value = valorFiltroPessoa;
+  // Projetos em que posso registar horas desta pessoa: ela tem de estar em alguma tarefa. Um projeto
+  // suspenso/fechado nunca aparece, nem para o Administrador — é o próprio ponto de o suspender.
+  projetosRegistoDaPessoa(nomePessoa) {
+    const recurso = this.state.recursos.find(r => r.nome === nomePessoa);
+    if (!recurso) return [];
+    const ambito = this.ambitoHoras();
+    return this.projetosDaPessoaRegisto(nomePessoa).filter(p => p.ativo !== false && HorasPermissoesLogica.podeRegistar(ambito, recurso.id, p.id));
   },
-  // Um tipo de trabalho que não exige projeto (ex.: Formação interna) esconde Projeto/Tarefa — e o
-  // registo em lote nem faz sentido sem uma tarefa com datas para repartir, por isso esconde-se e
-  // desliga-se também.
-  aplicarTipoRegisto() {
-    const e = this.els;
-    const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
-    e.regProjetoWrap.style.display = tipo.requerProjeto ? '' : 'none';
-    const rotNotas = document.getElementById('regNotasRotulo');
-    if (rotNotas) { rotNotas.textContent = tipo.notasObrigatorias ? '(obrigatório)' : '(opcional)'; rotNotas.style.color = tipo.notasObrigatorias ? 'var(--vermelho)' : ''; }
-    // Tipos comerciais: associação opcional a cliente/oportunidade do CRM (montada uma vez; volta a limpar-se ao guardar).
-    if (e.regComercialWrap) {
-      const comercial = !!tipo.comercial && !tipo.criaAusencia;
-      e.regComercialWrap.style.display = comercial ? '' : 'none';
-      if (comercial && !this._rcRegisto) this._rcRegisto = this.montarAssociacaoComercial(e.regComercialWrap, {});
-    }
-    if (e.regModoLoteWrap) e.regModoLoteWrap.style.display = tipo.requerProjeto ? '' : 'none';
-    if (!tipo.requerProjeto && e.regModoLote) e.regModoLote.checked = false;
-    // Horas de ausência: opcionalmente por intervalo (das … às …).
-    if (e.regIntervaloWrap) {
-      const comIntervalo = !!tipo.criaAusencia && this.intervaloDisponivel();
-      e.regIntervaloWrap.style.display = comIntervalo ? '' : 'none';
-      if (!comIntervalo) { e.regHoraInicio.value = ''; e.regHoraFim.value = ''; }
-      this.sincronizarIntervaloUI(e.regHoraInicio, e.regHoraFim, e.regHoras, e.regIntervaloHint);
-    }
-    this.aplicarModoLoteRegisto();
-  },
-  // Alterna entre registo dia-a-dia (o de sempre) e registo em lote: um total de horas para a
-  // tarefa inteira, repartido automaticamente pelos dias úteis em que a pessoa está disponível
-  // (ver prepararPreviaLoteRegisto/Capacidade.capacidadeDiaria) — pensado para consultores sem
-  // acesso à app, cujas horas só o Gestor consegue lançar, dia a dia seria muito mais lento.
-  aplicarModoLoteRegisto() {
-    const e = this.els;
-    if (!e.regModoLote) return;
-    const lote = e.regModoLote.checked;
-    const repete = !!(e.regModoRepete && e.regModoRepete.checked);
-    const periodo = lote || repete;
-    e.regDataWrap.style.display = periodo ? 'none' : '';
-    e.regData.required = !periodo;
-    e.regLotePeriodoWrap.style.display = periodo ? '' : 'none';
-    if (e.regAtalhosWrap) e.regAtalhosWrap.style.display = repete ? 'flex' : 'none';
-    e.regHorasHint.textContent = lote ? '— total da tarefa, a repartir pelos dias úteis' : (repete ? '— por dia útil' : '');
-    e.btnSubmeterRegisto.textContent = lote ? 'Pré-visualizar distribuição' : (repete ? 'Pré-visualizar dias' : 'Registar Horas');
-    // Com repetição o intervalo (das … às …) não se aplica: cada dia leva as mesmas horas.
-    if (repete && e.regIntervaloWrap) {
-      e.regIntervaloWrap.style.display = 'none';
-      if (e.regHoraInicio) { e.regHoraInicio.value = ''; e.regHoraFim.value = ''; }
-    } else if (e.regIntervaloWrap) {
-      const tipoAtual = this.tipoTrabalhoPorId(e.regTipo.value || null);
-      e.regIntervaloWrap.style.display = (tipoAtual.criaAusencia && this.intervaloDisponivel()) ? '' : 'none';
-    }
-    // Ao ligar o modo (ou ao trocar de tarefa com o modo já ligado), propõe logo o período da
-    // própria tarefa — o caso mais comum de longe; continua editável a seguir, para quem só quer
-    // repartir uma parte do período.
-    if (lote) {
-      const p = Object.values(this.state.projetos).find(pr => pr.idInterno === e.regProjeto.value);
-      const recurso = this.state.recursos.find(r => r.nome === e.regPessoa.value);
-      const tarefa = (p && recurso) ? this.tarefasDoProjetoParaPessoaRegisto(e.regProjeto.value, e.regPessoa.value).find(t => t.id === e.regTarefa.value) : null;
-      if (tarefa) { e.regLoteDe.value = tarefa.inicio; e.regLoteAte.value = tarefa.fim; }
-    }
-  },
-  // Só mostra, no registo de horas, os projetos aos quais a pessoa selecionada já está
-  // efetivamente associada (tem pelo menos uma tarefa com o seu recurso atribuído) — evita
-  // registos de horas em projetos/atividades a que a pessoa não pertence.
-  renderProjetosRegisto() {
-    const e = this.els;
-    const valorAtualProjeto = e.regProjeto.value;
-    const recurso = this.recursosPermitidosRegisto().find(r => r.nome === e.regPessoa.value);
-    const projetosComId = this.projetosRegistoPermitidos();
-    const projetosDaPessoa = recurso ? projetosComId.filter(p => p.tarefas.some(t => t.recursoIds.includes(recurso.id))) : [];
-    e.regProjeto.innerHTML = `<option value="">${recurso ? 'Seleciona…' : 'Seleciona primeiro a pessoa…'}</option>` + projetosDaPessoa.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.idInterno)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
-    e.regProjeto.disabled = !recurso;
-    e.regProjeto.value = projetosDaPessoa.some(p => p.idInterno === valorAtualProjeto) ? valorAtualProjeto : '';
-    this.renderTarefasRegisto();
-  },
-  renderTarefasRegisto() {
-    const e = this.els;
-    const p = Object.values(this.state.projetos).find(pr => pr.idInterno === e.regProjeto.value);
-    const recurso = this.state.recursos.find(r => r.nome === e.regPessoa.value);
-    const opcoes = (p && recurso) ? this.opcoesTarefasRegisto(p.idInterno, this.tarefasDoProjetoParaPessoaRegisto(p.idInterno, recurso.nome)) : '';
-    e.regTarefa.innerHTML = `<option value="">${p ? 'Seleciona…' : 'Seleciona primeiro o projeto…'}</option>` + opcoes;
-    e.regTarefa.disabled = !p;
-    this.aplicarModoLoteRegisto();
+  // Filtros da Listagem. A verdade está em filtrosRegisto; os <select> só a mostram.
+  renderFiltrosRegisto() {
+    const e = this.els, f = this.filtrosRegisto;
+    e.fRegPessoa.innerHTML = '<option value="">Todas</option>' + this.recursosPermitidosRegisto().map(r => `<option value="${escapeAttr(r.nome)}">${escapeHtml(r.nome)}</option>`).join('');
+    e.fRegPessoa.value = f.pessoa || '';
+    if (e.fRegPessoa.selectedIndex < 0) { f.pessoa = ''; e.fRegPessoa.value = ''; }
+    // Só os projetos com registos que posso ver.
+    const porId = new Map();
+    this.registosCalendarioPermitidos().forEach(r => {
+      if (r.projetoIdInterno && !porId.has(r.projetoIdInterno)) porId.set(r.projetoIdInterno, this.projetoDoRegisto(r) || { idInterno: r.projetoIdInterno, nome: r.projetoNome, cliente: r.cliente });
+    });
+    e.fRegProjeto.innerHTML = '<option value="">Todos</option>' + [...porId].sort((a, b) => this.compararProjetos(a[1], b[1]))
+      .map(([id, p]) => `<option value="${escapeAttr(id)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
+    e.fRegProjeto.value = f.projeto || '';
+    if (e.fRegProjeto.selectedIndex < 0) { f.projeto = ''; e.fRegProjeto.value = ''; }
   },
   // Mesma lógica de "a que projetos/tarefas esta pessoa está ligada" do formulário de criar
   // registo, reutilizada para editar linhas já existentes na tabela de Registos (Administrador ou
@@ -8443,13 +8287,18 @@ const App = {
   async gravarLinhaRegisto(id, alteracoes) {
     const r = this.state.registos.find(x => x.id === id);
     if (!r || !this.possoEditarRegisto(r)) return;
-    // Um Gestor (não-admin) só pode mover o registo para outro projeto que ele próprio também
-    // gira — nunca "emprestar" um registo a um projeto alheio. A interface já só lhe oferece essas
-    // opções (ver renderTabelaRegistos); isto é só a defesa a mais, verificada ANTES de mexer em
-    // qualquer coisa, para nunca deixar `r` a meio de uma alteração parcial.
-    if ('projetoIdInterno' in alteracoes && alteracoes.projetoIdInterno && !this.souAdmin()) {
-      const projAlvo = Object.values(this.state.projetos).find(p => p.idInterno === alteracoes.projetoIdInterno);
-      if (!projAlvo || !this.souGestorDe(projAlvo.id)) return;
+    // O registo só pode ir para uma pessoa/projeto onde eu também possa registar horas. Verificado
+    // ANTES de mexer em qualquer coisa, para nunca deixar `r` a meio de uma alteração parcial.
+    if (!this.souAdmin()) {
+      const atual = this.projetoDoRegisto(r);
+      const destino = 'projetoIdInterno' in alteracoes
+        ? (alteracoes.projetoIdInterno ? Object.values(this.state.projetos).find(p => p.idInterno === alteracoes.projetoIdInterno) : null)
+        : atual;
+      const pessoaAlvo = 'pessoa' in alteracoes ? alteracoes.pessoa : r.pessoa;
+      const mudaProjeto = (destino || {}).id !== (atual || {}).id;
+      const recusado = (alteracoes.projetoIdInterno && !destino) || (mudaProjeto && destino && destino.ativo === false) ||
+        ((mudaProjeto || pessoaAlvo !== r.pessoa) && !this.possoRegistarPara(pessoaAlvo, (destino || {}).id));
+      if (recusado) { this.toast('Não tens permissão para passar estas horas para essa pessoa/projeto.'); this.renderTabelaRegistos(); return; }
     }
     const campos = {};
     if ('data' in alteracoes) {
@@ -8535,161 +8384,17 @@ const App = {
     if (c) return { erro: `Já há horas de ausência registadas das ${c.horaInicio} às ${c.horaFim} neste dia — o intervalo ${ini}–${fim} sobrepõe-se.` };
     return { horaInicio: ini, horaFim: fim, horas: IntervaloHoras.horas(ini, fim) };
   },
-  submeterFormRegisto() {
-    const e = this.els;
-    const pessoa = e.regPessoa.value;
-    const data = e.regData.value;
-    const projetoIdInterno = e.regProjeto.value;
-    const tarefaSelecionadaId = e.regTarefa.value;
-    const horas = parseFloat(e.regHoras.value);
-    const notas = e.regNotas.value.trim();
-    const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
-
-    if (e.regModoRepete && e.regModoRepete.checked) {
-      this.prepararPreviaRepeticaoRegisto();
-      return;
-    }
-    if (tipo.requerProjeto && e.regModoLote && e.regModoLote.checked) {
-      this.prepararPreviaLoteRegisto();
-      return;
-    }
-
-    if (!tipo.requerProjeto) {
-      // Atividade que não é de projeto (Formação interna, etc.) — sem projeto nem tarefa.
-      if (!pessoa || !data || !horas || horas <= 0) {
-        e.regMsg.textContent = 'Preenche pessoa, data e horas.';
-        e.regMsg.style.color = 'var(--vermelho)';
-        return;
-      }
-      if (this.faltamNotas(tipo, notas)) {
-        e.regMsg.textContent = this.AVISO_NOTAS_OBRIGATORIAS;
-        e.regMsg.style.color = 'var(--vermelho)';
-        e.regNotas.focus();
-        return;
-      }
-      if (!this.recursosPermitidosRegisto().some(r => r.nome === pessoa)) {
-        e.regMsg.textContent = 'Não tens permissão para registar horas nesta pessoa.';
-        e.regMsg.style.color = 'var(--vermelho)';
-        return;
-      }
-      // Horas de ausência (tipo "cria ausência"): só para quem pode gerir ausências desta pessoa, e
-      // nunca num dia já bloqueado (fim de semana, feriado, ou ausência de dia inteiro).
-      if (tipo.criaAusencia) {
-        const recursoAus = this.state.recursos.find(r => r.nome === pessoa);
-        const motivo = recursoAus ? this.diaBloqueadoRegisto(data, recursoAus) : '';
-        if (!recursoAus || !this.escopoAusenciasPermitido().some(r => r.id === recursoAus.id)) {
-          e.regMsg.textContent = 'Não podes marcar ausências para esta pessoa.';
-          e.regMsg.style.color = 'var(--vermelho)';
-          return;
-        }
-        if (motivo) {
-          e.regMsg.textContent = `Não é possível registar horas em ${DateUtil.formatShort(DateUtil.parseISO(data))} — ${motivo}.`;
-          e.regMsg.style.color = 'var(--vermelho)';
-          return;
-        }
-      }
-      let horaInicio = '', horaFim = '', horasFinais = horas;
-      if (tipo.criaAusencia && this.intervaloDisponivel()) {
-        const iv = this.validarIntervaloRegisto(e.regHoraInicio.value, e.regHoraFim.value, { pessoa, data, tipoNome: tipo.nome });
-        if (iv.erro) { e.regMsg.textContent = iv.erro; e.regMsg.style.color = 'var(--vermelho)'; return; }
-        horaInicio = iv.horaInicio; horaFim = iv.horaFim;
-        if (iv.horas !== null) horasFinais = iv.horas;
-      }
-      const rc = tipo.comercial && !tipo.criaAusencia && this._rcRegisto ? this._rcRegisto.ler() : null;
-      this.submeterRegisto({
-        data, pessoa, tipoTrabalhoId: tipo.id, projetoIdInterno: '', projetoNome: '', projetoId: null, cliente: rc ? rc.cliente : '',
-        crmContaId: rc ? rc.crmContaId : null, crmOportunidadeId: rc ? rc.crmOportunidadeId : null, oportunidadeTexto: rc ? rc.oportunidadeTexto : '',
-        tarefaNome: '', tarefaId: null, horas: horasFinais, horaInicio, horaFim, notas,
-        origem: 'app-gestor-projetos', userId: this.usuarioAtualId, submetidoEm: new Date().toISOString()
-      });
-      e.regMsg.textContent = 'Registo guardado.';
-      e.regMsg.style.color = 'var(--verde)';
-      e.regHoras.value = '';
-      e.regNotas.value = '';
-      if (e.regHoraInicio) { e.regHoraInicio.value = ''; e.regHoraFim.value = ''; this.sincronizarIntervaloUI(e.regHoraInicio, e.regHoraFim, e.regHoras, e.regIntervaloHint); }
-      if (rc) { this._rcRegisto = null; e.regComercialWrap.innerHTML = ''; this.aplicarTipoRegisto(); }   // bloco novo para o próximo registo
-      return;
-    }
-
-    if (!pessoa || !data || !projetoIdInterno || !tarefaSelecionadaId || !horas || horas <= 0) {
-      e.regMsg.textContent = 'Preenche pessoa, data, projeto, tarefa e horas.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
-    // Reforça na submissão as mesmas restrições já aplicadas ao preencher os selects — o valor
-    // guardado no <select> nunca deve sair fora do que o papel do utilizador autoriza.
-    if (!this.recursosPermitidosRegisto().some(r => r.nome === pessoa) || !this.projetosRegistoPermitidos().some(p => p.idInterno === projetoIdInterno)) {
-      e.regMsg.textContent = 'Não tens permissão para registar horas nesta pessoa/projeto.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
-    const proj = Object.values(this.state.projetos).find(pr => pr.idInterno === projetoIdInterno);
-    const projetoNome = proj ? proj.nome : projetoIdInterno;
-    const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === tarefaSelecionadaId);
-    if (!tarefaReal) {
-      e.regMsg.textContent = 'A tarefa escolhida já não está disponível — escolhe-a outra vez.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      this.renderTarefasRegisto();
-      return;
-    }
-    const tarefaNome = tarefaReal.nome;
-    // A tarefa já está dada como concluída — não é um erro (pode haver um saldo real por acertar,
-    // ou o registo ser de antes de a marcarem concluída), só um aviso: avança se confirmar.
-    if (tarefaReal && tarefaReal.progresso >= 100) {
-      if (!confirm(`A tarefa "${tarefaReal.nome}" já está marcada como concluída (100%). Registar horas nela na mesma?`)) return;
-    }
-    const payload = {
-      data, pessoa, projetoIdInterno, projetoNome, projetoId: proj ? proj.id : null, cliente: proj ? (proj.cliente || '') : '',
-      tarefaNome, tarefaId: tarefaReal ? tarefaReal.id : null, horas, notas,
-      origem: 'app-gestor-projetos', userId: this.usuarioAtualId, submetidoEm: new Date().toISOString()
-    };
-
-    this.submeterRegisto(payload);
-
-    e.regMsg.textContent = 'Registo guardado.';
-    e.regMsg.style.color = 'var(--verde)';
-    e.regProjeto.value = '';
-    this.renderTarefasRegisto();
-    e.regHoras.value = '';
-    e.regNotas.value = '';
-  },
-  // Valida os campos do registo em lote e calcula a distribuição, mas não grava nada ainda — só
-  // abre a pré-visualização (abrirModalPreviaLoteRegisto). Pensado para consultores sem acesso à
-  // app: o Gestor sabe quantas horas totais alguém dedicou a uma tarefa, mas não tem paciência (nem
-  // motivo) para lançar dia a dia — ver a conversa de desenho no histórico.
-  prepararPreviaLoteRegisto() {
-    const e = this.els;
-    const pessoa = e.regPessoa.value;
-    const projetoIdInterno = e.regProjeto.value;
-    const tarefaSelecionadaId = e.regTarefa.value;
-    const totalHoras = parseFloat(e.regHoras.value);
-    const de = e.regLoteDe.value, ate = e.regLoteAte.value;
-    const notas = e.regNotas.value.trim();
-    const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
-
-    if (!pessoa || !projetoIdInterno || !tarefaSelecionadaId || !totalHoras || totalHoras <= 0 || !de || !ate) {
-      e.regMsg.textContent = 'Preenche pessoa, projeto, tarefa, período (De/Até) e o total de horas.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
-    if (de > ate) {
-      e.regMsg.textContent = 'A data "De" não pode ser depois da data "Até".';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
-    if (!this.recursosPermitidosRegisto().some(r => r.nome === pessoa) || !this.projetosRegistoPermitidos().some(p => p.idInterno === projetoIdInterno)) {
-      e.regMsg.textContent = 'Não tens permissão para registar horas nesta pessoa/projeto.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
-    const proj = Object.values(this.state.projetos).find(pr => pr.idInterno === projetoIdInterno);
-    const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === tarefaSelecionadaId);
-    if (!tarefaReal) {
-      e.regMsg.textContent = 'A tarefa escolhida já não está disponível — escolhe-a outra vez.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      this.renderTarefasRegisto();
-      return;
-    }
+  // Total de horas de uma tarefa repartido pelos dias úteis disponíveis da pessoa (ex.: consultores
+  // sem acesso à app: o Gestor sabe o total, não o dia a dia). Valida e abre a pré-visualização; só
+  // grava ao confirmar. o: { pessoa, projetoIdInterno, tarefaId, totalHoras, de, ate, notas, tipo, erro(msg), aoCancelar }.
+  iniciarLoteRegisto(o) {
+    const { pessoa, projetoIdInterno, totalHoras, de, ate, notas, tipo, erro } = o;
+    if (!pessoa || !projetoIdInterno || !o.tarefaId || !totalHoras || totalHoras <= 0 || !de || !ate) { erro('Preenche projeto, tarefa, período e o total de horas.'); return; }
+    if (de > ate) { erro('A data de fim não pode ser anterior à de início.'); return; }
+    const proj = this.projetosRegistoDaPessoa(pessoa).find(p => p.idInterno === projetoIdInterno);
+    if (!proj) { erro('Não tens permissão para registar horas nesta pessoa/projeto.'); return; }
+    const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === o.tarefaId);
+    if (!tarefaReal) { erro('A tarefa escolhida já não está disponível — escolhe-a outra vez.'); return; }
     if (tarefaReal.progresso >= 100 && !confirm(`A tarefa "${tarefaReal.nome}" já está marcada como concluída (100%). Registar horas nela na mesma?`)) return;
     const recurso = this.state.recursos.find(r => r.nome === pessoa);
 
@@ -8701,37 +8406,21 @@ const App = {
     for (let d = DateUtil.parseISO(de); d <= DateUtil.parseISO(ate); d = DateUtil.addDays(d, 1)) {
       if (Capacidade.capacidadeDiaria(d, recurso) > 0) diasDisponiveis.push(DateUtil.toISO(d));
     }
-    if (!diasDisponiveis.length) {
-      e.regMsg.textContent = 'Não há nenhum dia disponível para esta pessoa neste período (fins de semana, feriados ou ausências cobrem tudo).';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
+    if (!diasDisponiveis.length) { erro('Não há nenhum dia disponível para esta pessoa neste período.'); return; }
     // Um dia que já tenha registo desta pessoa nesta tarefa fica de fora — nunca soma por cima às
     // cegas de um registo já existente.
     const diasComRegistoExistente = new Set(this.state.registos.filter(r => r.pessoa === pessoa && r.tarefaId === tarefaReal.id).map(r => r.data));
-    const diasParaDistribuir = diasDisponiveis.filter(d => !diasComRegistoExistente.has(d));
-    if (!diasParaDistribuir.length) {
-      e.regMsg.textContent = 'Todos os dias disponíveis deste período já têm registo desta pessoa nesta tarefa.';
-      e.regMsg.style.color = 'var(--vermelho)';
-      return;
-    }
-    // Reparte em passos de 0,25h; a diferença de arredondamento fica sempre no último dia, para a
-    // soma dar exatamente o total pedido — nunca menos nem mais por causa do arredondamento.
-    const n = diasParaDistribuir.length;
-    const base = Math.floor((totalHoras / n) / 0.25) * 0.25;
-    const linhas = diasParaDistribuir.map(dataDia => ({ data: dataDia, horas: base }));
-    linhas[linhas.length - 1].horas = Math.round((base + (totalHoras - base * n)) * 100) / 100;
-
+    const linhas = RegistoRepeticao.repartir(totalHoras, diasDisponiveis.filter(d => !diasComRegistoExistente.has(d)));
+    if (!linhas.length) { erro('Todos os dias disponíveis deste período já têm registo desta pessoa nesta tarefa.'); return; }
     const dadosComuns = {
-      pessoa, projetoIdInterno, projetoNome: proj ? proj.nome : projetoIdInterno, projetoId: proj ? proj.id : null,
-      cliente: proj ? (proj.cliente || '') : '', tarefaNome: tarefaReal.nome, tarefaId: tarefaReal.id,
-      tipoTrabalhoId: tipo.id, notas
+      pessoa, projetoIdInterno, projetoNome: proj.nome, projetoId: proj.id, cliente: proj.cliente || '',
+      tarefaNome: tarefaReal.nome, tarefaId: tarefaReal.id, tipoTrabalhoId: tipo.id, notas
     };
-    this.abrirModalPreviaLoteRegisto({ linhas, diasComRegistoExistente: [...diasComRegistoExistente].filter(d => diasDisponiveis.includes(d)), dadosComuns, tarefaReal });
+    this.abrirModalPreviaLoteRegisto({ linhas, diasComRegistoExistente: [...diasComRegistoExistente].filter(d => diasDisponiveis.includes(d)), dadosComuns, tarefaReal, aoCancelar: o.aoCancelar });
   },
   // Mostra o resultado da distribuição antes de gravar nada — dia a dia, com o total, avisos (dias
   // acima de um dia normal de trabalho, dias excluídos por já terem registo) e só grava ao confirmar.
-  abrirModalPreviaLoteRegisto({ linhas, diasComRegistoExistente, dadosComuns, tarefaReal }) {
+  abrirModalPreviaLoteRegisto({ linhas, diasComRegistoExistente, dadosComuns, tarefaReal, aoCancelar }) {
     const somaFinal = linhas.reduce((s, l) => s + l.horas, 0);
     const avisos = [];
     if (linhas.some(l => l.horas > Capacidade.HORAS_DIA)) {
@@ -8750,65 +8439,30 @@ const App = {
       </div>
       <div style="margin-top:14px;display:flex;gap:10px;">
         <button type="button" class="btn btn-primary" id="btnConfirmarLoteRegisto">Confirmar e registar</button>
-        <button type="button" class="btn btn-sm" id="btnCancelarLoteRegisto">Cancelar</button>
+        <button type="button" class="btn btn-sm" id="btnCancelarLoteRegisto">Voltar</button>
       </div>`;
     this.abrirModal('Pré-visualização — registo em lote', html);
     const m = this.els.modalCorpo;
-    m.querySelector('#btnCancelarLoteRegisto').addEventListener('click', () => this.fecharModal());
+    m.querySelector('#btnCancelarLoteRegisto').addEventListener('click', () => { this.fecharModal(); if (aoCancelar) aoCancelar(); });
     m.querySelector('#btnConfirmarLoteRegisto').addEventListener('click', () => {
       const listaDados = linhas.map(l => Object.assign({}, dadosComuns, {
         data: l.data, horas: l.horas, origem: 'app-gestor-lote', userId: this.usuarioAtualId, submetidoEm: new Date().toISOString()
       }));
-      this.submeterRegistosLote(listaDados);
+      const criados = this.submeterRegistosLote(listaDados);
       this.fecharModal();
-      const e = this.els;
-      e.regMsg.textContent = `${listaDados.length} registo(s) criado(s) (${somaFinal.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}h no total).`;
-      e.regMsg.style.color = 'var(--verde)';
-      e.regHoras.value = '';
-      e.regNotas.value = '';
-      e.regModoLote.checked = false;
-      e.regProjeto.value = '';
-      this.renderTarefasRegisto();
-      this.aplicarModoLoteRegisto();
+      if (criados.length) this.toast(`${criados.length} registo(s) criado(s) (${somaFinal.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}h no total).`);
     });
   },
   // Registo com repetição: as mesmas horas em cada dia útil de um período (ex.: 1 h por dia útil da
   // semana). Valida como o registo normal, planeia os dias (RegistoRepeticao.planear — salta fins de
   // semana, feriados e ausências) e abre a pré-visualização; só grava ao confirmar.
-  // Esta versão lê o formulário "Registar Horas"; o Registo do Dia (calendário) chama
-  // iniciarRepeticaoRegisto com os seus próprios campos.
-  prepararPreviaRepeticaoRegisto() {
-    const e = this.els;
-    const tipo = this.tipoTrabalhoPorId(e.regTipo.value || null);
-    const rc = !tipo.requerProjeto && tipo.comercial && !tipo.criaAusencia && this._rcRegisto ? this._rcRegisto.ler() : null;
-    this.iniciarRepeticaoRegisto({
-      pessoa: e.regPessoa.value, horas: parseFloat(e.regHoras.value), de: e.regLoteDe.value, ate: e.regLoteAte.value,
-      notas: e.regNotas.value.trim(), tipo, projetoIdInterno: e.regProjeto.value, tarefaId: e.regTarefa.value, rc,
-      erro: (msg, campo) => {
-        e.regMsg.textContent = msg; e.regMsg.style.color = 'var(--vermelho)';
-        if (campo === 'notas') e.regNotas.focus();
-        if (campo === 'tarefa') this.renderTarefasRegisto();
-      },
-      aoConfirmar: (n, soma) => {
-        e.regMsg.textContent = `${n} registo(s) criado(s) (${soma.toLocaleString('pt-PT', { maximumFractionDigits: 2 })}h no total). Cada dia pode ser editado em Registos.`;
-        e.regMsg.style.color = 'var(--verde)';
-        e.regHoras.value = '';
-        e.regNotas.value = '';
-        e.regModoRepete.checked = false;
-        if (e.regProjeto.value) { e.regProjeto.value = ''; this.renderTarefasRegisto(); }
-        if (rc) { this._rcRegisto = null; e.regComercialWrap.innerHTML = ''; this.aplicarTipoRegisto(); }
-        this.aplicarModoLoteRegisto();
-      }
-    });
-  },
-  // Núcleo partilhado (Registar Horas e Registo do Dia). o: { pessoa, horas, de, ate, notas, tipo,
-  // projetoIdInterno, tarefaId, rc, erro(msg, campo), aoConfirmar(n, soma), aoCancelar? }.
+  // o: { pessoa, horas, de, ate, notas, tipo, projetoIdInterno, tarefaId, rc, erro(msg, campo), aoConfirmar(n, soma), aoCancelar? }.
   iniciarRepeticaoRegisto(o) {
     const { pessoa, horas, de, ate, notas, tipo, rc } = o;
     const erro = o.erro;
     if (!pessoa || !horas || horas <= 0) { erro('Preenche a pessoa e as horas por dia.'); return; }
     if (!de || !ate) { erro('Indica o período (de/até).'); return; }
-    if (!this.recursosPermitidosRegisto().some(r => r.nome === pessoa)) { erro('Não tens permissão para registar horas nesta pessoa.'); return; }
+    if (!tipo.requerProjeto && !this.possoRegistarPara(pessoa, null)) { erro('Não tens permissão para registar estas horas nesta pessoa.'); return; }
     const recurso = this.state.recursos.find(r => r.nome === pessoa);
     if (!recurso) { erro('Pessoa não encontrada.'); return; }
 
@@ -8816,7 +8470,7 @@ const App = {
     if (tipo.requerProjeto) {
       const projetoIdInterno = o.projetoIdInterno;
       if (!projetoIdInterno || !o.tarefaId) { erro('Preenche o projeto e a tarefa.'); return; }
-      if (!this.projetosRegistoPermitidos().some(p => p.idInterno === projetoIdInterno)) { erro('Não tens permissão para registar horas neste projeto.'); return; }
+      if (!this.projetosRegistoDaPessoa(pessoa).some(p => p.idInterno === projetoIdInterno)) { erro('Não tens permissão para registar horas nesta pessoa/projeto.'); return; }
       const proj = Object.values(this.state.projetos).find(pr => pr.idInterno === projetoIdInterno);
       const tarefaReal = this.tarefasDoProjetoParaPessoaRegisto(projetoIdInterno, pessoa).find(t => t.id === o.tarefaId);
       if (!tarefaReal) { erro('A tarefa escolhida já não está disponível — escolhe-a outra vez.', 'tarefa'); return; }
@@ -8841,7 +8495,7 @@ const App = {
       de, ate, horas,
       bloqueio: (iso) => this.diaBloqueadoRegisto(iso, recurso),
       existentes: RegistoRepeticao.existentesDoMesmoTrabalho(this.state.registos, { pessoa, tarefaId, tipoTrabalhoId: tipo.id }),
-      horasDia: RegistoRepeticao.horasPorDia(this.state.registos, pessoa)
+      horasDia: RegistoRepeticao.horasPorDia(this.registosCalendarioPermitidos(), pessoa)
     });
     if (plano.erro) { erro(plano.erro); return; }
     this.abrirModalPreviaRepeticaoRegisto({ plano, dadosComuns, rotuloTrabalho, aoConfirmar: o.aoConfirmar, aoCancelar: o.aoCancelar });
@@ -8951,8 +8605,9 @@ const App = {
   },
   // Registos que o utilizador pode ver e que não têm tarefa atual bem identificada.
   registosSemTarefaAtual() {
+    const ver = this.filtroVerRegisto();
     return this.state.registos.filter(r => {
-      if (!this.possoVerRegisto(r)) return false;
+      if (!ver(r)) return false;
       const a = this.auditarLigacaoRegisto(r);
       return a && !a.ok;
     });
@@ -8966,8 +8621,9 @@ const App = {
     const f = this.filtrosRegisto;
     const { campo, dir } = this.ordenacaoRegistos;
     const mult = dir === 'desc' ? -1 : 1;
+    const ver = this.filtroVerRegisto();
     return this.state.registos.filter(r => {
-      if (!this.possoVerRegisto(r)) return false;
+      if (!ver(r)) return false;
       if (f.pessoa && r.pessoa !== f.pessoa) return false;
       if (f.projeto && r.projetoIdInterno !== f.projeto) return false;
       if (f.de && r.data < f.de) return false;
@@ -8982,9 +8638,17 @@ const App = {
       return b.id - a.id;
     });
   },
+  // Pessoas para quem se pode passar este registo (mais a atual, para o <select> não a "perder"). Horas
+  // sem projeto só para pessoas de quem se vê tudo.
+  pessoasParaReatribuir(r) {
+    if (this.souAdmin()) return this.state.recursos;
+    const ambito = this.ambitoHoras();
+    return this.state.recursos.filter(x => x.nome === r.pessoa || (r.projetoIdInterno ? HorasPermissoesLogica.pessoas(ambito, [x]).length : HorasPermissoesLogica.tudoDe(ambito, x.id)));
+  },
   renderTabelaRegistos() {
     const e = this.els;
     if (!e.corpoTabelaRegistos) return;
+    this.renderFiltrosRegisto();
     const filtrados = this.registosFiltradosOrdenados();
     const { campo, dir } = this.ordenacaoRegistos;
 
@@ -8996,7 +8660,7 @@ const App = {
 
     const totalHoras = filtrados.reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
     const nomesPessoas = new Set(filtrados.map(r => r.pessoa)).size;
-    const nomesProjetos = new Set(filtrados.map(r => r.projetoIdInterno)).size;
+    const nomesProjetos = new Set(filtrados.map(r => r.projetoIdInterno).filter(Boolean)).size;
     e.statsRegisto.innerHTML = `
       <span><b>${filtrados.length}</b> registo(s)</span>
       <span><b>${totalHoras.toLocaleString('pt-PT', { maximumFractionDigits: 1 })}h</b> total</span>
@@ -9040,16 +8704,14 @@ const App = {
         e.corpoTabelaRegistos.appendChild(tr);
         return;
       }
-      // Administrador: todos os campos editáveis, sem restrição de Pessoa/Projeto. Gestor de
-      // Projeto (não-admin): mesma edição, mas as opções de Pessoa/Projeto ficam limitadas ao que
-      // ele próprio gere (recursosPermitidosRegisto/só projetos onde souGestorDe) — nunca pode
-      // "emprestar" horas a um projeto ou consultor fora da sua gestão (ver também a defesa em
-      // gravarLinhaRegisto). Projeto/Tarefa em cascata sobre a Pessoa — as mesmas regras de "a que
+      // Administrador: todos os campos editáveis, sem restrição de Pessoa/Projeto. Os outros: mesma
+      // edição, mas só com as Pessoas/Projetos onde também podem registar horas (ver também a
+      // defesa em gravarLinhaRegisto). Projeto/Tarefa em cascata sobre a Pessoa — as mesmas regras de "a que
       // projetos/tarefas esta pessoa está ligada" do formulário de criar registo
-      // (renderProjetosRegisto/renderTarefasRegisto), só que por linha já existente.
+      // (projetosRegistoDaPessoa/tarefasDoProjetoParaPessoaRegisto), só que por linha já existente.
       // Cliente nunca se edita à parte — segue sempre o Projeto escolhido (ver atualizarCampoRegisto).
       const admin = this.souAdmin();
-      const pessoasPermitidas = admin ? this.state.recursos : this.recursosPermitidosRegisto();
+      const pessoasPermitidas = this.pessoasParaReatribuir(r);
       const opcoesPessoa = pessoasPermitidas.map(rec => `<option value="${escapeAttr(rec.nome)}">${escapeHtml(rec.nome)}</option>`).join('');
       // O Tipo de trabalho não se edita aqui (só no popover do Registo do Dia, ou por troca
       // completa apagar+recriar) — para um tipo sem projeto (Ausência, Formação, etc.), as células
@@ -9086,9 +8748,11 @@ const App = {
       const preencherProjetos = (manterSelecao) => {
         const selProjeto = tr.querySelector('[data-campo="projetoIdInterno"]');
         const nomePessoa = tr.querySelector('[data-campo="pessoa"]').value;
-        // Gestor (não-admin): só projetos que ele próprio gere, mesmo que a pessoa tenha tarefas
-        // noutros — nunca oferecer como opção um projeto onde não tem permissão para mexer.
-        const projetos = this.projetosDaPessoaRegisto(nomePessoa).filter(p => admin || this.souGestorDe(p.id));
+        const projetos = admin ? this.projetosDaPessoaRegisto(nomePessoa) : this.projetosRegistoDaPessoa(nomePessoa);
+        // O projeto atual fica sempre na lista (pode estar suspenso, ou a pessoa já ter saído dele):
+        // sem isto a célula mostrava outro projeto, que não é o do registo.
+        const projetoAtual = manterSelecao ? this.projetoDoRegisto(r) : null;
+        if (projetoAtual && !projetos.some(p => p.id === projetoAtual.id)) projetos.push(projetoAtual);
         if (!projetos.length) {
           selProjeto.innerHTML = '<option value="">Sem projetos atribuídos</option>';
           selProjeto.disabled = true;
@@ -9107,7 +8771,7 @@ const App = {
         const idInternoProjeto = tr.querySelector('[data-campo="projetoIdInterno"]').value;
         const tarefas = this.tarefasDoProjetoParaPessoaRegisto(idInternoProjeto, nomePessoa);
         if (!tarefas.length) {
-          selTarefa.innerHTML = '<option value="">Sem tarefas neste projeto</option>';
+          selTarefa.innerHTML = `<option value="">${escapeHtml((manterSelecao && this.rotuloTarefaRegisto(r)) || 'Sem tarefas neste projeto')}</option>`;
           selTarefa.disabled = true;
           return;
         }
@@ -9172,11 +8836,9 @@ const App = {
     for (let i = 0; i < nome.length; i++) hash = (hash * 31 + nome.charCodeAt(i)) >>> 0;
     return cores[hash % cores.length];
   },
-  // Mesma regra de permissão do Registo de Horas — ver possoVerRegisto (Admin vê tudo; um team
-  // leader vê a sua equipa em qualquer projeto; um Gestor só nos projetos que gere; Consultor só os
-  // seus próprios registos).
+  // Todos os registos que posso ver (ver HorasPermissoesLogica).
   registosCalendarioPermitidos() {
-    return this.state.registos.filter(r => this.possoVerRegisto(r));
+    return this.state.registos.filter(this.filtroVerRegisto());
   },
   navegarMesCalendario(delta) {
     if (!this.calMesAtual) { const hoje = new Date(); this.calMesAtual = { ano: hoje.getFullYear(), mes: hoje.getMonth() }; }
@@ -9295,20 +8957,20 @@ const App = {
     e.calendarioRegistos.innerHTML = html;
   },
 
-  // Alterna entre as duas vistas do separador "Dia" — "pessoal" (editável, a antiga aba "Dia") e
-  // "equipa" (só leitura, a antiga aba "Calendário") — sem trocar de separador nenhum: são dois
-  // blocos na mesma página, um deles sempre escondido (ver "hidden" no index.html). Cada bloco já
+  // Alterna entre as três vistas do separador "Dia" — "pessoal" (calendário editável), "equipa"
+  // (calendário só de leitura) e "lista" (tabela com todos os registos, filtros e exportação) — sem
+  // trocar de separador nenhum: são três blocos na mesma página, só um à vista (ver "hidden" no index.html). Cada bloco já
   // se mantém atualizado sozinho (renderRegistoDia/renderCalendarioRegisto correm sempre nos dois,
   // independentemente de qual está visível — ver renderTudo/renderTabelaRegistos), por isso alternar
   // o modo é só uma troca de visibilidade, nunca precisa de voltar a calcular nada.
   aplicarModoRegistoDia() {
     const e = this.els;
     if (!e.diaModoPessoal || !e.diaModoEquipa) return;
-    const pessoal = this.modoRegistoDia !== 'equipa';
-    e.diaModoPessoal.hidden = !pessoal;
-    e.diaModoEquipa.hidden = pessoal;
-    if (e.btnModoDiaPessoal) e.btnModoDiaPessoal.classList.toggle('ativo', pessoal);
-    if (e.btnModoDiaEquipa) e.btnModoDiaEquipa.classList.toggle('ativo', !pessoal);
+    const modo = ['equipa', 'lista'].includes(this.modoRegistoDia) ? this.modoRegistoDia : 'pessoal';
+    [['pessoal', e.diaModoPessoal, e.btnModoDiaPessoal], ['equipa', e.diaModoEquipa, e.btnModoDiaEquipa], ['lista', e.diaModoLista, e.btnModoDiaLista]].forEach(([m, bloco, btn]) => {
+      if (bloco) bloco.hidden = m !== modo;
+      if (btn) btn.classList.toggle('ativo', m === modo);
+    });
   },
   alternarModoRegistoDia(modo) {
     this.modoRegistoDia = modo;
@@ -9336,6 +8998,8 @@ const App = {
     const feriado = this.state.feriados.find(f => f.data === iso);
     if (feriado) return feriado.descricao || 'Feriado';
     const ausencia = this.ausenciaNoDia(iso, recurso);
+    // Quem só gere projetos desta pessoa sabe que ela não está disponível, mas não porquê.
+    if (ausencia && !this.vejoTudoDaPessoa(recurso)) return 'Indisponível';
     if (ausencia) return (ausencia.tipo || 'Ausência') + (ausencia.estado === 'pendente' ? ' (pendente)' : '');
     return '';
   },
@@ -9366,7 +9030,7 @@ const App = {
     const e = this.els;
     if (!e.diaPessoa) return;
     const recursosPermitidos = this.recursosPermitidosRegisto();
-    const somenteEuProprio = !this.souAdmin() && !this.souGestorDeAlgumProjeto();
+    const somenteEuProprio = !this.souAdmin() && recursosPermitidos.length <= 1;
     // Equipa → Pessoa (agrupada por departamento), mesmo espírito do filtro da Vista de equipa (ver
     // aplicarFiltroEquipaSimples/opcoesPessoasPorDepartamento) — só esconde a Equipa para quem só se
     // pode ver a si próprio, onde escolher equipa não tem nenhum efeito.
@@ -9402,7 +9066,8 @@ const App = {
     const mesISO = `${ano}-${String(mes + 1).padStart(2, '0')}`;
     // possoVerRegisto, não só "pessoa === X" — sem isto, escolher aqui alguém que só vejo por ser
     // gestor de UM dos seus projetos mostrava também as horas dela noutros projetos alheios.
-    const registosDoMes = this.state.registos.filter(r => r.pessoa === pessoa && (r.data || '').startsWith(mesISO) && this.possoVerRegisto(r));
+    const ver = this.filtroVerRegisto();
+    const registosDoMes = this.state.registos.filter(r => r.pessoa === pessoa && (r.data || '').startsWith(mesISO) && ver(r));
 
     if (e.diaResumo) {
       const totalMes = registosDoMes.reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
@@ -9426,7 +9091,7 @@ const App = {
     // registo na Tabela, nunca nesta grelha, enquanto se estivesse a ver o mês vizinho).
     const inicioGrelhaISO = DateUtil.toISO(inicioGrelha);
     const fimGrelhaISO = DateUtil.toISO(fimGrelha);
-    const registosGrelha = this.state.registos.filter(r => r.pessoa === pessoa && r.data >= inicioGrelhaISO && r.data <= fimGrelhaISO && this.possoVerRegisto(r));
+    const registosGrelha = this.state.registos.filter(r => r.pessoa === pessoa && r.data >= inicioGrelhaISO && r.data <= fimGrelhaISO && ver(r));
     const porDia = {};
     registosGrelha.forEach(r => { (porDia[r.data] = porDia[r.data] || []).push(r); });
     Object.values(porDia).forEach(lista => lista.sort((a, b) => (a.submetidoEm || '').localeCompare(b.submetidoEm || '')));
@@ -9511,7 +9176,7 @@ const App = {
         ${registoExistente.oportunidadeTexto ? `<p><b>Oportunidade:</b> ${escapeHtml(registoExistente.oportunidadeTexto)}</p>` : ''}
         <p><b>Horas:</b> ${registoExistente.horas}h${registoExistente.horaInicio ? ` (${escapeHtml(IntervaloHoras.rotulo(registoExistente.horaInicio, registoExistente.horaFim))})` : ''}</p>
         ${registoExistente.notas ? `<p><b>Notas:</b> ${escapeHtml(registoExistente.notas)}</p>` : ''}
-        <p class="hint">Só o Administrador (ou o Gestor do projeto, quando aplicável) pode editar este registo.</p>`);
+        <p class="hint">Não tens permissão para editar este registo.</p>`);
       return;
     }
 
@@ -9521,6 +9186,8 @@ const App = {
     // desta pessoa (própria conta, ou a sua equipa/departamento — ver escopoAusenciasPermitido).
     const podeMarcarAusenciaAqui = !!recurso && this.escopoAusenciasPermitido().some(r => r.id === recurso.id);
     let tipos = this.tiposTrabalhoAtivos().filter(tt => !tt.criaAusencia || (!registoExistente && podeMarcarAusenciaAqui));
+    // Um gestor de projeto só regista horas de projeto às pessoas que não lidera.
+    if (!this.vejoTudoDaPessoa(recurso)) tipos = tipos.filter(tt => tt.requerProjeto);
     const tipoInicialId = registoExistente ? (registoExistente.tipoTrabalhoId || '') : (tipoPreSelecionadoId || '');
     // Um tipo entretanto desativado continua a aparecer aqui, só para ESTE registo — senão a
     // edição ficava sempre a mostrar "Projeto" (o <select> cai na primeira opção quando nenhuma
@@ -9551,13 +9218,7 @@ const App = {
       .reduce((s, r) => s + (parseFloat(r.horas) || 0), 0);
     const horasDefeito = registoExistente ? (parseFloat(registoExistente.horas) || 1) : Math.min(1, Math.max(0.25, this.CAPACIDADE_DIA_REGISTO - outrasHorasDoDia));
 
-    // Pessoas oferecidas ao editar a partir da tabela: o Administrador escolhe qualquer uma; um Gestor só as
-    // que já pode registar (mais a atual do registo, para o <select> não a "perder").
-    const pessoasModal = !mudarPessoa ? [] : (() => {
-      const lista = (this.souAdmin() ? this.state.recursos : this.recursosPermitidosRegisto()).slice();
-      if (!lista.some(r => r.nome === pessoa)) { const atual = this.state.recursos.find(r => r.nome === pessoa); if (atual) lista.push(atual); }
-      return lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    })();
+    const pessoasModal = !mudarPessoa ? [] : this.pessoasParaReatribuir(registoExistente).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
     const html = `
       ${mudarPessoa ? `<label>Pessoa <select id="blocoPessoa">${pessoasModal.map(r => `<option value="${escapeAttr(r.nome)}" ${r.nome === pessoa ? 'selected' : ''}>${escapeHtml(r.nome)}</option>`).join('')}</select></label>` : ''}
       <div class="row-2">
@@ -9583,6 +9244,9 @@ const App = {
       </div>
       ${!registoExistente ? `<label id="blocoRepeteWrap" style="flex-direction:row;align-items:center;gap:8px;">
         <input type="checkbox" id="blocoRepete"> <span>Repetir em vários dias — as mesmas horas em cada dia útil, até à data fim. Vês e ajustas cada dia antes de gravar.</span>
+      </label>
+      <label id="blocoLoteWrap" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="blocoLote"> <span>Repartir o total de horas da tarefa pelos dias úteis disponíveis da pessoa. Vês a distribuição antes de gravar.</span>
       </label>` : ''}
       <div id="blocoProjetoWrap">
         <label>Projeto <select id="blocoProjeto"><option value="">Seleciona…</option></select></label>
@@ -9596,7 +9260,7 @@ const App = {
         </div>
         <p class="hint" id="blocoIntervaloHint" style="margin:2px 0 8px;"></p>
       </div>
-      <div id="blocoHorasWrap"><label>Horas <input type="number" id="blocoHoras" min="0.25" step="0.25" value="${horasDefeito}"></label></div>
+      <div id="blocoHorasWrap"><label><span id="blocoHorasRotulo">Horas</span> <input type="number" id="blocoHoras" min="0.25" step="0.25" value="${horasDefeito}"></label></div>
       <label><span>Notas <span id="blocoNotasRotulo" style="font-weight:400;color:var(--cinza-500);">(opcional)</span></span>
         <textarea id="blocoNotas" rows="2">${escapeHtml(registoExistente ? registoExistente.notas : '')}</textarea>
       </label>
@@ -9622,6 +9286,8 @@ const App = {
     const wrapDuracao = m.querySelector('#blocoDuracaoWrap');
     const wrapRepete = m.querySelector('#blocoRepeteWrap');
     const chkRepete = m.querySelector('#blocoRepete');
+    const wrapLote = m.querySelector('#blocoLoteWrap');
+    const chkLote = m.querySelector('#blocoLote');
     const wrapAtalhos = m.querySelector('#blocoAtalhosWrap');
     const btnGuardarBloco = m.querySelector('#blocoGuardar');
     const hintDuracao = m.querySelector('#blocoDuracaoHint');
@@ -9644,10 +9310,23 @@ const App = {
       }
     };
     const preencherProjetos = () => {
-      const projetosDaPessoa = recurso ? this.projetosRegistoPermitidos().filter(p => p.tarefas.some(t => t.recursoIds.includes(recurso.id))) : [];
+      const projetoEscolhido = selProjeto.value, tarefaEscolhida = selTarefa.value;
+      const projetosDaPessoa = recurso ? this.projetosRegistoDaPessoa(pessoa) : [];
+      // O projeto de um registo já existente fica sempre na lista, mesmo suspenso.
+      const projetoAtual = registoExistente && registoExistente.pessoa === pessoa ? this.projetoDoRegisto(registoExistente) : null;
+      if (projetoAtual && !projetosDaPessoa.some(p => p.id === projetoAtual.id)) projetosDaPessoa.push(projetoAtual);
       selProjeto.innerHTML = '<option value="">Seleciona…</option>' + projetosDaPessoa.slice().sort((a, b) => this.compararProjetos(a, b)).map(p => `<option value="${escapeAttr(p.idInterno)}">${escapeHtml(this.rotuloProjetoCompleto(p))}</option>`).join('');
       if (registoExistente && projetosDaPessoa.some(p => p.idInterno === registoExistente.projetoIdInterno)) selProjeto.value = registoExistente.projetoIdInterno;
+      if (projetoEscolhido && projetosDaPessoa.some(p => p.idInterno === projetoEscolhido)) selProjeto.value = projetoEscolhido;
       preencherTarefas();
+      // Mudar outra opção do formulário (ex.: repetir) não apaga o projeto e a tarefa já escolhidos.
+      if (tarefaEscolhida && [...selTarefa.options].some(o => o.value === tarefaEscolhida)) selTarefa.value = tarefaEscolhida;
+    };
+    // Repartir o total: propõe o período da própria tarefa (editável a seguir).
+    const periodoDaTarefa = () => {
+      if (!chkLote || !chkLote.checked) return;
+      const t = this.tarefasDoProjetoParaPessoaRegisto(selProjeto.value, pessoa).find(x => x.id === selTarefa.value);
+      if (t && t.inicio && t.fim) { inpData.value = t.inicio; inpDataFim.value = t.fim; }
     };
     // "__perdido__" (ver acima) não é um tipo real de state.tiposTrabalho — tipoTrabalhoPorId não o
     // reconheceria e cairia sempre em "Projeto". Este resolvedor local sabe também lidar com ele.
@@ -9675,6 +9354,11 @@ const App = {
       const podeRepetir = !registoExistente && !porDias;
       if (wrapRepete) wrapRepete.style.display = podeRepetir ? '' : 'none';
       const repete = podeRepetir && !!(chkRepete && chkRepete.checked);
+      const podeLote = !registoExistente && !!tipo.requerProjeto;
+      if (wrapLote) wrapLote.style.display = podeLote ? '' : 'none';
+      if (!podeLote && chkLote) chkLote.checked = false;
+      const lote = podeLote && !!(chkLote && chkLote.checked);
+      m.querySelector('#blocoHorasRotulo').textContent = lote ? 'Total de horas da tarefa' : (repete ? 'Horas por dia' : 'Horas');
       wrapProjeto.style.display = tipo.requerProjeto ? '' : 'none';
       if (tipo.requerProjeto) preencherProjetos();
       const comercial = !!tipo.comercial && !tipo.criaAusencia;
@@ -9686,11 +9370,11 @@ const App = {
       hintDuracao.textContent = !escolheDuracao ? '' : (porDias
         ? 'Cria uma ausência para esses dias (as tuas passam por aprovação do Team Leader/Diretor).'
         : 'Fica registado como horas neste dia (sem aprovação) — o resto do dia continua disponível para trabalho.');
-      wrapDataFim.style.display = (porDias || repete) ? '' : 'none';
+      wrapDataFim.style.display = (porDias || repete || lote) ? '' : 'none';
       wrapHoras.style.display = porDias ? 'none' : '';
-      lblData.textContent = (porDias || repete) ? 'Data início' : 'Data';
+      lblData.textContent = (porDias || repete || lote) ? 'Data início' : 'Data';
       if (wrapAtalhos) wrapAtalhos.style.display = repete ? 'flex' : 'none';
-      btnGuardarBloco.textContent = repete ? 'Pré-visualizar dias' : 'Guardar';
+      btnGuardarBloco.textContent = lote ? 'Pré-visualizar distribuição' : (repete ? 'Pré-visualizar dias' : 'Guardar');
       const comIntervalo = !!tipo.criaAusencia && !porDias && !repete && this.intervaloDisponivel();
       wrapIntervalo.style.display = comIntervalo ? '' : 'none';
       if (!comIntervalo) { inpHoraInicio.value = ''; inpHoraFim.value = ''; }
@@ -9710,11 +9394,18 @@ const App = {
     m.querySelectorAll('input[name="blocoDuracao"]').forEach(r => r.addEventListener('change', atualizarCamposPorTipo));
     if (chkRepete) chkRepete.addEventListener('change', () => {
       if (chkRepete.checked) {
+        if (chkLote && chkLote.checked) { chkLote.checked = false; inpData.value = dataAlvo; }
         // Por omissão: do dia clicado até ao fim da semana.
         const p = RegistoRepeticao.atalhoPeriodo('semana', inpData.value || dataAlvo);
         if (p) { inpData.value = p.de; inpDataFim.value = p.ate; }
       }
       atualizarCamposPorTipo();
+    });
+    if (chkLote) chkLote.addEventListener('change', () => {
+      if (chkLote.checked && chkRepete) chkRepete.checked = false;
+      if (!chkLote.checked) inpData.value = inpDataFim.value = dataAlvo;
+      atualizarCamposPorTipo();
+      periodoDaTarefa();
     });
     const atalhoBloco = (tipoAtalho) => {
       const p = RegistoRepeticao.atalhoPeriodo(tipoAtalho, inpData.value || dataAlvo);
@@ -9723,7 +9414,15 @@ const App = {
     const btnSem = m.querySelector('#blocoAtalhoSemana'), btnMes = m.querySelector('#blocoAtalhoMes');
     if (btnSem) btnSem.addEventListener('click', () => atalhoBloco('semana'));
     if (btnMes) btnMes.addEventListener('click', () => atalhoBloco('mes'));
-    selProjeto.addEventListener('change', preencherTarefas);
+    selProjeto.addEventListener('change', () => { preencherTarefas(); periodoDaTarefa(); });
+    selTarefa.addEventListener('change', periodoDaTarefa);
+    // Projeto e tarefa já escolhidos por quem abriu a janela (ex.: um next step).
+    if (opts && opts.projetoIdInterno) {
+      selProjeto.value = opts.projetoIdInterno;
+      preencherTarefas();
+      if (opts.tarefaId) selTarefa.value = opts.tarefaId;
+      inpHoras.focus();
+    }
 
     m.querySelector('#blocoGuardar').addEventListener('click', () => {
       const data = inpData.value;
@@ -9732,6 +9431,16 @@ const App = {
       const notas = m.querySelector('#blocoNotas').value.trim();
       if (this.faltamNotas(tipo, notas)) { this.toast(this.AVISO_NOTAS_OBRIGATORIAS); m.querySelector('#blocoNotas').focus(); return; }
 
+      if (!registoExistente && tipo.requerProjeto && chkLote && chkLote.checked) {
+        if (!this.anoDataPlausivel(inpDataFim.value)) { this.toast('Indica uma data de fim válida.'); return; }
+        const projetoIdInterno = selProjeto.value, tarefaId = selTarefa.value;
+        this.iniciarLoteRegisto({
+          pessoa, projetoIdInterno, tarefaId, totalHoras: parseFloat(inpHoras.value), de: data, ate: inpDataFim.value, notas, tipo,
+          erro: msg => this.toast(msg),
+          aoCancelar: () => this.abrirModalBlocoDia(null, null, dataAlvo, { projetoIdInterno, tarefaId })
+        });
+        return;
+      }
       if (!registoExistente && !(tipo.criaAusencia && modoDias()) && chkRepete && chkRepete.checked) {
         const dataFimRep = inpDataFim.value;
         if (!this.anoDataPlausivel(dataFimRep)) { this.toast('Indica uma data de fim válida.'); return; }
@@ -10219,7 +9928,7 @@ const App = {
     const departamento = equipa && equipa.departamentoId ? this.state.departamentos.find(d => d.id === equipa.departamentoId) : null;
     const diretor = departamento && departamento.diretorId ? this.state.recursos.find(r => r.id === departamento.diretorId) : null;
     // Um projeto suspenso/fechado não aceita novos pedidos de viatura — o próprio ponto de o
-    // suspender (ver possoEditarProjeto/projetosRegistoPermitidos, a mesma regra).
+    // suspender (ver possoEditarProjeto/projetosRegistoDaPessoa, a mesma regra).
     const projetos = this.meusProjetosEnvolvidos().filter(p => p.ativo !== false);
     // O projeto do pedido que se está a alterar tem de continuar escolhível, mesmo não sendo um dos meus.
     const doPedido = original && original.projetoId ? this.state.projetos[original.projetoId] : null;
@@ -11031,16 +10740,14 @@ const App = {
     const { p, pp } = achado;
     const tarefa = pp.tarefaId ? this.tarefaPorId(p, pp.tarefaId) : null;
     const recurso = pp.responsavelId ? this.state.recursos.find(r => r.id === pp.responsavelId) : null;
-    const e = this.els;
-    this.irParaAba('registo');
-    e.regTipo.value = '';
-    this.aplicarTipoRegisto();
-    e.regPessoa.value = recurso ? recurso.nome : '';
-    this.renderProjetosRegisto();
-    e.regProjeto.value = p.idInterno || '';
-    this.renderTarefasRegisto();
-    if (tarefa) e.regTarefa.value = tarefa.id;
-    e.regHoras.focus();
+    if (!this.podeRegistarHoras()) { this.toast('Só tens acesso de leitura às Horas.'); return; }
+    if (!recurso) { this.toast('Este next step não tem responsável: indica-o primeiro, para se saber de quem são as horas.'); return; }
+    if (!this.projetosRegistoDaPessoa(recurso.nome).some(x => x.id === p.id)) { this.toast(`Não é possível registar horas de ${recurso.nome} neste projeto (sem tarefas atribuídas, projeto suspenso ou sem permissão).`); return; }
+    const hoje = new Date();
+    this.mesRegistoDiaAtual = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
+    this.abrirVistaIndividual(recurso);
+    this.irParaAba('dia');
+    this.abrirModalBlocoDia(null, null, DateUtil.todayISO(), { projetoIdInterno: p.idInterno, tarefaId: tarefa ? tarefa.id : '' });
   },
   renderAcompanhamento() {
     const e = this.els;
@@ -11306,7 +11013,7 @@ const App = {
         <td>${podeEditar ? `<textarea data-campo="notas" rows="1" style="width:100%;resize:vertical;">${escapeHtml(pp.notas)}</textarea>` : escapeHtml(pp.notas)}</td>
         <td class="hint" title="Criado por">${escapeHtml(nomeCriador)}</td>
         <td class="col-acoes">
-          ${tarefaLigada ? '<button class="btn btn-sm" data-acao="registar-horas" title="Ir para o Registo de Horas com Pessoa/Projeto/Tarefa já escolhidos">' + Icones.svg('clock', 14) + ' Horas</button>' : ''}
+          ${tarefaLigada ? '<button class="btn btn-sm" data-acao="registar-horas" title="Registar horas, com Pessoa/Projeto/Tarefa já escolhidos">' + Icones.svg('clock', 14) + ' Horas</button>' : ''}
           ${admin && !pp.fechado ? '<button class="btn btn-sm" data-acao="fechar">Fechar</button>' : ''}
           ${pp.fechado ? '<span class="hint">Fechado</span>' : ''}
           ${podeEliminar ? '<button class="btn-icon" data-acao="eliminar" title="Eliminar">' + Icones.svg('trash', 14) + '</button>' : ''}
@@ -11686,7 +11393,7 @@ const App = {
   chaveClienteAnalise(i) { return i.clienteKey || ((i.emProjeto || i.comercial) ? '__sem__' : '__interno__'); },
   chaveOportunidadeAnalise(i) { return i.oportunidadeKey || (AnaliseHoras.ehComercial(i) ? '__sem__' : '__fora__'); },
   podeVerAnalise() { return this.souAdmin() || (this.souLiderDeAlgumaEquipa() && this.meuNivelModulo('horas') !== 'nao'); },
-  analiseRecursosEscopo() { return this.souAdmin() ? this.state.recursos : this.recursosDaMinhaLideranca(); },
+  analiseRecursosEscopo() { return this.souAdmin() ? this.state.recursos : (ids => this.state.recursos.filter(r => ids.has(r.id)))(this.ambitoHoras().liderados); },
   // Registos do período (dentro do que o papel deixa ver), já com departamento/equipa/tipo/projeto
   // resolvidos. "comFiltros" aplica os filtros de Direção/Área/Pessoa/Tipo/Projeto — por omissão os
   // do ecrã (filtrosAnalise), mas abrirModalExportarRegistos passa aqui os seus próprios (filtros
@@ -12199,7 +11906,7 @@ const App = {
   },
   // Horas do Gestor que seguem para o orcprev nessa semana, por dia (arredondadas a 2 casas) — o que fica registado como "a carregar".
   horasEnviaveisSemana(recurso, sem) {
-    const registos = this.state.registos.filter(r => r.pessoa === recurso.nome).filter(r => this.possoVerRegisto(r));
+    const registos = this.state.registos.filter(r => r.pessoa === recurso.nome).filter(this.filtroVerRegisto());
     const m = OrcprevLogica.horasEnviaveisPorDia(registos, id => this.state.tiposTrabalho.find(tt => tt.id === id), sem.inicio, sem.fim);
     Object.keys(m).forEach(d => { m[d] = Math.round(m[d] * 100) / 100; });
     return m;
@@ -12263,7 +11970,7 @@ const App = {
     const fmtH = n => String(Math.round(n * 100) / 100).replace('.', ',');
     const fmtDia = iso => { const [, mm, dd] = iso.split('-'); return `${dd}/${mm}`; };
     const semanaAtual = () => {
-      const registos = this.state.registos.filter(r => r.pessoa === pessoa && this.possoVerRegisto(r));
+      const registos = this.state.registos.filter(r => r.pessoa === pessoa).filter(this.filtroVerRegisto());
       return OrcprevLogica.linhasDaSemana({
         registos, inicioISO: inicio,
         tipoPorId: id => this.state.tiposTrabalho.find(tt => tt.id === id),
@@ -12683,7 +12390,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmOrcamentos: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', registo: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmOrcamentos: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', feriados: 'equipa', ausencias: 'horas', dia: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12709,7 +12416,7 @@ const App = {
     if (nome === 'cfgHoras' || nome === 'cfgEquipa') this.subAbaCfg(nome);
     if (nome === 'gantt' && this._ganttSegmentoPendente) { this._ganttSegmentoPendente = false; this.renderProjetoSelect(); }
     if (nome === 'gantt') this.renderGanttAtual();
-    if (nome === 'dia') { this.renderRegistoDia(); this.renderCalendarioRegisto(); this.centrarHojeCalendario(); }
+    if (nome === 'dia') { this.renderRegistoDia(); this.renderTabelaRegistos(); this.centrarHojeCalendario(); }
     if (nome === 'alocacoes') { this.renderCalendarioAlocacoes(); this.centrarHojeCalendario(); }
     if (nome === 'viaturas' && this.sessaoAtiva) ReservaClientes.carregar();
     if (nome === 'ausencias') this.aplicarModoAusencias();
@@ -14063,31 +13770,6 @@ const App = {
     document.getElementById('btnCapHoje').addEventListener('click', () => { e.selMesInicioCap.value = ''; this.renderCapacidade(); });
 
     document.querySelectorAll('.link-tab').forEach(a => a.addEventListener('click', (ev) => { ev.preventDefault(); this.verFaturacaoDoProjeto(); }));
-    e.regPessoa.addEventListener('change', () => this.renderProjetosRegisto());
-    e.regProjeto.addEventListener('change', () => this.renderTarefasRegisto());
-    e.regTipo.addEventListener('change', () => this.aplicarTipoRegisto());
-    [e.regHoraInicio, e.regHoraFim].forEach(inp => { if (inp) inp.addEventListener('input', () => this.sincronizarIntervaloUI(e.regHoraInicio, e.regHoraFim, e.regHoras, e.regIntervaloHint)); });
-    if (e.regTarefa) e.regTarefa.addEventListener('change', () => this.aplicarModoLoteRegisto());
-    if (e.regModoLote) e.regModoLote.addEventListener('change', () => {
-      if (e.regModoLote.checked && e.regModoRepete) e.regModoRepete.checked = false;
-      this.aplicarModoLoteRegisto();
-    });
-    if (e.regModoRepete) e.regModoRepete.addEventListener('change', () => {
-      if (e.regModoRepete.checked) {
-        if (e.regModoLote) e.regModoLote.checked = false;
-        // Por omissão: de hoje (ou da data já escolhida) até ao fim da semana.
-        const p = RegistoRepeticao.atalhoPeriodo('semana', e.regData.value || DateUtil.todayISO());
-        if (p) { e.regLoteDe.value = p.de; e.regLoteAte.value = p.ate; }
-      }
-      this.aplicarModoLoteRegisto();
-    });
-    const atalhoRepeticao = (tipoAtalho) => {
-      const p = RegistoRepeticao.atalhoPeriodo(tipoAtalho, e.regLoteDe.value || DateUtil.todayISO());
-      if (p) { e.regLoteDe.value = p.de; e.regLoteAte.value = p.ate; }
-    };
-    if (e.regAtalhoSemana) e.regAtalhoSemana.addEventListener('click', () => atalhoRepeticao('semana'));
-    if (e.regAtalhoMes) e.regAtalhoMes.addEventListener('click', () => atalhoRepeticao('mes'));
-    e.formRegisto.addEventListener('submit', (ev) => { ev.preventDefault(); this.submeterFormRegisto(); });
     [e.fRegPessoa, e.fRegProjeto, e.fRegLigacao, e.fRegDe, e.fRegAte].filter(Boolean).forEach(el => el.addEventListener('change', () => this.aplicarFiltrosRegisto()));
     e.fRegTexto.addEventListener('input', () => this.aplicarFiltrosRegisto());
     document.getElementById('btnLimparFiltrosRegisto').addEventListener('click', () => {
@@ -14105,6 +13787,7 @@ const App = {
 
     if (e.btnModoDiaPessoal) e.btnModoDiaPessoal.addEventListener('click', () => this.alternarModoRegistoDia('pessoal'));
     if (e.btnModoDiaEquipa) e.btnModoDiaEquipa.addEventListener('click', () => this.alternarModoRegistoDia('equipa'));
+    if (e.btnModoDiaLista) e.btnModoDiaLista.addEventListener('click', () => this.alternarModoRegistoDia('lista'));
 
     if (e.fDiaEquipa) e.fDiaEquipa.addEventListener('change', () => {
       this.filtroEquipaDia = e.fDiaEquipa.value;

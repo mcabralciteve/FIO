@@ -111,7 +111,7 @@ const OrcprevEstado = {
   // ---------- Estado ----------
   desde() { return this.cfg && this.cfg.desde ? this.cfg.desde : null; },
   semanas() { return this.L.semanasDoControlo({ hojeISO: DateUtil.todayISO(), desdeISO: this.desde(), max: this.SEMANAS }); },
-  registosDe(recurso) { return App.state.registos.filter(r => r.pessoa === recurso.nome && App.possoVerRegisto(r)); },
+  registosDe(recurso) { return App.state.registos.filter(r => r.pessoa === recurso.nome).filter(App.filtroVerRegisto()); },
   // Estado de uma semana de uma pessoa (com os registos que o Gestor tem hoje).
   estadoDe(recurso, inicio, registos) {
     const ini = this.L.segundaDaSemana(inicio);
