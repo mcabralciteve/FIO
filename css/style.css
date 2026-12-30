@@ -2821,3 +2821,27 @@ p.aloc-aviso{margin:4px 0 8px;font-size:13px;color:var(--vermelho);}
 .rep-meu [data-rep-img] img{max-width:100%;max-height:320px;border:1px solid var(--contorno);}
 .rep-nova{font-size:11px;font-weight:700;color:#fff;background:var(--vermelho);border-radius:var(--radius-pill);padding:1px 8px;}
 .rep-por-ver{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--accent-soft);border-radius:var(--radius);padding:8px 12px;margin-bottom:12px;font-size:13px;}
+
+/* Cronograma: janela das Horas Reais (js/horas-tarefa.js). */
+.hr-abrir{font:inherit;color:var(--info);background:none;border:0;border-radius:5px;padding:2px 5px;margin-left:-5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
+.hr-abrir:hover{background:var(--accent-soft);}
+.hr-abrir.aberto{background:var(--accent-strong);color:#fff;text-decoration:none;}
+.hr-janela{position:fixed;z-index:45;width:min(400px,calc(100vw - 24px));display:flex;flex-direction:column;background:var(--branco);border:1px solid var(--cinza-300);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:14px 16px;font-size:13px;outline:none;}
+.hr-janela small{display:block;font-size:12px;font-weight:400;color:var(--cinza-500);overflow-wrap:anywhere;}
+.hr-janela b{white-space:nowrap;}
+.hr-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;}
+.hr-topo h3{margin:0;font-size:15px;overflow-wrap:anywhere;}
+.hr-modo{display:inline-flex;align-self:flex-start;border:1px solid var(--cinza-200);border-radius:var(--radius-pill);padding:2px;margin-bottom:10px;}
+.hr-modo button{font:inherit;font-size:12px;color:inherit;background:none;border:0;border-radius:var(--radius-pill);padding:4px 12px;cursor:pointer;}
+.hr-modo button[aria-pressed="true"]{background:var(--accent-strong);color:#fff;font-weight:600;}
+.hr-lista{flex:1 1 auto;min-height:0;overflow-y:auto;}
+.hr-grupo{border-top:1px solid var(--cinza-200);padding:4px 0;}
+.hr-pessoa{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:4px;align-items:start;width:100%;font:inherit;font-weight:600;color:inherit;text-align:left;background:none;border:0;border-radius:6px;padding:5px 2px;cursor:pointer;}
+.hr-pessoa:hover{background:var(--surface-2);}
+.hr-dia,.hr-outras,.hr-linha,.hr-total{display:flex;justify-content:space-between;gap:10px;}
+.hr-dia,.hr-outras{font-weight:600;padding:6px 2px;}
+.hr-linha{margin:4px 2px 6px 20px;padding-left:10px;border-left:3px solid var(--info);}
+.hr-linha span{min-width:0;overflow-wrap:anywhere;}
+.hr-linha b{font-weight:500;}
+.hr-linha .hr-deduzida{font-style:italic;}
+.hr-total{border-top:2px solid var(--cinza-300);padding-top:10px;}

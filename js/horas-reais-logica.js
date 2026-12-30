@@ -59,6 +59,56 @@ const HorasReaisLogica = {
     };
     tarefas.forEach(calcular);
     return resultado;
+  },
+
+  // Os registos que fazem as horas reais de UMA tarefa (numa tarefa-resumo, também os das suas descendentes), pelas mesmas regras
+  // de porTarefa: a soma dá sempre o valor da coluna "Horas Reais". Devolve [{ registo, horas, tarefaId, tarefaNome, deduzida }];
+  // "deduzida" = o registo não indica uma tarefa do projeto e só está aqui por esta ser a única tarefa da pessoa.
+  registosDaTarefa(p, tarefaId, registos, recursos) {
+    const n = s => this.normalizar(s);
+    const tarefas = p.tarefas || [], porId = new Map(tarefas.map(t => [t.id, t]));
+    const comFilhos = new Set(tarefas.map(t => t.parentId).filter(x => x !== null && x !== undefined));
+    const porNome = new Map(), folhasDaPessoa = new Map(), recursoPorNome = new Map();
+    const juntar = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+    tarefas.forEach(t => {
+      juntar(porNome, n(t.nome), t);
+      if (!comFilhos.has(t.id)) new Set(t.recursoIds || []).forEach(rid => juntar(folhasDaPessoa, rid, t));
+    });
+    (recursos || []).forEach(x => { const k = n(x.nome); if (!recursoPorNome.has(k)) recursoPorNome.set(k, x.id); });
+    const dentro = t => { for (let x = t; x; x = porId.get(x.parentId)) if (x.id === tarefaId) return true; return false; };
+    const unica = l => l && l.length === 1 ? l[0] : null;
+
+    const itens = [];
+    (registos || []).forEach(r => {
+      if (!(r.projetoId ? r.projetoId === p.id : (!!p.idInterno && r.projetoIdInterno === p.idInterno))) return;
+      const horas = parseFloat(r.horas) || 0;
+      if (!horas) return;
+      const nome = n(r.tarefaNome);
+      let t = r.tarefaId ? porId.get(r.tarefaId) : null, deduzida = false;
+      if (!t && nome && porNome.has(nome)) t = unica(porNome.get(nome));
+      else if (!t) { t = unica(folhasDaPessoa.get(recursoPorNome.get(n(r.pessoa)))); deduzida = true; }
+      if (t && dentro(t)) itens.push({ registo: r, horas, tarefaId: t.id, tarefaNome: t.nome, deduzida });
+    });
+    return itens;
+  },
+
+  // Arruma esses registos por pessoa (mais horas primeiro) e por dia (do mais antigo para o mais recente). Os que não se podem ver
+  // (podeVer(registo) falso) entram só como um total em "outras", sem nomes, dias nem número de pessoas.
+  agruparDetalhe(itens, podeVer) {
+    const pessoas = new Map(), dias = new Map();
+    let total = 0, outras = 0;
+    const visiveis = itens.filter(i => { total += i.horas; if (podeVer(i.registo)) return true; outras += i.horas; return false; })
+      .sort((a, b) => String(a.registo.data).localeCompare(String(b.registo.data)) || String(a.registo.pessoa).localeCompare(String(b.registo.pessoa), 'pt'));
+    visiveis.forEach(i => {
+      const k = this.normalizar(i.registo.pessoa), d = i.registo.data;
+      if (!pessoas.has(k)) pessoas.set(k, { chave: k, nome: i.registo.pessoa, horas: 0, itens: [] });
+      if (!dias.has(d)) dias.set(d, { data: d, horas: 0, itens: [] });
+      [pessoas.get(k), dias.get(d)].forEach(g => { g.horas += i.horas; g.itens.push(i); });
+    });
+    const lista = [...pessoas.values()].sort((a, b) => b.horas - a.horas || a.nome.localeCompare(b.nome, 'pt'));
+    lista.forEach(g => { g.dias = new Set(g.itens.map(i => i.registo.data)).size; g.ultimo = g.itens[g.itens.length - 1].registo.data; });
+    const l = [...dias.values()];
+    return { total, outras, pessoas: lista, dias: l, de: l.length ? l[0].data : '', ate: l.length ? l[l.length - 1].data : '' };
   }
 };
 if (typeof module !== 'undefined') module.exports = HorasReaisLogica;

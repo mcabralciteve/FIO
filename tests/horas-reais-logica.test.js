@@ -99,3 +99,49 @@ test('projeto sem tarefas ou sem registos não rebenta', () => {
   assert.equal(H.porTarefa({ id: 'p', tarefas: [] }, [], []).size, 0);
   assert.equal(H.porTarefa({ id: 'p', tarefas: [{ id: 'a', nome: 'x', parentId: null, recursoIds: [] }] }, null, null).get('a'), 0);
 });
+
+test('detalhe: os registos de cada tarefa somam o valor da coluna em 300 cenários aleatórios', () => {
+  for (let semente = 1; semente <= 300; semente++) {
+    const { p, registos, recursos } = cenario(semente);
+    const todas = H.porTarefa(p, registos, recursos);
+    p.tarefas.forEach(t => {
+      const itens = H.registosDaTarefa(p, t.id, registos, recursos);
+      assert.equal(new Set(itens.map(i => i.registo)).size, itens.length);
+      const soma = itens.reduce((s, i) => s + i.horas, 0);
+      assert.ok(Math.abs(todas.get(t.id) - soma) < 1e-9, `cenário ${semente}, tarefa ${t.id}: ${soma} ≠ ${todas.get(t.id)}`);
+    });
+  }
+});
+
+const RECURSOS = [{ id: 'r1', nome: 'Ana' }, { id: 'r2', nome: 'Rui' }];
+const PROJETO = { id: 'p', idInterno: 'I', tarefas: [
+  { id: 'fase', nome: 'Fase', parentId: null, recursoIds: [] },
+  { id: 'a', nome: 'Relatório', parentId: 'fase', recursoIds: ['r1'] },
+  { id: 'b', nome: 'Sessão', parentId: 'fase', recursoIds: ['r2'] }
+] };
+const linha = (pessoa, data, horas, extra) => Object.assign({ projetoId: 'p', pessoa, data, horas, tarefaNome: '', tarefaId: null }, extra);
+
+test('detalhe: a fase diz de que tarefa é cada registo e só os registos sem tarefa vêm como deduzidos', () => {
+  const itens = H.registosDaTarefa(PROJETO, 'fase', [
+    linha('Ana', '2026-12-10', 2, { tarefaId: 'a' }), linha('Rui', '2026-12-11', 3, { tarefaNome: 'sessão' }), linha('Rui', '2026-12-12', 1), linha('Ana', '2026-12-12', 0, { tarefaId: 'a' })
+  ], RECURSOS);
+  assert.deepEqual(itens.map(i => [i.tarefaNome, i.horas, i.deduzida]), [['Relatório', 2, false], ['Sessão', 3, false], ['Sessão', 1, true]]);
+});
+
+test('detalhe: agrupa por pessoa e por dia, por ordem', () => {
+  const regs = [linha('Rui', '2026-12-14', 4, { tarefaId: 'a' }), linha('Ana', '2026-12-14', 8, { tarefaId: 'a' }), linha('Ana', '2026-12-10', 1.5, { tarefaId: 'a' }), linha('ana', '2026-12-10', 2, { tarefaId: 'a' })];
+  const g = H.agruparDetalhe(H.registosDaTarefa(PROJETO, 'a', regs, RECURSOS), () => true);
+  assert.deepEqual(g.pessoas.map(x => [x.chave, x.horas, x.dias, x.ultimo]), [['ana', 11.5, 2, '2026-12-14'], ['rui', 4, 1, '2026-12-14']]);
+  assert.deepEqual(g.dias.map(x => [x.data, x.horas]), [['2026-12-10', 3.5], ['2026-12-14', 12]]);
+  assert.deepEqual([g.total, g.outras, g.de, g.ate], [15.5, 0, '2026-12-10', '2026-12-14']);
+});
+
+test('detalhe: o que não se pode ver entra só no total, sem nome nem datas', () => {
+  const regs = [linha('Ana', '2026-12-10', 2, { tarefaId: 'a' }), linha('Rui', '2026-12-20', 5, { tarefaId: 'a', notas: 'segredo' })];
+  const itens = H.registosDaTarefa(PROJETO, 'a', regs, RECURSOS);
+  const g = H.agruparDetalhe(itens, r => r.pessoa === 'Ana');
+  assert.deepEqual([g.total, g.outras, g.ate], [7, 5, '2026-12-10']);
+  assert.ok(!/Rui|segredo|12-20/.test(JSON.stringify(g)));
+  const nada = H.agruparDetalhe(itens, () => false);
+  assert.deepEqual(nada, { total: 7, outras: 7, pessoas: [], dias: [], de: '', ate: '' });
+});
