@@ -3796,7 +3796,7 @@ const App = {
     return [...RegistoTiposLogica.TIPOS_PROJETO, ...this.state.tiposTrabalho.filter(tt => tt.ativo).sort((a, b) => (a.ordem || 0) - (b.ordem || 0))];
   },
   novoTipoTrabalhoObj(nome) {
-    return { id: crypto.randomUUID(), nome: nome || 'Novo tipo', cor: '#64748b', ativo: true, criaAusencia: false, comercial: false, candidatura: false, notasObrigatorias: false, orcprevAtividade: '', ordem: this.state.tiposTrabalho.length };
+    return { id: crypto.randomUUID(), nome: nome || 'Novo tipo', cor: '#64748b', ativo: true, criaAusencia: false, comercial: false, candidatura: false, notasObrigatorias: false, orcprevAtividade: '', ordem: RegistoTiposLogica.proximaOrdem(this.state.tiposTrabalho) };
   },
   adicionarTipoTrabalho() {
     this.state.tiposTrabalho.push(this.novoTipoTrabalhoObj('Novo tipo'));
@@ -3804,8 +3804,27 @@ const App = {
     this.renderTabelaTiposTrabalho();
     this.renderRegistoDia();
   },
+  moverTipoTrabalho(id, passo) {
+    const lista = RegistoTiposLogica.mover(this.state.tiposTrabalho, id, passo);
+    if (!lista) return;
+    this.state.tiposTrabalho = lista;
+    this.persist();
+    this.renderTabelaTiposTrabalho();
+    this.renderRegistoDia();
+    // O cursor fica no mesmo tipo, para o poder mover várias posições seguidas pelo teclado.
+    const linha = this.els.corpoTabelaTiposTrabalho.querySelector(`tr[data-tipo-id="${CSS.escape(id)}"]`);
+    const btn = linha && (linha.querySelector(`[data-mover="${passo}"]:not(:disabled)`) || linha.querySelector('[data-mover]:not(:disabled)'));
+    if (btn) btn.focus();
+  },
+  // Atalho do formulário de horas para a lista dos tipos (só para quem a pode gerir).
+  abrirGerirTipos() {
+    this.fecharModal();
+    this.irParaAba('cfgHoras');
+    this.subAbaCfg('cfgHoras', 'tipos');
+  },
   eliminarTipoTrabalho(id) {
-    if (!confirm('Eliminar este tipo de trabalho? Os registos já feitos com este tipo mantêm-se tal como estão, só deixam de o poder escolher para registos novos.')) return;
+    if (RegistoTiposLogica.registosPorTipo(this.state.registos).has(id)) { this.toast('Este tipo tem horas registadas e não se pode eliminar. Desativa-o para o tirar da lista.'); return; }
+    if (!confirm('Eliminar este tipo de trabalho? Ainda não tem horas registadas.')) return;
     this.state.tiposTrabalho = this.state.tiposTrabalho.filter(tt => tt.id !== id);
     this.persist();
     this.renderTabelaTiposTrabalho();
@@ -6910,12 +6929,16 @@ const App = {
     const tbody = this.els.corpoTabelaTiposTrabalho;
     if (!tbody) return;
     tbody.innerHTML = '';
-    const tipos = [...this.state.tiposTrabalho].sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
-    tipos.forEach(tt => {
+    const tipos = RegistoTiposLogica.ordenar(this.state.tiposTrabalho), usos = RegistoTiposLogica.registosPorTipo(this.state.registos);
+    tipos.forEach((tt, i) => {
+      const n = usos.get(tt.id) || 0;
       const tr = document.createElement('tr');
       // Um tipo de ausência em uso não muda de nome nem se elimina (ver Configurações → Ausências).
       const preso = tt.criaAusencia && (AusConfigLogica.ehPadrao(tt.nome) || AusConfig.emUso(tt)) ? 'disabled title="Tipo de ausência em uso ou de origem: gere-se em Configurações → Ausências."' : '';
+      tr.dataset.tipoId = tt.id;
+      const mover = (passo, icone, texto, fim) => `<button type="button" class="btn-icon" data-mover="${passo}" ${fim ? 'disabled' : ''} title="${texto}" aria-label="${texto}: ${escapeAttr(tt.nome)}">${Icones.svg(icone, 14)}</button>`;
       tr.innerHTML = `
+        <td style="white-space:nowrap;">${mover(-1, 'arrow-up', 'Subir', i === 0)}${mover(1, 'arrow-down', 'Descer', i === tipos.length - 1)}</td>
         <td><input type="text" value="${escapeAttr(tt.nome)}" data-campo="nome" ${preso}></td>
         <td><input type="color" value="${escapeAttr(tt.cor || '#64748b')}" data-campo="cor" style="width:44px;padding:2px;"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.ativo ? 'checked' : ''} data-campo="ativo"></td>
@@ -6924,7 +6947,8 @@ const App = {
         <td style="text-align:center;"><input type="checkbox" ${tt.candidatura ? 'checked' : ''} data-campo="candidatura" ${Sync.temCandidatura === false ? 'disabled' : ''} title="${Sync.temCandidatura === false ? 'Corre primeiro supabase/horas_candidaturas.sql no Supabase.' : 'No registo de horas, este tipo exige escolher uma candidatura (oportunidade de I&amp;D em curso). Tira a marca Comercial.'}"></td>
         <td style="text-align:center;"><input type="checkbox" ${tt.notasObrigatorias ? 'checked' : ''} data-campo="notasObrigatorias" ${Sync.temNotasObrig === false ? 'disabled' : ''} title="${Sync.temNotasObrig === false ? 'Corre primeiro supabase/tipos_notas_obrigatorias.sql no Supabase.' : 'No registo de horas, este tipo só se grava com o campo Notas preenchido (para se saber em que foi gasto o tempo).'}"></td>
         <td><select data-campo="orcprevAtividade" ${Sync.temOrcprevTipos === false ? 'disabled' : ''} title="${Sync.temOrcprevTipos === false ? 'Corre primeiro supabase/orcprev_integracao.sql no Supabase.' : 'Atividade do orcprev para onde vão as horas deste tipo. Em branco = não são enviadas ao orcprev.'}"><option value="">— não enviar —</option>${OrcprevLogica.ATIVIDADES.map(([cod, nome]) => `<option value="${cod}" ${tt.orcprevAtividade === cod ? 'selected' : ''}>${escapeHtml(nome)}</option>`).join('')}</select></td>
-        <td class="col-acoes"><button class="btn-icon" ${preso || 'title="Eliminar"'}>${Icones.svg('trash', 14)}</button></td>`;
+        <td class="col-acoes">${n ? `<span class="aus-cfg-selo" title="${n} registo(s) de horas com este tipo: não se elimina. Desativa-o para o tirar da lista.">Em uso</span>` : `<button class="btn-icon" data-eliminar ${preso || 'title="Eliminar"'}>${Icones.svg('trash', 14)}</button>`}</td>`;
+      tr.querySelectorAll('[data-mover]').forEach(b => b.addEventListener('click', () => this.moverTipoTrabalho(tt.id, +b.dataset.mover)));
       tr.querySelector('[data-campo="orcprevAtividade"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'orcprevAtividade', e.target.value));
       tr.querySelector('[data-campo="comercial"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'comercial', e.target.checked));
       tr.querySelector('[data-campo="candidatura"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'candidatura', e.target.checked));
@@ -6933,7 +6957,8 @@ const App = {
       tr.querySelector('[data-campo="cor"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'cor', e.target.value));
       tr.querySelector('[data-campo="ativo"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'ativo', e.target.checked));
       tr.querySelector('[data-campo="criaAusencia"]').addEventListener('change', (e) => this.atualizarTipoTrabalho(tt.id, 'criaAusencia', e.target.checked));
-      tr.querySelector('button').addEventListener('click', () => this.eliminarTipoTrabalho(tt.id));
+      const btnEliminar = tr.querySelector('[data-eliminar]');
+      if (btnEliminar) btnEliminar.addEventListener('click', () => this.eliminarTipoTrabalho(tt.id));
       tbody.appendChild(tr);
     });
   },
@@ -9036,6 +9061,7 @@ const App = {
           ${tipos.map(tt => `<option value="${escapeAttr(RegistoTiposLogica.chave(tt))}" ${RegistoTiposLogica.chave(tt) === String(valorSelecionadoInicial) ? 'selected' : ''}>${escapeHtml(tt.nome)}</option>`).join('')}
         </select>
       </label>
+      ${this.podeConfigurarModulo('horas') ? `<button type="button" class="btn btn-sm" id="blocoGerirTipos" style="align-self:flex-start;margin:-4px 0 8px;" title="Abre a lista dos tipos de trabalho em Configurações → Horas">${Icones.svg('sliders', 14)} Gerir tipos</button>` : ''}
       ${tipoOriginalEliminado ? '<p class="hint" style="color:var(--vermelho);">' + Icones.svg('alert-triangle', 14) + ' O tipo de trabalho original deste registo foi entretanto eliminado em Tipos de Trabalho. Continua marcado como tal — dá para editar horas/notas à mesma sem escolher outro; troca aqui o tipo só se quiseres mesmo reclassificar este registo.</p>' : ''}
       <div id="blocoDuracaoWrap" style="display:none;">
         <div class="row-2">
@@ -9233,6 +9259,16 @@ const App = {
       preencherTarefas();
       if (opts.tarefaId) selTarefa.value = opts.tarefaId;
       inpHoras.focus();
+    }
+
+    const btnGerirTipos = m.querySelector('#blocoGerirTipos');
+    if (btnGerirTipos) {
+      const preenchido = () => JSON.stringify([...m.querySelectorAll('input, select, textarea')].map(c => c.type === 'checkbox' || c.type === 'radio' ? c.checked : c.value));
+      const aoAbrir = preenchido();
+      btnGerirTipos.addEventListener('click', () => {
+        if (preenchido() !== aoAbrir && !confirm('Sair deste registo sem o guardar?')) return;
+        this.abrirGerirTipos();
+      });
     }
 
     m.querySelector('#blocoGuardar').addEventListener('click', () => {

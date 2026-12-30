@@ -28,3 +28,25 @@ test('tipo inicial: projeto pedido, depois onde há projetos, depois o primeiro'
 test('tipoValido: um projeto não pode ficar sem classificação', () => {
   assert.deepEqual(['id', 'servicos', '', undefined, 'outro'].map(c => L.tipoValido(c)), ['id', 'servicos', '', '', '']);
 });
+
+test('lista de tipos: mover troca com o vizinho, renumera e não altera a original', () => {
+  const lista = [{ id: 'a', ordem: 0 }, { id: 'b', ordem: 3 }, { id: 'c', ordem: 3 }];
+  const nova = L.mover(lista, 'c', -1);
+  assert.deepEqual(nova.map(t => [t.id, t.ordem]), [['a', 0], ['c', 1], ['b', 2]]);
+  assert.deepEqual(lista.map(t => t.ordem), [0, 3, 3]);
+  assert.equal(L.mover(lista, 'a', -1), null);
+  assert.equal(L.mover(lista, 'c', 1), null);
+  assert.equal(L.mover(lista, 'x', 1), null);
+});
+
+test('lista de tipos: um tipo novo fica no fim, mesmo com posições em falta', () => {
+  assert.equal(L.proximaOrdem([{ ordem: 0 }, { ordem: 7 }]), 8);
+  assert.equal(L.proximaOrdem([]), 0);
+});
+
+test('lista de tipos: conta os registos de cada tipo e ignora as horas de projeto', () => {
+  const m = L.registosPorTipo([{ tipoTrabalhoId: 'a' }, { tipoTrabalhoId: 'a' }, { tipoTrabalhoId: null }]);
+  assert.equal(m.get('a'), 2);
+  assert.equal(m.has('b'), false);
+  assert.equal(m.size, 1);
+});
