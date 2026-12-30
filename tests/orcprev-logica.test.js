@@ -222,12 +222,3 @@ test('origens: projetos com o mesmo nome em clientes diferentes ficam distinguí
   assert.equal(L.rotuloOrigem(null), '');
   delete projetos.i1; delete projetos.i2;
 });
-
-test('ficheiro do marcador: leva o nome, o ícone e o código sem o estragar', () => {
-  const codigo = "javascript:(function(){if(a<b&&c>d){alert('x')}var s=\"y\"})();";
-  const f = L.ficheiroMarcador('Importar do FIO', codigo, 'data:image/png;base64,AAAA');
-  assert.ok(f.startsWith('<!DOCTYPE NETSCAPE-Bookmark-file-1>'));
-  const m = /<A HREF="([^"]*)" ICON="([^"]*)">([^<]*)<\/A>/.exec(f);
-  assert.equal(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), codigo);
-  assert.equal(m[2], 'data:image/png;base64,AAAA'); assert.equal(m[3], 'Importar do FIO');
-});

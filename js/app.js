@@ -11809,11 +11809,10 @@ const App = {
         <summary><b>Primeira vez? Instalar o marcador no browser</b></summary>
         <ol style="margin:8px 0 0 18px;padding:0;line-height:1.5;">
           <li>Mostra a barra de favoritos (Ctrl+Shift+B).</li>
-          <li>Arrasta este botão para lá: <a id="orcMarcador" href="${escapeAttr(codigoMarcador)}" class="btn btn-sm" style="text-decoration:none;display:inline-block;" draggable="true">Importar do FIO</a></li>
+          <li>Arrasta este botão para lá: <a id="orcMarcador" href="${escapeAttr(codigoMarcador)}" class="btn btn-sm" style="text-decoration:none;display:inline-block;" draggable="true">🧵 Importar do FIO</a></li>
           <li>Abre o orcprev, entra com a tua conta, e clica no marcador. Ele lê o que copiaste aqui, mostra o que vai enviar e só grava quando confirmares.</li>
         </ol>
         <p class="hint" style="margin-bottom:0;">Sem barra de favoritos? <button type="button" class="btn btn-sm" id="btnOrcCopiarMarcador">Copiar o código do marcador</button> e cola-o como endereço de um favorito novo.</p>
-        <p class="hint" style="margin-bottom:0;">Queres o marcador com o ícone do FIO? <button type="button" class="btn btn-sm" id="btnOrcFicheiroMarcador">Descarregar marcador com ícone</button> e importa o ficheiro nos favoritos do browser (no Chrome: ⋮ → Favoritos e listas → Importar favoritos e definições → Ficheiro HTML de favoritos). Depois arrasta-o para a barra e apaga o antigo.</p>
       </details>`);
 
     const m = this.els.modalCorpo;
@@ -11886,15 +11885,6 @@ const App = {
     m.querySelector('#orcMarcador').addEventListener('click', ev => { ev.preventDefault(); this.toast('Arrasta este botão para a barra de favoritos — não o cliques aqui.'); });
     m.querySelector('#btnOrcCopiarMarcador').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(codigoMarcador); this.toast('Código do marcador copiado.'); } catch (e) { this.toast('Não consegui copiar.'); }
-    });
-    m.querySelector('#btnOrcFicheiroMarcador').addEventListener('click', async () => {
-      try {
-        const r = await fetch('assets/icon.png');
-        if (!r.ok) throw new Error('Erro ' + r.status);
-        const imagem = await r.blob();
-        const icone = await new Promise((ok, falha) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => falha(l.error); l.readAsDataURL(imagem); });
-        this.descarregarBlob(new Blob([OrcprevLogica.ficheiroMarcador('Importar do FIO', codigoMarcador, icone)], { type: 'text/html;charset=utf-8' }), 'Importar do FIO.html');
-      } catch (e) { this.toast('Não consegui preparar o ficheiro do marcador: ' + e.message); }
     });
     render();
   },

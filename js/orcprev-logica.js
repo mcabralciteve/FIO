@@ -222,19 +222,6 @@ const OrcprevLogica = {
     const nota = this.MARCA + (t ? ' ' + t : '');
     return nota.length > this.NOTA_MAX ? nota.slice(0, this.NOTA_MAX - 1) + '…' : nota;
   },
-  // Ficheiro de favoritos (formato que o Chrome, o Edge e o Firefox importam) só com o marcador. Um marcador arrastado fica
-  // sempre com o ícone genérico do browser; importado deste ficheiro, leva o ícone que aqui vai (data:image/...).
-  ficheiroMarcador(nome, codigo, icone) {
-    const e = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    return `<!DOCTYPE NETSCAPE-Bookmark-file-1>
-<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-<TITLE>Bookmarks</TITLE>
-<H1>Bookmarks</H1>
-<DL><p>
-    <DT><A HREF="${e(codigo)}" ICON="${e(icone)}">${e(nome)}</A>
-</DL><p>
-`;
-  },
   _ordemTipo(t) { return t === 'PROJECT' ? 0 : t === 'APPLICATION' ? 1 : t === 'SERVICE' ? 2 : 3; },
   _fmt(n) { return String(Math.round(n * 100) / 100).replace('.', ','); },
 
