@@ -5,6 +5,7 @@ const Reportes = {
   erros: [],                   // últimos erros técnicos deste browser (só em memória, só seguem se a pessoa reportar)
   rascunho: null,              // o que se escreveu e não se enviou: fechar a janela não o perde
   fundo: null, sel: null, filtro: '', todosFechados: false, _imagens: {}, _seq: 0,
+  abertos: new Set(),          // em "Os meus reportes", os que estão abertos
 
   // ---------- Recolha dos erros técnicos ----------
   registarErro(texto) { this.erros = ReportesLogica.juntarErro(this.erros, texto, new Date().toTimeString().slice(0, 5)); },
@@ -39,7 +40,7 @@ const Reportes = {
   aoMudar() { clearTimeout(this._espera); this._espera = setTimeout(() => { if (App.sessaoAtiva) this.carregar(); }, 1500); },
   limpar() {
     this._seq++; clearTimeout(this._espera);
-    Object.assign(this, { ativo: false, trato: false, reservado: false, lista: [], erros: [], rascunho: null, sel: null, filtro: '', todosFechados: false, _imagens: {} });
+    Object.assign(this, { ativo: false, trato: false, reservado: false, lista: [], erros: [], rascunho: null, sel: null, filtro: '', todosFechados: false, _imagens: {}, abertos: new Set() });
     this.fechar();
     ['repQuadro', 'repDetalhe'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
     this.atualizarUI();
@@ -47,10 +48,19 @@ const Reportes = {
   atualizarUI() {
     const b = document.getElementById('btnReportar');
     if (b) b.hidden = !this.ativo;
+    this.desenharAviso();
     if (!App.els) return;
     App.aplicarPermissoesUI(); App.renderNotificacoes();
     if (App.abaAtiva === 'cfgReportes') this.renderQuadro();
     if (this.fundo && this.aba === 'meus') this.desenharJanela();
+  },
+  // O número junto ao botão: respostas por ver e, para quem trata, reportes novos.
+  desenharAviso() {
+    const el = document.getElementById('repAviso'), b = document.getElementById('btnReportar'), a = ReportesLogica.aviso(this.respostas(), this.novos());
+    if (!el || !b) return;
+    el.hidden = !a.n; el.textContent = a.n > 99 ? '99+' : String(a.n);
+    b.title = a.texto || 'Reportar um erro, uma sugestão ou uma dúvida';
+    b.setAttribute('aria-label', a.texto ? `Reportar: ${a.texto}` : 'Reportar');
   },
   async rpc(nome, args) { const { data, error } = await supabaseClient.rpc(nome, args); if (error) throw error; return data; },
   async imagem(id) {
@@ -59,6 +69,15 @@ const Reportes = {
     if (error) throw error;
     // Só imagens embebidas: o que vem da base nunca aponta para outro sítio.
     return (this._imagens[id] = data && /^data:image\/(jpeg|png|webp);base64,/.test(data.imagem) ? data.imagem : '');
+  },
+
+  // Põe a imagem no lugar dela, se ainda lá estiver quando chegar.
+  async mostrarImagem(raiz, id) {
+    const lugar = () => raiz.querySelector(`[data-rep-img="${CSS.escape(id)}"]`);
+    try {
+      const src = await this.imagem(id), el = lugar();
+      if (el) el.innerHTML = src ? `<img src="${src}" alt="Imagem do ecrã enviada no reporte">` : 'A imagem já não existe.';
+    } catch (e) { const el = lugar(); if (el) el.textContent = 'Não consegui carregar a imagem.'; }
   },
 
   // ---------- Contexto que segue com o reporte ----------
@@ -72,11 +91,11 @@ const Reportes = {
   },
 
   // ---------- Janela: reportar e os meus ----------
-  aba: 'novo',
+  aba: 'novo', destacados: new Set(),
   abrir(aba) {
     if (!this.ativo) return;
     this.fechar();
-    this.aba = aba || 'novo';
+    this.aba = aba || 'novo'; this.destacados = new Set();
     this.rascunho = this.rascunho || { tipo: 'erro', texto: '', gravidade: 'incomodo', imagem: null };
     this._foco = document.activeElement;
     this._ecra = this.ecraAtual(); this._contexto = this.contexto();
@@ -108,13 +127,22 @@ const Reportes = {
     const corpo = f.querySelector('[data-rep-corpo]');
     if (this.aba === 'meus') {
       const l = L.meus(this.lista, this.eu());
-      corpo.innerHTML = l.length ? l.map(r => `<div class="rep-meu"><div class="rep-meu-topo">${this.etiqueta(r)}<span class="chip">${escapeHtml(L.nomeEstado(r.estado))}</span></div>
-        <div class="rep-texto">${escapeHtml(r.texto)}</div>${r.resposta ? `<div class="rep-resposta"><b>Resposta</b><br>${escapeHtml(r.resposta)}</div>` : ''}</div>`).join('') : '<p class="pagina-sub">Ainda não enviaste nenhum reporte.</p>';
+      // Só para ler: depois de enviado, um reporte já não se altera.
+      l.forEach(r => { if (L.novidade(r)) this.destacados.add(r.id); });
+      corpo.innerHTML = l.length ? '<p class="pagina-sub" style="margin-top:0;">Carrega num reporte para veres o que enviaste. Depois de enviado, já não se altera.</p>' + l.map(r => {
+        const aberto = this.abertos.has(r.id);
+        return `<div class="rep-meu"><button type="button" class="rep-meu-abrir" data-rep-ver="${escapeAttr(r.id)}" aria-expanded="${aberto}"><span class="rep-meu-topo"><span>${this.etiqueta(r)}</span>${this.destacados.has(r.id) ? '<span class="rep-nova">Novidade</span>' : ''}<span class="chip">${escapeHtml(L.nomeEstado(r.estado))}</span></span>
+          <span class="rep-texto${aberto ? '' : ' rep-resumo'}">${escapeHtml(r.texto)}</span></button>
+          ${r.resposta ? `<div class="rep-resposta"><b>Resposta</b><br>${escapeHtml(r.resposta)}</div>` : ''}
+          ${aberto ? `<dl>${r.gravidade ? `<dt>Continuar a trabalhar?</dt><dd>${escapeHtml(L.nomeGravidade(r.gravidade))}</dd>` : ''}${this.linhasTecnicas(r)}</dl>${r.tem_imagem ? `<div class="hint" data-rep-img="${escapeAttr(r.id)}">A carregar a imagem…</div>` : ''}` : ''}</div>`;
+      }).join('') : '<p class="pagina-sub">Ainda não enviaste nenhum reporte.</p>';
+      l.filter(r => r.tem_imagem && this.abertos.has(r.id)).forEach(r => this.mostrarImagem(corpo, r.id));
       if (L.novidades(this.lista, this.eu())) this.marcarVistos();
       return;
     }
     const d = this.rascunho, c = this._contexto, t = L.tipo(d.tipo);
-    corpo.innerHTML = `<div class="rep-tipos" role="group" aria-label="Tipo">${L.TIPOS.map(x => `<button type="button" data-rep-tipo="${x.id}" aria-pressed="${x.id === d.tipo}"><b class="rep-${x.id}">${x.nome}</b><small>${x.nota}</small></button>`).join('')}</div>
+    const novos = this.novos();
+    corpo.innerHTML = `${novos ? `<div class="rep-por-ver"><span>${escapeHtml(L.aviso(0, novos).texto)}</span><button type="button" class="btn btn-sm" data-rep-quadro>Abrir o quadro</button></div>` : ''}<div class="rep-tipos" role="group" aria-label="Tipo">${L.TIPOS.map(x => `<button type="button" data-rep-tipo="${x.id}" aria-pressed="${x.id === d.tipo}"><b class="rep-${x.id}">${x.nome}</b><small>${x.nota}</small></button>`).join('')}</div>
       <label>${t.pergunta}<textarea rows="4" maxlength="4000" data-rep-campo="texto">${escapeHtml(d.texto)}</textarea></label>
       ${d.tipo === 'erro' ? `<label>Consegues continuar a trabalhar?<select data-rep-campo="gravidade">${L.GRAVIDADES.map(([v, n]) => `<option value="${v}"${v === d.gravidade ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
       <div class="rep-imagem">${d.imagem ? `<img src="${escapeAttr(d.imagem)}" alt="Imagem a enviar"><button type="button" class="btn btn-sm" data-rep-sem-imagem>Retirar imagem</button>`
@@ -134,6 +162,13 @@ const Reportes = {
     if (!b) return;
     if (b.hasAttribute('data-rep-fechar')) this.fechar();
     else if (b.dataset.repAba) { this.aba = b.dataset.repAba; this.desenharJanela(); }
+    else if (b.dataset.repVer) {
+      const id = b.dataset.repVer;
+      if (!this.abertos.delete(id)) this.abertos.add(id);
+      this.desenharJanela();
+      const novo = this.fundo.querySelector(`[data-rep-ver="${CSS.escape(id)}"]`);   // a lista foi redesenhada: o cursor fica onde estava
+      if (novo) novo.focus({ preventScroll: true });
+    } else if (b.hasAttribute('data-rep-quadro')) { this.fechar(); App.irParaAba('cfgReportes'); }
     else if (b.dataset.repTipo) { this.rascunho.tipo = b.dataset.repTipo; this.desenharJanela(); }
     else if (b.hasAttribute('data-rep-sem-imagem')) { this.rascunho.imagem = null; this.desenharJanela(); }
     else if (b.hasAttribute('data-rep-enviar')) this.enviar(b);
@@ -165,7 +200,7 @@ const Reportes = {
       const n = await this.rpc('reporte_criar', { p_tipo: d.tipo, p_texto: d.texto, p_gravidade: d.tipo === 'erro' ? d.gravidade : '', p_ecra: this._ecra, p_contexto: this._contexto, p_imagem: d.imagem });
       if (this.rascunho === d) this.rascunho = null;
       this.fechar();
-      App.toast(`Reporte n.º ${n} enviado. A resposta aparece no sino.`);
+      App.toast(`Reporte n.º ${n} enviado. Quando houver resposta, aparece um número no botão Reportar.`);
       this.carregar();
     } catch (err) {
       App.toast('Não consegui enviar: ' + err.message);
@@ -176,10 +211,10 @@ const Reportes = {
     try { await this.rpc('reportes_marcar_vistos'); } catch (e) { return; }
     const agora = new Date(Date.now() + 1000).toISOString(), eu = this.eu();
     this.lista.forEach(r => { if (r.autor_id === eu && r.tratado_em) r.visto_em = agora; });
-    App.renderNotificacoes();
+    this.desenharAviso(); App.renderNotificacoes();
   },
 
-  // ---------- Sino ----------
+  // ---------- Avisos (botão Reportar e sino ----------
   novos() { return this.trato ? ReportesLogica.porTratar(this.lista) : 0; },
   respostas() { return this.ativo ? ReportesLogica.novidades(this.lista, this.eu()) : 0; },
 
@@ -205,15 +240,12 @@ const Reportes = {
     if (!r) { el.innerHTML = ''; return; }
     el.innerHTML = `<div><div>${this.etiqueta(r)}</div><div class="rep-texto">${escapeHtml(r.texto)}</div>
         <dl><dt>Quem</dt><dd>${escapeHtml(this.autor(r))}</dd>${r.gravidade ? `<dt>Continua a trabalhar?</dt><dd>${escapeHtml(L.nomeGravidade(r.gravidade))}</dd>` : ''}${this.linhasTecnicas(r)}</dl>
-        ${r.tem_imagem ? '<div data-rep-img class="hint">A carregar a imagem…</div>' : ''}
+        ${r.tem_imagem ? `<div data-rep-img="${escapeAttr(r.id)}" class="hint">A carregar a imagem…</div>` : ''}
         <button type="button" class="btn" data-rep-copiar>Copiar para o Claude</button><p class="hint">Copia o texto e os dados técnicos, sem o nome da pessoa. Confirma que o texto não traz dados de clientes.</p></div>
       <div class="rep-form"><label>Estado<select id="repEstado">${L.ESTADOS.map(([v, n]) => `<option value="${v}"${v === r.estado ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Resposta a quem reportou<textarea id="repResposta" rows="5" maxlength="4000">${escapeHtml(r.resposta)}</textarea></label>
         <div class="barra-guardar"><button type="button" class="btn btn-primary" data-rep-guardar data-guardar>Guardar e avisar</button></div></div>`;
-    if (r.tem_imagem) this.imagem(r.id).then(src => {
-      const alvo = this.sel === r.id && el.querySelector('[data-rep-img]');
-      if (alvo) alvo.innerHTML = src ? `<img src="${src}" alt="Imagem do ecrã enviada no reporte">` : 'A imagem já não existe.';
-    }).catch(() => { const alvo = el.querySelector('[data-rep-img]'); if (alvo) alvo.textContent = 'Não consegui carregar a imagem.'; });
+    if (r.tem_imagem) this.mostrarImagem(el, r.id);
   },
   escolher(id) {
     const det = document.getElementById('repDetalhe');
@@ -232,7 +264,7 @@ const Reportes = {
       await this.rpc('reporte_tratar', { p_id: r.id, p_estado: estado, p_resposta: resposta });
       Object.assign(r, { estado, resposta, tratado_em: new Date().toISOString() });
       if (this.sel === r.id) App.formGuardado(document.getElementById('repDetalhe'));
-      App.toast('Guardado. A pessoa vê o aviso no sino.');
+      App.toast('Guardado. A pessoa vê o aviso no botão Reportar.');
       await this.carregar();
     } catch (err) { App.toast('Não consegui guardar: ' + err.message); }
     finally { botao.disabled = false; }
@@ -248,7 +280,7 @@ const Reportes = {
   },
 
   iniciar() {
-    document.getElementById('btnReportar').addEventListener('click', () => this.abrir('novo'));
+    document.getElementById('btnReportar').addEventListener('click', () => this.abrir(this.respostas() ? 'meus' : 'novo'));
     document.getElementById('repFiltro').addEventListener('change', ev => { this.filtro = ev.target.value; this.renderQuadro(); });
     document.getElementById('repReservar').addEventListener('click', () => this.reservar());
     document.getElementById('repQuadro').addEventListener('click', ev => {

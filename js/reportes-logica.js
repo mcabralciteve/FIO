@@ -58,6 +58,13 @@ const ReportesLogica = {
   novidade(r) { return !!r.tratado_em && (!r.visto_em || new Date(r.visto_em) < new Date(r.tratado_em)); },
   novidades(lista, eu) { return this.meus(lista, eu).filter(r => this.novidade(r)).length; },
   porTratar(lista) { return lista.filter(r => r.estado === 'novo').length; },
+  // O que o botão Reportar avisa: respostas para quem reportou e novos para quem trata.
+  aviso(respostas, novos) {
+    const partes = [];
+    if (respostas) partes.push(respostas === 1 ? '1 reporte teu com novidades' : `${respostas} reportes teus com novidades`);
+    if (novos) partes.push(novos === 1 ? '1 reporte por ver no quadro' : `${novos} reportes por ver no quadro`);
+    return { n: respostas + novos, texto: partes.join(', ') };
+  },
   // Quadro: quem está parado primeiro, depois os mais antigos (os que esperam há mais tempo). Nos fechados, os últimos a fechar.
   colunas(lista, { tipo, todosFechados } = {}) {
     const l = lista.filter(r => !tipo || r.tipo === tipo);

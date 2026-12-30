@@ -45,6 +45,11 @@ test('meus e novidades: só os da pessoa, e só até serem vistos', () => {
   assert.equal(L.novidades(l, 'eu'), 1);
   assert.equal(L.novidades(l, null), 0);
 });
+test('aviso do botão: soma respostas e novos, e diz de que são', () => {
+  assert.deepEqual(L.aviso(0, 0), { n: 0, texto: '' });
+  assert.deepEqual(L.aviso(1, 0), { n: 1, texto: '1 reporte teu com novidades' });
+  assert.deepEqual(L.aviso(2, 3), { n: 5, texto: '2 reportes teus com novidades, 3 reportes por ver no quadro' });
+});
 test('colunas: parados primeiro, depois os mais antigos; filtro por tipo', () => {
   const l = [r({ id: 'b', criado_em: '2030-01-02T10:00:00Z' }), r({ id: 'a' }), r({ id: 'p', gravidade: 'parado', criado_em: '2030-01-05T10:00:00Z' }), r({ id: 's', tipo: 'sugestao', estado: 'aceite' })];
   assert.deepEqual(L.colunas(l)[0].itens.map(x => x.id), ['p', 'a', 'b']);
