@@ -41,6 +41,7 @@ const Reportes = {
   limpar() {
     this._seq++; clearTimeout(this._espera);
     Object.assign(this, { ativo: false, trato: false, reservado: false, lista: [], erros: [], rascunho: null, sel: null, filtro: '', todosFechados: false, _imagens: {}, abertos: new Set() });
+    this._arrastado = null;
     this.fechar();
     ['repQuadro', 'repDetalhe'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
     this.atualizarUI();
@@ -223,12 +224,12 @@ const Reportes = {
   autor(r) { const p = App.state.recursos.find(x => x.id === r.autor_id); return p ? p.nome : r.autor_nome; },
   renderQuadro() {
     const el = document.getElementById('repQuadro'), L = ReportesLogica;
-    if (!el || !this.trato) return;
+    if (!el || !this.trato || this._arrastado) return;   // a meio de um arrasto não se redesenha (o dragend trata disso)
     const botao = document.getElementById('repReservar');
     botao.textContent = this.reservado ? 'Deixar todos os Administradores ver' : 'Só eu trato dos reportes';
     document.getElementById('repQuem').textContent = this.reservado ? 'Só tu vês este quadro.' : 'Todos os Administradores veem este quadro.';
-    el.innerHTML = L.colunas(this.lista, { tipo: this.filtro, todosFechados: this.todosFechados }).map(c => `<div class="crm-coluna"><div class="crm-coluna-head"><b>${c.nome}</b><span>${c.n}</span></div><div class="crm-coluna-corpo">
-      ${c.itens.map(r => `<button type="button" class="rep-cartao${r.id === this.sel ? ' ativo' : ''}" data-rep-id="${escapeAttr(r.id)}" aria-pressed="${r.id === this.sel}">${this.etiqueta(r)}<span class="rep-resumo">${escapeHtml(r.texto)}</span><small>${escapeHtml(r.ecra)}${r.gravidade === 'parado' ? ' · <b class="rep-erro">parado</b>' : ''}</small></button>`).join('') || '<div class="crm-coluna-vazia">Sem reportes</div>'}
+    el.innerHTML = L.colunas(this.lista, { tipo: this.filtro, todosFechados: this.todosFechados }).map(c => `<div class="crm-coluna" data-rep-estado="${c.id}"><div class="crm-coluna-head"><b>${c.nome}</b><span>${c.n}</span></div><div class="crm-coluna-corpo">
+      ${c.itens.map(r => `<div role="button" tabindex="0" draggable="true" class="rep-cartao${r.id === this.sel ? ' ativo' : ''}" data-rep-id="${escapeAttr(r.id)}" aria-pressed="${r.id === this.sel}">${this.etiqueta(r)}<span class="rep-resumo">${escapeHtml(r.texto)}</span><small>${escapeHtml(r.ecra)}${r.gravidade === 'parado' ? ' · <b class="rep-erro">parado</b>' : ''}</small></div>`).join('') || '<div class="crm-coluna-vazia">Sem reportes</div>'}
       ${c.escondidos ? `<button type="button" class="btn btn-sm" data-rep-fechados>Ver mais ${c.escondidos}</button>` : ''}</div></div>`).join('');
     // Uma atualização vinda de fora não apaga a resposta que se está a escrever.
     const det = document.getElementById('repDetalhe');
@@ -269,6 +270,48 @@ const Reportes = {
     } catch (err) { App.toast('Não consegui guardar: ' + err.message); }
     finally { botao.disabled = false; }
   },
+  // Largar um cartão noutra coluna muda-lhe o estado; a resposta fica como está (mesmo a que se está a escrever).
+  async mover(id, estado) {
+    const r = this.lista.find(x => x.id === id);
+    if (!r || !ReportesLogica.podeMover(r, estado)) return;
+    const antes = { estado: r.estado, tratado_em: r.tratado_em };
+    const aplicar = v => {
+      Object.assign(r, v);
+      const campo = this.sel === id && document.getElementById('repEstado');
+      if (campo) campo.value = r.estado;
+      this.renderQuadro(); this.desenharAviso(); App.renderNotificacoes();
+    };
+    aplicar({ estado, tratado_em: new Date().toISOString() });
+    try {
+      await this.rpc('reporte_tratar', { p_id: id, p_estado: estado, p_resposta: r.resposta });
+      App.toast(`Reporte n.º ${r.numero}: ${ReportesLogica.nomeEstado(estado)}.`);
+    } catch (err) { aplicar(antes); App.toast('Não consegui mudar o estado: ' + err.message); }
+  },
+  ligarArrasto(el) {
+    const limpar = () => el.querySelectorAll('.crm-coluna-alvo').forEach(c => c.classList.remove('crm-coluna-alvo'));
+    const colunaDe = ev => (this._arrastado ? ev.target.closest('[data-rep-estado]') : null);
+    el.addEventListener('dragstart', ev => {
+      const c = ev.target.closest('[data-rep-id]');
+      if (!c) return;
+      this._arrastado = c.dataset.repId;
+      ev.dataTransfer.setData('text/plain', this._arrastado); ev.dataTransfer.effectAllowed = 'move';
+      c.classList.add('a-arrastar');
+    });
+    el.addEventListener('dragover', ev => {
+      const col = colunaDe(ev);
+      if (!col) return;
+      ev.preventDefault();
+      if (!col.classList.contains('crm-coluna-alvo')) { limpar(); col.classList.add('crm-coluna-alvo'); }
+    });
+    el.addEventListener('drop', ev => {
+      const col = colunaDe(ev), id = this._arrastado;
+      if (!col) return;
+      ev.preventDefault(); this._arrastado = null; limpar();
+      this.mover(id, col.dataset.repEstado);
+    });
+    // Também quando se larga fora do quadro: aí nada muda, e desenha-se o que tenha chegado entretanto.
+    el.addEventListener('dragend', () => { this._arrastado = null; limpar(); this.renderQuadro(); });
+  },
   async copiar() {
     const r = this.lista.find(x => x.id === this.sel);
     try { await navigator.clipboard.writeText(ReportesLogica.paraClaude(r)); App.toast('Copiado. Cola numa conversa com o Claude.'); }
@@ -284,10 +327,20 @@ const Reportes = {
     document.getElementById('repFiltro').addEventListener('change', ev => { this.filtro = ev.target.value; this.renderQuadro(); });
     document.getElementById('repReservar').addEventListener('click', () => this.reservar());
     document.getElementById('repQuadro').addEventListener('click', ev => {
-      const b = ev.target.closest('button');
-      if (!b) return;
-      if (b.dataset.repId) this.escolher(b.dataset.repId); else { this.todosFechados = true; this.renderQuadro(); }
+      const c = ev.target.closest('[data-rep-id]');
+      if (c) this.escolher(c.dataset.repId);
+      else if (ev.target.closest('[data-rep-fechados]')) { this.todosFechados = true; this.renderQuadro(); }
     });
+    document.getElementById('repQuadro').addEventListener('keydown', ev => {
+      const c = (ev.key === 'Enter' || ev.key === ' ') && ev.target.closest('[data-rep-id]');
+      if (!c) return;
+      ev.preventDefault();
+      const id = c.dataset.repId;
+      this.escolher(id);
+      const novo = document.querySelector(`#repQuadro [data-rep-id="${CSS.escape(id)}"]`);   // o quadro foi redesenhado: o cursor fica onde estava
+      if (novo) novo.focus({ preventScroll: true });
+    });
+    this.ligarArrasto(document.getElementById('repQuadro'));
     document.getElementById('repDetalhe').addEventListener('click', ev => {
       const b = ev.target.closest('button');
       if (b && b.hasAttribute('data-rep-guardar')) this.guardar(b);

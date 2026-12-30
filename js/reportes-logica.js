@@ -80,6 +80,8 @@ const ReportesLogica = {
     });
   },
 
+  podeMover(r, estado) { return r.estado !== estado && this.ESTADOS.some(e => e[0] === estado); },
+
   // Texto para colar numa conversa com o Claude: nunca leva o nome de quem reportou.
   paraClaude(r) {
     const c = r.contexto || {}, t = this.tipo(r.tipo);

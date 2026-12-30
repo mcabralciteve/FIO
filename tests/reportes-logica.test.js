@@ -56,6 +56,12 @@ test('colunas: parados primeiro, depois os mais antigos; filtro por tipo', () =>
   assert.deepEqual(L.colunas(l, { tipo: 'sugestao' }).map(c => c.n), [0, 1, 0, 0]);
   assert.equal(L.porTratar(l), 3);
 });
+test('podeMover: só para outro estado que exista', () => {
+  assert.ok(L.podeMover(r({}), 'em_curso'));
+  assert.ok(L.podeMover(r({ estado: 'fechado' }), 'novo'));
+  assert.ok(!L.podeMover(r({}), 'novo'));
+  assert.ok(!L.podeMover(r({}), 'apagado'));
+});
 test('colunas: dos fechados mostra os últimos e diz quantos esconde', () => {
   const l = Array.from({ length: 20 }, (_, i) => r({ id: String(i), estado: 'fechado', tratado_em: `2030-01-${String(i + 1).padStart(2, '0')}T10:00:00Z` }));
   const c = L.colunas(l)[3];

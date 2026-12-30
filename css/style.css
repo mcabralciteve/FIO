@@ -2802,6 +2802,8 @@ p.aloc-aviso{margin:4px 0 8px;font-size:13px;color:var(--vermelho);}
 .rep-resposta{white-space:pre-line;overflow-wrap:anywhere;background:var(--accent-soft);border-radius:var(--radius);padding:8px 12px;margin-top:8px;font-size:13px;}
 .rep-cartao{font:inherit;font-size:13px;text-align:left;color:inherit;background:var(--branco);border:1px solid var(--contorno);border-radius:var(--radius);padding:10px 12px;cursor:pointer;}
 .rep-cartao:hover,.rep-cartao.ativo{border-color:var(--azul);}.rep-cartao.ativo{box-shadow:inset 0 0 0 1px var(--azul);}
+.rep-cartao{cursor:grab;}.rep-cartao.a-arrastar{opacity:.45;}
+#repQuadro{align-items:stretch;}#repQuadro .crm-coluna-corpo{flex:1;}   /* colunas da mesma altura: larga-se em qualquer ponto */
 .rep-cartao small{color:var(--cinza-500);}
 .rep-resumo{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-weight:600;margin:4px 0;}
 .rep-detalhe{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;margin-top:16px;}
