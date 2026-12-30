@@ -307,6 +307,32 @@
       };
     },
 
+    // ---------- perfil do orcprev ----------
+    // Uma conta pode ter vários perfis no orcprev e nem todos dão acesso ao TimeSheet. Só se usam os da própria conta, pela
+    // ordem em que o orcprev os devolve; o que já resultou (se houver) vai à frente. Sem perfis na resposta, usa-se o de omissão.
+    perfisDaConta(eu, omissao, jaResultou) {
+      const codigos = ((eu && eu.profiles) || []).map(p => p && p.code).filter(Boolean);
+      const lista = codigos.length ? codigos : [omissao];
+      return [...new Set(lista.includes(jaResultou) ? [jaResultou, ...lista] : lista)];
+    },
+    // O orcprev recusou por falta de permissão (e não por sessão expirada, avaria ou falta de rede)?
+    recusaDePermissao(e) {
+      return !!e && !e.sessaoExpirada && (e.estado === 403 || /^sempermissao/.test(this.normalizar(e.message)));
+    },
+    // Faz uma LEITURA com cada perfil até um ser aceite. Só passa ao seguinte se a recusa for de permissão.
+    // Devolve { perfil, dados }; se todos forem recusados, lança o primeiro erro com os perfis experimentados.
+    async lerComPerfis(perfis, ler) {
+      let primeiro = null;
+      for (const perfil of perfis) {
+        try { return { perfil, dados: await ler(perfil) }; } catch (e) {
+          if (!this.recusaDePermissao(e)) throw e;
+          primeiro = primeiro || e;
+        }
+      }
+      if (primeiro) primeiro.perfisRecusados = perfis.slice();
+      throw primeiro || new Error('A conta não tem perfis no orcprev');
+    },
+
     // O que se guarda no browser quando a pessoa marca "lembrar" numa linha reajustada.
     memorizar(memoria, plano, edicoes) {
       const mem = Object.assign({}, memoria);
@@ -365,7 +391,9 @@
   };
   const horaDe = ms => new Date(ms).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
 
-  let perfil = 'COLLABORATOR';
+  const PERFIL_OMISSAO = 'COLLABORATOR';
+  let perfil = PERFIL_OMISSAO; // o perfil com que se fala com o orcprev: a gravação usa o mesmo que a leitura
+  let perfilAceite = null; // o que já deu acesso ao TimeSheet
   const api = async (caminho, opt) => {
     const r = await fetch('/api' + caminho, Object.assign({ credentials: 'same-origin' }, opt, {
       headers: Object.assign({ 'Content-Type': 'application/json', 'X-ORCPREV-Profile': perfil }, (opt && opt.headers) || {})
@@ -374,6 +402,7 @@
     let v = null; try { v = txt ? JSON.parse(txt) : null; } catch (e) { /* não é JSON */ }
     if (!r.ok) {
       const erro = new Error((v && (v.error || v.message || v.detail)) || ('Erro ' + r.status));
+      erro.estado = r.status;
       erro.sessaoExpirada = r.status === 401 || !!(v && v.auth_required);
       throw erro;
     }
@@ -438,13 +467,19 @@
       try {
         const eu = await api('/auth/me');
         if (eu && eu.authenticated === false) { const e = new Error('Sessão não iniciada'); e.sessaoExpirada = true; throw e; }
-        if (eu && eu.profiles && eu.profiles[0] && eu.profiles[0].code) perfil = eu.profiles[0].code;
-        est.dados = await api('/timesheet?week_start=' + encodeURIComponent(pacote.semana.inicio));
+        const lido = await Imp.lerComPerfis(Imp.perfisDaConta(eu, PERFIL_OMISSAO, perfilAceite), p => {
+          perfil = p;
+          return api('/timesheet?week_start=' + encodeURIComponent(pacote.semana.inicio));
+        });
+        perfilAceite = lido.perfil;
+        est.dados = lido.dados;
         est.eu = eu; est.lidoEm = new Date(); est.erroAtualizar = null;
       } catch (e) {
         const msg = e.sessaoExpirada
           ? 'A sessão do orcprev expirou (ou ainda não está iniciada). Entra no orcprev (nesta página ou noutro separador) e carrega em "Tentar de novo". Os teus reajustes estão guardados.'
-          : 'Não consegui falar com o orcprev: ' + e.message + '.';
+          : e.perfisRecusados
+            ? `O orcprev não deixa esta conta consultar o TimeSheet (perfis experimentados: ${e.perfisRecusados.join(', ')}). Confirma se consegues abrir o TimeSheet no próprio orcprev; se não, pede acesso a quem o gere.`
+            : 'Não consegui falar com o orcprev: ' + e.message + '.';
         if (est.dados) est.erroAtualizar = msg; // já tinha dados: mantém-se o ecrã e avisa-se por cima
         else { moldura('Importar horas do Gestor', aviso(msg, 'erro'), [botao('Fechar', fechar), botao('Tentar de novo', () => ecraPrevia(pacote, est), true)]); return; }
       } finally { est.recarregar = false; }

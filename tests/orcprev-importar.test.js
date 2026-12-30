@@ -284,3 +284,50 @@ test('textoOrigem: o painel mostra projeto · cliente · nº; pacote antigo most
   assert.equal(I.textoOrigem({ projeto: null }), '');
   assert.equal(I.textoOrigem({ origens: [{ nome: 'A', cliente: 'X', idInterno: '1' }, { nome: 'B', cliente: '', idInterno: '2' }] }), 'A · X · 1; B · 2');
 });
+
+// ---------- contas com vários perfis no orcprev ----------
+const recusa = () => Object.assign(new Error('Sem permissão para consultar esta TimeSheet.'), { estado: 403 });
+
+test('perfis: os da conta, pela ordem do orcprev e sem repetidos; sem perfis usa o de omissão', () => {
+  const eu = { profiles: [{ code: 'NOVO' }, { code: 'COLLABORATOR' }, { code: 'NOVO' }, {}] };
+  assert.deepEqual(I.perfisDaConta(eu, 'COLLABORATOR'), ['NOVO', 'COLLABORATOR']);
+  assert.deepEqual(I.perfisDaConta({}, 'COLLABORATOR'), ['COLLABORATOR']);
+  assert.deepEqual(I.perfisDaConta({ profiles: [{ code: 'NOVO' }] }, 'COLLABORATOR'), ['NOVO'], 'nunca usa um perfil que a conta não tem');
+});
+
+test('perfis: o que já resultou vai à frente, mas só se ainda for da conta', () => {
+  const eu = { profiles: [{ code: 'A' }, { code: 'B' }] };
+  assert.deepEqual(I.perfisDaConta(eu, 'X', 'B'), ['B', 'A']);
+  assert.deepEqual(I.perfisDaConta(eu, 'X', 'C'), ['A', 'B']);
+});
+
+test('perfis: recusado o primeiro por permissão, usa o seguinte', async () => {
+  const pedidos = [];
+  const r = await I.lerComPerfis(['NOVO', 'COLLABORATOR', 'OUTRO'], async p => { pedidos.push(p); if (p === 'NOVO') throw recusa(); return { ok: p }; });
+  assert.deepEqual(r, { perfil: 'COLLABORATOR', dados: { ok: 'COLLABORATOR' } });
+  assert.deepEqual(pedidos, ['NOVO', 'COLLABORATOR']);
+});
+
+test('perfis: se o primeiro é aceite, não experimenta mais nenhum', async () => {
+  let n = 0;
+  const r = await I.lerComPerfis(['A', 'B'], async () => { n++; return {}; });
+  assert.equal(r.perfil, 'A'); assert.equal(n, 1);
+});
+
+test('perfis: todos recusados dá o erro do orcprev com os perfis experimentados', async () => {
+  await assert.rejects(I.lerComPerfis(['A', 'B'], async () => { throw recusa(); }),
+    e => /Sem permissão/.test(e.message) && e.perfisRecusados.join() === 'A,B');
+});
+
+test('perfis: sessão expirada ou avaria não fazem experimentar outro perfil', async () => {
+  for (const erro of [Object.assign(new Error('Sem permissão'), { estado: 401, sessaoExpirada: true }), Object.assign(new Error('Erro 500'), { estado: 500 }), new Error('Failed to fetch')]) {
+    let n = 0;
+    await assert.rejects(I.lerComPerfis(['A', 'B'], async () => { n++; throw erro; }), e => e === erro);
+    assert.equal(n, 1);
+  }
+});
+
+test('perfis: reconhece a recusa pelo texto, mesmo que o orcprev não responda 403', () => {
+  assert.equal(I.recusaDePermissao(Object.assign(new Error('Sem permissão para consultar esta TimeSheet.'), { estado: 400 })), true);
+  assert.equal(I.recusaDePermissao(Object.assign(new Error('Semana inválida'), { estado: 400 })), false);
+});
