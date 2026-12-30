@@ -1,18 +1,18 @@
-// Importador de horas do Gestor para o orcprev. CORRE DENTRO DO ORCPREV (https://orcprev.citeve.pt), carregado por
-// um marcador do browser (ver App.abrirModalOrcprev, no Gestor) — usa a sessão da própria pessoa, com os mesmos
+// Importador de horas do FIO para o orcprev. CORRE DENTRO DO ORCPREV (https://orcprev.citeve.pt), carregado por
+// um marcador do browser (ver App.abrirModalOrcprev, no FIO) — usa a sessão da própria pessoa, com os mesmos
 // pedidos que o ecrã do Timesheet do orcprev já faz (GET /api/timesheet e POST /api/timesheet-bulk-save).
-// O Gestor não consegue falar com o orcprev a partir do seu próprio site (o orcprev não aceita pedidos de outros
-// sites), por isso o caminho é: copiar a semana no Gestor → clicar no marcador no orcprev → rever → enviar.
+// O FIO não consegue falar com o orcprev a partir do seu próprio site (o orcprev não aceita pedidos de outros
+// sites), por isso o caminho é: copiar a semana no FIO → clicar no marcador no orcprev → rever → enviar.
 //
 // Regras:
 //  - nada é enviado sem pré-visualização e sem a pessoa carregar em "Enviar";
 //  - só importa para a conta com que se está autenticado no orcprev SE o email do pacote for o mesmo;
-//  - reenviar a mesma semana substitui APENAS as linhas que vieram do Gestor (nota começa por "[Gestor]");
+//  - reenviar a mesma semana substitui APENAS as linhas que vieram do FIO (nota começa por "[FIO]" ou, nas antigas, "[Gestor]");
 //    o que a pessoa lançou à mão no orcprev nunca é apagado nem alterado;
 //  - projetos que não se conseguem casar com certeza ficam por escolher (nunca se adivinha);
 //  - QUALQUER linha pode ser reajustada na pré-visualização: enviar como projeto de I&D, serviço (consultoria/
 //    prototipagem) ou atividade (ex.: "Outras atividades"), e editar a nota. A mudança vale só para este envio, a
-//    não ser que se marque "lembrar" (guarda-se neste browser, por projeto do Gestor);
+//    não ser que se marque "lembrar" (guarda-se neste browser, por projeto do FIO);
 //  - os reajustes ficam guardados neste browser à medida que se fazem (rascunho): se a sessão do orcprev expirar ou a
 //    página recarregar, ao clicar de novo no marcador recupera-se tudo e continua-se de onde se ficou;
 //  - sem serviços no orcprev, a consultoria vai como atividade (ex.: "Outras atividades") com o projeto e o cliente na nota;
@@ -20,8 +20,10 @@
 // A lógica pura (sem DOM) está testada em tests/orcprev-importar.test.js.
 (function (raiz) {
   'use strict';
-  const MARCA = '[Gestor]';
-  const NOTA_MAX = 1000; // as notas escritas no Gestor passam todas; só um texto enorme é cortado (com "…")
+  const MARCA = '[FIO]';
+  // Marcas com que já se enviaram linhas: as antigas continuam a ser reconhecidas, senão o reenvio duplicava-as.
+  const MARCAS = [MARCA, '[Gestor]'];
+  const NOTA_MAX = 1000; // as notas escritas no FIO passam todas; só um texto enorme é cortado (com "…")
   const FORMATO = 'gestor-orcprev';
   const ATIVIDADES_COM_PROJETO = ['APPLICATION_PREP'];
   const CHAVE_MEMORIA = 'gestorOrcprevMemoria';
@@ -35,23 +37,23 @@
       return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     },
 
-    // Lê o texto copiado do Gestor. Devolve { ok:true, pacote } ou { ok:false, erro }.
+    // Lê o texto copiado do FIO. Devolve { ok:true, pacote } ou { ok:false, erro }.
     lerPacote(texto) {
       let p;
-      try { p = JSON.parse(String(texto || '').trim()); } catch (e) { return { ok: false, erro: 'O texto colado não é o que o Gestor copia. Volta ao Gestor e carrega em "Copiar semana".' }; }
-      if (!p || p.formato !== FORMATO) return { ok: false, erro: 'Este texto não veio do Gestor (formato desconhecido).' };
-      if (p.versao !== 1) return { ok: false, erro: 'Versão do pacote não suportada — atualiza o marcador a partir do Gestor.' };
+      try { p = JSON.parse(String(texto || '').trim()); } catch (e) { return { ok: false, erro: 'O texto colado não é o que o FIO copia. Volta ao FIO e carrega em "Copiar semana".' }; }
+      if (!p || p.formato !== FORMATO) return { ok: false, erro: 'Este texto não veio do FIO (formato desconhecido).' };
+      if (p.versao !== 1) return { ok: false, erro: 'Versão do pacote não suportada — atualiza o marcador a partir do FIO.' };
       if (!p.semana || !/^\d{4}-\d{2}-\d{2}$/.test(p.semana.inicio || '') || !Array.isArray(p.linhas)) return { ok: false, erro: 'O pacote está incompleto.' };
       return { ok: true, pacote: p };
     },
 
-    // Chave com que se lembra a escolha de um projeto do Gestor (por browser).
+    // Chave com que se lembra a escolha de um projeto do FIO (por browser).
     chaveProjeto(proj) { return String((proj && (proj.idInterno || proj.nome)) || ''); },
 
-    // Procura o projeto do orcprev que corresponde a um projeto do Gestor.
+    // Procura o projeto do orcprev que corresponde a um projeto do FIO.
     // Devolve { id, como, candidatos }:
     //   como = 'escolhido' | 'codigo' | 'ref-nome' | 'memorizado' | 'nome' | 'ambiguo' | 'ref-invalida' | 'sem-correspondencia'
-    // Ordem: escolha feita agora → referência definida no Gestor (código, depois nome) → escolha memorizada → nome igual.
+    // Ordem: escolha feita agora → referência definida no FIO (código, depois nome) → escolha memorizada → nome igual.
     casarProjeto(proj, projetosOrcprev, memoria, escolhaId) {
       const lista = projetosOrcprev || [];
       const porId = id => lista.find(p => Number(p.id) === Number(id));
@@ -83,9 +85,9 @@
       return resultado(lista.filter(p => this.normalizar(p.name) === nome), 'nome');
     },
 
-    // Procura o serviço do orcprev (cliente + nome) que corresponde ao texto escrito no Gestor.
+    // Procura o serviço do orcprev (cliente + nome) que corresponde ao texto escrito no FIO.
     // Aceita "Cliente · Serviço", só o nome do serviço ou só o cliente — desde que seja único. Mesmo formato de resultado
-    // que casarProjeto (id, como, candidatos); a escolha memorizada usa a chave "s:" + projeto do Gestor.
+    // que casarProjeto (id, como, candidatos); a escolha memorizada usa a chave "s:" + projeto do FIO.
     casarServico(proj, servicos, memoria, escolhaId) {
       const lista = (servicos || []).filter(x => Number(x.active) !== 0);
       const porId = id => lista.find(x => Number(x.id) === Number(id));
@@ -110,18 +112,19 @@
     },
 
     // ---------- nota ----------
-    // Mesma regra do Gestor (OrcprevLogica.textoNota): as tarefas e, a seguir, "— Projeto · Cliente · nº do projeto" do Gestor,
+    marcaDe(nota) { return MARCAS.find(m => String(nota || '').startsWith(m)) || ''; },
+    // Mesma regra do FIO (OrcprevLogica.textoNota): as tarefas e, a seguir, "— Projeto · Cliente · nº do projeto" do FIO,
     // qualquer que seja o destino. Pacote sem "origens" (antigo): só nas atividades e serviços, "— Projeto (Cliente)".
     // Sem dados estruturados (pacote ainda mais antigo), usa-se a nota que veio.
     rotuloOrigem(o) { return [o && o.nome, o && o.cliente, o && o.idInterno].map(x => String(x || '').trim()).filter(Boolean).join(' · '); },
-    // De onde vem a linha, para mostrar no painel ("Vem do Gestor: …"): projeto, cliente e nº do projeto.
+    // De onde vem a linha, para mostrar no painel ("Vem do FIO: …"): projeto, cliente e nº do projeto.
     textoOrigem(l) {
       if (Array.isArray(l.origens) && l.origens.length) return l.origens.map(o => this.rotuloOrigem(o)).filter(Boolean).join('; ');
       const p = l.projeto;
       return p ? [p.nome, p.idInterno].map(x => String(x || '').trim()).filter(Boolean).join(' · ') : '';
     },
     textoNota(l, tipoFinal) {
-      if (!Array.isArray(l.tarefas)) return String(l.nota || '').replace(/^\[Gestor\]\s*/, '');
+      if (!Array.isArray(l.tarefas)) return String(l.nota || '').slice(this.marcaDe(l.nota).length).trimStart();
       const tarefas = l.tarefas.join('; ');
       if (Array.isArray(l.origens)) return [tarefas, l.origens.map(o => this.rotuloOrigem(o)).filter(Boolean).join('; ')].filter(Boolean).join(' — ');
       if (tipoFinal === 'PROJECT' || tipoFinal === 'APPLICATION') return tarefas;
@@ -191,7 +194,7 @@
       return null;
     },
 
-    // Junta o pacote do Gestor com o que o orcprev já tem nessa semana.
+    // Junta o pacote do FIO com o que o orcprev já tem nessa semana.
     //   dados     resposta de GET /api/timesheet?week_start=...
     //   escolhas  { [chaveProjeto]: idProjetoOrcprev } (forma antiga de escolher projeto/serviço)
     //   edicoes   { [indiceDaLinha]: { destino, id, atividade, nota, lembrar } } reajustes feitos na pré-visualização
@@ -201,8 +204,8 @@
       const atividades = new Set((dados.activities || []).map(a => a.code));
       const comServico = new Set(dados.service_activity_codes || []);
       const entradas = dados.entries || [];
-      const marcadas = entradas.filter(e => String(e.note || '').startsWith(MARCA));
-      const manuais = entradas.filter(e => !String(e.note || '').startsWith(MARCA));
+      const marcadas = entradas.filter(e => this.marcaDe(e.note));
+      const manuais = entradas.filter(e => !this.marcaDe(e.note));
 
       const automatico = (l, base) => {
         if (l.tipo === 'PROJECT' || l.tipo === 'APPLICATION') {
@@ -239,7 +242,7 @@
         let r = automatico(l, base);
         // "soAberto": o editor foi aberto mas ainda não se mudou nada — conta como se não houvesse reajuste.
         const ov = edicoes && edicoes[i] && !edicoes[i].soAberto ? edicoes[i] : null;
-        // Destino lembrado neste browser (só se o Gestor não definir uma correspondência para este projeto).
+        // Destino lembrado neste browser (só se o FIO não definir uma correspondência para este projeto).
         const mem = !ov && chave && !(l.projeto && l.projeto.ref) && memoria && memoria['d:' + chave];
         const efetivo = ov && ov.destino ? ov : (mem && mem.t ? { destino: mem.t, id: mem.id, atividade: mem.atividade } : null);
         if (efetivo) {
@@ -285,14 +288,14 @@
       };
     },
 
-    // Horas realmente gravadas por dia ({ 'AAAA-MM-DD': horas }) — o que o Gestor guarda como "já carregado no orcprev".
+    // Horas realmente gravadas por dia ({ 'AAAA-MM-DD': horas }) — o que o FIO guarda como "já carregado no orcprev".
     diasGravados(plano) {
       const m = {};
       plano.linhas.filter(l => l.estado === 'ok').forEach(l => { m[l.data] = Math.round(((m[l.data] || 0) + (Number(l.horas) || 0)) * 100) / 100; });
       return m;
     },
-    // Pedido que avisa o Gestor de que a semana foi gravada (função orcprev_confirmar, supabase/orcprev_registo.sql).
-    // Devolve null se o pacote não trouxe o registo (versão antiga do Gestor ou tabela ainda não instalada).
+    // Pedido que avisa o FIO de que a semana foi gravada (função orcprev_confirmar, supabase/orcprev_registo.sql).
+    // Devolve null se o pacote não trouxe o registo (versão antiga do FIO ou tabela ainda não instalada).
     pedidoConfirmacao(pacote, plano, dados) {
       const reg = pacote && pacote.registo;
       if (!reg || !reg.url || !reg.chave || !reg.token) return null;
@@ -430,7 +433,7 @@
   const aviso = (texto, cor) => h('div', { style: `margin:8px 0;padding:9px 12px;border-radius:8px;background:${cor === 'erro' ? '#fee2e2' : cor === 'ok' ? '#dcfce7' : '#fef3c7'};color:${cor === 'erro' ? '#991b1b' : cor === 'ok' ? '#166534' : '#92400e'};` }, texto);
 
   function ecraEntrada(mensagem) {
-    const area = h('textarea', { rows: '8', placeholder: 'Cola aqui o que copiaste no Gestor (Registo do Dia → Orcprev → Copiar semana)…', style: 'width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px;border:1px solid #cbd5e1;border-radius:8px;' });
+    const area = h('textarea', { rows: '8', placeholder: 'Cola aqui o que copiaste no FIO (Registo do Dia → Orcprev → Copiar semana)…', style: 'width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px;border:1px solid #cbd5e1;border-radius:8px;' });
     const seguir = () => {
       const r = Imp.lerPacote(area.value);
       if (!r.ok) { ecraEntrada(r.erro); return; }
@@ -438,12 +441,12 @@
     };
     const rascunhos = Object.values(lerRascunhos()).sort((a, b) => b.guardadoEm - a.guardadoEm);
     const rasc = rascunhos[0];
-    moldura('Importar horas do Gestor', [
+    moldura('Importar horas do FIO', [
       rasc ? h('div', { style: 'margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#eef4ff;border:1px solid #bfd3f5;' },
         h('div', { style: 'font-weight:700;margin-bottom:6px;' }, `Tens um envio por terminar: semana ${fmtData(rasc.pacote.semana.inicio)} a ${fmtData(rasc.pacote.semana.fim)} · ${rasc.pacote.pessoa || ''}`),
         h('div', { style: 'color:#475569;margin-bottom:8px;' }, `Os reajustes que fizeste ficaram guardados às ${horaDe(rasc.guardadoEm)}. Não perdes nada: retoma de onde ficaste.`),
         h('div', { style: 'display:flex;gap:8px;' }, botao('Retomar', () => ecraPrevia(rasc.pacote), true), botao('Descartar', () => { limparRascunho(rasc.pacote); ecraEntrada(); }))) : null,
-      h('p', { style: 'margin:0 0 10px;' }, 'No Gestor, em Registo do Dia, abre "Orcprev" e carrega em "Copiar semana". Depois cola aqui.'),
+      h('p', { style: 'margin:0 0 10px;' }, 'No FIO, em Registo do Dia, abre "Orcprev" e carrega em "Copiar semana". Depois cola aqui.'),
       mensagem ? aviso(mensagem, 'erro') : null, area],
       [botao('Cancelar', fechar), botao('Ler e pré-visualizar', seguir, true)]);
     // Tenta ler a área de transferência (o browser pode pedir licença uma vez; se não deixar, cola-se à mão).
@@ -463,7 +466,7 @@
       est = { edicoes: guardadas.edicoes, abertos: new Set(), recuperadas: Object.keys(guardadas.edicoes).length, guardadoEm: guardadas.guardadoEm };
     }
     if (!est.dados || est.recarregar) {
-      if (!est.dados) moldura('Importar horas do Gestor', h('p', {}, 'A consultar o orcprev…'));
+      if (!est.dados) moldura('Importar horas do FIO', h('p', {}, 'A consultar o orcprev…'));
       try {
         const eu = await api('/auth/me');
         if (eu && eu.authenticated === false) { const e = new Error('Sessão não iniciada'); e.sessaoExpirada = true; throw e; }
@@ -481,7 +484,7 @@
             ? `O orcprev não deixa esta conta consultar o TimeSheet (perfis experimentados: ${e.perfisRecusados.join(', ')}). Confirma se consegues abrir o TimeSheet no próprio orcprev; se não, pede acesso a quem o gere.`
             : 'Não consegui falar com o orcprev: ' + e.message + '.';
         if (est.dados) est.erroAtualizar = msg; // já tinha dados: mantém-se o ecrã e avisa-se por cima
-        else { moldura('Importar horas do Gestor', aviso(msg, 'erro'), [botao('Fechar', fechar), botao('Tentar de novo', () => ecraPrevia(pacote, est), true)]); return; }
+        else { moldura('Importar horas do FIO', aviso(msg, 'erro'), [botao('Fechar', fechar), botao('Tentar de novo', () => ecraPrevia(pacote, est), true)]); return; }
       } finally { est.recarregar = false; }
     }
     const { dados, eu } = est;
@@ -515,7 +518,7 @@
       if (l.tipo === 'SERVICE') return linha(l.atividade === 'PROTOTYPING' ? 'Prototipagem, serviço' : 'Consultoria, serviço', l.servicoNomeOrcprev || 'por escolher');
       return linha('Atividade', l.atividade ? nomeAtividade(l.atividade) : 'por escolher');
     };
-    // Projeto · Cliente · nº do projeto no Gestor (ou "Tipo de trabalho", com o cliente se o registo o tiver).
+    // Projeto · Cliente · nº do projeto no FIO (ou "Tipo de trabalho", com o cliente se o registo o tiver).
     const origemTexto = l => {
       const txt = Imp.textoOrigem(l);
       const temProjeto = (l.origens || []).some(o => o && o.nome) || !!(l.projeto && l.projeto.nome);
@@ -605,12 +608,12 @@
       cartoes.push(h('div', { style: `border:1px solid ${aberto ? '#0f2a4a' : '#e2e8f0'};border-left:6px solid ${corLateral};border-radius:8px;padding:10px 12px;margin:0 0 8px;background:${aberto ? '#eef4ff' : '#fff'};${aberto ? 'box-shadow:0 0 0 2px #bfd3f5;' : ''}` },
         h('div', { style: 'display:flex;gap:12px;align-items:flex-start;justify-content:space-between;' },
           h('div', { style: 'flex:1;min-width:0;' },
-            h('div', { style: 'color:#64748b;font-size:12px;' }, 'Vem do Gestor: ' + (origemTexto(l) || '—')),
+            h('div', { style: 'color:#64748b;font-size:12px;' }, 'Vem do FIO: ' + (origemTexto(l) || '—')),
             destinoTexto(l)),
           h('div', { style: 'text-align:right;white-space:nowrap;' }, h('div', { style: 'font-size:16px;font-weight:700;' }, fmtH(l.horas)), estado, botaoAlterar)),
         h('div', { style: 'margin-top:6px;color:#64748b;font-size:12px;' }, 'Nota: ' + l.nota),
         aberto ? h('div', { style: 'margin-top:10px;border-top:1px dashed #94a3b8;padding-top:10px;' },
-          h('div', { style: 'font-weight:700;color:#0f2a4a;margin-bottom:8px;' }, `${pendente && !jaEditou ? 'Escolhe o destino desta linha' : 'A editar esta linha'}: ${diaSemana(l.data)} ${fmtData(l.data)} · ${fmtH(l.horas)} · ${origemTexto(l) || 'Gestor'}`),
+          h('div', { style: 'font-weight:700;color:#0f2a4a;margin-bottom:8px;' }, `${pendente && !jaEditou ? 'Escolhe o destino desta linha' : 'A editar esta linha'}: ${diaSemana(l.data)} ${fmtData(l.data)} · ${fmtH(l.horas)} · ${origemTexto(l) || 'FIO'}`),
           editor(l)) : null));
     });
     const lista = h('div', {}, cartoes);
@@ -622,7 +625,7 @@
       h('div', { style: 'color:#64748b;font-size:12px;margin-bottom:2px;' }, `Projetos, serviços e atividades lidos agora do orcprev (${est.lidoEm ? est.lidoEm.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : ''}) · `,
         h('button', { type: 'button', title: 'Voltar a ler do orcprev (por exemplo, depois de criares uma candidatura nova lá). Os reajustes que fizeste mantêm-se.',
           style: 'background:none;border:0;color:#0f2a4a;text-decoration:underline;cursor:pointer;font:inherit;padding:0;', onclick: () => { est.recarregar = true; redesenhar(); } }, '↻ atualizar')),
-      h('div', { style: 'color:#475569;' }, `${fmtH(plano.totalEnviar)} a enviar${plano.totalPendente ? ` · ${fmtH(plano.totalPendente)} ficam por enviar` : ''}${plano.apagar.length ? ` · substitui ${fmtH(plano.horasMarcadasAnteriores)} enviadas antes pelo Gestor` : ''}`),
+      h('div', { style: 'color:#475569;' }, `${fmtH(plano.totalEnviar)} a enviar${plano.totalPendente ? ` · ${fmtH(plano.totalPendente)} ficam por enviar` : ''}${plano.apagar.length ? ` · substitui ${fmtH(plano.horasMarcadasAnteriores)} enviadas antes pelo FIO` : ''}`),
       est.erroAtualizar ? aviso(est.erroAtualizar, 'erro') : null,
       est.recuperadas ? aviso(`Recuperei ${est.recuperadas} reajuste(s) que tinhas feito${est.guardadoEm ? ' (guardados às ' + horaDe(est.guardadoEm) + ')' : ''}. Confirma e continua.`, 'ok') : null,
       bloqueios.map(b => aviso(b, 'erro')),
@@ -634,13 +637,13 @@
     ];
     const enviar = async () => {
       const planoFinal = calcular(); // com os reajustes mais recentes (inclui notas escritas há pouco)
-      moldura('Importar horas do Gestor', h('p', {}, 'A gravar no orcprev…'));
+      moldura('Importar horas do FIO', h('p', {}, 'A gravar no orcprev…'));
       try {
         const corpoPedido = Imp.corpoGravacao(planoFinal, dados, pacote);
         const r = await api('/timesheet-bulk-save', { method: 'POST', body: JSON.stringify(corpoPedido) });
         gravarMemoria(Imp.memorizar(lerMemoria(), planoFinal, est.edicoes));
         limparRascunho(pacote);
-        // Avisa o Gestor do que ficou carregado (para o estado "já no orcprev" e o lembrete de sexta-feira). Nunca falha o envio:
+        // Avisa o FIO do que ficou carregado (para o estado "já no orcprev" e o lembrete de sexta-feira). Nunca falha o envio:
         // as horas já estão gravadas no orcprev; se isto falhar, só se diz.
         let registo = null;
         const pedido = Imp.pedidoConfirmacao(pacote, planoFinal, dados);
@@ -648,10 +651,10 @@
           try {
             const rc = await fetch(pedido.url, pedido.opcoes);
             const ok = rc.ok && (await rc.text()).trim() === 'true';
-            registo = ok ? aviso('Registado no Gestor: esta semana já aparece como carregada no orcprev.', 'ok') : aviso('As horas ficaram no orcprev, mas não consegui avisar o Gestor (a semana pode continuar a aparecer como por carregar). Usa "Já lancei à mão" no Gestor.');
-          } catch (e) { registo = aviso('As horas ficaram no orcprev, mas não consegui avisar o Gestor (' + e.message + '). Usa "Já lancei à mão" no Gestor.'); }
+            registo = ok ? aviso('Registado no FIO: esta semana já aparece como carregada no orcprev.', 'ok') : aviso('As horas ficaram no orcprev, mas não consegui avisar o FIO (a semana pode continuar a aparecer como por carregar). Usa "Já lancei à mão" no FIO.');
+          } catch (e) { registo = aviso('As horas ficaram no orcprev, mas não consegui avisar o FIO (' + e.message + '). Usa "Já lancei à mão" no FIO.'); }
         }
-        moldura('Importar horas do Gestor',
+        moldura('Importar horas do FIO',
           [aviso(`Gravado no orcprev: ${r && r.inserted != null ? r.inserted : corpoPedido.entries.length} linha(s) novas${r && r.deleted ? `, ${r.deleted} substituídas` : ''}.`, 'ok'),
             registo,
             planoFinal.totalPendente ? aviso(`${fmtH(planoFinal.totalPendente)} ficaram por enviar — preenche-as à mão no orcprev.`) : null],
@@ -661,10 +664,10 @@
         const msg = e.sessaoExpirada
           ? 'A sessão do orcprev expirou antes de gravar — nada foi gravado. Entra de novo no orcprev (nesta página ou noutro separador) e carrega em "Tentar de novo". Os teus reajustes estão guardados.'
           : 'O orcprev não gravou: ' + e.message + '. Nada foi alterado por mim além disto. Os teus reajustes estão guardados.';
-        moldura('Importar horas do Gestor', aviso(msg, 'erro'), [botao('Voltar', () => ecraPrevia(pacote, est)), botao('Fechar', fechar), botao('Tentar de novo', enviar, true)]);
+        moldura('Importar horas do FIO', aviso(msg, 'erro'), [botao('Voltar', () => ecraPrevia(pacote, est)), botao('Fechar', fechar), botao('Tentar de novo', enviar, true)]);
       }
     };
-    moldura('Importar horas do Gestor', corpo, [
+    moldura('Importar horas do FIO', corpo, [
       botao('Voltar', () => ecraEntrada()), botao('Cancelar', fechar),
       botao(`Enviar ${fmtH(plano.totalEnviar)} para o orcprev`, enviar, true, bloqueios.length > 0 || nok === 0)]);
     const corpoEl = document.getElementById('gestor-orcprev-corpo');

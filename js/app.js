@@ -6938,9 +6938,9 @@ const App = {
     });
   },
 
-  // ---------- Configurações → orcprev: a que corresponde cada projeto do Gestor no orcprev ----------
+  // ---------- Configurações → orcprev: a que corresponde cada projeto do FIO no orcprev ----------
   // Guarda-se em projetos.orcprev_ref (texto; ver OrcprevLogica.alvoDe): projeto de I&D (nome/código), serviço de
-  // consultoria/prototipagem, ou "Outras atividades". O Gestor não vê a lista do orcprev (o orcprev não aceita pedidos
+  // consultoria/prototipagem, ou "Outras atividades". O FIO não vê a lista do orcprev (o orcprev não aceita pedidos
   // deste site), por isso "Estado" só diz se a correspondência foi definida à mão ou fica "pelo nome" — é o importador,
   // dentro do orcprev, que confirma se o nome existe e pergunta se houver dúvida.
   filtroOrcprev: { texto: '', soPorDefinir: false, suspensos: false },
@@ -6960,7 +6960,7 @@ const App = {
     const porDefinir = todos.filter(p => !String(p.orcprevRef || '').trim()).length;
     const resumo = document.getElementById('orcResumo');
     if (resumo) resumo.textContent = `${todos.length - porDefinir} definidos · ${porDefinir} por definir (procuram pelo nome)`;
-    const PLACEHOLDER = { projeto: 'vazio = mesmo nome que no Gestor; ou código, ex.: 005323', candidatura: 'projeto do orcprev da candidatura (nome ou código)', consultoria: 'Cliente · Serviço, como no orcprev', prototipagem: 'Cliente · Serviço, como no orcprev', outras: '' };
+    const PLACEHOLDER = { projeto: 'vazio = mesmo nome que no FIO; ou código, ex.: 005323', candidatura: 'projeto do orcprev da candidatura (nome ou código)', consultoria: 'Cliente · Serviço, como no orcprev', prototipagem: 'Cliente · Serviço, como no orcprev', outras: '' };
     tbody.innerHTML = '';
     visiveis.forEach(p => {
       const tipo = OrcprevLogica.tipoDoAlvo(p.orcprevRef);
@@ -11754,7 +11754,7 @@ const App = {
     const s = String(v === undefined || v === null ? '' : v);
     return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
   },
-  // Horas do Gestor que seguem para o orcprev nessa semana, por dia (arredondadas a 2 casas) — o que fica registado como "a carregar".
+  // Horas do FIO que seguem para o orcprev nessa semana, por dia (arredondadas a 2 casas) — o que fica registado como "a carregar".
   horasEnviaveisSemana(recurso, sem) {
     const registos = this.state.registos.filter(r => r.pessoa === recurso.nome).filter(this.filtroVerRegisto());
     const m = OrcprevLogica.horasEnviaveisPorDia(registos, id => this.state.tiposTrabalho.find(tt => tt.id === id), sem.inicio, sem.fim);
@@ -11775,7 +11775,7 @@ const App = {
   // ---------- Horas → orcprev (Via A) ----------
   // O orcprev (ferramenta do CITEVE) também pede as horas da semana. Em vez de as preencher duas vezes, copia-se
   // daqui a semana e importa-se lá com um marcador do browser (js/orcprev-importar.js), que usa a sessão da própria
-  // pessoa — o Gestor não consegue falar diretamente com o orcprev (ele não aceita pedidos de outros sites).
+  // pessoa — o FIO não consegue falar diretamente com o orcprev (ele não aceita pedidos de outros sites).
   // As regras de soma/arredondamento/nota estão em OrcprevLogica (testadas); aqui só há o ecrã.
   abrirModalOrcprev(semanaInicial) {
     const pessoa = this.diaRegistoPessoa;
@@ -11792,7 +11792,7 @@ const App = {
     const codigoMarcador = "javascript:(function(){if(location.hostname!=='orcprev.citeve.pt'){alert('Abre primeiro o orcprev (orcprev.citeve.pt) e só depois clica neste marcador.');return}var s=document.createElement('script');s.src='" + baseSite + "js/orcprev-importar.js?t='+Date.now();document.head.appendChild(s)})();";
 
     this.abrirModal('Horas → orcprev', `
-      <p class="hint" style="margin-top:0;">Copia a semana daqui e importa-a no orcprev com um clique — sem preencher duas vezes. Só enviamos o que está no Gestor; o que lançaste à mão no orcprev não é tocado. No orcprev podes ainda reajustar qualquer linha antes de enviar (projeto, serviço ou atividade, e a nota).</p>
+      <p class="hint" style="margin-top:0;">Copia a semana daqui e importa-a no orcprev com um clique — sem preencher duas vezes. Só enviamos o que está no FIO; o que lançaste à mão no orcprev não é tocado. No orcprev podes ainda reajustar qualquer linha antes de enviar (projeto, serviço ou atividade, e a nota).</p>
       <div class="cal-topbar" style="margin-bottom:6px;">
         <button type="button" class="btn btn-sm" id="orcSemAnt">‹</button>
         <strong id="orcSemLabel"></strong>
@@ -11809,10 +11809,11 @@ const App = {
         <summary><b>Primeira vez? Instalar o marcador no browser</b></summary>
         <ol style="margin:8px 0 0 18px;padding:0;line-height:1.5;">
           <li>Mostra a barra de favoritos (Ctrl+Shift+B).</li>
-          <li>Arrasta este botão para lá: <a id="orcMarcador" href="${escapeAttr(codigoMarcador)}" class="btn btn-sm" style="text-decoration:none;display:inline-block;" draggable="true">Importar do Gestor</a></li>
+          <li>Arrasta este botão para lá: <a id="orcMarcador" href="${escapeAttr(codigoMarcador)}" class="btn btn-sm" style="text-decoration:none;display:inline-block;" draggable="true">Importar do FIO</a></li>
           <li>Abre o orcprev, entra com a tua conta, e clica no marcador. Ele lê o que copiaste aqui, mostra o que vai enviar e só grava quando confirmares.</li>
         </ol>
         <p class="hint" style="margin-bottom:0;">Sem barra de favoritos? <button type="button" class="btn btn-sm" id="btnOrcCopiarMarcador">Copiar o código do marcador</button> e cola-o como endereço de um favorito novo.</p>
+        <p class="hint" style="margin-bottom:0;">Queres o marcador com o ícone do FIO? <button type="button" class="btn btn-sm" id="btnOrcFicheiroMarcador">Descarregar marcador com ícone</button> e importa o ficheiro nos favoritos do browser (no Chrome: ⋮ → Favoritos e listas → Importar favoritos e definições → Ficheiro HTML de favoritos). Depois arrasta-o para a barra e apaga o antigo.</p>
       </details>`);
 
     const m = this.els.modalCorpo;
@@ -11845,7 +11846,7 @@ const App = {
       }).join('');
       m.querySelector('#orcSemCorpo').innerHTML =
         est
-        + (semEmail ? `<p class="hint" style="color:var(--vermelho);">${escapeHtml(pessoa)} não tem email no Gestor — o importador usa o email para garantir que as horas vão para a conta certa. Define-o em Pessoas.</p>` : '')
+        + (semEmail ? `<p class="hint" style="color:var(--vermelho);">${escapeHtml(pessoa)} não tem email no FIO — o importador usa o email para garantir que as horas vão para a conta certa. Define-o em Pessoas.</p>` : '')
         + (sem.linhas.length ? `<table class="tabela-crud" style="width:100%;"><thead><tr><th>Dia</th><th>Vai para (no orcprev)</th><th style="text-align:right;">Horas</th></tr></thead><tbody>${linhasHtml}</tbody></table>`
           : '<p class="hint">Sem horas para enviar nesta semana.</p>')
         + `<p style="margin:8px 0 0;"><b>${fmtH(sem.totalEnvio)} h</b> a enviar${Math.abs(sem.totalGestor - sem.totalEnvio) > 0.001 ? ` <span class="hint">(registaste ${fmtH(sem.totalGestor)} h; o orcprev trabalha em quartos de hora)</span>` : ''}</p>`
@@ -11885,6 +11886,15 @@ const App = {
     m.querySelector('#orcMarcador').addEventListener('click', ev => { ev.preventDefault(); this.toast('Arrasta este botão para a barra de favoritos — não o cliques aqui.'); });
     m.querySelector('#btnOrcCopiarMarcador').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(codigoMarcador); this.toast('Código do marcador copiado.'); } catch (e) { this.toast('Não consegui copiar.'); }
+    });
+    m.querySelector('#btnOrcFicheiroMarcador').addEventListener('click', async () => {
+      try {
+        const r = await fetch('assets/icon.png');
+        if (!r.ok) throw new Error('Erro ' + r.status);
+        const imagem = await r.blob();
+        const icone = await new Promise((ok, falha) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => falha(l.error); l.readAsDataURL(imagem); });
+        this.descarregarBlob(new Blob([OrcprevLogica.ficheiroMarcador('Importar do FIO', codigoMarcador, icone)], { type: 'text/html;charset=utf-8' }), 'Importar do FIO.html');
+      } catch (e) { this.toast('Não consegui preparar o ficheiro do marcador: ' + e.message); }
     });
     render();
   },

@@ -1,4 +1,4 @@
-// Integração de horas com o orcprev (lado do Gestor): transforma os registos de uma semana no "pacote" que se
+// Integração de horas com o orcprev (lado do FIO): transforma os registos de uma semana no "pacote" que se
 // copia daqui e se importa no orcprev (ver js/orcprev-importar.js, que corre dentro do orcprev).
 // Regras puras (sem DOM nem rede), testadas em tests/orcprev-logica.test.js. O ecrã está em App.abrirModalOrcprev.
 //
@@ -7,16 +7,16 @@
 //    projeto no mesmo dia SOMAM-SE numa linha só (os nomes das tarefas vão para a nota);
 //  - o orcprev trabalha em múltiplos de 0,25 h: arredonda-se por dia, repartindo a diferença (maior resto) para o
 //    total do dia ficar o mais perto possível do que a pessoa registou;
-//  - o que o Gestor envia vai marcado com "[Gestor]" na nota — é assim que um reenvio da mesma semana SUBSTITUI
-//    o que veio do Gestor sem tocar no que a pessoa tenha lançado à mão no orcprev;
+//  - o que o FIO envia vai marcado com "[FIO]" na nota (antes era "[Gestor]") — é assim que um reenvio da mesma semana SUBSTITUI
+//    o que veio do FIO sem tocar no que a pessoa tenha lançado à mão no orcprev;
 //  - tipos de trabalho sem atividade do orcprev definida NÃO são enviados (fica o aviso, nunca se adivinha);
-//  - um projeto do Gestor pode corresponder, no orcprev, a um PROJETO (de I&D), a um SERVIÇO de consultoria/prototipagem
+//  - um projeto do FIO pode corresponder, no orcprev, a um PROJETO (de I&D), a um SERVIÇO de consultoria/prototipagem
 //    ou a uma ATIVIDADE (ex.: "Outras atividades", para serviços que ainda não existem lá). A correspondência guarda-se
 //    como texto em projetos.orcprev_ref (ver alvoDe/codificarAlvo).
 const OrcprevLogica = {
-  MARCA: '[Gestor]',
+  MARCA: '[FIO]',
   PASSO: 0.25,
-  NOTA_MAX: 1000, // as notas escritas no Gestor passam todas; só um texto enorme é cortado (com "…")
+  NOTA_MAX: 1000, // as notas escritas no FIO passam todas; só um texto enorme é cortado (com "…")
   FORMATO: 'gestor-orcprev',
   VERSAO: 1,
 
@@ -46,7 +46,7 @@ const OrcprevLogica = {
     return a ? a[1] : codigo;
   },
 
-  // ---------- correspondência projeto do Gestor → orcprev (texto em projetos.orcprev_ref) ----------
+  // ---------- correspondência projeto do FIO → orcprev (texto em projetos.orcprev_ref) ----------
   //   ""                          → projeto do orcprev com o mesmo nome (automático)
   //   "005323" ou "TEXP@CT"       → projeto do orcprev, por código ou nome
   //   "consultoria: Cliente · X"  → serviço de consultoria do orcprev
@@ -107,7 +107,7 @@ const OrcprevLogica = {
 
   // ---------- semana → linhas ----------
   // Entrada:
-  //   registos       registos do Gestor DA PESSOA (já filtrados por pessoa e por permissão de leitura)
+  //   registos       registos do FIO DA PESSOA (já filtrados por pessoa e por permissão de leitura)
   //   inicioISO      qualquer dia da semana pretendida (usa-se a segunda-feira dessa semana)
   //   tipoPorId(id)  tipo de trabalho (null/undefined = "Projeto") com { nome, orcprevAtividade }
   //   projetoPorId   projeto pelo id (para ler orcprevRef); pode devolver undefined
@@ -118,7 +118,7 @@ const OrcprevLogica = {
     const fim = this.somarDias(inicio, 6);
     const grupos = new Map(); // chave → { data, tipo, atividade, projeto, horas, tarefas:Set, projetos:Set, clientes:Set }
     const novoGrupo = (extra) => Object.assign({ horas: 0, tarefas: new Set(), projetos: new Set(), clientes: new Set(), origens: new Map() }, extra);
-    // "origens" = de que projeto(s) do Gestor vêm as horas da linha: { nome, cliente, idInterno } (o nº GIAF ou interno).
+    // "origens" = de que projeto(s) do FIO vêm as horas da linha: { nome, cliente, idInterno } (o nº GIAF ou interno).
     // Vai na nota e aparece no importador, para se identificar o projeto no orcprev (há projetos com o mesmo nome em clientes diferentes).
     const juntarOrigem = (grupo, nome, cliente, idInterno) => {
       const o = { nome: String(nome || '').trim(), cliente: String(cliente || '').trim(), idInterno: String(idInterno || '').trim() };
@@ -140,7 +140,7 @@ const OrcprevLogica = {
         const nome = r.projetoNome || (proj && proj.nome) || '';
         const alvo = this.alvoDe(proj && proj.orcprevRef);
         if (alvo.tipo === 'atividade') {
-          // Vai como atividade, sem projeto: o nome do projeto do Gestor fica na nota para se saber de onde vêm as horas.
+          // Vai como atividade, sem projeto: o nome do projeto do FIO fica na nota para se saber de onde vêm as horas.
           chave = `${r.data}|A|${alvo.atividade}`;
           grupo = grupos.get(chave) || novoGrupo({ data: r.data, tipo: 'ACTIVITY', atividade: alvo.atividade, projeto: null });
         } else if (alvo.tipo === 'candidatura') {
@@ -156,7 +156,7 @@ const OrcprevLogica = {
           grupo = grupos.get(chave) || novoGrupo({ data: r.data, tipo: 'PROJECT', atividade: null,
             projeto: { ref: alvo.valor, nome, idInterno } });
         }
-        // Projeto e cliente do Gestor ficam sempre guardados: se a pessoa mudar o destino no importador (ex.: de projeto
+        // Projeto e cliente do FIO ficam sempre guardados: se a pessoa mudar o destino no importador (ex.: de projeto
         // para "Outras atividades"), a nota passa a dizer de que projeto e cliente vêm as horas.
         if (nome) grupo.projetos.add(nome);
         const cli = String(r.cliente || (proj && proj.cliente) || '').trim();
@@ -171,7 +171,7 @@ const OrcprevLogica = {
         if (r.cliente) { grupo.clientes.add(String(r.cliente).trim()); juntarOrigem(grupo, '', r.cliente, ''); }
       }
       grupo.horas += horas;
-      // "tarefas" leva, por registo, "Tarefa: nota que escreveste no Gestor" (ou só um dos dois): as notas passam todas para o orcprev.
+      // "tarefas" leva, por registo, "Tarefa: nota que escreveste no FIO" (ou só um dos dois): as notas passam todas para o orcprev.
       const t = nomeTarefa ? String(nomeTarefa(r) || '').trim() : '';
       const n = String(r.notas || '').replace(/\s+/g, ' ').trim();
       const detalhe = t && n ? `${t}: ${n}` : (t || n);
@@ -202,7 +202,7 @@ const OrcprevLogica = {
     const totalEnvio = linhas.reduce((s, l) => s + l.horas, 0);
     return { inicio, fim, linhas, avisos, totalGestor, totalEnvio };
   },
-  // Texto da nota (sem a marca): o que foi feito (as tarefas) e, a seguir, de que projeto do Gestor vêm as horas:
+  // Texto da nota (sem a marca): o que foi feito (as tarefas) e, a seguir, de que projeto do FIO vêm as horas:
   // "— Projeto · Cliente · nº do projeto" (GIAF ou interno), qualquer que seja o destino no orcprev — é assim que no orcprev
   // se identifica o projeto e o cliente. O importador (js/orcprev-importar.js) repete esta regra.
   // Sem "origens" (linha de um pacote antigo) vale a regra antiga: só nas atividades e serviços, "— Projeto (Cliente)".
@@ -222,11 +222,24 @@ const OrcprevLogica = {
     const nota = this.MARCA + (t ? ' ' + t : '');
     return nota.length > this.NOTA_MAX ? nota.slice(0, this.NOTA_MAX - 1) + '…' : nota;
   },
+  // Ficheiro de favoritos (formato que o Chrome, o Edge e o Firefox importam) só com o marcador. Um marcador arrastado fica
+  // sempre com o ícone genérico do browser; importado deste ficheiro, leva o ícone que aqui vai (data:image/...).
+  ficheiroMarcador(nome, codigo, icone) {
+    const e = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+<TITLE>Bookmarks</TITLE>
+<H1>Bookmarks</H1>
+<DL><p>
+    <DT><A HREF="${e(codigo)}" ICON="${e(icone)}">${e(nome)}</A>
+</DL><p>
+`;
+  },
   _ordemTipo(t) { return t === 'PROJECT' ? 0 : t === 'APPLICATION' ? 1 : t === 'SERVICE' ? 2 : 3; },
   _fmt(n) { return String(Math.round(n * 100) / 100).replace('.', ','); },
 
   // O texto que se copia (JSON) — o importador lê exatamente isto.
-  // "registo" (opcional): { url, chave, token } — com ele o importador avisa o Gestor, depois de gravar no orcprev, do que
+  // "registo" (opcional): { url, chave, token } — com ele o importador avisa o FIO, depois de gravar no orcprev, do que
   // foi carregado (ver supabase/orcprev_registo.sql). Sem ele o pacote funciona como antes.
   pacote({ email, pessoa, semana, geradoEm, registo }) {
     const p = {
@@ -242,10 +255,10 @@ const OrcprevLogica = {
 
   // ---------- o que já foi carregado no orcprev ----------
   // Um dia conta como carregado quando as horas gravadas no orcprev (último envio confirmado dessa semana) cobrem as horas
-  // "enviáveis" que o Gestor tem nesse dia, com a folga do arredondamento a quartos de hora. ESPELHADO em
+  // "enviáveis" que o FIO tem nesse dia, com a folga do arredondamento a quartos de hora. ESPELHADO em
   // supabase/functions/lembrete-orcprev/logica.ts (o lembrete de sexta-feira) — se uma regra mudar, muda nas duas.
   TOLERANCIA_DIA: 0.25,
-  // Horas do Gestor que seguem para o orcprev, por dia: registos de projeto, mais os tipos de trabalho que têm atividade
+  // Horas do FIO que seguem para o orcprev, por dia: registos de projeto, mais os tipos de trabalho que têm atividade
   // do orcprev definida (os outros nunca são enviados — ver linhasDaSemana). registos = da pessoa; tipoPorId(id) → tipo.
   horasEnviaveisPorDia(registos, tipoPorId, de, ate) {
     const m = {};
@@ -260,7 +273,7 @@ const OrcprevLogica = {
     return m;
   },
   // Estado de UMA semana. envios = os envios dessa pessoa e semana ({ confirmadoEm, criadoEm, dias, origem }).
-  // estado: 'vazia' (sem horas para enviar) | 'carregada' | 'alterada' (já carregada, mas o Gestor tem mais horas desde então)
+  // estado: 'vazia' (sem horas para enviar) | 'carregada' | 'alterada' (já carregada, mas o FIO tem mais horas desde então)
   //       | 'pendente' (nada carregado); 'copiada' = true se há uma cópia ainda por confirmar no orcprev.
   // desdeISO (opcional): dias antes desta data não contam (é a data "contar a partir de" das Definições do controlo).
   estadoSemana({ inicio, horasDia, envios, desdeISO }) {

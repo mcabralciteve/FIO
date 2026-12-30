@@ -16,7 +16,7 @@ const dados = (entries, extra) => Object.assign({
   activities: [{ code: 'INTERNAL_MEETINGS' }, { code: 'PROTOTYPING' }, { code: 'APPLICATION_PREP' }, { code: 'OTHER' }], service_activity_codes: ['PROTOTYPING', 'CONSULTING']
 }, extra);
 const pacote = (linhas) => ({ formato: 'gestor-orcprev', versao: 1, email: 'a@exemplo.pt', pessoa: 'Ana', semana: { inicio: '2026-10-19', fim: '2026-10-25' }, linhas });
-const lp = (nome, extra) => Object.assign({ data: '2026-10-19', tipo: 'PROJECT', atividade: null, horas: 2, nota: '[Gestor] t', projeto: { ref: '', nome, idInterno: '2026/1' } }, extra);
+const lp = (nome, extra) => Object.assign({ data: '2026-10-19', tipo: 'PROJECT', atividade: null, horas: 2, nota: '[FIO] t', projeto: { ref: '', nome, idInterno: '2026/1' } }, extra);
 
 test('lerPacote: aceita o formato certo e recusa o resto com mensagem clara', () => {
   assert.equal(I.lerPacote(JSON.stringify(pacote([]))).ok, true);
@@ -32,7 +32,7 @@ test('casarProjeto: por nome, ignorando acentos/maiúsculas/pontuação', () => 
   assert.equal(I.casarProjeto({ nome: 'Inexistente' }, projetos).como, 'sem-correspondencia');
 });
 
-test('casarProjeto: a referência definida no Gestor ganha (código, depois nome); inválida não cai no nome', () => {
+test('casarProjeto: a referência definida no FIO ganha (código, depois nome); inválida não cai no nome', () => {
   assert.equal(I.casarProjeto({ ref: '005363', nome: 'qualquer' }, projetos).id, 1);
   assert.equal(I.casarProjeto({ ref: '005363', nome: 'qualquer' }, projetos).como, 'codigo');
   assert.equal(I.casarProjeto({ ref: 'texp@ct', nome: 'qualquer' }, projetos).como, 'ref-nome');
@@ -52,9 +52,9 @@ test('casarProjeto: escolha feita agora > memória; memória usa-se quando não 
   assert.equal(I.casarProjeto({ nome: 'Nome diferente', idInterno: '2026/9' }, projetos, { '2026/9': 999 }).id, null); // memória de projeto que já não existe
 });
 
-test('planear: substitui só as linhas marcadas [Gestor]; as manuais ficam e contam como conflito', () => {
+test('planear: substitui só as linhas marcadas [FIO]; as manuais ficam e contam como conflito', () => {
   const ent = [
-    { id: 10, work_date: '2026-10-19', project_id: 2, hours: 3, note: '[Gestor] antigo' },
+    { id: 10, work_date: '2026-10-19', project_id: 2, hours: 3, note: '[FIO] antigo' },
     { id: 11, work_date: '2026-10-19', project_id: 1, hours: 1, note: 'à mão' },
     { id: 12, work_date: '2026-10-20', project_id: 1, hours: 2, note: '' }
   ];
@@ -84,14 +84,14 @@ test('planear: atividade simples vai; atividade com serviço/projeto fica à mã
 
 test('corpoGravacao: mesmo formato do ecrã do orcprev (projeto sem atividade; atividade sem projeto; ids a apagar)', () => {
   const pac = pacote([lp('TEXP@CT', { horas: 4 }), lp('', { tipo: 'ACTIVITY', atividade: 'INTERNAL_MEETINGS', projeto: null, horas: 1, data: '2026-10-20' }), lp('ALMA')]);
-  const d = dados([{ id: 10, work_date: '2026-10-19', project_id: 2, hours: 3, note: '[Gestor] x' }]);
+  const d = dados([{ id: 10, work_date: '2026-10-19', project_id: 2, hours: 3, note: '[FIO] x' }]);
   const plano = I.planear({ pacote: pac, dados: d, memoria: {}, escolhas: {} });
   const corpo = I.corpoGravacao(plano, d, pac);
   assert.equal(corpo.employee_code, '591'); assert.equal(corpo.week_start, '2026-10-19');
   assert.deepEqual(corpo.delete_ids, [10]);
   assert.deepEqual(corpo.entries, [
-    { id: null, work_date: '2026-10-19', project_id: 2, service_id: null, activity_code: null, hours: 4, note: '[Gestor] t' },
-    { id: null, work_date: '2026-10-20', project_id: null, service_id: null, activity_code: 'INTERNAL_MEETINGS', hours: 1, note: '[Gestor] t' }
+    { id: null, work_date: '2026-10-19', project_id: 2, service_id: null, activity_code: null, hours: 4, note: '[FIO] t' },
+    { id: null, work_date: '2026-10-20', project_id: null, service_id: null, activity_code: 'INTERNAL_MEETINGS', hours: 1, note: '[FIO] t' }
   ]); // "ALMA" ambíguo: não vai
 });
 
@@ -113,7 +113,7 @@ test('casarServico: "Cliente · Serviço", nome ou cliente únicos; ambíguo e i
   assert.equal(I.casarServico({ ref: 'Alfa, Lda. · Ensaios' }, servicos).id, 8);
 });
 
-test('casarServico: sem referência usa memória e depois o nome do projeto do Gestor; escolha manda', () => {
+test('casarServico: sem referência usa memória e depois o nome do projeto do FIO; escolha manda', () => {
   assert.equal(I.casarServico({ nome: 'Auditoria energética', idInterno: '2026/5' }, servicos).id, 7);
   assert.equal(I.casarServico({ nome: 'Qualquer', idInterno: '2026/5' }, servicos, { 's:2026/5': 9 }).como, 'memorizado');
   assert.equal(I.casarServico({ ref: 'Ensaios' }, servicos, {}, 9).id, 9);
@@ -121,11 +121,11 @@ test('casarServico: sem referência usa memória e depois o nome do projeto do G
 });
 
 test('planear/corpoGravacao: serviço casado vai com service_id; sem serviços fica à mão', () => {
-  const lin = [{ data: '2026-10-19', tipo: 'SERVICE', atividade: 'CONSULTING', horas: 2, nota: '[Gestor] Visita', projeto: { ref: 'Alfa, Lda. · Auditoria energética', nome: 'Auditoria Alfa', idInterno: '2026/50' } }];
+  const lin = [{ data: '2026-10-19', tipo: 'SERVICE', atividade: 'CONSULTING', horas: 2, nota: '[FIO] Visita', projeto: { ref: 'Alfa, Lda. · Auditoria energética', nome: 'Auditoria Alfa', idInterno: '2026/50' } }];
   const d = dados([], { services: servicos, activities: [{ code: 'CONSULTING' }, { code: 'PROTOTYPING' }] });
   const p = I.planear({ pacote: pacote(lin), dados: d, memoria: {}, escolhas: {} });
   assert.equal(p.linhas[0].estado, 'ok'); assert.equal(p.linhas[0].servicoId, 7);
-  assert.deepEqual(I.corpoGravacao(p, d, pacote(lin)).entries, [{ id: null, work_date: '2026-10-19', project_id: null, service_id: 7, activity_code: 'CONSULTING', hours: 2, note: '[Gestor] Visita' }]);
+  assert.deepEqual(I.corpoGravacao(p, d, pacote(lin)).entries, [{ id: null, work_date: '2026-10-19', project_id: null, service_id: 7, activity_code: 'CONSULTING', hours: 2, note: '[FIO] Visita' }]);
   const semServicos = I.planear({ pacote: pacote(lin), dados: dados([], { services: [], activities: [{ code: 'CONSULTING' }] }), memoria: {}, escolhas: {} });
   assert.equal(semServicos.linhas[0].estado, 'manual'); assert.match(semServicos.linhas[0].motivo, /Outras atividades/);
   const amb = I.planear({ pacote: pacote([Object.assign({}, lin[0], { projeto: { ref: 'Ensaios', nome: 'X', idInterno: '2026/9' } })]), dados: d, memoria: {}, escolhas: {} });
@@ -135,50 +135,50 @@ test('planear/corpoGravacao: serviço casado vai com service_id; sem serviços f
 });
 
 test('atividade "Outras atividades" (OTHER) vai sem projeto nem serviço', () => {
-  const lin = [{ data: '2026-10-19', tipo: 'ACTIVITY', atividade: 'OTHER', horas: 1.5, nota: '[Gestor] Estudo Beta', projeto: null }];
+  const lin = [{ data: '2026-10-19', tipo: 'ACTIVITY', atividade: 'OTHER', horas: 1.5, nota: '[FIO] Estudo Beta', projeto: null }];
   const d = dados([]);
   const p = I.planear({ pacote: pacote(lin), dados: d, memoria: {}, escolhas: {} });
   assert.equal(p.linhas[0].estado, 'ok');
-  assert.deepEqual(I.corpoGravacao(p, d, pacote(lin)).entries[0], { id: null, work_date: '2026-10-19', project_id: null, service_id: null, activity_code: 'OTHER', hours: 1.5, note: '[Gestor] Estudo Beta' });
+  assert.deepEqual(I.corpoGravacao(p, d, pacote(lin)).entries[0], { id: null, work_date: '2026-10-19', project_id: null, service_id: null, activity_code: 'OTHER', hours: 1.5, note: '[FIO] Estudo Beta' });
 });
 
 // ---------- reajustes na pré-visualização ----------
 const linhaProj = (extra) => lp('Roadmapping Digital', Object.assign({ tarefas: ['Reunião com cliente'], projetos: ['Roadmapping Digital'], clientes: ['Alfa, Lda.'], horas: 2 }, extra));
 
-test('reajuste: linha de projeto do Gestor passa a "Outras atividades", com tarefa, projeto e cliente na nota', () => {
+test('reajuste: linha de projeto do FIO passa a "Outras atividades", com tarefa, projeto e cliente na nota', () => {
   const d = dados([], { activities: [{ code: 'OTHER' }, { code: 'CONSULTING' }] });
   const base = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, escolhas: {} });
   assert.equal(base.linhas[0].estado, 'escolher'); // não existe no orcprev
-  assert.equal(base.linhas[0].nota, '[Gestor] Reunião com cliente');
+  assert.equal(base.linhas[0].nota, '[FIO] Reunião com cliente');
   const p = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'atividade', atividade: 'OTHER' } } });
   assert.equal(p.linhas[0].estado, 'ok'); assert.equal(p.linhas[0].tipo, 'ACTIVITY'); assert.equal(p.linhas[0].origem, 'editado');
-  assert.equal(p.linhas[0].nota, '[Gestor] Reunião com cliente — Roadmapping Digital (Alfa, Lda.)');
-  assert.deepEqual(I.corpoGravacao(p, d, pacote([linhaProj()])).entries[0], { id: null, work_date: '2026-10-19', project_id: null, service_id: null, activity_code: 'OTHER', hours: 2, note: '[Gestor] Reunião com cliente — Roadmapping Digital (Alfa, Lda.)' });
+  assert.equal(p.linhas[0].nota, '[FIO] Reunião com cliente — Roadmapping Digital (Alfa, Lda.)');
+  assert.deepEqual(I.corpoGravacao(p, d, pacote([linhaProj()])).entries[0], { id: null, work_date: '2026-10-19', project_id: null, service_id: null, activity_code: 'OTHER', hours: 2, note: '[FIO] Reunião com cliente — Roadmapping Digital (Alfa, Lda.)' });
 });
 
-test('reajuste: corrigir uma linha que casou com o projeto errado; a nota editada à mão mantém a marca [Gestor]', () => {
+test('reajuste: corrigir uma linha que casou com o projeto errado; a nota editada à mão mantém a marca [FIO]', () => {
   const d = dados([]);
   const errada = I.planear({ pacote: pacote([lp('TEXP@CT')]), dados: d, memoria: {}, edicoes: {} });
   assert.equal(errada.linhas[0].projetoId, 2);
   const p = I.planear({ pacote: pacote([lp('TEXP@CT')]), dados: d, memoria: {}, edicoes: { 0: { destino: 'projeto', id: 1, nota: 'Texto meu' } } });
-  assert.equal(p.linhas[0].projetoId, 1); assert.equal(p.linhas[0].nota, '[Gestor] Texto meu');
+  assert.equal(p.linhas[0].projetoId, 1); assert.equal(p.linhas[0].nota, '[FIO] Texto meu');
   const vazia = I.planear({ pacote: pacote([lp('TEXP@CT')]), dados: d, memoria: {}, edicoes: { 0: { destino: 'projeto', id: 1, nota: '   ' } } });
-  assert.equal(vazia.linhas[0].nota, '[Gestor]'); // sem a marca, o reenvio não saberia substituir esta linha
+  assert.equal(vazia.linhas[0].nota, '[FIO]'); // sem a marca, o reenvio não saberia substituir esta linha
   assert.equal(I.montarNota('x'.repeat(3000)).length, 1000);
-  assert.equal(I.montarNota('x'.repeat(500)).length, 509); // ainda cabe: nada é cortado
+  assert.equal(I.montarNota('x'.repeat(500)).length, 506); // 500 + "[FIO] ": ainda cabe: nada é cortado
 });
 
 test('reajuste: serviço escolhido; destino inválido fica por escolher; editor aberto sem mudanças não conta', () => {
   const d = dados([], { services: servicos, activities: [{ code: 'CONSULTING' }, { code: 'PROTOTYPING' }, { code: 'OTHER' }] });
   const sv = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'servico', id: 7, atividade: 'CONSULTING' } } });
   assert.equal(sv.linhas[0].estado, 'ok'); assert.equal(sv.linhas[0].tipo, 'SERVICE'); assert.equal(sv.linhas[0].servicoId, 7);
-  assert.equal(sv.linhas[0].nota, '[Gestor] Reunião com cliente — Roadmapping Digital (Alfa, Lda.)');
+  assert.equal(sv.linhas[0].nota, '[FIO] Reunião com cliente — Roadmapping Digital (Alfa, Lda.)');
   assert.equal(I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'servico', id: null, atividade: 'CONSULTING' } } }).linhas[0].estado, 'escolher');
   assert.equal(I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'atividade', atividade: 'PROTOTYPING' } } }).linhas[0].estado, 'escolher'); // pede serviço
   assert.equal(I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'atividade', atividade: 'OTHER', soAberto: true } } }).linhas[0].origem, 'automatico');
 });
 
-test('lembrar: guarda o destino por projeto do Gestor e aplica-o nos envios seguintes (sem referência definida no Gestor)', () => {
+test('lembrar: guarda o destino por projeto do FIO e aplica-o nos envios seguintes (sem referência definida no FIO)', () => {
   const d = dados([], { activities: [{ code: 'OTHER' }] });
   const edicoes = { 0: { destino: 'atividade', atividade: 'OTHER', lembrar: true } };
   const p = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes });
@@ -186,7 +186,7 @@ test('lembrar: guarda o destino por projeto do Gestor e aplica-o nos envios segu
   assert.deepEqual(mem['d:2026/1'], { t: 'atividade', atividade: 'OTHER' });
   const depois = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: mem, edicoes: {} });
   assert.equal(depois.linhas[0].tipo, 'ACTIVITY'); assert.equal(depois.linhas[0].origem, 'memorizado'); assert.equal(depois.linhas[0].estado, 'ok');
-  // sem "lembrar" não guarda; com referência definida no Gestor, a memória não manda
+  // sem "lembrar" não guarda; com referência definida no FIO, a memória não manda
   assert.deepEqual(I.memorizar({}, p, { 0: { destino: 'atividade', atividade: 'OTHER' } }), {});
   const comRef = linhaProj({ projeto: { ref: '005323', nome: 'Roadmapping Digital', idInterno: '2026/1' } });
   assert.equal(I.planear({ pacote: pacote([comRef]), dados: d, memoria: mem, edicoes: {} }).linhas[0].tipo, 'PROJECT');
@@ -196,15 +196,15 @@ test('lembrar: guarda o destino por projeto do Gestor e aplica-o nos envios segu
 const dadosCand = (extra) => dados([], Object.assign({ activities: [{ code: 'APPLICATION_PREP', name: 'Preparação de candidaturas' }, { code: 'OTHER' }] }, extra));
 
 test('candidatura: casa o projeto e envia project_id + activity_code APPLICATION_PREP', () => {
-  const lin = [lp('', { tipo: 'APPLICATION', atividade: 'APPLICATION_PREP', projeto: { ref: '005323', nome: 'Candidatura X', idInterno: '2026/60' }, horas: 3, nota: '[Gestor] Formulário' })];
+  const lin = [lp('', { tipo: 'APPLICATION', atividade: 'APPLICATION_PREP', projeto: { ref: '005323', nome: 'Candidatura X', idInterno: '2026/60' }, horas: 3, nota: '[FIO] Formulário' })];
   const d = dadosCand();
   const p = I.planear({ pacote: pacote(lin), dados: d, memoria: {}, edicoes: {} });
   assert.equal(p.linhas[0].estado, 'ok'); assert.equal(p.linhas[0].tipo, 'APPLICATION'); assert.equal(p.linhas[0].projetoId, 2);
-  assert.deepEqual(I.corpoGravacao(p, d, pacote(lin)).entries[0], { id: null, work_date: '2026-10-19', project_id: 2, service_id: null, activity_code: 'APPLICATION_PREP', hours: 3, note: '[Gestor] Formulário' });
+  assert.deepEqual(I.corpoGravacao(p, d, pacote(lin)).entries[0], { id: null, work_date: '2026-10-19', project_id: 2, service_id: null, activity_code: 'APPLICATION_PREP', hours: 3, note: '[FIO] Formulário' });
 });
 
 test('candidatura: tipo de trabalho com esta atividade fica por escolher o projeto (não "à mão"); escolhido em "Alterar" segue', () => {
-  const lin = [lp('', { tipo: 'ACTIVITY', atividade: 'APPLICATION_PREP', projeto: null, horas: 2, nota: '[Gestor]' })];
+  const lin = [lp('', { tipo: 'ACTIVITY', atividade: 'APPLICATION_PREP', projeto: null, horas: 2, nota: '[FIO]' })];
   const d = dadosCand();
   const antes = I.planear({ pacote: pacote(lin), dados: d, memoria: {}, edicoes: {} });
   assert.equal(antes.linhas[0].estado, 'escolher'); assert.equal(antes.linhas[0].tipo, 'APPLICATION');
@@ -215,7 +215,7 @@ test('candidatura: tipo de trabalho com esta atividade fica por escolher o proje
 test('candidatura: qualquer linha de projeto pode ser reajustada para candidatura; sem a atividade no orcprev não deixa', () => {
   const d = dadosCand();
   const p = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'candidatura', id: 2 } } });
-  assert.equal(p.linhas[0].tipo, 'APPLICATION'); assert.equal(p.linhas[0].atividade, 'APPLICATION_PREP'); assert.equal(p.linhas[0].nota, '[Gestor] Reunião com cliente');
+  assert.equal(p.linhas[0].tipo, 'APPLICATION'); assert.equal(p.linhas[0].atividade, 'APPLICATION_PREP'); assert.equal(p.linhas[0].nota, '[FIO] Reunião com cliente');
   const semAtividade = I.planear({ pacote: pacote([linhaProj()]), dados: dados([], { activities: [{ code: 'OTHER' }] }), memoria: {}, edicoes: { 0: { destino: 'candidatura', id: 2 } } });
   assert.equal(semAtividade.linhas[0].estado, 'escolher');
   assert.deepEqual(I.atividadesComProjeto(d), ['APPLICATION_PREP']);
@@ -230,16 +230,16 @@ test('sublista Atividade: todas as do orcprev pela sua ordem, menos as de servi�
   // escolher a atividade APPLICATION_PREP na sublista + o projeto = candidatura com projeto
   const p = I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'atividade', atividade: 'APPLICATION_PREP', id: 2 } } });
   assert.equal(p.linhas[0].tipo, 'APPLICATION'); assert.equal(p.linhas[0].estado, 'ok'); assert.equal(p.linhas[0].projetoId, 2);
-  assert.deepEqual(I.corpoGravacao(p, d, pacote([linhaProj()])).entries[0], { id: null, work_date: '2026-10-19', project_id: 2, service_id: null, activity_code: 'APPLICATION_PREP', hours: 2, note: '[Gestor] Reunião com cliente' });
+  assert.deepEqual(I.corpoGravacao(p, d, pacote([linhaProj()])).entries[0], { id: null, work_date: '2026-10-19', project_id: 2, service_id: null, activity_code: 'APPLICATION_PREP', hours: 2, note: '[FIO] Reunião com cliente' });
   // sem projeto escolhido ainda: por escolher
   assert.equal(I.planear({ pacote: pacote([linhaProj()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'atividade', atividade: 'APPLICATION_PREP', id: null } } }).linhas[0].estado, 'escolher');
 });
 
-test('a nota que vem do Gestor (com as suas notas) segue tal e qual para o orcprev; reajustar o destino não as perde', () => {
-  const l = linhaProj({ tarefas: ['Reunião: falámos do orçamento'], nota: '[Gestor] Reunião: falámos do orçamento' });
+test('a nota que vem do FIO (com as suas notas) segue tal e qual para o orcprev; reajustar o destino não as perde', () => {
+  const l = linhaProj({ tarefas: ['Reunião: falámos do orçamento'], nota: '[FIO] Reunião: falámos do orçamento' });
   const d = dados([], { activities: [{ code: 'OTHER' }] });
   const p = I.planear({ pacote: pacote([l]), dados: d, memoria: {}, edicoes: { 0: { destino: 'atividade', atividade: 'OTHER' } } });
-  assert.equal(p.linhas[0].nota, '[Gestor] Reunião: falámos do orçamento — Roadmapping Digital (Alfa, Lda.)');
+  assert.equal(p.linhas[0].nota, '[FIO] Reunião: falámos do orçamento — Roadmapping Digital (Alfa, Lda.)');
 });
 
 test('diasGravados e pedidoConfirmacao: soma por dia só das linhas ok; sem registo no pacote não há pedido', () => {
@@ -254,13 +254,13 @@ test('diasGravados e pedidoConfirmacao: soma por dia só das linhas ok; sem regi
   assert.deepEqual(JSON.parse(p.opcoes.body), { p_token: 'T', p_dias: { '2026-10-19': 8, '2026-10-20': 2 }, p_horas: 10, p_email: 'x@y.pt' });
 });
 
-// ---------- identificação do projeto do Gestor: projeto · cliente · nº ----------
+// ---------- identificação do projeto do FIO: projeto · cliente · nº ----------
 const linhaIfic = (extra) => lp('Acompanhamento IFIC', Object.assign({ tarefas: ['Reunião de Acompanhamento - Novembro 26'], projetos: ['Acompanhamento IFIC'], clientes: ['Oldtrading, Lda'],
   origens: [{ nome: 'Acompanhamento IFIC', cliente: 'Oldtrading, Lda', idInterno: '2026/830' }], projeto: { ref: '', nome: 'Acompanhamento IFIC', idInterno: '2026/830' }, horas: 2 }, extra));
 
-test('origens: a nota leva projeto, cliente e nº do Gestor em qualquer destino (projeto, atividade, serviço)', () => {
+test('origens: a nota leva projeto, cliente e nº do FIO em qualquer destino (projeto, atividade, serviço)', () => {
   const d = dados([], { services: servicos, activities: [{ code: 'OTHER' }, { code: 'CONSULTING' }] });
-  const esperado = '[Gestor] Reunião de Acompanhamento - Novembro 26 — Acompanhamento IFIC · Oldtrading, Lda · 2026/830';
+  const esperado = '[FIO] Reunião de Acompanhamento - Novembro 26 — Acompanhamento IFIC · Oldtrading, Lda · 2026/830';
   const porEscolher = I.planear({ pacote: pacote([linhaIfic()]), dados: d, memoria: {}, edicoes: {} });
   assert.equal(porEscolher.linhas[0].estado, 'escolher');
   assert.equal(porEscolher.linhas[0].nota, esperado);
@@ -273,7 +273,7 @@ test('origens: a nota leva projeto, cliente e nº do Gestor em qualquer destino 
   assert.equal(servico.linhas[0].nota, esperado);
   // a nota escrita à mão continua a mandar
   const editada = I.planear({ pacote: pacote([linhaIfic()]), dados: d, memoria: {}, edicoes: { 0: { destino: 'projeto', id: 1, nota: 'Texto meu' } } });
-  assert.equal(editada.linhas[0].nota, '[Gestor] Texto meu');
+  assert.equal(editada.linhas[0].nota, '[FIO] Texto meu');
 });
 
 test('textoOrigem: o painel mostra projeto · cliente · nº; pacote antigo mostra o nome e o nº; sem projeto fica vazio', () => {
@@ -330,4 +330,17 @@ test('perfis: sessão expirada ou avaria não fazem experimentar outro perfil', 
 test('perfis: reconhece a recusa pelo texto, mesmo que o orcprev não responda 403', () => {
   assert.equal(I.recusaDePermissao(Object.assign(new Error('Sem permissão para consultar esta TimeSheet.'), { estado: 400 })), true);
   assert.equal(I.recusaDePermissao(Object.assign(new Error('Semana inválida'), { estado: 400 })), false);
+});
+
+// ---------- marca das notas: "[FIO]" (antes "[Gestor]") ----------
+test('marca: o reenvio substitui também as linhas antigas "[Gestor]" e as novas saem com "[FIO]"', () => {
+  const d = dados([
+    { id: 10, work_date: '2026-10-19', project_id: 2, hours: 3, note: '[Gestor] antigo' },
+    { id: 11, work_date: '2026-10-19', project_id: 2, hours: 1, note: '[FIO] recente' },
+    { id: 12, work_date: '2026-10-19', project_id: 2, hours: 1, note: 'Gestor: lançado à mão' }
+  ]);
+  const p = I.planear({ pacote: pacote([lp('TEXP@CT', { nota: '[Gestor] t' })]), dados: d, memoria: {} });
+  assert.deepEqual(p.apagar, [10, 11]);
+  assert.equal(p.horasMarcadasAnteriores, 4); assert.equal(p.horasManuais, 1);
+  assert.equal(p.linhas[0].nota, '[FIO] t', 'pacote copiado antes da mudança não fica com as duas marcas');
 });

@@ -1,6 +1,6 @@
 // Horas → orcprev: o que já foi carregado, por pessoa e por semana (separador Horas → Orcprev).
 // Cada pessoa vê as suas semanas; quem lidera uma equipa vê também as da sua equipa; o Administrador vê todas.
-// Os "envios" (supabase/orcprev_registo.sql) nascem quando se copia uma semana no Gestor e ficam confirmados quando o
+// Os "envios" (supabase/orcprev_registo.sql) nascem quando se copia uma semana no FIO e ficam confirmados quando o
 // importador, dentro do orcprev, grava e avisa. As regras (o que conta como carregado) estão em OrcprevLogica.estadoSemana.
 // Como as Licenças/Reuniões, fala diretamente com a sua tabela, só quando se abre o separador (ou a modal da semana).
 const OrcprevEstado = {
@@ -17,7 +17,7 @@ const OrcprevEstado = {
 
   corpo() { return document.getElementById('orcprevEstadoCorpo'); },
   meuRecurso() { const p = App.perfilAtual(); return p && p.recursoId ? App.state.recursos.find(r => r.id === p.recursoId) || null : null; },
-  // Disponível enquanto a tabela existir (ou ainda não se soube); depois de um erro "sem tabela" o Gestor funciona como antes.
+  // Disponível enquanto a tabela existir (ou ainda não se soube); depois de um erro "sem tabela" o FIO funciona como antes.
   disponivel() { return !this.semTabela; },
   limpar() { this.envios = []; this.carregado = false; this.semTabela = false; this.erro = null; this._aCarregar = null; this.cfg = null; },
 
@@ -112,7 +112,7 @@ const OrcprevEstado = {
   desde() { return this.cfg && this.cfg.desde ? this.cfg.desde : null; },
   semanas() { return this.L.semanasDoControlo({ hojeISO: DateUtil.todayISO(), desdeISO: this.desde(), max: this.SEMANAS }); },
   registosDe(recurso) { return App.state.registos.filter(r => r.pessoa === recurso.nome).filter(App.filtroVerRegisto()); },
-  // Estado de uma semana de uma pessoa (com os registos que o Gestor tem hoje).
+  // Estado de uma semana de uma pessoa (com os registos que o FIO tem hoje).
   estadoDe(recurso, inicio, registos) {
     const ini = this.L.segundaDaSemana(inicio);
     const horasDia = this.L.horasEnviaveisPorDia(registos || this.registosDe(recurso), id => App.state.tiposTrabalho.find(tt => tt.id === id), ini, this.L.somarDias(ini, 6));
@@ -162,7 +162,7 @@ const OrcprevEstado = {
     const meus = linhas.find(l => eu && l.r.id === eu.id);
     const resumoMeu = !eu ? '<p class="hint">Esta conta não está ligada a uma pessoa em Pessoas.</p>' : (meus && meus.emFalta
       ? `<div class="card" style="border-left:4px solid var(--vermelho);"><b>Tens ${meus.emFalta} dia(s) com horas por carregar no orcprev.</b> <span class="hint">Abre a semana, copia e importa no orcprev.</span></div>`
-      : '<div class="card" style="border-left:4px solid var(--verde);"><b>Estás em dia:</b> tudo o que registaste no Gestor já foi carregado no orcprev.</div>');
+      : '<div class="card" style="border-left:4px solid var(--verde);"><b>Estás em dia:</b> tudo o que registaste no FIO já foi carregado no orcprev.</div>');
     const seletor = this.podeVerEquipa() ? `<label style="display:inline-flex;gap:6px;align-items:center;">Ver <select data-orcest="vista"><option value="eu" ${this.vista === 'eu' ? 'selected' : ''}>Só eu</option><option value="equipa" ${this.vista === 'equipa' ? 'selected' : ''}>A minha equipa</option>${App.souAdmin() ? `<option value="todos" ${this.vista === 'todos' ? 'selected' : ''}>Toda a gente</option>` : ''}</select></label>` : '';
     const cab = semanas.map(ini => `<th style="text-align:center;white-space:nowrap;">${this.fmtDia(ini)}<div class="hint" style="font-weight:400;">a ${this.fmtDia(this.L.somarDias(ini, 6))}</div></th>`).join('');
     const corpoTab = linhas.map(l => {
@@ -170,7 +170,7 @@ const OrcprevEstado = {
       return `<tr><td><b>${escapeHtml(l.r.nome)}</b>${minha ? ' <span class="hint">(eu)</span>' : ''}${l.emFalta ? `<div class="hint" style="color:var(--vermelho);">${l.emFalta} dia(s) por carregar</div>` : ''}</td>${l.estados.map(e => `<td style="text-align:center;">${this.celula(e, minha)}${minha && e.estado !== 'vazia' && e.estado !== 'carregada' ? `<div><button type="button" class="btn btn-sm" data-orcest="abrir" data-sem="${e.inicio}" style="margin-top:3px;">Abrir cópia</button></div>` : ''}</td>`).join('')}</tr>`;
     }).join('');
     c.innerHTML = `${resumoMeu}
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0;">${seletor}<span class="hint">Mostra as últimas ${semanas.length} semana(s)${this.desde() ? ` (a contar desde ${this.fmtDia(this.desde())}/${this.desde().slice(0, 4)})` : ''}. "Por carregar" = horas registadas no Gestor que ainda não foram importadas no orcprev.</span></div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0;">${seletor}<span class="hint">Mostra as últimas ${semanas.length} semana(s)${this.desde() ? ` (a contar desde ${this.fmtDia(this.desde())}/${this.desde().slice(0, 4)})` : ''}. "Por carregar" = horas registadas no FIO que ainda não foram importadas no orcprev.</span></div>
       <div class="table-scroll"><table class="tabela-crud"><thead><tr><th>Pessoa</th>${cab}</tr></thead><tbody>${corpoTab || '<tr><td class="hint" colspan="9">Sem pessoas para mostrar.</td></tr>'}</tbody></table></div>
       ${this.htmlConfig()}`;
     this.ligar(c);

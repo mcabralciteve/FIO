@@ -1,4 +1,4 @@
-// Integração orcprev (lado do Gestor) — correr com: node --test tests/orcprev-logica.test.js
+// Integração orcprev (lado do FIO) — correr com: node --test tests/orcprev-logica.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../js/orcprev-logica.js');
@@ -34,7 +34,7 @@ test('várias tarefas do mesmo projeto no mesmo dia somam-se; nomes das tarefas 
   const s = L.linhasDaSemana(ctx([reg({ horas: 2, tarefaNome: 'Análise' }), reg({ horas: 1.5, tarefaNome: 'Relatório' }), reg({ horas: 1, tarefaNome: 'Análise' })]));
   assert.equal(s.linhas.length, 1);
   assert.equal(s.linhas[0].horas, 4.5);
-  assert.equal(s.linhas[0].nota, '[Gestor] Análise; Relatório — TEXP@CT · 2026/1'); // tarefas + projeto e nº do projeto no Gestor
+  assert.equal(s.linhas[0].nota, '[FIO] Análise; Relatório — TEXP@CT · 2026/1'); // tarefas + projeto e nº do projeto no FIO
   assert.deepEqual(s.linhas[0].projeto, { ref: '005323', nome: 'TEXP@CT', idInterno: '2026/1' });
   assert.equal(s.inicio, '2026-10-19'); assert.equal(s.fim, '2026-10-25');
 });
@@ -52,7 +52,7 @@ test('tipo com atividade vai como atividade; tipo sem atividade não é enviado 
     reg({ tipoTrabalhoId: 'form', projetoId: null, projetoNome: '', horas: 2, tarefaNome: '' })]));
   assert.equal(s.linhas.length, 1);
   assert.equal(s.linhas[0].tipo, 'ACTIVITY'); assert.equal(s.linhas[0].atividade, 'INTERNAL_MEETINGS'); assert.equal(s.linhas[0].projeto, null);
-  assert.equal(s.linhas[0].nota, '[Gestor]');
+  assert.equal(s.linhas[0].nota, '[FIO]');
   assert.equal(s.totalGestor, 3); assert.equal(s.totalEnvio, 1);
   assert.match(s.avisos[0], /Formação interna.*2 h não serão enviadas/);
 });
@@ -62,7 +62,7 @@ test('horas a zero ou negativas ignoram-se; notas longas são cortadas', () => {
   assert.equal(s.linhas.length, 1);
   assert.equal(s.linhas[0].nota.length, 1000);
   assert.ok(s.linhas[0].nota.endsWith('…'));
-  assert.ok(s.linhas[0].nota.startsWith('[Gestor] x'));
+  assert.ok(s.linhas[0].nota.startsWith('[FIO] x'));
 });
 
 test('arredondamento por dia mantém o total do dia (0,25 h)', () => {
@@ -108,7 +108,7 @@ test('projeto de consultoria → serviço do orcprev; sem serviço → "Outras a
   assert.equal(sv.atividade, 'CONSULTING'); assert.deepEqual(sv.projeto, { ref: 'Alfa · Auditoria', nome: 'Auditoria Alfa', idInterno: '2026/50' });
   const outras = s.linhas[2];
   assert.equal(outras.atividade, 'OTHER'); assert.equal(outras.projeto, null); assert.equal(outras.horas, 2);
-  assert.equal(outras.nota, '[Gestor] Relatório — Estudo Beta · 2026/51; Estudo Gama · 2026/52');
+  assert.equal(outras.nota, '[FIO] Relatório — Estudo Beta · 2026/51; Estudo Gama · 2026/52');
 });
 
 test('cada linha leva tarefas, projetos e clientes — para o importador poder refazer a nota se o destino mudar', () => {
@@ -116,17 +116,17 @@ test('cada linha leva tarefas, projetos e clientes — para o importador poder r
   const s = L.linhasDaSemana(ctx([reg({ horas: 1, tarefaNome: 'Análise' }), reg({ horas: 1, tarefaNome: 'Relatório', cliente: 'Têxtil X' })]));
   assert.deepEqual([s.linhas[0].tarefas, s.linhas[0].projetos, s.linhas[0].clientes], [['Análise', 'Relatório'], ['TEXP@CT'], ['Têxtil X']]);
   assert.deepEqual(s.linhas[0].origens, [{ nome: 'TEXP@CT', cliente: 'Têxtil X', idInterno: '2026/1' }]);
-  assert.equal(s.linhas[0].nota, '[Gestor] Análise; Relatório — TEXP@CT · Têxtil X · 2026/1'); // projeto, cliente e nº, qualquer que seja o destino
+  assert.equal(s.linhas[0].nota, '[FIO] Análise; Relatório — TEXP@CT · Têxtil X · 2026/1'); // projeto, cliente e nº, qualquer que seja o destino
   assert.equal(L.textoNota(s.linhas[0], 'ACTIVITY'), 'Análise; Relatório — TEXP@CT · Têxtil X · 2026/1');
   // linha de um pacote antigo (sem "origens"): regra antiga
   assert.equal(L.textoNota({ tarefas: ['T'], projetos: ['P'], clientes: ['C'] }, 'PROJECT'), 'T');
   assert.equal(L.textoNota({ tarefas: ['T'], projetos: ['P'], clientes: ['C'] }, 'ACTIVITY'), 'T — P (C)');
   assert.equal(L.textoNota({ tarefas: [], projetos: [], clientes: ['Alfa'] }, 'ACTIVITY'), 'Alfa');
-  assert.equal(L.montarNota('  '), '[Gestor]');
+  assert.equal(L.montarNota('  '), '[FIO]');
   delete projetos.p1.cliente;
 });
 
-test('candidatura: projeto do Gestor que corresponde a "Preparação de candidaturas" do orcprev', () => {
+test('candidatura: projeto do FIO que corresponde a "Preparação de candidaturas" do orcprev', () => {
   assert.deepEqual(L.alvoDe('Candidatura: 005400'), { tipo: 'candidatura', atividade: 'APPLICATION_PREP', valor: '005400' });
   assert.equal(L.codificarAlvo('candidatura', ' AI FACTORY '), 'candidatura:AI FACTORY');
   assert.equal(L.tipoDoAlvo('candidatura:X'), 'candidatura');
@@ -135,20 +135,20 @@ test('candidatura: projeto do Gestor que corresponde a "Preparação de candidat
   assert.deepEqual(s.linhas.map(l => l.tipo), ['PROJECT', 'APPLICATION']);
   assert.equal(s.linhas[1].atividade, 'APPLICATION_PREP');
   assert.deepEqual(s.linhas[1].projeto, { ref: 'AI FACTORY', nome: 'Candidatura AI Factory', idInterno: '2026/60' });
-  assert.equal(s.linhas[1].nota, '[Gestor] Formulário — Candidatura AI Factory · 2026/60');
+  assert.equal(s.linhas[1].nota, '[FIO] Formulário — Candidatura AI Factory · 2026/60');
 });
 
-test('as notas escritas no Gestor passam para a nota do orcprev (junto da tarefa a que pertencem)', () => {
+test('as notas escritas no FIO passam para a nota do orcprev (junto da tarefa a que pertencem)', () => {
   const s = L.linhasDaSemana(ctx([
     reg({ horas: 1, tarefaNome: 'Análise', notas: 'revi o   relatório\nfinal' }),
     reg({ horas: 1, tarefaNome: 'Reunião', notas: '' }),
     reg({ horas: 1, tarefaNome: '', notas: 'só uma nota' }),
     reg({ horas: 1, tarefaNome: 'Análise', notas: 'revi o relatório final' }) // repetida: não duplica
   ]));
-  assert.equal(s.linhas[0].nota, '[Gestor] Análise: revi o relatório final; Reunião; só uma nota — TEXP@CT · 2026/1');
+  assert.equal(s.linhas[0].nota, '[FIO] Análise: revi o relatório final; Reunião; só uma nota — TEXP@CT · 2026/1');
   // num serviço / atividade é igual: tarefas e notas, depois o projeto
   const o = L.linhasDaSemana(ctx([reg({ projetoId: 'c2', projetoNome: 'Estudo Beta', projetoIdInterno: '2026/51', horas: 1, tarefaNome: 'Relatório', notas: 'entregue ao cliente' })]));
-  assert.equal(o.linhas[0].nota, '[Gestor] Relatório: entregue ao cliente — Estudo Beta · 2026/51');
+  assert.equal(o.linhas[0].nota, '[FIO] Relatório: entregue ao cliente — Estudo Beta · 2026/51');
 });
 
 // ---------- o que já foi carregado no orcprev ----------
@@ -214,11 +214,20 @@ test('origens: projetos com o mesmo nome em clientes diferentes ficam distinguí
     reg({ tipoTrabalhoId: 'reun', projetoId: null, projetoNome: '', projetoIdInterno: '', horas: 1, tarefaNome: '', cliente: 'Valmet, Lda' })
   ]));
   assert.deepEqual(s.linhas.map(l => l.nota).sort(), [
-    '[Gestor] Reunião de Acompanhamento — Acompanhamento IFIC · Cordeiro e Campos, S.A · INT-2026-007',
-    '[Gestor] Reunião de Acompanhamento — Acompanhamento IFIC · Oldtrading, Lda · 2026/830',
-    '[Gestor] Valmet, Lda'
+    '[FIO] Reunião de Acompanhamento — Acompanhamento IFIC · Cordeiro e Campos, S.A · INT-2026-007',
+    '[FIO] Reunião de Acompanhamento — Acompanhamento IFIC · Oldtrading, Lda · 2026/830',
+    '[FIO] Valmet, Lda'
   ]);
   assert.equal(L.rotuloOrigem({ nome: ' A ', cliente: '', idInterno: '2026/1' }), 'A · 2026/1');
   assert.equal(L.rotuloOrigem(null), '');
   delete projetos.i1; delete projetos.i2;
+});
+
+test('ficheiro do marcador: leva o nome, o ícone e o código sem o estragar', () => {
+  const codigo = "javascript:(function(){if(a<b&&c>d){alert('x')}var s=\"y\"})();";
+  const f = L.ficheiroMarcador('Importar do FIO', codigo, 'data:image/png;base64,AAAA');
+  assert.ok(f.startsWith('<!DOCTYPE NETSCAPE-Bookmark-file-1>'));
+  const m = /<A HREF="([^"]*)" ICON="([^"]*)">([^<]*)<\/A>/.exec(f);
+  assert.equal(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), codigo);
+  assert.equal(m[2], 'data:image/png;base64,AAAA'); assert.equal(m[3], 'Importar do FIO');
 });

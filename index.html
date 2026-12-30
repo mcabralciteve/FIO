@@ -1143,7 +1143,7 @@
     </div>
     <div data-cfg-sub="orcprev" hidden>
     <div class="pagina-head">
-      <div class="pagina-titulo"><h3 style="margin:0 0 2px;">Correspondência com o orcprev</h3><p class="pagina-sub">Para as horas irem do Gestor para o orcprev (Registo do Dia → ⇄ orcprev), cada projeto do Gestor tem de corresponder a algo no orcprev: um <b>projeto de I&amp;D</b>, um <b>serviço</b> de consultoria/prototipagem, ou <b>Outras atividades</b> (para serviços que ainda não existem lá). Escreve o nome <i>tal como aparece no orcprev</i> (maiúsculas, acentos e pontuação não importam) ou, nos projetos, o código. Deixar em branco = procura-se um projeto/serviço do orcprev com o mesmo nome que aqui. Se não houver certeza, o importador pergunta antes de enviar — nunca adivinha.</p></div>
+      <div class="pagina-titulo"><h3 style="margin:0 0 2px;">Correspondência com o orcprev</h3><p class="pagina-sub">Para as horas irem do FIO para o orcprev (Registo do Dia → ⇄ orcprev), cada projeto do FIO tem de corresponder a algo no orcprev: um <b>projeto de I&amp;D</b>, um <b>serviço</b> de consultoria/prototipagem, ou <b>Outras atividades</b> (para serviços que ainda não existem lá). Escreve o nome <i>tal como aparece no orcprev</i> (maiúsculas, acentos e pontuação não importam) ou, nos projetos, o código. Deixar em branco = procura-se um projeto/serviço do orcprev com o mesmo nome que aqui. Se não houver certeza, o importador pergunta antes de enviar — nunca adivinha.</p></div>
     </div>
     <p id="orcAvisoSql" class="hint" style="color:var(--vermelho);display:none;">Corre primeiro supabase/orcprev_integracao.sql no Supabase para poderes gravar a correspondência.</p>
     <div class="filters" style="display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-bottom:8px;">
@@ -1155,7 +1155,7 @@
     <div class="table-scroll">
       <table class="tabela-crud" id="tabelaOrcprev">
         <thead><tr>
-          <th>Projeto no Gestor</th>
+          <th>Projeto no FIO</th>
           <th>Corresponde, no orcprev, a</th>
           <th>Nome ou código no orcprev</th>
           <th>Estado</th>
@@ -1913,8 +1913,8 @@
 <script src="js/ausencias-equipa.js?v=20261229ze"></script>
 <script src="js/ausencias-pedidos-logica.js?v=20261229r"></script>
 <script src="js/ausencias-pedidos.js?v=20261229za"></script>
-<script src="js/orcprev-logica.js?v=20261222cf"></script>
-<script src="js/orcprev-estado.js?v=20261229h"></script>
+<script src="js/orcprev-logica.js?v=20261230orc"></script>
+<script src="js/orcprev-estado.js?v=20261230orc"></script>
 <script src="js/horas-reais-logica.js?v=20261230h"></script>
 <script src="js/horas-tarefa.js?v=20261230h"></script>
 <script src="js/alocacoes-logica.js?v=20261229z"></script>
@@ -1929,6 +1929,6 @@
 <script src="js/menu-lateral.js?v=20261230a"></script>
 <script src="js/reportes-logica.js?v=20261230c"></script>
 <script src="js/reportes.js?v=20261230c"></script>
-<script src="js/app.js?v=20261230h"></script>
+<script src="js/app.js?v=20261230orc"></script>
 </body>
 </html>
