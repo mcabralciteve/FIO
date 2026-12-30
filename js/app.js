@@ -541,6 +541,7 @@ const App = {
       Licencas.carregarEmFundo();
       Interesses.carregarEmFundo();
       OrcprevEstado.aoEntrar();
+      Reportes.carregar();
       TempoReal.iniciar();     // atualiza sozinho quando outra pessoa grava alguma coisa
       Crm.abrirPorLigacao();   // ligação direta "#oportunidade=<id>" (só faz algo se o endereço a trouxer)
       this._backup.lidoEm = 0;
@@ -560,6 +561,7 @@ const App = {
       this.filtrosReservas = null;
       this._opcoesComerciais = null;
       OrcprevEstado.limpar();
+      Reportes.limpar();
       this.limparRetornos();
       this.state = this.estadoVazio();
       this.renderProjetoSelect();
@@ -677,6 +679,7 @@ const App = {
       this.renderProjetoSelect();
       this.renderTudo();
       Crm.renderAtual(); // se estás num separador do CRM, relê-o e redesenha-o (renderTudo não o faz)
+      Reportes.carregar();
       Observatorio.recarregar(); // o mesmo para Interesses e Calls (Observatório I&D)
       this.atualizarBotaoMigracao();
       TempoReal.grupos.clear();          // já está tudo lido: as mudanças em espera ficaram carregadas
@@ -5031,7 +5034,7 @@ const App = {
     if (tabFaturacao) tabFaturacao.style.display = gestorFin ? '' : 'none';   // Faturação = parte de Projetos
     // Configurações por módulo: cada separador só aparece a quem tem «Gerir» nesse módulo (Pessoas e Cópias de segurança: só o Administrador).
     const cfgOk = m => this.podeConfigurarModulo(m);
-    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgAusencias: AusConfig.podeVer(), cfgViaturas: cfgOk('viaturas'), cfgBackup: admin };
+    const cfgTabs = { recursos: admin, crmFunil: cfgOk('comercial'), obsConfig: cfgOk('observatorio'), cfgHoras: cfgOk('horas'), cfgEquipa: cfgOk('equipa'), cfgAusencias: AusConfig.podeVer(), cfgViaturas: cfgOk('viaturas'), cfgReportes: Reportes.trato, cfgBackup: admin };
     const subAlocacoes = document.querySelector('#tab-cfgEquipa [data-cfg-sub-btn="alocacoes"]');
     if (subAlocacoes) subAlocacoes.hidden = !admin;   // corrige alocações em todos os projetos: só o Administrador
     Object.keys(cfgTabs).forEach(t => { const b = document.querySelector('.tab-btn[data-tab="' + t + '"]'); if (b) b.style.display = cfgTabs[t] ? '' : 'none'; });
@@ -5286,6 +5289,7 @@ const App = {
     if (Licencas.podeVer()) n += Licencas.contarParaAprovar(); // licenças por aprovar pelo Diretor
     n += this.interessesARever();
     if (AusPedidos.registoPorMarcar()) n += 1;
+    n += Reportes.respostas() + Reportes.novos();
     if (this.souAdmin() || this.souGestorDeAlgumProjeto()) {
       if (this.moduloDoCartaoPermitido('faturacaoAVencer')) n += this.faturasAVencerCount();
       if (this.moduloDoCartaoPermitido('consultoresRisco')) n += this.consultoresRiscoCount();
@@ -5334,6 +5338,9 @@ const App = {
     }
     const regFerias = AusPedidos.registoPorMarcar();
     if (regFerias) itens.push({ key: 'feriasPorMarcar', n: 1, texto: `Marca as tuas férias de ${regFerias.ano}`, sub: regFerias.prazo ? `Até ${DateUtil.formatShort(DateUtil.parseISO(regFerias.prazo))}` : 'Horas → Ausências' });
+    const repRespostas = Reportes.respostas(), repNovos = Reportes.novos();
+    if (repRespostas) itens.push({ key: 'reportesRespostas', n: repRespostas, texto: `${repRespostas} reporte(s) teu(s) com novidades`, sub: 'Os meus reportes' });
+    if (repNovos) itens.push({ key: 'reportesNovos', n: repNovos, texto: `${repNovos} reporte(s) por ver`, sub: 'Configurações → Reportes' });
     const passosAtrasados = this.moduloDoCartaoPermitido('meusPassos') ? this.meusPassosAtrasadosCount() : 0;
     if (passosAtrasados) itens.push({ key: 'meusPassos', n: passosAtrasados, texto: `${passosAtrasados} next step(s) atrasado(s)`, sub: 'Os meus Next Steps' });
     const acoesAtrasadas = Reunioes.acoesAtrasadas();
@@ -5386,6 +5393,8 @@ const App = {
     if (key === 'licencasAprovar') { Licencas.verParaAprovar(); return; }
     if (key === 'feriasPorMarcar') { AusPedidos.irPara('calendario', AusPedidos.registoPorMarcar()?.ano); return; }
     if (key === 'ausenciasParaAprovar' && AusPedidos.ativo()) { AusPedidos.irPara('aprovacoes'); return; }
+    if (key === 'reportesRespostas') { Reportes.abrir('meus'); return; }
+    if (key === 'reportesNovos') { this.irParaAba('cfgReportes'); return; }
     if (key === 'codigosProjeto') { this.abrirModalAuditoriaCodigos(); return; }
     if (key === 'backup') {
       this.irParaAba('cfgBackup');
@@ -12227,7 +12236,7 @@ const App = {
   },
 
   // ---------- Abas ----------
-  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmOrcamentos: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', ausencias: 'horas', dia: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgAusencias: 'configuracoes', cfgViaturas: 'configuracoes', cfgBackup: 'configuracoes' },
+  gruposAbas: { dashboard: 'inicio', reunioes: 'planeamento', crmDashboard: 'comercial', crmOportunidades: 'comercial', crmContas: 'comercial', crmContactos: 'comercial', crmPropostas: 'comercial', crmOrcamentos: 'comercial', crmFollowups: 'comercial', obsInteresses: 'observatorio', obsCalls: 'observatorio', obsConfig: 'configuracoes', crmFunil: 'configuracoes', gantt: 'planeamento', projetos: 'planeamento', portefolio: 'planeamento', acompanhamento: 'planeamento', alocacoes: 'equipa', capacidade: 'equipa', recursosPortefolio: 'equipa', ausencias: 'horas', dia: 'horas', analise: 'horas', orcprevEstado: 'horas', faturacao: 'planeamento', financeiro: 'faturacao', previsao: 'faturacao', comparar: 'faturacao', forecast: 'comercial', viaturas: 'viaturas', viaturasHistorico: 'viaturas', licencas: 'ativos', recursos: 'configuracoes', cfgHoras: 'configuracoes', cfgEquipa: 'configuracoes', cfgAusencias: 'configuracoes', cfgViaturas: 'configuracoes', cfgReportes: 'configuracoes', cfgBackup: 'configuracoes' },
   primeiroTabDoGrupo: { inicio: 'dashboard', comercial: 'crmDashboard', observatorio: 'obsInteresses', planeamento: 'gantt', equipa: 'alocacoes', horas: 'dia', faturacao: 'financeiro', viaturas: 'viaturas', ativos: 'licencas', configuracoes: 'recursos' },
   // "Reuniões" aparece nos submenus de Comercial e de Planeamento (é o mesmo ecrã): fica no grupo de onde se veio, ou no último usado.
   ultimoGrupoReunioes: 'planeamento',
@@ -12249,6 +12258,7 @@ const App = {
     document.querySelectorAll('.tabs-grupo').forEach(g => g.classList.toggle('active', g.dataset.grupo === grupo));
     this.refazerAbaSuja(nome); // o que mudou enquanto este separador estava escondido (ver renderTudo)
     if (nome === 'dashboard') this.renderDashboard();
+    if (nome === 'cfgReportes') Reportes.aoAbrir();
     if (nome === 'cfgBackup') this.verEstadoBackup();
     if (nome === 'cfgAusencias') AusConfig.render();
     if (nome === 'cfgHoras' || nome === 'cfgEquipa' || nome === 'cfgAusencias') this.subAbaCfg(nome);
@@ -13328,6 +13338,7 @@ const App = {
 
 
   toast(msg) {
+    Reportes.registarAviso(msg);
     const el = this.els.toast;
     el.textContent = msg;
     el.classList.add('mostrar');

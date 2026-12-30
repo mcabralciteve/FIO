@@ -49,6 +49,7 @@ const TempoReal = {
   fimEscrita(grupo) { const m = this.marcas[grupo]; if (m) { m.pendentes = Math.max(0, m.pendentes - 1); m.fimEm = Date.now(); } },
 
   aoMudar(tabela) {
+    if (tabela === 'reportes') { Reportes.aoMudar(); return; }   // lê só a sua lista: não mexe no resto do ecrã
     const grupo = TempoRealLogica.grupoDaTabela(tabela);
     if (!grupo || !App.sessaoAtiva) return;
     if (TempoRealLogica.ehEco(this.marcas[grupo], Date.now())) return;
