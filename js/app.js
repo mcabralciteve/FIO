@@ -3816,12 +3816,6 @@ const App = {
     const btn = linha && (linha.querySelector(`[data-mover="${passo}"]:not(:disabled)`) || linha.querySelector('[data-mover]:not(:disabled)'));
     if (btn) btn.focus();
   },
-  // Atalho do formulário de horas para a lista dos tipos (só para quem a pode gerir).
-  abrirGerirTipos() {
-    this.fecharModal();
-    this.irParaAba('cfgHoras');
-    this.subAbaCfg('cfgHoras', 'tipos');
-  },
   eliminarTipoTrabalho(id) {
     if (RegistoTiposLogica.registosPorTipo(this.state.registos).has(id)) { this.toast('Este tipo tem horas registadas e não se pode eliminar. Desativa-o para o tirar da lista.'); return; }
     if (!confirm('Eliminar este tipo de trabalho? Ainda não tem horas registadas.')) return;
@@ -9061,7 +9055,6 @@ const App = {
           ${tipos.map(tt => `<option value="${escapeAttr(RegistoTiposLogica.chave(tt))}" ${RegistoTiposLogica.chave(tt) === String(valorSelecionadoInicial) ? 'selected' : ''}>${escapeHtml(tt.nome)}</option>`).join('')}
         </select>
       </label>
-      ${this.podeConfigurarModulo('horas') ? `<button type="button" class="btn btn-sm" id="blocoGerirTipos" style="align-self:flex-start;margin:-4px 0 8px;" title="Abre a lista dos tipos de trabalho em Configurações → Horas">${Icones.svg('sliders', 14)} Gerir tipos</button>` : ''}
       ${tipoOriginalEliminado ? '<p class="hint" style="color:var(--vermelho);">' + Icones.svg('alert-triangle', 14) + ' O tipo de trabalho original deste registo foi entretanto eliminado em Tipos de Trabalho. Continua marcado como tal — dá para editar horas/notas à mesma sem escolher outro; troca aqui o tipo só se quiseres mesmo reclassificar este registo.</p>' : ''}
       <div id="blocoDuracaoWrap" style="display:none;">
         <div class="row-2">
@@ -9259,16 +9252,6 @@ const App = {
       preencherTarefas();
       if (opts.tarefaId) selTarefa.value = opts.tarefaId;
       inpHoras.focus();
-    }
-
-    const btnGerirTipos = m.querySelector('#blocoGerirTipos');
-    if (btnGerirTipos) {
-      const preenchido = () => JSON.stringify([...m.querySelectorAll('input, select, textarea')].map(c => c.type === 'checkbox' || c.type === 'radio' ? c.checked : c.value));
-      const aoAbrir = preenchido();
-      btnGerirTipos.addEventListener('click', () => {
-        if (preenchido() !== aoAbrir && !confirm('Sair deste registo sem o guardar?')) return;
-        this.abrirGerirTipos();
-      });
     }
 
     m.querySelector('#blocoGuardar').addEventListener('click', () => {
