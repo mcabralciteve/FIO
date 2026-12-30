@@ -454,6 +454,16 @@ const PrevisaoLogica = {
     }
     return n;
   },
+  // Uma pessoa conta no custo do que está filtrado? Com equipa, segue a equipa (casaEquipa). Sem equipa (o caso dos diretores), conta no
+  // seu departamento inteiro: nunca numa área; com o âmbito limitado a algumas áreas, só se tiver todas as desse departamento.
+  //   pessoa: { equipaId, deptId } (deptId = o da pessoa, ver PessoasLogica.departamentoDaPessoa); ambito: Set de equipas ou null (tudo).
+  pessoaConta({ equipaId, deptId }, { equipa, dept, ambito, equipas, casaEquipa }) {
+    if (equipaId) return casaEquipa(equipaId);
+    if (equipa || (dept && deptId !== dept)) return false;
+    if (!ambito) return true;
+    const doDept = (equipas || []).filter(e => deptId && e.departamentoId === deptId);
+    return doDept.length > 0 && doDept.every(e => ambito.has(e.id));
+  },
   // Custo da equipa por mês: cada pessoa custa dias úteis × horasDia × custo/hora — férias incluídas (o salário é pago), feriados não.
   // Por omissão o mês atual conta só a partir de hoje (o que falta); com desdeISO = '' os meses contam inteiros (mapa do ano civil,
   // que inclui o já realizado). Quem tem data de saída conta até esse dia; uma pessoa inativa sem data de saída não conta.

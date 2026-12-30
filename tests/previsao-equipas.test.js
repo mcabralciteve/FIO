@@ -39,6 +39,7 @@ function montar() {
   const ler = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8').replace(/if \(typeof module[^\n]*\n?/g, '');
   vm.runInContext(ler('custos-logica.js'), ctx);
   vm.runInContext(ler('previsao-logica.js'), ctx);
+  vm.runInContext(ler('pessoas-logica.js'), ctx);
   vm.runInContext(ler('previsao.js'), ctx);
   return { Previsao: vm.runInContext('Previsao', ctx), PL: vm.runInContext('PrevisaoLogica', ctx), ctx };
 }

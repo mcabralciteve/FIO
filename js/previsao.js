@@ -174,6 +174,11 @@ const Previsao = {
     const e = App.state.equipas.find(x => x.id === equipaId);
     return !!e && e.departamentoId === f.dept;
   },
+  // Uma pessoa passa nos filtros? Quem não tem equipa (os diretores) conta no seu departamento (ver PrevisaoLogica.pessoaConta).
+  casaPessoa(r) {
+    return PrevisaoLogica.pessoaConta({ equipaId: r.equipaId || '', deptId: r.equipaId ? '' : PessoasLogica.departamentoDaPessoa(r, App.state) },
+      { equipa: this.filtros.equipa, dept: this.filtros.dept, ambito: this.ambito(), equipas: App.state.equipas, casaEquipa: eq => this.casaEquipa(eq) });
+  },
   // Custo das horas (registadas e planeadas) de cada projeto, só das pessoas que passam nos filtros (e do tipo escolhido).
   filtrarCustos(custos, meses) {
     return custos.filter(c => !this.filtros.tipo || c.tipo === this.filtros.tipo).map(c => {
@@ -196,7 +201,7 @@ const Previsao = {
     const planCom = L.somar(planeado.filter(c => c.comReceita).map(c => c.porMes), meses);
     const planSem = L.somar(planeado.filter(c => !c.comReceita).map(c => c.porMes), meses);
     const equipa = this.filtros.tipo ? null : L.custoEquipa({
-      pessoas: S.recursos.filter(r => this.casaEquipa(r.equipaId || '')), meses, hojeISO,
+      pessoas: S.recursos.filter(r => this.casaPessoa(r)), meses, hojeISO,
       feriados: new Set((S.feriados || []).map(x => x.data)), horasDia: Capacidade.HORAS_DIA, desdeISO: ''
     });
     return {

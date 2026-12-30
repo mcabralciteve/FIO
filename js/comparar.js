@@ -65,7 +65,7 @@ const Comparar = {
       const recCT = sc([recR, recC], meses), recT = sc([recCT, recP], meses);
       const semHoras = sc(linhasC.map(l => l.rec && l.rec.porMesSemHoras), meses);
       const R = Previsao.rentabilidade(hoje, meses, calc.custos, recCT, recT, semHoras);
-      const pessoas = R.equipa ? R.equipa.nPessoas : App.state.recursos.filter(r => r.ativo !== false && Previsao.casaEquipa(r.equipaId || '')).length;
+      const pessoas = R.equipa ? R.equipa.nPessoas : App.state.recursos.filter(r => r.ativo !== false && Previsao.casaPessoa(r)).length;
       return {
         pessoas,
         mensal: { meses, real: recR, contratado: recC, ops: recP },
@@ -97,11 +97,13 @@ const Comparar = {
       const t = this.totais(dados, { dept: d.id });
       if (!t.pessoas && CompararLogica.semDados(t)) { vazios.push(d.nome); return; }   // com gente tem custo: aparece
       partes.push(t);
-      const areas = equipas.map(e => ({ id: e.id, nome: e.nome, t: this.totais(dados, { equipa: e.id }) }))
+      const todas = equipas.map(e => ({ id: e.id, nome: e.nome, t: this.totais(dados, { equipa: e.id }) }));
+      const semArea = CompararLogica.resto(t, todas.map(a => a.t));   // quem está no departamento sem equipa (o diretor)
+      const areas = todas
         .filter(a => a.t.pessoas || !CompararLogica.semDados(a.t))
         .map(a => ({ id: a.id, nome: a.nome, ativa: !CompararLogica.semDados(a.t), mensal: a.t.mensal, i: CompararLogica.indicadores(a.t) }));
       const nTodas = S.equipas.filter(e => e.departamentoId === d.id).length;
-      departamentos.push({ id: d.id, nome: d.nome, parte: escolha && equipas.length < nTodas ? `${equipas.length} de ${nTodas} áreas` : '', i: CompararLogica.indicadores(t), areas });
+      departamentos.push({ id: d.id, nome: d.nome, parte: escolha && equipas.length < nTodas ? `${equipas.length} de ${nTodas} áreas` : '', i: CompararLogica.indicadores(t), areas, semArea: semArea && CompararLogica.indicadores(semArea) });
     });
     const tudo = this.totais(dados, {});
     const resto = !escolha && ambito === null ? CompararLogica.resto(tudo, partes) : null;
@@ -130,7 +132,7 @@ const Comparar = {
     const corpo = q.departamentos.map(d => {
       const aberto = !this.fechados.has(d.id);
       return `<tr class="total"><td><button type="button" class="comp-dep" data-comp-dep="${escapeAttr(d.id)}" aria-expanded="${aberto}">${aberto ? '▾' : '▸'} ${escapeHtml(d.nome)}</button>${d.parte ? ` <span class="comp-parte">${d.parte}</span>` : ''}</td>${this.celulas(d.i)}</tr>` +
-        (aberto ? d.areas.map(a => `<tr><td class="comp-area">${escapeHtml(a.nome)}</td>${this.celulas(a.i)}</tr>`).join('') : '');
+        (aberto ? d.areas.map(a => `<tr><td class="comp-area">${escapeHtml(a.nome)}</td>${this.celulas(a.i)}</tr>`).join('') + (d.semArea ? `<tr><td class="comp-area" title="Pessoas do departamento que não estão em nenhuma equipa, como o diretor">Direção (sem equipa)</td>${this.celulas(d.semArea)}</tr>` : '') : '');
     }).join('') + (q.resto ? `<tr class="total"><td title="Pessoas e projetos sem área ou numa área sem departamento">Sem departamento</td>${this.celulas(q.resto)}</tr>` : '');
     const total = q.departamentos.length > 1 || q.escolha || Previsao.ambito() === null ? `<tr class="total"><td>${q.escolha ? 'Total da seleção' : 'Total'}</td>${this.celulas(q.total)}</tr>` : '';
     return `<thead><tr>${cab.map(([t, dica]) => `<th title="${escapeAttr(dica)}">${t}</th>`).join('')}</tr></thead>
