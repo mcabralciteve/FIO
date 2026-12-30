@@ -7282,6 +7282,10 @@ const App = {
       return;
     }
     if (this.motivoDiaBloqueadoFerias(iso)) return;
+    if (!this.calFeriasSelecao.has(iso)) {
+      const fechado = AusPedidos.motivoAnoFechado(recursoId, [{ tipo: this.calAusTipo, dataInicio: iso, dataFim: iso }]);
+      if (fechado) { this.toast(fechado); return; }
+    }
     if (this.calFeriasSelecao.has(iso)) this.calFeriasSelecao.delete(iso); else this.calFeriasSelecao.set(iso, this.calAusTipo);
     this.renderCalendarioFerias();
   },
@@ -7289,6 +7293,7 @@ const App = {
   // "gravado" = AusenciasCal.mapaDias da pessoa (o que está na base de dados), para distinguir aprovado / em aprovação / por submeter.
   construirMesFerias(ano, mes, recursoId, hojeISO, gravado, rejeitadas) {
     const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const anoFechado = AusenciasCal.categoria(this.calAusTipo) === 'Férias' && AusPedidos.anoFechado(recursoId, ano);
     const primeiroDiaMes = new Date(ano, mes, 1);
     const inicioGrelha = new Date(primeiroDiaMes);
     inicioGrelha.setDate(inicioGrelha.getDate() - inicioGrelha.getDay());
@@ -7333,6 +7338,7 @@ const App = {
             titulo = gravado.has(iso) ? `Desmarcado (era ${gravado.get(iso).tipo}) — por submeter; clica para marcar ${this.calAusTipo}` : `Clica para marcar ${this.calAusTipo}`;
             if (rej && !gravado.has(iso)) titulo = `${rej.tipo} — rejeitada${rej.motivo ? ': ' + rej.motivo : ''} — clica para marcar ${this.calAusTipo}`;
             if (aRetirar) titulo = 'Aprovada; pediste para a retirar (em aprovação)';
+            if (anoFechado && !gravado.has(iso)) { classes.push('ano-fechado'); if (!aRetirar) titulo = `As férias de ${ano} não estão abertas`; }
           }
         }
         if (iso === hojeISO) classes.push('hoje');
@@ -9274,6 +9280,11 @@ const App = {
           aoCancelar: () => this.abrirModalBlocoDia(null, null, dataAlvo, { projetoIdInterno, tarefaId })
         });
         return;
+      }
+      if (tipo.criaAusencia && (!registoExistente || data !== registoExistente.data)) {
+        const variosDias = !registoExistente && (modoDias() || (chkRepete && chkRepete.checked));
+        const fechado = AusPedidos.motivoAnoFechado(recurso.id, [{ tipo: tipo.nome, dataInicio: data, dataFim: variosDias && inpDataFim.value >= data ? inpDataFim.value : data }]);
+        if (fechado) { this.toast(fechado); return; }
       }
       if (!registoExistente && !(tipo.criaAusencia && modoDias()) && chkRepete && chkRepete.checked) {
         const dataFimRep = inpDataFim.value;

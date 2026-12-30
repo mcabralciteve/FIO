@@ -120,3 +120,27 @@ test('mapa anual: e-mail para os RH com o diretor e os team leaders ativos do de
   assert.ok(!L.emailMapa(pr, E, '', HOJE).cc.includes('tito@x.pt'));
   assert.equal(L.ficheiroMapa('Têxtil & Cor', 2027), 'Ferias_TextilCor_2027.xlsx');     // igual em supabase/functions/ausencias-rh
 });
+
+test('férias só em anos abertos no departamento da pessoa', () => {
+  const pr = [{ id: 'p', departamentoId: 'D', ano: 2027, fechadoEm: null }, { id: 'q', departamentoId: 'V', ano: 2028, fechadoEm: null }, { id: 'r', departamentoId: 'D', ano: 2026, fechadoEm: '2026-05-01' }];
+  const anos = (linhas, quem, eu, ausencias) => L.anosPorAbrir(linhas, quem || 'ana', pr, estado({ ausencias: ausencias || [] }), eu || { recursoId: 'ana' }, bloq);
+  assert.deepEqual(anos([l('marcar', 'Férias', '2027-08-02', '2027-08-06')]), []);
+  assert.deepEqual(anos([l('marcar', 'Férias', '2026-08-03')]), [2026], 'um registo fechado também bloqueia');
+  assert.deepEqual(anos([l('marcar', 'Férias', '2027-12-30', '2028-01-04')]), [2028], 'o registo de outro departamento não conta');
+  assert.deepEqual(anos([l('marcar', 'Baixa', '2028-02-01')]), [], 'só férias');
+  assert.deepEqual(anos([l('marcar', 'Férias', '2028-02-01')], 'ana', { recursoId: 'tl' }), [2028], 'o team leader também não');
+  assert.deepEqual(anos([l('marcar', 'Férias', '2028-02-01')], 'ana', { recursoId: 'dir' }), []);
+  assert.deepEqual(anos([l('marcar', 'Férias', '2028-02-01')], 'zed', { recursoId: 'dir' }), [], 'V tem 2028 aberto');
+  assert.deepEqual(anos([l('marcar', 'Férias', '2027-02-01')], 'zed', { recursoId: 'dir' }), [2027], 'diretor de outro departamento');
+  assert.deepEqual(anos([l('marcar', 'Férias', '2028-02-01')], 'ana', { admin: true }), []);
+});
+
+test('num ano fechado pode-se encurtar umas férias, mas não acrescentar dias', () => {
+  const ausencias = [{ id: 'a', recursoId: 'ana', tipo: 'Férias', estado: 'aprovada', dataInicio: '2027-08-02', dataFim: '2027-08-06' }];
+  const anos = (...p) => L.anosPorAbrir(p, 'ana', [], estado({ ausencias }), { recursoId: 'ana' }, bloq);
+  assert.deepEqual(anos(l('marcar', 'Férias', '2027-08-02', '2027-08-03'), l('marcar', 'Férias', '2027-08-05', '2027-08-06')), []);
+  assert.deepEqual(anos(l('marcar', 'Férias', '2027-08-02', '2027-08-08')), [], 'o fim de semana não conta');
+  assert.deepEqual(anos(l('marcar', 'Férias', '2027-08-02', '2027-08-09')), [2027]);
+  assert.equal(L.textoPorAbrir([]), '');
+  assert.match(L.textoPorAbrir([2027, 2028]), /2027 e 2028 não está aberto/);
+});

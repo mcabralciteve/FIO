@@ -28,8 +28,12 @@ const AusPedidos = {
   registoPorMarcar() {
     const { recursoId } = this.eu();
     if (!this.ativo() || !recursoId) return null;
-    const pr = AusPedidosLogica.processoAberto(this.processos, AusPedidosLogica.departamento(App.state, recursoId));
-    return pr && ['por_submeter', 'recusado'].includes(AusPedidosLogica.situacao(recursoId, pr, this.pedidos, App.state, this.hoje())) ? pr : null;
+    return AusPedidosLogica.processosAbertos(this.processos, AusPedidosLogica.departamento(App.state, recursoId))
+      .find(pr => ['por_submeter', 'recusado'].includes(AusPedidosLogica.situacao(recursoId, pr, this.pedidos, App.state, this.hoje()))) || null;
+  },
+  // Porque é que estas férias não se podem marcar (ano por abrir); '' = pode.
+  motivoAnoFechado(recursoId, periodos) {
+    return this.ativo() ? AusPedidosLogica.textoPorAbrir(AusPedidosLogica.anosPorAbrir(periodos, recursoId, this.processos, App.state, this.eu(), this.bloq())) : '';
   },
   departamentosQueDirijo() {
     return App.state.departamentos.filter(d => App.souAdmin() || App.souDiretorDe(d.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
@@ -70,6 +74,8 @@ const AusPedidos = {
   },
   // aMarcar: [{ tipo, dataInicio, dataFim, notas }]; aRetirar: [ausências]. Devolve true se ficou submetido.
   async submeter(recursoId, aMarcar, aRetirar, mensagem) {
+    const fechado = this.motivoAnoFechado(recursoId, aMarcar);
+    if (fechado) { App.toast(fechado); return false; }
     const r = await this.executar('ausencias_submeter', {
       p_recurso: recursoId, p_retirar: aRetirar.map(a => a.id), p_mensagem: mensagem || '',
       p_marcar: aMarcar.map(a => ({ tipo: a.tipo || 'Férias', dataInicio: a.dataInicio, dataFim: a.dataFim, notas: a.notas || '' }))
@@ -140,12 +146,17 @@ const AusPedidos = {
     document.getElementById('calAusTextoNovo').hidden = !this.ativo();
     document.getElementById('calAusDecisoesTexto').hidden = this.ativo();
   },
+  // Este ano está por abrir para esta pessoa? (só a regra do ano: não olha às férias que já lá estão)
+  anoFechado(recursoId, ano) {
+    return this.ativo() && !!recursoId && AusPedidosLogica.anosPorAbrir([{ tipo: 'Férias', dataInicio: `${ano}-01-01`, dataFim: `${ano}-01-01` }], recursoId, this.processos, Object.assign({}, App.state, { ausencias: [] }), this.eu(), () => false).length > 0;
+  },
   // Por baixo do calendário: o aviso do registo anual e os pedidos da pessoa em vista.
   renderMeus() {
     const caixa = document.getElementById('ausPedidosPessoa'), aviso = document.getElementById('ausAvisoRegisto');
     if (!caixa || !aviso) return;
     const pr = this.registoPorMarcar(), meu = App.calFeriasRecursoId === this.eu().recursoId;
     aviso.innerHTML = pr && meu ? `<div class="ausp-aviso"><b>Registo de férias de ${pr.ano} aberto.</b> Marca as tuas férias e submete-as${pr.prazo ? ` até ${this.data(pr.prazo)}` : ''}.${pr.mensagem ? ` ${escapeHtml(pr.mensagem)}` : ''}${App.calFeriasAno !== pr.ano ? ` <button type="button" class="btn btn-sm" data-ausp-ano="${pr.ano}">Ir para ${pr.ano}</button>` : ''}</div>` : '';
+    if (this.anoFechado(App.calFeriasRecursoId, App.calFeriasAno)) aviso.innerHTML += `<div class="ausp-aviso fechado"><b>As férias de ${App.calFeriasAno} não estão abertas.</b> Só se marcam depois de o diretor do departamento abrir o registo. Os outros tipos de ausência podem marcar-se.</div>`;
     if (!this.ativo()) { caixa.innerHTML = ''; return; }
     const lista = this.pedidos.filter(p => p.recursoId === App.calFeriasRecursoId && !['cancelado', 'substituido'].includes(p.estado))
       .sort((a, b) => (AusPedidosLogica.aberto(b) - AusPedidosLogica.aberto(a)) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
@@ -169,6 +180,8 @@ const AusPedidos = {
 
   // ---------- Janelas ----------
   abrirSubmissao(recurso, aMarcar, aRetirar) {
+    const fechado = this.motivoAnoFechado(recurso.id, aMarcar);
+    if (fechado) { App.toast(fechado); return; }
     const linhas = [...aRetirar.map(a => ({ acao: 'retirar', tipo: a.tipo, dataInicio: a.dataInicio, dataFim: a.dataFim })), ...aMarcar.map(a => Object.assign({ acao: 'marcar' }, a))];
     const eu = this.eu(), h = this.hoje(), dir = AusPedidosLogica.diretor(App.state, recurso.id, h), lider = AusPedidosLogica.lider(App.state, recurso.id, h);
     const direto = eu.admin || (dir && dir === eu.recursoId);
@@ -295,7 +308,7 @@ const AusPedidos = {
       ${deps.length > 1 ? `<label class="zoom-label">Departamento <select id="auspRegDep">${deps.map(d => `<option value="${escapeAttr(d.id)}"${d.id === this.regDep ? ' selected' : ''}>${escapeHtml(d.nome)}</option>`).join('')}</select></label>` : ''}
       <label class="zoom-label">Ano <select id="auspRegAno">${anos.map(a => `<option${a === this.regAno ? ' selected' : ''}>${a}</option>`).join('')}</select></label></div>`;
     if (!pr) {
-      el.innerHTML = `${topo}<div class="ausp-cartao"><h3 class="ausp-tit">Registo de férias de ${this.regAno}</h3><p>Ainda não está aberto. Ao abrires, cada colaborador do departamento é avisado na app para marcar e submeter as férias.</p><button type="button" class="btn btn-primary" data-ausp="abrir-registo">Abrir registo de férias</button></div>`;
+      el.innerHTML = `${topo}<div class="ausp-cartao"><h3 class="ausp-tit">Registo de férias de ${this.regAno}</h3><p>Ainda não está aberto, por isso os colaboradores não podem marcar férias deste ano. Ao abrires, cada colaborador do departamento é avisado na app para marcar e submeter as férias.</p><button type="button" class="btn btn-primary" data-ausp="abrir-registo">Abrir registo de férias</button></div>`;
       return;
     }
     const q = AusPedidosLogica.quadro(pr, this.pedidos, App.state, this.bloq(), this.hoje());
@@ -377,7 +390,7 @@ const AusPedidos = {
     else if (acao === 'recusar-antigo') App.abrirModalRejeitarAusencia(aus);
     else if (acao === 'abrir-registo') this.abrirRegisto();
     else if (acao === 'avisar') this.avisarQuemFalta();
-    else if (acao === 'fechar-registo') { if (confirm('Fechar o registo? Deixa de se pedir férias aos colaboradores; podes reabri-lo.')) this.executar('ferias_fechar', { p_processo: this.processoEmVista().id }); }
+    else if (acao === 'fechar-registo') { if (confirm('Fechar o registo? Os colaboradores deixam de poder marcar ou mudar férias deste ano; podes reabri-lo.')) this.executar('ferias_fechar', { p_processo: this.processoEmVista().id }); }
     else if (acao === 'rh-registo') this.abrirMapaRH();
   },
   ligar() {

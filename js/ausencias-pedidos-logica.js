@@ -137,7 +137,28 @@ const AusPedidosLogica = {
 
   // ---------- Registo anual de férias ----------
   processoAberto(processos, departamentoId) {
-    return (processos || []).filter(p => p.departamentoId === departamentoId && !p.fechadoEm).sort((a, b) => a.ano - b.ano)[0] || null;
+    return this.processosAbertos(processos, departamentoId)[0] || null;
+  },
+  processosAbertos(processos, departamentoId) {
+    return (processos || []).filter(p => p.departamentoId === departamentoId && !p.fechadoEm).sort((a, b) => a.ano - b.ano);
+  },
+  // Férias só em anos abertos (a base confirma: supabase/ferias_anos_abertos.sql). Devolve os anos por abrir que
+  // estes períodos precisavam; vazio = pode marcar. O diretor do departamento e o Administrador podem sempre, os dias
+  // que já eram férias da pessoa podem ficar, e fins de semana e feriados não contam.
+  anosPorAbrir(periodos, recursoId, processos, estado, eu, bloq) {
+    const depId = this.departamento(estado, recursoId), dep = (estado.departamentos || []).find(d => d.id === depId);
+    if (eu.admin || (dep && dep.diretorId && dep.diretorId === eu.recursoId)) return [];
+    const ferias = a => this._cal().categoria(a.tipo) === 'Férias';
+    const abertos = new Set(this.processosAbertos(processos, depId).map(p => String(p.ano)));
+    const ja = (estado.ausencias || []).filter(a => a.recursoId === recursoId && a.estado !== 'rejeitada' && ferias(a));
+    const anos = new Set();
+    (periodos || []).filter(ferias).forEach(p => this._cal().diasDe(p).forEach(d => {
+      if (!abertos.has(d.slice(0, 4)) && !bloq(d) && !ja.some(a => a.dataInicio <= d && d <= a.dataFim)) anos.add(Number(d.slice(0, 4)));
+    }));
+    return [...anos].sort();
+  },
+  textoPorAbrir(anos) {
+    return !anos.length ? '' : `O registo de férias de ${anos.join(' e ')} não está aberto. Fala com o diretor do departamento.`;
   },
   feriasDoAno(ausencias, recursoId, ano) {
     return (ausencias || []).filter(a => a.recursoId === recursoId && a.estado !== 'rejeitada' && this._cal().categoria(a.tipo) === 'Férias'
